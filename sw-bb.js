@@ -43,6 +43,7 @@ const ASSETS = [
   './js/render/titleScene.js',
   './js/render/logo.js',
   './js/render/scale.js',
+  './js/render/perf.js',
   './js/render/tiles.js',
   './js/render/sky.js',
   './js/render/furniture.js',
