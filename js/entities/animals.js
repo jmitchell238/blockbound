@@ -181,26 +181,37 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
   }
 }
 
-/** The animal drawn over this tile, if any. Tight, so tapping beside it reaches the block. */
-export function findAnimalAtTile(ents, tx, ty) {
+/**
+ * Animals crowd together, so one that has something to do with what he holds
+ * wins over one that is merely closer.
+ */
+function pick(ents, inv, clock, distance) {
   let best = null;
-  let bestD = Infinity;
+  let bestScore = Infinity;
   for (const a of ents.animals || []) {
-    const dx = Math.abs(wrapDeltaX(tx + 0.5, a.x));
-    if (dx > a.w / 2 + 0.3 || ty + 0.5 > a.y || ty + 1 <= a.y - Math.max(1, a.h)) continue;
-    if (dx < bestD) { best = a; bestD = dx; }
+    const d = distance(a);
+    if (d == null) continue;
+    // Feeding what is in his hand comes before collecting from a friend nearby.
+    const verb = inv && animalVerb(a, inv, clock);
+    const score = d + (verb === 'Feed' ? 0 : verb ? 5 : 10);
+    if (score < bestScore) { best = a; bestScore = score; }
   }
   return best;
 }
 
-export function nearAnimal(ents, player, range) {
-  let best = null;
-  let bestD = range == null ? 1.8 : range;
-  for (const a of ents.animals || []) {
+/** The animal drawn over this tile, if any. Tight, so tapping beside it reaches the block. */
+export function findAnimalAtTile(ents, tx, ty, inv, clock) {
+  return pick(ents, inv, clock, (a) => {
+    const dx = Math.abs(wrapDeltaX(tx + 0.5, a.x));
+    return dx > a.w / 2 + 0.3 || ty + 0.5 > a.y || ty + 1 <= a.y - Math.max(1, a.h) ? null : dx;
+  });
+}
+
+export function nearAnimal(ents, player, inv, clock) {
+  return pick(ents, inv, clock, (a) => {
     const d = Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y);
-    if (d < bestD) { best = a; bestD = d; }
-  }
-  return best;
+    return d < 1.8 ? d : null;
+  });
 }
 
 /** What the big button would do: 'Feed', 'Shear', 'Milk', 'Collect' or null. */

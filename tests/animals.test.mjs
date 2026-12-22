@@ -121,6 +121,17 @@ console.log('\nhitting');
     && !A.findAnimalAtTile(ents, 100, FLOOR), 'a tap beside or below it reaches the block');
 }
 
+console.log('\ncrowding');
+{
+  const ents = still();
+  const cow = Object.assign(A.makeAnimal('cow', 100.5, FLOOR), { tame: true });
+  const hen = A.makeAnimal('chicken', 100.9, FLOOR);
+  ents.animals.push(cow, hen);
+  const inv = bag(['seed_wheat', 3], ['bucket', 1]);
+  ok(A.findAnimalAtTile(ents, 100, FLOOR - 1, inv, 0) === hen && A.nearAnimal(ents, player(100.5), inv, 0) === hen,
+    'with seeds in hand the hen wins over the cow standing on her');
+}
+
 console.log('\nsaving');
 {
   const old = { drops: [], critters: [{ x: 5, y: 60, vx: 1, kind: 'rabbit', hp: 8, facing: 1 }], hostiles: [] };

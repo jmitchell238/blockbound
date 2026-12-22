@@ -812,7 +812,7 @@ export function gameUpdate(dt) {
     const canInteractTap = !!(tileMeta && tileMeta.interact && tapDist <= 2.8);
 
     const kids = ui.controlMode === 'kids';
-    const animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty);
+    const animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty, inv, world.meta.clock);
 
     if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
@@ -1285,7 +1285,7 @@ export function handleUse(s) {
     return;
   }
 
-  const animal = !player.inBoat && nearAnimal(s.ents, player);
+  const animal = !player.inBoat && nearAnimal(s.ents, player, s.inv, world.meta.clock);
   if (animal && doAnimal(s, animal)) return;
 
   // Boat
@@ -1383,7 +1383,7 @@ function goToAnimal(s) {
 }
 
 function animalPrompt(s) {
-  const a = nearAnimal(s.ents, s.player);
+  const a = nearAnimal(s.ents, s.player, s.inv, s.world.meta.clock);
   return a && animalVerb(a, s.inv, s.world.meta.clock);
 }
 
