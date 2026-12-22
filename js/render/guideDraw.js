@@ -2,10 +2,19 @@
 import { W, H } from '../core/constants.js';
 import { ACHIEVEMENTS } from '../content/milestones.js';
 import { windowBox, closeButton, button, words, box, outline, shade, arrow } from './menus.js';
+import { drawCached } from './hudDraw.js';
 import { guideLayout, bannerRect, awardsLayout } from './guideLayout.js';
 
+/** The card holds still, so it is painted once and copied until its words change. */
 export function drawGuideCard(ctx, card) {
   const L = guideLayout(W, H, card.ask);
+  const r = L.card;
+  const key = [card.ask, card.title, card.how, card.done, W, H].join('|');
+  drawCached(ctx, 'guide', r.x - 1, r.y - 1, r.w + 2, r.h + 2, key, (g) => paintGuideCard(g, card, L));
+  return L;
+}
+
+function paintGuideCard(ctx, card, L) {
   box(ctx, L.card, 10, 'rgba(10,36,24,0.93)');
   outline(ctx, L.card, 10, '#b99c3a', 2);
   const t = L.text;
@@ -14,12 +23,11 @@ export function drawGuideCard(ctx, card) {
     words(ctx, 'Want a quick tour?', t.x, mid + 5, t.w, 15, '#ffe9a3', 'left', 800);
     button(ctx, L.yes, 'Show me', 'green', 14);
     button(ctx, L.no, 'Skip', 'slate', 14);
-    return L;
+    return;
   }
   words(ctx, card.title, t.x, mid - 3, t.w, 14, card.done ? '#8dffb0' : '#ffe9a3', 'left', 800);
   words(ctx, card.how, t.x, mid + 15, t.w, 12, '#e8fff0', 'left', 600);
   closeButton(ctx, L.close, []);
-  return L;
 }
 
 /** A gold arrow over `r` (or `inside` its left end), bobbing unless the player asked for less movement. */

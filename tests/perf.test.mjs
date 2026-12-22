@@ -91,5 +91,37 @@ const gap = makeQualityGovernor();
 for (let i = 0; i < 20; i++) gap.frame(1000, 2);
 ok(gap.cap === Infinity, 'long gaps (hidden tab) are ignored');
 
+// ── Animal pictures ──
+let made = 0;
+let scaleX = 1.5;
+const fake = () => new Proxy({ getTransform: () => ({ a: scaleX, b: 0, c: 0, d: Math.abs(scaleX) }) },
+  { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
+globalThis.OffscreenCanvas = class { constructor(w, h) { made++; this.width = w; this.height = h; } getContext() { return fake(); } };
+const A = await import('../js/entities/animalDraw.js');
+const beast = (o) => ({ w: 0.9, h: 0.9, anim: 0, facing: 1, tame: true, state: 'idle', ...o });
+const all = () => {
+  for (const d of [A.drawSheep, A.drawChicken, A.drawCow, A.drawDonkey]) d(fake(), beast(), 40);
+};
+const realNow = performance.now.bind(performance);
+performance.now = () => 1000000;
+const herd = beast();
+A.drawCow(fake(), herd, 40);
+const first = made;
+A.drawCow(fake(), herd, 40);
+ok(first > 0 && made === first, 'a second look at an animal paints nothing again');
+scaleX = -1.5;
+A.drawCow(fake(), herd, 40);
+ok(made > first, 'facing the other way has its own pictures');
+let before = made;
+A.drawSheep(fake(), herd, 40);
+const woolly = made - before;
+before = made;
+A.drawSheep(fake(), Object.assign(herd, { shorn: true }), 40);
+ok(woolly > 0 && made > before, 'a shorn sheep is not shown from the woolly picture');
+for (let z = 1; z < 8; z += 0.3) { scaleX = z; all(); }
+ok(A.chunkCacheSize() <= A.MAX_CHUNKS, `picture store stays bounded (${A.chunkCacheSize()})`);
+performance.now = realNow;
+delete globalThis.OffscreenCanvas;
+
 if (failed) { console.error('perf tests failed: ' + failed); process.exit(1); }
 console.log('perf tests passed');
