@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } from '../content/blocks.js';
-import { bodySolid, blocksWay } from '../world/trees.js';
+import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
 import { placePortal } from '../interact/portals.js';
 import {
@@ -451,7 +451,7 @@ export function ejectFromSolid(p, world, inside) {
   const cx = Math.floor(p.x);
   const feetY = Math.floor(p.y - 0.05);
   const headY = Math.floor(p.y - p.h + 0.05);
-  const stuck = (y) => bodySolid(world, cx, y) && !(inside && inside.has(cx + ',' + y));
+  const stuck = (y) => bodySolid(world, cx, y) && !(inside && inside.has(key(cx, y)));
   if (!stuck(feetY) || !stuck(headY)) return false;
 
   // Scan up for two clear tiles — one to stand in, one for the head.
@@ -465,13 +465,16 @@ export function ejectFromSolid(p, world, inside) {
   return false;
 }
 
-/** Wood cells his body overlaps, by "x,y". */
+/** Wood his body overlaps, and all the wood joined to it, by "x,y". */
 function woodAround(p, world) {
   const box = playerAABB(p);
   let found = null;
   for (let ty = Math.floor(box.top + 0.02); ty <= Math.floor(box.bottom - 0.02); ty++) {
     for (let tx = Math.floor(box.left + 0.02); tx <= Math.floor(box.right - 0.02); tx++) {
-      if (getTile(world, tx, ty) === BLOCK.WOOD) (found || (found = new Set())).add(wrapX(tx) + ',' + ty);
+      if (getTile(world, tx, ty) !== BLOCK.WOOD || isTreeTrunk(world, tx, ty)) continue;
+      if (!found) found = new Set();
+      if (found.has(key(tx, ty))) continue;
+      for (const t of collectWood(world, tx, ty).tiles) found.add(key(t.tx, t.ty));
     }
   }
   return found;
@@ -493,7 +496,7 @@ export function resolveAxis(p, world, axis, inside) {
       // be a wall.
       const isPlat = isPlatform(tid) || isWalkThrough(tid);
       if (!bodySolid(world, tx, ty) && !isPlat) continue;
-      if (inside && inside.has(wrapX(tx) + ',' + ty)) continue;
+      if (inside && inside.has(key(tx, ty))) continue;
 
       const rel = nearestTileX(p.x, tx);
       const tl = rel;
