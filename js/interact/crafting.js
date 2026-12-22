@@ -53,7 +53,7 @@ export function materialBatches(inv, chests, recipe) {
 const copy = (arr) => arr.map(s => (s ? { ...s } : null));
 
 /** Use up one batch's materials, pockets first. */
-function takeMaterials(inv, chests, recipe) {
+export function takeMaterials(inv, chests, recipe) {
   for (const [id, n] of recipe.in) {
     const own = Math.min(n, countItem(inv, id));
     if (own) removeItem(inv, id, own);

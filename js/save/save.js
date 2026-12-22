@@ -6,6 +6,7 @@
  *
  * `save` is a live façade for the active world + global prefs (session code uses it).
  */
+import { withHeldReturned } from '../interact/craftQueue.js';
 import { SAVE_KEY, LIBRARY_KEY, worldDataKey } from '../core/constants.js';
 import { WORLD_W, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { serializeWorld } from '../world/index.js';
@@ -624,6 +625,11 @@ export function clearWorldSave() {
  * Persist current session into the active world slot.
  */
 export function persistSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
+  // Materials on the bench are saved as still his.
+  return withHeldReturned(inv, ents, () => writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId));
+}
+
+function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
   if (!activeWorldId) {
     // Create a slot if somehow missing
     createWorldEntry({

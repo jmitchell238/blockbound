@@ -19,6 +19,7 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout, lookLayout } from './menuLayout.js';
+import { drawQueueCells } from './queueDraw.js';
 import { NAME_MS, drawStar, drawRarity } from './hudDraw.js';
 import { drawItemIcon, roundRect, fitText, drawPill, heldItem } from './index.js';
 import { drawHero } from './hero/draw.js';
@@ -368,10 +369,12 @@ function freshDot(ctx, x, y) {
 }
 
 export function drawCraftPanel(ctx, inv, world, player, ui) {
-  const L = craftLayout(W, H);
+  const q = ui.craftQueue;
+  const L = craftLayout(W, H, q ? q.jobs.length : 0);
   ui.craftHit = [];
   const hits = ui.craftHit;
   frame(ctx, ui, L, 'craft', hits);
+  if (q) hits.push(...drawQueueCells(ctx, L.queued, q, drawItemIcon, 'queued'));
 
   const view = craftView(inv, world, player, ui, ui.creative);
   const { list, selected } = view;
