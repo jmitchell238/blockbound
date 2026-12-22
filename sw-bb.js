@@ -25,6 +25,8 @@ const ASSETS = [
   './js/content/recipes.js',
   './js/content/milestones.js',
   './js/content/items.js',
+  './js/content/catalog.js',
+  './js/content/rarity.js',
   './js/content/cheats.js',
   './js/content/prefabs.js',
   './js/world/index.js',

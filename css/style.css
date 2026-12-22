@@ -1083,3 +1083,28 @@ button.key-btn {
 button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
 .keys-foot { display: flex; gap: 8px; }
 .keys-foot button { margin-top: 10px; }
+
+/* Over the canvas and the play buttons; main.js places it. */
+.block-search {
+  position: fixed;
+  z-index: 220;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 2px solid #3f7a54;
+  border-radius: 9px;
+  background: #0a1a13;
+  color: #f2fff7;
+  /* 16px or more, or iPad zooms the page on focus. */
+  font: 600 16px system-ui, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.block-search:focus {
+  outline: none;
+  border-color: #8be05c;
+}
+
+.block-search.hidden {
+  display: none;
+}

@@ -1,0 +1,47 @@
+/** The Creative catalogue's groups and search. Pure. */
+import { BLOCK } from './blocks.js';
+import { FOOD, isArmour, isTool } from './tools.js';
+import { SEED_ITEMS } from './crops.js';
+import { WALL_ITEMS } from './walls.js';
+import { itemName } from './items.js';
+
+export const CREATIVE_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'blocks', label: 'Blocks' },
+  { id: 'walls', label: 'Walls' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'wear', label: 'Armor' },
+  { id: 'home', label: 'Home' },
+  { id: 'farm', label: 'Farm' },
+  { id: 'food', label: 'Food' },
+];
+
+const HOME = [BLOCK.WORKBENCH, BLOCK.FURNACE, BLOCK.CHEST, BLOCK.BED, BLOCK.DOOR, BLOCK.TORCH,
+  BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.PORTAL];
+const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin'];
+const GEAR = ['boat', 'bucket', 'bucket_water'];
+
+export function creativeGroup(id) {
+  if (WALL_ITEMS.includes(id)) return 'walls';
+  if (FARM.includes(id)) return 'farm';
+  if (isArmour(id)) return 'wear';
+  if (isTool(id) || GEAR.includes(id)) return 'tools';
+  if (HOME.includes(id)) return 'home';
+  if (FOOD[id]) return 'food';
+  return 'blocks';
+}
+
+/** Words a child might type that are not in an item's own name. */
+const ALSO = { wear: 'armor', tools: 'tool', food: 'food', farm: 'farm', walls: 'wall', blocks: 'block' };
+
+/** A typed search looks through every group; otherwise the tab decides. */
+export function filterCatalog(list, tab, query) {
+  const want = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (want.length) {
+    return list.filter(id => {
+      const hay = (itemName(id) + ' ' + (ALSO[creativeGroup(id)] || '')).toLowerCase();
+      return want.every(w => hay.includes(w));
+    });
+  }
+  return !tab || tab === 'all' ? list.slice() : list.filter(id => creativeGroup(id) === tab);
+}

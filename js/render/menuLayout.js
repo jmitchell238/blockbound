@@ -139,20 +139,28 @@ export function creativeLayout(W, H, bagLen = 24, hotbarLen = 8) {
   const invH = 16 + (bagRows + 1) * (cell + gap) + 4;
   const invY = b.y + b.h - invH;
   const hotY = invY + 16;
-  const up = rect(b.x, b.y, 44, 34);
-  const down = rect(b.x + 50, b.y, 44, 34);
-  const gridTop = b.y + 40;
+  const searchH = f.landscape ? 34 : 38;
+  const search = rect(b.x, b.y, f.landscape ? 240 : b.w - 96, searchH);
+  const up = rect(search.x + search.w + 6, b.y, 42, searchH);
+  const down = rect(up.x + 48, b.y, 42, searchH);
+  // Eight group chips: one row when wide, two when tall.
+  const perRow = f.landscape ? 8 : 4;
+  const chipW = (b.w - (perRow - 1) * gap) / perRow;
+  const chipY = b.y + searchH + 4;
+  const chips = [0, 1, 2, 3, 4, 5, 6, 7].map(i => rect(
+    b.x + (i % perRow) * (chipW + gap), chipY + Math.floor(i / perRow) * 44, chipW, 40));
+  const gridTop = chipY + Math.ceil(chips.length / perRow) * 44;
   const rows = Math.max(1, Math.floor((invY - 8 - gridTop + gap) / (cell + gap)));
   const catCols = Math.floor((b.w + gap) / (cell + gap));
   const catX = b.x + (b.w - span(catCols)) / 2;
+  const invX = b.x + (b.w - span(cols)) / 2;
   return {
     ...f,
-    cell, gap, up, down, catCols, rows,
+    cell, gap, search, chips, up, down, catCols, rows,
     area: rect(catX, gridTop, span(catCols), rows * (cell + gap) - gap),
-    countLabel: { x: b.x + 104, y: b.y + 22, w: b.w - 104 },
-    invLabel: { x: b.x + (b.w - span(cols)) / 2, y: invY + 11 },
+    invLabel: { x: invX, y: invY + 11, w: span(cols) },
     hotbarSlots: grid(hotbarLen, b.x + (b.w - span(hotbarLen)) / 2, hotY, hotbarLen, cell, gap),
-    bagSlots: grid(bagLen, b.x + (b.w - span(cols)) / 2, hotY + cell + gap + 4, cols, cell, gap),
+    bagSlots: grid(bagLen, invX, hotY + cell + gap + 4, cols, cell, gap),
   };
 }
 

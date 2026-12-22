@@ -221,6 +221,7 @@ function setScreen(name) {
   screenName = name;
   const isPlay = name === 'play';
   document.body.classList.toggle('is-playing', isPlay);
+  if (!isPlay) syncBlockSearch(null);
   const chromeLayer = document.getElementById('playChrome');
   if (chromeLayer) {
     chromeLayer.classList.toggle('is-play', isPlay);
@@ -853,6 +854,23 @@ function ensureListeners() {
     return s ? s.cam : { x: WORLD_W / 2, y: SURFACE_Y };
   }, { playing: () => screenName === 'play' && !textPanelOpen() });
 
+  // The search box keeps its own keys: Esc or Enter leaves it, and a second Esc
+  // then reaches the game and closes the window.
+  const search = document.getElementById('blockSearch');
+  search.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape' || e.key === 'Enter') {
+      e.preventDefault();
+      search.blur();
+    }
+  });
+  search.addEventListener('input', () => {
+    const s = getSession();
+    if (!s) return;
+    s.ui.creativeQuery = search.value;
+    s.ui.creativeScroll = 0;
+  });
+
   // Esc shuts the builds list too.
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || screenName !== 'play') return;
@@ -887,6 +905,8 @@ function ensureListeners() {
       return;
     }
     if (!menuOpen(s)) return;
+    // A tap on the window puts the on-screen keyboard away.
+    search.blur();
     const p = eventToStage(e);
     gameUiPointer(p.x, p.y, 'down', {
       shift: e.shiftKey, alt: e.altKey, right: e.button === 2, touch: e.pointerType !== 'mouse',
@@ -937,6 +957,31 @@ function textPanelOpen() {
   return ['signPanel', 'prefabsPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
+/** Keep the real search input over the box drawn in the Creative window. */
+function syncBlockSearch(ui) {
+  const el = document.getElementById('blockSearch');
+  const show = !!(screenName === 'play' && ui && ui.creativeOpen && ui.searchRect && !textPanelOpen());
+  if (el.classList.contains('hidden') === show) {
+    el.classList.toggle('hidden', !show);
+    if (!show) el.blur();
+  }
+  if (!show) {
+    // A closed window forgets the words.
+    if (ui && !ui.creativeOpen) ui.creativeQuery = '';
+    return;
+  }
+  // The session forgets the words when a tab is tapped; the box follows it.
+  if (el.value !== ui.creativeQuery) el.value = ui.creativeQuery;
+  const c = cv.getBoundingClientRect();
+  const r = ui.searchRect;
+  const k = c.width / W;
+  const css = `left:${c.left + r.x * k}px;top:${c.top + r.y * k}px;width:${r.w * k}px;height:${r.h * k}px`;
+  if (el.dataset.at !== css) {
+    el.dataset.at = css;
+    el.style.cssText = css;
+  }
+}
+
 /**
  * Canvas-drawn panels (craft / bag / creative / chest) live inside #cv at
  * z-index 1, while the chrome row sits at 210 — so an open panel had five
@@ -952,6 +997,7 @@ function syncChromeForPanels(session) {
     layer.classList.toggle('panel-open', open);
     layer.classList.toggle('hud-hidden', !!(ui && ui.hideHud));
   }
+  syncBlockSearch(ui);
   document.body.classList.toggle('has-keys', !!(ui && ui.keyHints));
   syncKeyBadges(appInput.bindings, ui && ui.touchAct && ui.touchAct.kind);
   const craftBtn = document.getElementById('btnCraft');

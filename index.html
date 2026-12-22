@@ -251,6 +251,10 @@
     <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><span class="lbl">Use</span><kbd class="key"></kbd></button>
   </div>
 
+  <!-- Creative search: a real input laid over the box the canvas draws, so touch gets a keyboard. -->
+  <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
+         aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
+
   <script type="module" src="js/main.js?v=1.9.104"></script>
 </body>
 </html>

@@ -112,6 +112,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     creativeOpen: false,
     creativeHit: [],
     creativeScroll: 0,
+    creativeTab: 'all',
+    creativeQuery: '',
     invPick: null, // { from: 'hotbar'|'bag'|'chest', i, id, n: part of the stack }
     autoHeld: null, // the tool Auto tool is digging with
     /** Drag ghost: { from, i, id, count, durability, x, y, active } */
@@ -1963,7 +1965,7 @@ function craftPointer(s, x, y, phase) {
       ui.hoverTip = null;
     } else if (h && h.kind === 'select') {
       const r = craftView(s.inv, s.world, s.player, ui, ui.creative).all.find(row => row.recipe.id === h.id);
-      setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { text: r.recipe.name, x, y, at: h });
+      setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { id: r.recipe.out[0], text: r.recipe.name, x, y, at: h });
     } else {
       ui.hoverTip = null;
     }
@@ -2192,12 +2194,12 @@ function menuPointer(x, y, phase, opts) {
         const arr = getInvArray(s, h.from);
         slot = arr && arr[h.i];
       }
-      setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
+      setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { id: slot.id, text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
     } else if (ui.invPick && !(h && h.kind === 'half')) {
       const arr = getInvArray(s, ui.invPick.from);
       const slot = arr && arr[ui.invPick.i];
       const held = slot && { ...slot, count: Math.min(ui.invPick.n || slot.count, slot.count) };
-      setHoverTip(ui, held && 'held' + held.id + held.count, held && { text: slotLabel(held) + ' (click to place)', x, y });
+      setHoverTip(ui, held && 'held' + held.id + held.count, held && { id: held.id, text: slotLabel(held) + ' (click to place)', x, y });
     } else {
       setHoverTip(ui, null, null);
     }
@@ -2417,6 +2419,12 @@ function menuPointer(x, y, phase, opts) {
     }
     if (h.kind === 'half') {
       halvePick(s);
+      return true;
+    }
+    if (h.kind === 'ctab') {
+      ui.creativeTab = h.tab;
+      ui.creativeQuery = '';
+      ui.creativeScroll = 0;
       return true;
     }
     if (h.kind === 'scroll') {

@@ -9,6 +9,8 @@ import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
 import { SWATCHES, HAT_NAMES } from '../interact/look.js';
 import { heroGear } from './hero/gear.js';
 import { itemName } from '../content/items.js';
+import { CREATIVE_TABS, filterCatalog } from '../content/catalog.js';
+import { rarityOf } from '../content/rarity.js';
 import { creativeCatalog } from '../core/difficulty.js';
 import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem } from '../inventory/inventory.js';
 import { craftView, recipeFor, chestCount, materialBatches, canFit } from '../interact/crafting.js';
@@ -16,7 +18,7 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout, lookLayout } from './menuLayout.js';
-import { NAME_MS, drawStar } from './hudDraw.js';
+import { NAME_MS, drawStar, drawRarity } from './hudDraw.js';
 import { drawItemIcon, roundRect, fitText, drawPill, heldItem } from './index.js';
 import { drawHero } from './hero/draw.js';
 
@@ -102,6 +104,7 @@ export function drawInvSlot(ctx, x, y, cell, slot, selected, fill = TINT.bag) {
   well(ctx, x, y, cell, selected ? '#23502f' : fill, selected ? GREEN : null);
   if (!slot) return;
   drawItemIcon(ctx, x + 5, y + 5, cell - 10, slot.id);
+  drawRarity(ctx, slot.id, x + 8, y + cell - 13);
   wearBar(ctx, x, y, cell, slot);
   if (slot.count > 1) countBadge(ctx, x, y, cell, slot.count);
   if (slot.fav) drawStar(ctx, x + 10, y + 10);
@@ -207,7 +210,8 @@ export function drawBagPanel(ctx, inv, ui) {
   const cx = info.x + info.w / 2;
   if (slot) {
     drawItemIcon(ctx, info.x + 10, info.y + 10, 36, slot.id);
-    words(ctx, itemName(slot.id) + (slot.count > 1 ? ' ×' + slot.count : ''), info.x + 56, info.y + 23, info.w - 64, 14);
+    words(ctx, itemName(slot.id) + (slot.count > 1 ? ' ×' + slot.count : ''), info.x + 56, info.y + 23, info.w - 64, 14, rarityOf(slot.id).color);
+    drawRarity(ctx, slot.id, info.x + 14, info.y + 42);
     words(ctx, itemInfo(slot), info.x + 56, info.y + 43, info.w - 64, 12, SOFT, 'left', 600);
     const canHalf = held > 1;
     const room = info.w - 20 - (canHalf ? L.half.w + 4 : 0);
@@ -323,10 +327,10 @@ export function drawChestPanel(ctx, inv, ui) {
 
   const slot = lookedAt(ui, inv);
   words(ctx, slot ? itemName(slot.id) + ' - ' + itemInfo(slot) : ui.showTouch ? 'Double-tap sends an item across' : 'Shift+click sends an item across',
-    labels.footer.x, labels.footer.y, panel.w - 24, 12, slot ? INK : SOFT, 'center', 600);
+    labels.footer.x, labels.footer.y, panel.w - 24, 12, slot ? rarityOf(slot.id).color : SOFT, 'center', 600);
 }
 
-const GROUP_ICON = { blocks: BLOCK.PLANKS, tools: 'wood_pick', home: BLOCK.WORKBENCH, food: 'apple', smelt: 'iron_ingot' };
+const GROUP_ICON = { blocks: BLOCK.PLANKS, tools: 'wood_pick', home: BLOCK.WORKBENCH, food: 'apple', smelt: 'iron_ingot', walls: 'wall_wood', wear: 'iron_helmet', farm: 'seed_wheat' };
 
 function groupChip(ctx, r, tab, on) {
   button(ctx, r, '', on ? 'green' : 'slate');
@@ -404,6 +408,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     ctx.globalAlpha = row.can ? 1 : 0.5;
     drawItemIcon(ctx, x + 6, y + 6, L.cell - 12, row.recipe.out[0]);
     ctx.globalAlpha = 1;
+    drawRarity(ctx, row.recipe.out[0], x + 8, y + L.cell - 9);
     if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
     if (on) outline(ctx, { x: x - 2, y: y - 2, w: L.cell + 4, h: L.cell + 4 }, 9, '#fff', 3);
     if (row.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
@@ -448,7 +453,8 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
 
   well(ctx, p.x, p.y, p.w);
   drawItemIcon(ctx, p.x + 6, p.y + 6, p.w - 12, outId);
-  words(ctx, shortName(recipe), p.x + p.w + 10, p.y + 21, nameW, 16);
+  drawRarity(ctx, outId, p.x + 8, p.y + p.h - 9);
+  words(ctx, shortName(recipe), p.x + p.w + 10, p.y + 21, nameW, 16, rarityOf(outId).color);
   words(ctx, 'Makes ' + outN * count, p.x + p.w + 10, p.y + 41, nameW, 12, SOFT, 'left', 600);
   if (back) {
     button(ctx, L.back, '', 'slate');
@@ -525,34 +531,48 @@ export function drawCreativePanel(ctx, inv, ui) {
   hits.push({ kind: 'void', x: L.win.x, y: L.win.y, w: L.win.w, h: L.win.h });
   frame(ctx, ui, L, 'creative', hits);
 
-  const catalog = creativeCatalog();
+  const query = (ui.creativeQuery || '').trim();
+  const tab = ui.creativeTab || 'all';
+  const catalog = filterCatalog(creativeCatalog(), tab, query);
   const { catCols, rows, area } = L;
   const maxScroll = Math.max(0, Math.ceil(catalog.length / catCols) - rows);
   const scroll = Math.max(0, Math.min(maxScroll, ui.creativeScroll | 0));
   ui.creativeScroll = scroll;
 
+  // The box itself is a real <input> laid over this spot, so touch gets a keyboard.
+  ui.searchRect = L.search;
+  box(ctx, L.search, 8, '#0a1a13');
   arrow(ctx, L.up, -1, scroll > 0);
   arrow(ctx, L.down, 1, scroll < maxScroll);
   hits.push({ kind: 'scroll', dir: -1, ...L.up }, { kind: 'scroll', dir: 1, ...L.down });
 
-  // Count items, not grid rows: this said "Blocks 1–5 / 6" with 40 on screen.
-  const firstItem = scroll * catCols + 1;
-  const lastItem = Math.min(catalog.length, (scroll + rows) * catCols);
-  words(ctx, ui.invPick ? 'Tap a block above to throw yours away' : 'Blocks ' + firstItem + '–' + lastItem + ' of ' + catalog.length,
-    L.countLabel.x, L.countLabel.y, L.countLabel.w, 12, SOFT);
+  CREATIVE_TABS.forEach((t, i) => {
+    groupChip(ctx, L.chips[i], t, !query && t.id === tab);
+    hits.push({ kind: 'ctab', tab: t.id, ...L.chips[i] });
+  });
 
   const step = L.cell + L.gap;
-  for (let i = scroll * catCols; i < lastItem; i++) {
-    const n = i - scroll * catCols;
+  const first = scroll * catCols;
+  const last = Math.min(catalog.length, first + rows * catCols);
+  for (let i = first; i < last; i++) {
+    const n = i - first;
     const x = area.x + (n % catCols) * step;
     const y = area.y + Math.floor(n / catCols) * step;
     well(ctx, x, y, L.cell);
     drawItemIcon(ctx, x + 5, y + 5, L.cell - 10, catalog[i]);
+    drawRarity(ctx, catalog[i], x + 8, y + L.cell - 9);
     hits.push({ kind: 'give', id: catalog[i], x, y, w: L.cell, h: L.cell });
   }
+  if (!catalog.length) {
+    words(ctx, 'Nothing has that name', area.x + area.w / 2, area.y + 24, area.w - 8, 13, SOFT, 'center');
+  }
 
-  words(ctx, 'Yours: hotbar and backpack ' + bagUsed(inv) + '/' + BAG_SIZE,
-    L.invLabel.x, L.invLabel.y, L.body.w, 11, GOLD);
+  const l = L.invLabel;
+  words(ctx, ui.invPick ? 'Tap a block above to throw yours away'
+    : 'Yours: hotbar and backpack ' + bagUsed(inv) + '/' + BAG_SIZE, l.x, l.y, l.w - 90, 11, GOLD);
+  if (catalog.length) {
+    words(ctx, (first + 1) + '–' + last + ' of ' + catalog.length, l.x + l.w, l.y, 84, 11, SOFT, 'right');
+  }
   slots(ctx, ui, L.hotbarSlots, inv.hotbar, 'hotbar', hits);
   slots(ctx, ui, L.bagSlots, inv.bag, 'bag', hits);
 }
@@ -581,7 +601,7 @@ export function drawHoverTip(ctx, ui) {
   if (by + bh > H - 4) by = at.y - bh - 3;
   box(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#060e0a');
   outline(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#5d9a74', 1.5);
-  words(ctx, tip.text, bx + 10, by + 15, bw - 20, 12);
+  words(ctx, tip.text, bx + 10, by + 15, bw - 20, 12, rarityOf(tip.id).color);
   if (tip.sub) words(ctx, tip.sub, bx + 10, by + 31, bw - 20, 11, SOFT, 'left', 600);
   ctx.restore();
 }
