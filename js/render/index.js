@@ -26,7 +26,7 @@ export {
   inferCaveWallId, caveWallColor, wallNoise2D, normalizeWallId,
 } from '../world/shelter.js';
 import { textures, getCubeTex, getTileTex, getSoftTex, getItemIcon } from '../textures/textures.js';
-import { drawEntities } from '../entities/draw.js';
+import { drawEntities, drawCreature } from '../entities/draw.js';
 import { drawParticles } from '../particles/particles.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
 import { getTorchFacing, getLanternMode, isDoorOpen, getSignText } from '../interact/index.js';
@@ -1811,6 +1811,8 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
     aim: aim ? aim.ang : null,
     item: p.inBoat ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
+    // Drawn between his two legs, in the same spot as a loose one.
+    mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y - cam.y) * ts + H / 2, ts) : null,
   });
 }
 

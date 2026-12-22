@@ -38,13 +38,14 @@ const pulse = (p, at, half) => {
 };
 
 export const LOOPING = ['idle', 'walk', 'run', 'crouch', 'crouchWalk', 'climb',
-  'swim', 'tread', 'fly', 'row', 'mine'];
+  'swim', 'tread', 'fly', 'row', 'ride', 'mine'];
 export const CLIPS = ['idle', 'walk', 'run', 'skid', 'jump', 'apex', 'fall', 'land',
-  'crouch', 'crouchWalk', 'climb', 'swim', 'tread', 'fly', 'row', 'mine', 'attack', 'hurt'];
+  'crouch', 'crouchWalk', 'climb', 'swim', 'tread', 'fly', 'row', 'ride', 'mine', 'attack', 'hurt'];
 
 /** Full-body clip for a player. Actions (mine, attack) layer on top of this. */
 export function selectClip(p) {
   if (p.inBoat) return 'row';
+  if (p.ride) return 'ride';
   if (p.swimming) return Math.abs(p.vx || 0) > 0.8 ? 'swim' : 'tread';
   if (p.flying) return 'fly';
   if (p.climbing) return 'climb';
@@ -426,6 +427,19 @@ export function samplePose(clip, phase, params = {}) {
       P.oy = 0.008 * s;
       P.blink = pulse(p, 0.7, 0.03);
       P.mouth = 0.12 + 0.2 * Math.max(0, -s);
+      return P;
+    }
+
+    case 'ride': {
+      // Astride: knees bent, feet forward, hands on the reins.
+      P.rootY = 0.11; P.rootX = -0.02;
+      P.lean = 0.06 + 0.02 * s;
+      P.headTilt = -0.03;
+      P.nfX = 0.1; P.ffX = 0.14; P.nfY = -0.05; P.ffY = -0.05;
+      P.nfA = -0.15; P.ffA = -0.15;
+      P.naA = 0.6; P.naB = 0.75;
+      P.faA = 0.75; P.faB = 0.7;
+      P.blink = pulse(p, 0.7, 0.03);
       return P;
     }
 

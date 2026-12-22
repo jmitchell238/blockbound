@@ -11,7 +11,7 @@ import { getSoftTex, getCubeTex } from '../textures/textures.js';
 import { wrapDeltaX } from '../world/index.js';
 import { drawItemCached } from '../render/iconCache.js';
 import { drawFurniturePiece, drawTorchSprite, drawLanternSprite } from '../render/furniture.js';
-import { drawSheep, drawChicken, drawCow } from './animalDraw.js';
+import { drawSheep, drawChicken, drawCow, drawDonkey } from './animalDraw.js';
 
 export const OUTLINE = '#3a2418';
 const OL = 2.9; // outline width in creature units (~3.5% of height)
@@ -536,7 +536,7 @@ export function roundRectLocal(ctx, x, y, w, h, r) {
 
 const PAINTERS = {
   rabbit: drawRabbit, wolf: drawWolf, zombie: drawZombie, skeleton: drawSkeleton,
-  sheep: drawSheep, chicken: drawChicken, cow: drawCow,
+  sheep: drawSheep, chicken: drawChicken, cow: drawCow, donkey: drawDonkey,
 };
 // How far the art reaches above the feet, as a multiple of m.h (for the HP bar).
 const HEADROOM = { rabbit: 1.5, wolf: 1.1, zombie: 1.1, skeleton: 1.08 };
@@ -659,6 +659,6 @@ export function drawEntities(ctx, ents, cam, ts) {
   if (ents.hostiles) {
     for (const h of ents.hostiles) drawOne(h);
   }
-  for (const a of ents.animals || []) drawOne(a);
+  for (const a of ents.animals || []) if (!a.ridden) drawOne(a);   // his is drawn with him
   for (const c of ents.critters) drawOne(c);
 }

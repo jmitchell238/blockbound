@@ -7,6 +7,8 @@ import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } from '../content/blocks.js';
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
+import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
+import { isFence } from '../content/blocks.js';
 import { placePortal } from '../interact/portals.js';
 import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
@@ -111,10 +113,11 @@ const LAVA_SINK = 1.1;
 const LAVA_SWIM = 2.0;
 
 export function playerAABB(p) {
+  const w = p.ride ? RIDE_W : p.w;
   return {
-    left: p.x - p.w / 2,
-    right: p.x + p.w / 2,
-    top: p.y - p.h,
+    left: p.x - w / 2,
+    right: p.x + w / 2,
+    top: p.y - (p.ride ? RIDE_H : p.h),
     bottom: p.y,
   };
 }
@@ -154,26 +157,26 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   if (Math.abs(input.stickX) > 0.2) ix = Math.sign(input.stickX);
 
   const onLadder = isClimbable(world, Math.floor(p.x), Math.floor(p.y - 0.5));
-  const wantClimb = !p.flying && onLadder && (input.up || input.down || Math.abs(input.stickY) > 0.3);
+  const wantClimb = !p.flying && !p.ride && onLadder && (input.up || input.down || Math.abs(input.stickY) > 0.3);
 
   p.climbing = wantClimb;
 
   // Crouch: hold down while grounded (not climbing / flying)
-  p.crouching = !!(!p.flying && p.onGround && !wantClimb
+  p.crouching = !!(!p.flying && !p.ride && p.onGround && !wantClimb
     && (input.down || (input.stickY != null && input.stickY > 0.55)));
-  if (!p.flying && wantsOffFurniture(world, p, ix, input.down || input.stickY > 0.55)) p.dropT = 0.25;
+  if (!p.flying && !p.ride && wantsOffFurniture(world, p, ix, input.down || input.stickY > 0.55)) p.dropT = 0.25;
   if (p.crouching) ix *= 0.45; // slow crawl
 
   // Sprint: Shift / stick full deflection when canSprint (not while crouching)
   const stickMag = Math.hypot(input.stickX || 0, input.stickY || 0);
-  const wantSprint = !p.crouching && !!(input.sprint || stickMag > 0.88) && ix !== 0 && p.canSprint !== false
+  const wantSprint = !p.crouching && !!(input.sprint || stickMag > 0.88) && ix !== 0 && !p.ride && p.canSprint !== false
     && (p.energy == null || p.energy >= 12);
   p.sprinting = wantSprint && !p.flying;
   // Fly is a bit faster than walk; sprint-in-fly even faster
   const flyMul = p.flying ? (wantSprint || input.sprint ? 2.1 : 1.55) : 1;
-  const speedMul = (p.sprinting ? 1.48 : 1) * flyMul;
+  const speedMul = p.ride ? RIDE_SPEED : (p.sprinting ? 1.48 : 1) * flyMul;
   const targetVx = ix * (MOVE_SPEED * speedMul) / TILE; // tiles/sec
-  const accel = p.flying ? 28 : (p.onGround ? 40 : 22);
+  const accel = p.ride ? 60 : p.flying ? 28 : (p.onGround ? 40 : 22);
   if (Math.abs(targetVx - p.vx) < accel * dt) p.vx = targetVx;
   else p.vx += Math.sign(targetVx - p.vx) * accel * dt;
 
@@ -183,8 +186,15 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // Auto-jump. Tap-to-walk has hopped steps since nav.js existed; driving
   // manually never did, so kids got stuck on single blocks the character
   // would have climbed on its own.
-  const autoHop = p.autoJump !== false && !p.flying && !wantClimb && !p.crouching
+  const autoHop = !p.ride && p.autoJump !== false && !p.flying && !wantClimb && !p.crouching
     && p.onGround && autoJumpStep(world, p, ix);
+
+  // A donkey takes a single step by itself: a small hop, not a full jump.
+  if (p.ride && ix && p.onGround && !input.jump && rideStep(world, p, Math.sign(ix))) {
+    p.vy = -14.4;
+    p.onGround = false;
+    p.coyote = 0;
+  }
 
   if (input.jump || autoHop) p.jumpBuf = JUMP_BUFFER;
   else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
@@ -238,6 +248,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // not shove him about: he walks or jumps out of it.
   const inside = woodAround(p, world);
 
+  // A donkey stops at the edge of deep water.
+  if (p.ride && p.vx && deepWater(world, p.x + p.vx * dt + Math.sign(p.vx) * RIDE_W / 2, p.y)) p.vx = 0;
+
   // Move X with collision
   p.x += p.vx * dt;
   // Keep x in a comfortable numeric range while preserving wrap equivalence
@@ -272,9 +285,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   } else if (p.onGround && !wasGround) {
     // Fall damage only after a real drop (~4+ tiles). 1–3 block hops are free.
     const dist = p.fallDist || 0;
-    const safeDist = 3.75; // tiles free-fall before hurt
+    const safeDist = p.ride ? 6 : 3.75; // tiles free-fall before hurt
     if (!p.godMode && dist > safeDist && p.invuln <= 0) {
-      const dmg = Math.floor((dist - safeDist) * 5);
+      const dmg = Math.floor((dist - safeDist) * (p.ride ? 2.5 : 5));
       if (dmg > 0) {
         p.hp -= cutDamage(p.worn, Math.min(40, dmg)); // cap single hits
         p.invuln = 0.55;
@@ -337,7 +350,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // with no ground beneath you. Kept separate from the physics branches below
   // because those also fire while standing in ankle-deep water.
   p.swimming = 0;
-  if (!p.inBoat) {
+  if (!p.inBoat && !p.ride) {
     const liquid = (t) => t === BLOCK.WATER || t === BLOCK.LAVA;
     if (liquid(body)) p.swimming = body === BLOCK.LAVA ? 2 : 1;
     else if (liquid(feet) && !p.onGround) p.swimming = feet === BLOCK.LAVA ? 2 : 1;
@@ -359,7 +372,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
       if (p.onGround) p.inBoat = false; // leave boat on shore — recovered in game loop
     }
     if (input.jump || input.up) p.vy = -2.5;
-  } else if (feet === BLOCK.WATER || body === BLOCK.WATER || underfoot === BLOCK.WATER) {
+  } else if (p.ride && feet === BLOCK.WATER) {
+    p.vx *= 0.92; // wading
+  } else if (!p.ride && (feet === BLOCK.WATER || body === BLOCK.WATER || underfoot === BLOCK.WATER)) {
     // `underfoot` matters for the same reason it does in magma: bobbing at the
     // surface puts your feet level with an adjacent ledge — a hair too low to
     // step onto, and too high to still count as being in the water. Without it
@@ -495,7 +510,7 @@ export function resolveAxis(p, world, axis, inside) {
       // Furniture collides the same way a platform does: you land on top of it,
       // but it never stops you walking past. A bed beside a doorway should not
       // be a wall.
-      const isPlat = isPlatform(tid) || isWalkThrough(tid);
+      const isPlat = (isPlatform(tid) || isWalkThrough(tid)) && !(p.ride && isFence(tid));
       if (!bodySolid(world, tx, ty) && !isPlat) continue;
       if (inside && inside.has(key(tx, ty))) continue;
 

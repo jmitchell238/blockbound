@@ -14,6 +14,7 @@ export const ANIMALS = {
   sheep:   { name: 'Sheep', w: 0.9, h: 0.8, speed: 1.0, hp: 8, gift: 'wool', count: 2, wait: 240 },
   chicken: { name: 'Chicken', w: 0.5, h: 0.55, speed: 1.2, hp: 8, gift: 'egg', count: 1, wait: 200 },
   cow:     { name: 'Cow', w: 1.1, h: 1.0, speed: 0.85, hp: 8, gift: 'bucket_milk', count: 1, wait: 150 },
+  donkey:  { name: 'Donkey', w: 1.1, h: 1.28, speed: 1.1, hp: 8 },
 };
 export const ANIMAL_KINDS = Object.keys(ANIMALS);
 export const MAX_TAME = 24;
@@ -22,7 +23,12 @@ const NEAR = 40;       // they appear within this
 const GONE = 70;       // wild ones this far away wander off for good
 const SIM = 60;        // further than this, nothing moves
 
-export const likes = (kind, item) => (kind === 'chicken' ? SEED_ITEMS.includes(item) : item === 'wheat');
+export const likes = (kind, item) => (kind === 'chicken' ? SEED_ITEMS.includes(item)
+  : item === (kind === 'donkey' ? 'carrot' : 'wheat'));
+/** Donkeys are a rarer sight than the others. */
+export function wildKind(r = Math.random()) {
+  return r >= 0.9 ? 'donkey' : ANIMAL_KINDS[Math.floor((r / 0.9) * 3)];
+}
 export const tameCount = (ents) => ents.animals.filter(a => a.tame).length;
 
 export function makeAnimal(kind, x, y) {
@@ -99,7 +105,7 @@ function trySpawn(ents, world, px, min, max) {
   const x = Math.floor(px) + side * (min + Math.floor(Math.random() * (max - min)));
   const spot = grassSpot(world, x);
   if (!spot) return false;
-  const kind = ANIMAL_KINDS[Math.floor(Math.random() * ANIMAL_KINDS.length)];
+  const kind = wildKind();
   ents.animals.push(makeAnimal(kind, spot.x, spot.y));
   return true;
 }
@@ -131,6 +137,7 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
   const held = selectedSlot(inv);
   const clock = (world.meta && world.meta.clock) || 0;
   for (const a of ents.animals) {
+    if (a.ridden) continue;   // riding.js moves it
     const toPlayer = wrapDeltaX(a.x, player.x);
     if (Math.abs(toPlayer) > SIM) continue;
     const def = ANIMALS[a.kind];
@@ -189,6 +196,7 @@ function pick(ents, inv, clock, distance) {
   let best = null;
   let bestScore = Infinity;
   for (const a of ents.animals || []) {
+    if (a.ridden) continue;
     const d = distance(a);
     if (d == null) continue;
     // Feeding what is in his hand comes before collecting from a friend nearby.
@@ -217,7 +225,9 @@ export function nearAnimal(ents, player, inv, clock) {
 /** What the big button would do: 'Feed', 'Shear', 'Milk', 'Collect' or null. */
 export function animalVerb(a, inv, clock) {
   const held = selectedSlot(inv);
-  if (held && likes(a.kind, held.id)) return a.tame ? null : 'Feed';
+  if (held && likes(a.kind, held.id) && !a.tame) return 'Feed';
+  if (a.kind === 'donkey') return a.tame ? 'Ride' : null;
+  if (held && likes(a.kind, held.id)) return null;
   if (!a.tame || (clock || 0) < a.ready) return null;
   return a.kind === 'sheep' ? 'Shear' : a.kind === 'cow' ? 'Milk' : 'Collect';
 }
@@ -231,6 +241,8 @@ export function useAnimal(ents, world, a, inv, player) {
   const held = selectedSlot(inv);
   const clock = (world.meta && world.meta.clock) || 0;
   a.facing = wrapDeltaX(a.x, player.x) < 0 ? -1 : 1;
+  // A friendly donkey is for riding, whatever is in his hand.
+  if (a.kind === 'donkey' && a.tame) return { ok: false, ride: true, msg: null };
   if (held && likes(a.kind, held.id)) {
     if (a.tame) {
       a.loveT = 1.4;
@@ -288,6 +300,7 @@ function roomFor(inv, id, count) {
 export function saveAnimals(ents) {
   return (ents.animals || []).filter(a => a.tame).map(a => ({
     k: a.kind, x: a.x, y: a.y, home: a.homeX, ready: Math.round(a.ready),
+    ...(a.ridden ? { r: 1 } : {}),
   }));
 }
 
@@ -300,6 +313,7 @@ export function loadAnimals(list) {
     a.tame = true;
     a.homeX = Number.isFinite(d.home) ? d.home : d.x;
     a.ready = d.ready || 0;
+    if (d.r) a.ridden = true;   // the session puts him back on
     out.push(a);
   }
   return out;

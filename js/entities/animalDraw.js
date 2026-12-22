@@ -178,3 +178,54 @@ export function drawCow(ctx, m, ts) {
   hearts(ctx, m, 104);
   ctx.restore();
 }
+
+export function drawDonkey(ctx, m, ts) {
+  const p = pose(m);
+  const run = m.moving && m.state === 'run';
+  ctx.save();
+  creatureSpace(ctx, m, ts, 100);
+  drawMobShadow(ctx, 100);
+  ctx.translate(0, -p.hop);
+  const coat = '#a69a92';
+  const shade = '#877b74';
+  const pale = '#e9e0d6';
+  const dark = '#453a36';
+  const step = (hx, off, width, color) => {
+    const [sx, sy] = p.walking ? footAt(p.phase + off, run ? 34 : 20, run ? 18 : 10, run ? 0.4 : 0.6) : [0, 0];
+    const foot = [hx + sx, -5 + sy];
+    limb(ctx, [[hx, -40], foot], width, color);
+    limb(ctx, [[foot[0], foot[1] - 1], [foot[0] + 2, foot[1] + 1]], width, dark);
+  };
+  // A run pairs the front legs and the back legs; a walk goes one at a time.
+  step(-26, 0.5, 10, shade);
+  step(24, run ? 0.1 : 0, 10, shade);
+  step(-36, run ? 0.6 : 0, 11, coat);
+  step(16, run ? 0 : 0.5, 11, coat);
+  ctx.save();
+  ctx.translate(0, -p.bob);
+  const swish = Math.sin(p.t * 2.2) * 5 - (run ? 12 : 0);
+  limb(ctx, [[-44, -60], [-55, -50], [-55 + swish, -34]], 4.5, coat);
+  part(ctx, (c) => oval(c, -55 + swish, -30, 6, 10), dark, '#322927');
+  part(ctx, (c) => oval(c, -9, -55, 40, 22), coat, shade, (c) => fillPath(c, (k) => oval(k, -6, -38, 28, 11), pale));
+  // neck and head
+  ctx.save();
+  ctx.translate(24, -66);
+  ctx.rotate(p.down * 0.95 + (run ? 0.12 : 0));
+  limb(ctx, [[-2, 4], [18, -24]], 19, coat);
+  limb(ctx, [[-10, -4], [8, -32]], 6, dark);   // mane
+  const flick = Math.sin(p.t * 1.7) > 0.9 ? 0.15 : 0;
+  for (const [x, rot, color] of [[12, -0.45, shade], [23, 0.2 + flick, coat]]) {
+    part(ctx, (c) => oval(c, x, -55, 6.5, 18, rot), color, shade, (c) => fillPath(c, (k) => oval(k, x, -55, 2.8, 12, rot), '#e8b7ae'));
+  }
+  part(ctx, (c) => oval(c, 25, -28, 20, 16, 0.35), coat, shade);
+  part(ctx, (c) => oval(c, 38, -20, 13, 11, 0.3), pale, '#cfc3b6');
+  fillPath(ctx, (c) => oval(c, 43, -22, 2.4, 3), dark);
+  eye(ctx, 26, -33, 5.5, p.blink, '#ffffff');
+  if (m.tame) collar(ctx, 14, -16, 11, 14, -0.9);
+  ctx.restore();
+  // a red blanket to sit on
+  if (m.tame) part(ctx, (c) => { c.moveTo(-28, -76); c.quadraticCurveTo(-10, -80, 8, -75); c.lineTo(6, -54); c.lineTo(-26, -54); c.closePath(); }, '#d8545c', '#b23a44');
+  ctx.restore();
+  hearts(ctx, m, 120);
+  ctx.restore();
+}
