@@ -628,11 +628,6 @@ export function gameUpdate(dt) {
   updateSurvival(s, dt);
   if (player.ride) rideControls(s, dt);
 
-  let minePower = TOOLS[inv.tool] ? TOOLS[inv.tool].power : 1;
-  if (player.mining) {
-    minePower = toolPowerFor(inv, getTile(world, player.mining.tx, player.mining.ty));
-  }
-
   // Hold-to-mine only: until hold engages, force mine target clear
   // (placeTx still tracks the finger for tap-place / hover)
   // Kids auto-dig uses mineTx without a finger hold — don't wipe it.
@@ -645,12 +640,15 @@ export function gameUpdate(dt) {
     input.mineTy = input.placeTy;
   }
 
+  // The dig time is fixed on its first frame, so the power must suit the tile now.
+  const target = input.mineTx != null ? getTile(world, input.mineTx, input.mineTy) : null;
+  let minePower = toolPowerFor(inv.tool, target);
   // Auto tool: the right carried tool does this dig. The chosen slot never moves.
   let auto = null;
-  if (input.mineTx != null && !player.godMode && getAutoTool()) {
-    auto = chooseTool(inv, getTile(world, input.mineTx, input.mineTy));
+  if (target != null && !player.godMode && getAutoTool()) {
+    auto = chooseTool(inv, target);
     if (auto && auto.slot === selectedSlot(inv)) auto = null;
-    if (auto) minePower = Math.max(minePower, TOOLS[auto.slot.id].power);
+    if (auto) minePower = Math.max(minePower, toolPowerFor(auto.slot.id, target));
   }
 
   const prevX = player.x;
