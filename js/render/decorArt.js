@@ -264,7 +264,51 @@ function tile(g, hex) {
   }
 }
 
+const IRON_POST = '#5a6478';
+
+// In the world the post fills its cell; as an icon (no variant) both cells are squeezed into one.
+function lampPost(g, inWorld) {
+  if (!inWorld) {
+    g.translate(0.25, 0);
+    g.scale(0.5, 0.5);
+    lampHead(g);
+    g.translate(0, 1);
+  }
+  stem(g, [[0.5, 0], [0.5, 0.9]], IRON_POST, 0.14);
+  line(g, [[0.46, 0.05], [0.46, 0.82]], '#9aa6bd', 0.035);
+  box(g, 0.3, 0.84, 0.4, 0.14, 0.05, IRON_POST);
+}
+
+function lampHead(g) {
+  stem(g, [[0.5, 0.72], [0.5, 1]], IRON_POST, 0.14);
+  box(g, 0.24, 0.22, 0.52, 0.52, 0.09, '#ffd95e', 0.045);
+  box(g, 0.34, 0.3, 0.16, 0.34, 0.05, '#fff6c8', 0);
+  line(g, [[0.5, 0.24], [0.5, 0.72]], OUT, 0.035);
+  g.beginPath();
+  g.moveTo(0.14, 0.26); g.lineTo(0.5, 0.04); g.lineTo(0.86, 0.26);
+  g.closePath();
+  g.fillStyle = IRON_POST;
+  g.fill();
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.045;
+  g.stroke();
+  box(g, 0.28, 0.69, 0.44, 0.09, 0.03, IRON_POST);
+}
+
+// The mat sits near the top of the tile, where he lands.
+function trampoline(g) {
+  stem(g, [[0.16, 0.24], [0.06, 0.95]], '#9aa6bd', 0.08);
+  stem(g, [[0.84, 0.24], [0.94, 0.95]], '#9aa6bd', 0.08);
+  for (const x of [0.28, 0.46, 0.64]) line(g, [[x, 0.3], [x + 0.04, 0.4], [x + 0.08, 0.3]], '#c9d0dc', 0.035);
+  box(g, 0.02, 0.06, 0.96, 0.22, 0.1, '#e8554a', 0.045);
+  box(g, 0.13, 0.08, 0.74, 0.1, 0.05, '#3d4a63', 0.025);
+  for (const x of [0.2, 0.5, 0.8]) disc(g, x, 0.22, 0.035, '#ffd23f', 0.015);
+}
+
 export const DECOR_PAINTERS = {
+  [BLOCK.LAMP_POST]: lampPost,
+  [BLOCK.LAMP_TOP]: lampHead,
+  [BLOCK.TRAMPOLINE]: trampoline,
   [BLOCK.TABLE]: table,
   [BLOCK.CHAIR]: chair,
   [BLOCK.SHELF]: shelf,
@@ -302,6 +346,7 @@ function houseSign(g) {
 
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
+  if (id === BLOCK.LAMP_POST) return 1; // one cell of two, not the icon
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
   if (id === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;
   if (id === BLOCK.PILLAR) {

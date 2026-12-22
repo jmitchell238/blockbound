@@ -1,11 +1,15 @@
 /** Which recipes the player has discovered, and what to try next. Pure. */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, BENCHES } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 
 const VISIBLE = RECIPES.filter(r => !r.hidden);
 
 export function recipeUnlocked(recipe, known) {
   if (!known) return false;
+  // The better benches' things wait until everything in them has been found.
+  if (recipe.station === 'bench2' || recipe.station === 'bench3') {
+    return !!(known[recipe.out[0]] || recipe.in.every(([id]) => known[id]));
+  }
   return !!((recipe.in[0] && known[recipe.in[0][0]]) || known[recipe.out[0]]);
 }
 
@@ -92,7 +96,7 @@ export function progress(known) {
   return {
     wood: has(BLOCK.WOOD, BLOCK.PLANKS),
     planks: has(BLOCK.PLANKS),
-    bench: has(BLOCK.WORKBENCH),
+    bench: has(...BENCHES),
     stick: has('stick'),
     pick: pickFrom(0),
     stonePick: pickFrom(1),

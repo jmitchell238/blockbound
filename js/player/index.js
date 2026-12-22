@@ -82,6 +82,20 @@ export function makePlayer(spawnTileX, spawnTileY) {
  *
  * @param {number} ix horizontal intent, -1 / 0 / +1
  */
+export const BOUNCE_TILES = 5;
+
+/** His feet are on a trampoline. He is not thrown from a donkey, boat, rope or water. */
+function onTrampoline(world, p, roped) {
+  if (p.flying || p.ride || p.inBoat || p.swimming || roped) return false;
+  const y = Math.floor(p.y + 0.05);
+  if (Math.abs(p.y - y) > 0.06) return false;
+  const box = playerAABB(p);
+  for (let x = Math.floor(box.left + 0.001); x <= Math.floor(box.right - 0.001); x++) {
+    if (getTile(world, x, y) === BLOCK.TRAMPOLINE) return true;
+  }
+  return false;
+}
+
 export function autoJumpStep(world, p, ix) {
   if (!ix) return false;
   const dir = Math.sign(ix);
@@ -324,10 +338,11 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     p.onGround = false;
     p.fallVy = 0;
     p.fallDist = 0;
-  } else if (p.onGround && !wasGround) {
+  } else if (p.onGround && !wasGround && !onTrampoline(world, p, roped)) {
     // Fall damage only after a real drop (~4+ tiles). 1–3 block hops are free.
     const dist = p.fallDist || 0;
-    const safeDist = p.ride ? 6 : 3.75; // tiles free-fall before hurt
+    // Coming down from a bounce is free too, even off to the side.
+    const safeDist = p.ride ? 6 : p.bounced ? BOUNCE_TILES + 2 : 3.75; // tiles free-fall before hurt
     if (!p.godMode && dist > safeDist && p.invuln <= 0) {
       const dmg = Math.floor((dist - safeDist) * (p.ride ? 2.5 : 5));
       if (dmg > 0) {
@@ -343,6 +358,16 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   if (p.onGround) {
     p.fallVy = 0;
     p.fallDist = 0;
+    p.bounced = false;
+    // Holding down stands still on it.
+    if (!(input.down || input.stickY > 0.55) && onTrampoline(world, p, roped)) {
+      p.vy = -Math.sqrt(2 * (GRAVITY / TILE) * (BOUNCE_TILES + 0.2));
+      p.onGround = false;
+      p.coyote = 0;
+      p.airJumped = false;
+      p.bounced = true;
+      result.bounce = true;
+    }
   }
 
   // Sky limit — soft clamp
@@ -846,6 +871,13 @@ export function tryPlace(p, world, tx, ty, blockId) {
     setTile(world, placeTx, placeTy - 1, BLOCK.DOOR_TOP);
     p.placeCooldown = 0.12;
     return { tx: wrapX(placeTx), ty: placeTy };
+  }
+
+  // A lamp post is two tiles tall, like a door.
+  if (blockId === BLOCK.LAMP_POST) {
+    const above = getTile(world, placeTx, placeTy - 1);
+    if ((above !== BLOCK.AIR && above !== BLOCK.WATER) || placeTy - 1 < SKY_LIMIT) return false;
+    setTile(world, placeTx, placeTy - 1, BLOCK.LAMP_TOP);
   }
 
   setTile(world, placeTx, placeTy, blockId);

@@ -7,7 +7,7 @@ import { decorVariant } from './decorArt.js';
 import {
   LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
 } from './lampLight.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -34,6 +34,7 @@ import { textures, getCubeTex, getTileTex, getSoftTex, getItemIcon } from '../te
 import { drawEntities, drawCreature } from '../entities/draw.js';
 import { drawFish, drawFishingLine } from '../entities/fishDraw.js';
 import { drawParticles } from '../particles/particles.js';
+import { drawFireworks } from './fireworks.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
 import { getTorchFacing, getLanternMode, isDoorOpen, getSignText } from '../interact/index.js';
 import { chestPanelLayout } from './chestLayout.js';
@@ -249,7 +250,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
         } catch (_) {}
         dayMul = roomShade(wx, ty, dayMul);
         const ao = 0;
-        if (meta && !meta.solid && id !== BLOCK.WORKBENCH) {
+        if (meta && !meta.solid && !isBench(id)) {
           deferred.push({ sx, sy, id, dayMul, wx, ty, ao });
         } else {
           try { drawBlock(ctx, sx, sy, ts, id, dayMul, wx, ty, ao, world); }
@@ -313,6 +314,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   try { if (ents) { drawFish(ctx, ents, cam, ts); drawEntities(ctx, ents, cam, ts); } } catch (_) {}
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
+  drawFireworks(ctx, cam, ts, ui && ui.fireworks);
 
   try {
     // Digging with Auto tool, he is seen holding the tool that is doing the work.
@@ -407,7 +409,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.GLASS || id === BLOCK.LADDER
+  return isDecor(id) || id === BLOCK.WATER || id === BLOCK.LEAVES || isGlass(id) || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -589,7 +591,7 @@ function isWetId(id) { return id === BLOCK.WATER; }
 /** Terrain edges stay square against these; everything else counts as air. */
 function coversTerrain(id, side) {
   if (id === BLOCK.WOOD) return side !== 1;
-  return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.GLASS;
+  return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || isGlass(id);
 }
 
 function hasFringe(id, above) {
@@ -851,7 +853,7 @@ function paintStaticLayer(c, world, get, from, flow) {
 
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
-  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER || isDecor(t.id));
+  c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id));
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
@@ -1000,7 +1002,7 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       const ny = ty + SIDE_STEPS[s][1];
       const other = get(nx, ny);
       if (isCube(id)) continue;
-      if (isTerrainBlock(other) || isCube(other) || (t.wall && other === BLOCK.GLASS)) shade |= 1 << s;
+      if (isTerrainBlock(other) || isCube(other) || (t.wall && isGlass(other))) shade |= 1 << s;
       // Where the wall gives way to daylight, soften the cut. A built wall
       // ends in a clean outline instead.
       else if (t.wall) {
@@ -1138,6 +1140,8 @@ function drawDecor(tctx, world, decor, get) {
     if (id === BLOCK.GLASS) {
       tctx.drawImage(getGlassPiece(neighbourMask(get, tx, ty, (n) => n === BLOCK.GLASS)), x, y, w, h);
       drawGlint(tctx, x, y, w, h, tx * 2 + ty);
+    } else if (isGlass(id)) {
+      drawFurniturePiece(tctx, x, y, Math.max(w, h), id, {});
     } else if (id === BLOCK.LADDER) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
@@ -1605,6 +1609,8 @@ function collectEmitters(world, startTX, startTY, tilesX, tilesY) {
         power = 0.8; reach = 7; kind = 'lava';
       } else if (id === BLOCK.FURNACE) {
         power = 0.4; reach = 5; kind = 'furnace';
+      } else if (id === BLOCK.LAMP_TOP) {
+        power = 1.1; reach = 11; kind = 'lantern';
       } else if (id === BLOCK.WALL_LAMP) {
         power = 1.05; reach = 11; kind = 'lantern';
       } else if (id === BLOCK.CANDLE) {
@@ -1786,7 +1792,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
   } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || isBed(id) || id === BLOCK.CHEST
       || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
-      || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
+      || id === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
     const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
@@ -2237,6 +2243,8 @@ export function drawItemIcon(ctx, x, y, s, id) {
   if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
   if (id === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
+  if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))
+      && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (isDecor(id) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {

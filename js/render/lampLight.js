@@ -10,6 +10,7 @@ export const LAMPS = {
   [BLOCK.TORCH]: lamp([255, 150, 55], 0.9, 7.5),
   [BLOCK.CAMPFIRE]: lamp([255, 130, 45], 0.95, 7.5),
   [BLOCK.LANTERN]: lamp([255, 196, 75], 1, 8.5),
+  [BLOCK.LAMP_TOP]: lamp([255, 205, 110], 1, 8.5),
   [BLOCK.WALL_LAMP]: lamp([255, 188, 85], 0.95, 8),
   [BLOCK.CANDLE]: lamp([255, 172, 75], 0.75, 5.5),
   [BLOCK.FURNACE]: lamp([255, 75, 40], 0.35, 3.5),

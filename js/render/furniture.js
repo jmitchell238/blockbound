@@ -6,7 +6,7 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS, isCrop, isDecor } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, isCrop, isDecor, STAINED } from '../content/blocks.js';
 import { CROP_PAINTERS } from './crops.js';
 import { DECOR_PAINTERS } from './decorArt.js';
 import { paintPortalFrame } from './portalArt.js';
@@ -315,6 +315,38 @@ function paintFence(g, joins) {
   seg(g, 0.56, 0.2, 0.56, 0.94, WOOD.shade, 0.05);
 }
 
+// Better benches keep the shape and gain a new top, trim and level pips.
+function paintBetterBench(g, level) {
+  paintWorkbench(g);
+  const top = level === 2 ? STONE : { light: '#ffe57a', shade: '#d98f10', base: '#ffc928' };
+  const trim = level === 2 ? '#e07a40' : IRON.light;
+  box(g, 0.01, 0.24, 0.98, 0.15, 0.045, level === 2 ? top.light : top.base);
+  seg(g, 0.08, 0.285, 0.55, 0.285, level === 2 ? '#ffffff' : top.light, 0.03);
+  for (const x of [0.1, 0.72]) {
+    box(g, x, 0.36, 0.18, 0.14, 0.03, trim, 0.025);
+    box(g, x + 0.02, 0.86, 0.14, 0.12, 0.02, trim, 0.025);
+  }
+  // one pip per level
+  for (let i = 0; i < level; i++) dot(g, 0.5 + (i - (level - 1) / 2) * 0.11, 0.44, 0.045, level === 2 ? '#e07a40' : '#ffd23f', 0.02);
+  if (level === 3) {
+    shape(g, (c) => { c.moveTo(0.83, 0.02); c.lineTo(0.9, 0.11); c.lineTo(0.83, 0.2); c.lineTo(0.76, 0.11); c.closePath(); }, '#6fe6ff', 0.025);
+  }
+}
+
+function paintStained(g, hex) {
+  g.save();
+  g.globalAlpha = 0.62;
+  g.fillStyle = hex;
+  g.fillRect(0, 0, 1, 1);
+  g.restore();
+  seg(g, 0.14, 0.42, 0.42, 0.14, 'rgba(255,255,255,0.75)', 0.07);
+  seg(g, 0.5, 0.05, 0.5, 0.95, 'rgba(58,36,24,0.55)', 0.035);
+  seg(g, 0.05, 0.5, 0.95, 0.5, 'rgba(58,36,24,0.55)', 0.035);
+  for (const [x0, y0, x1, y1] of [[0.04, 0.04, 0.96, 0.04], [0.96, 0.04, 0.96, 0.96], [0.96, 0.96, 0.04, 0.96], [0.04, 0.96, 0.04, 0.04]]) {
+    seg(g, x0, y0, x1, y1, '#f4fbff', 0.07);
+  }
+}
+
 const PAINTERS = {
   [BLOCK.FENCE]: paintFence,
   [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
@@ -330,7 +362,10 @@ const PAINTERS = {
   [BLOCK.CAMPFIRE]: paintCampfire,
   [BLOCK.SIGN]: paintSign,
   [BLOCK.LADDER]: paintLadder,
+  [BLOCK.BENCH2]: (g) => paintBetterBench(g, 2),
+  [BLOCK.BENCH3]: (g) => paintBetterBench(g, 3),
 };
+STAINED.forEach((c, i) => { PAINTERS[BLOCK.RED_GLASS + i] = (g) => paintStained(g, c.hex); });
 
 // Each cell of a portal shows its own slice of the 2 x 3 arch.
 for (let i = 0; i < PORTAL_CELLS; i++) {

@@ -14,6 +14,7 @@ const ASSETS = [
   './js/interact/decor.js',
   './js/render/decorArt.js',
   './js/render/lampLight.js',
+  './js/render/fireworks.js',
   './js/content/crops.js',
   './js/interact/farming.js',
   './js/render/crops.js',

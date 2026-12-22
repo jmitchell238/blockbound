@@ -95,7 +95,7 @@ ok(tap('no') && !s.world.meta.guide, 'Skip');
 
 console.log('Achievements');
 const ids = ACHIEVEMENTS.map(a => a.id);
-ok(ids.length === 33 && new Set(ids).size === 33, '33 achievements');
+ok(ids.length === 35 && new Set(ids).size === 35, '35 achievements');
 ok(ACHIEVEMENTS.every(a => a.name && a.line.length <= 36 && a.icon != null && MILESTONES[a.id] === a.name), 'name, short line, picture');
 for (const id of ids.slice(16)) {
   const m = M.makeWorldMeta(), stats = { milestones: 0 }, ui = {};

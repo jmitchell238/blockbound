@@ -74,6 +74,15 @@ export const BLOCK = {
   WALL_LAMP: 96,
   CANDLE: 97,
   HOUSE_SIGN: 98,
+
+  // Made at a better Workbench (ids 100 up).
+  BENCH2: 100,
+  BENCH3: 101,
+  RED_GLASS: 102, YELLOW_GLASS: 103, GREEN_GLASS: 104, BLUE_GLASS: 105,
+  /** Two tiles: the post, and the lamp written above it. */
+  LAMP_POST: 106,
+  LAMP_TOP: 107,
+  TRAMPOLINE: 108,
 };
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
@@ -86,6 +95,14 @@ export const COLORS = [
   { key: 'PURPLE', name: 'Purple', hex: '#8a63b8', from: 'berries' },
   { key: 'WHITE', name: 'White', hex: '#e8e4da', from: BLOCK.SNOW },
   { key: 'BLACK', name: 'Black', hex: '#45414e', from: BLOCK.COAL },
+];
+
+/** Stained glass, each with the one thing that colors it. */
+export const STAINED = [
+  { key: 'RED', name: 'Red', hex: '#e0554a', from: 'apple' },
+  { key: 'YELLOW', name: 'Yellow', hex: '#f2c838', from: 'wheat' },
+  { key: 'GREEN', name: 'Green', hex: '#48b04e', from: BLOCK.LEAVES },
+  { key: 'BLUE', name: 'Blue', hex: '#3f7fe0', from: BLOCK.COPPER },
 ];
 
 export const BLOCK_META = {
@@ -165,6 +182,27 @@ COLORS.forEach((c, i) => {
   decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });
   decor(BLOCK.RED_TILE + i, c.name + ' Tile', c.hex, 0.7, { solid: true, thin: false, cube: true });
 });
+
+STAINED.forEach((c, i) => {
+  BLOCK_META[BLOCK.RED_GLASS + i] = { name: c.name + ' Glass', solid: true, mine: 0.25, drops: BLOCK.RED_GLASS + i, color: c.hex, alpha: 0.6 };
+});
+
+/** Workbench levels 1 to 3; the picture changes, the old one's recipes stay. */
+export const BENCHES = [BLOCK.WORKBENCH, BLOCK.BENCH2, BLOCK.BENCH3];
+BENCHES.slice(1).forEach((id, i) => {
+  BLOCK_META[id] = { ...BLOCK_META[BLOCK.WORKBENCH], name: 'Level ' + (i + 2) + ' Workbench', drops: id };
+});
+/** 1, 2 or 3 for a workbench, 0 for anything else. */
+export const benchLevel = (id) => BENCHES.indexOf(id) + 1;
+export const isBench = (id) => benchLevel(id) > 0;
+/** Clear or stained: light, sky and neighbors treat them alike. */
+export const isGlass = (id) => id === BLOCK.GLASS || (id >= BLOCK.RED_GLASS && id <= BLOCK.BLUE_GLASS);
+
+decor(BLOCK.LAMP_POST, 'Lamp Post', '#5a6478', 0.4);
+decor(BLOCK.LAMP_TOP, 'Lamp Post', '#ffd46a', 0.4, { light: 14, drops: null });
+// Land on it from above and it throws him back up.
+decor(BLOCK.TRAMPOLINE, 'Trampoline', '#4f86c4', 0.3, { solid: true, walkThrough: true });
+export const isLampPost = (id) => id === BLOCK.LAMP_POST || id === BLOCK.LAMP_TOP;
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */

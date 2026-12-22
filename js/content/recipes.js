@@ -1,4 +1,4 @@
-import { BLOCK, COLORS } from './blocks.js';
+import { BLOCK, COLORS, STAINED } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
@@ -10,7 +10,8 @@ export const SMELTS = [
   { in: BLOCK.CLAY, out: BLOCK.BRICK, fuel: BLOCK.COAL, outCount: 1 },
 ];
 
-/** Crafting recipes. station: 'hand' | 'workbench' | 'furnace' | 'cook' (campfire or furnace) */
+/** Crafting recipes. station: 'hand' | 'workbench' | 'bench2' | 'bench3' | 'furnace' | 'cook' (campfire or furnace).
+ * bench2 and bench3 need a Workbench of that level or higher. */
 export const RECIPES = [
   { id: 'planks', name: 'Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1]], out: [BLOCK.PLANKS, 4] },
   { id: 'stick', name: 'Sticks ×4', station: 'hand', in: [[BLOCK.PLANKS, 1]], out: ['stick', 4] },
@@ -86,4 +87,18 @@ export const RECIPES = [
   ...Object.values(WALL_TYPES).map(w => (
     { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1]], out: [w.item, 4] }
   )),
+  ...STAINED.map((c, i) => ({ id: c.key.toLowerCase() + '_glass', name: c.name + ' Glass ×2', station: 'bench2',
+    in: [[BLOCK.GLASS, 2], [c.from, 1]], out: [BLOCK.RED_GLASS + i, 2] })),
+  { id: 'lamp_post', name: 'Lamp Post', station: 'bench2', in: [['iron_ingot', 1], [BLOCK.TORCH, 1], [BLOCK.STONE, 2]], out: [BLOCK.LAMP_POST, 1] },
+  { id: 'trampoline', name: 'Trampoline', station: 'bench2', in: [['copper_ingot', 2], ['wool', 3], [BLOCK.PLANKS, 2]], out: [BLOCK.TRAMPOLINE, 1] },
+  { id: 'gold_axe', name: 'Gold Axe', station: 'bench3', in: [['gold_ingot', 3], ['stick', 2]], out: ['gold_axe', 1] },
+  { id: 'gold_shovel', name: 'Gold Shovel', station: 'bench3', in: [['gold_ingot', 1], ['stick', 2]], out: ['gold_shovel', 1] },
+  { id: 'gold_sword', name: 'Gold Sword', station: 'bench3', in: [['gold_ingot', 2], ['stick', 1]], out: ['gold_sword', 1] },
+  { id: 'firework', name: 'Firework ×4', station: 'bench3', in: [['copper_ingot', 1], [BLOCK.COAL, 1], ['stick', 1]], out: ['firework', 4] },
+];
+
+/** Making a bench better. Not in RECIPES: the bench changes where it stands. */
+export const BENCH_UPGRADES = [
+  { id: 'bench_up2', name: 'Level 2 Workbench', station: 'workbench', in: [[BLOCK.STONE, 12], ['copper_ingot', 4]], out: [BLOCK.BENCH2, 1], from: BLOCK.WORKBENCH },
+  { id: 'bench_up3', name: 'Level 3 Workbench', station: 'bench2', in: [['iron_ingot', 6], ['gold_ingot', 4]], out: [BLOCK.BENCH3, 1], from: BLOCK.BENCH2 },
 ];
