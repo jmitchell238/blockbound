@@ -12,6 +12,8 @@ export const ACHIEVEMENTS = [
   ['first_campfire', 'Warmth!', 'You warmed up by a campfire.', BLOCK.CAMPFIRE],
   ['first_platform', 'Skywalk ready!', 'You built a platform.', BLOCK.PLATFORM],
   ['first_boat', 'Set sail!', 'You went out in a boat.', 'boat'],
+  ['first_catch', 'Gone fishing!', 'You caught your first fish.', 'fish'],
+  ['big_blue', 'The big one!', 'You caught a Big Blue fish.', 'fishing_rod'],
   ['fed', 'A proper meal!', 'You ate some good food.', 'bread'],
   ['survived_night', 'Survived the night!', 'You made it to morning.', BLOCK.LEAVES],
   ['deep_dig', 'Deep underground', 'You dug far down.', BLOCK.STONE],

@@ -202,6 +202,7 @@ const BLOCK_USES = {
   gold_ingot: 'Used to make tools',
   copper_ingot: 'Used to make armor',
   boat: 'Float across water',
+  fish: 'Cook it at a campfire',
   bucket: 'Scoops up water',
   bucket_water: 'Pour water out',
 };
@@ -209,6 +210,7 @@ const BLOCK_USES = {
 const TOOL_USES = {
   wood_pick: 'Digs stone', stone_pick: 'Digs stone and iron',
   iron_pick: 'Digs stone, iron and gold', gold_pick: 'Digs very fast',
+  fishing_rod: 'Tap water to fish',
 };
 
 /** One short, plain line about an item. */

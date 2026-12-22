@@ -191,6 +191,14 @@ function paintTool(g, tier, kind) {
 
 // ─── Food, materials, gear ──────────────────────────────────────────────────
 
+function paintFish(g, body, fin) {
+  shape(g, (c) => { c.moveTo(0.3, 0.52); c.lineTo(0.08, 0.3); c.lineTo(0.14, 0.52); c.lineTo(0.08, 0.74); c.closePath(); }, fin);
+  shape(g, (c) => { c.moveTo(0.42, 0.34); c.quadraticCurveTo(0.54, 0.14, 0.68, 0.34); c.closePath(); }, fin);
+  shape(g, (c) => oval(c, 0.57, 0.52, 0.34, 0.23), body);
+  shape(g, (c) => oval(c, 0.75, 0.46, 0.065, 0.065), '#ffffff', 0.025);
+  shape(g, (c) => oval(c, 0.765, 0.46, 0.035, 0.035), OUTLINE, 0);
+}
+
 function paintStick(g) {
   capsule(g, 0.2, 0.8, 0.79, 0.22, 0.1, '#a9713f');
   capsule(g, 0.52, 0.49, 0.53, 0.29, 0.055, '#a9713f');
@@ -442,6 +450,18 @@ PAINT.apple = paintApple;
 PAINT.bread = paintBread;
 PAINT.stew = paintStew;
 PAINT.boat = paintBoat;
+PAINT.fishing_rod = (g) => {
+  capsule(g, 0.16, 0.86, 0.78, 0.14, 0.075, '#a9713f');
+  capsule(g, 0.16, 0.86, 0.3, 0.7, 0.1, '#7c5028');
+  stroke(g, (c) => { c.moveTo(0.78, 0.14); c.quadraticCurveTo(0.93, 0.38, 0.8, 0.66); }, OUTLINE, 0.035);
+  shape(g, (c) => oval(c, 0.8, 0.74, 0.1, 0.11), '#ffffff');
+  shape(g, (c) => { c.arc(0.8, 0.74, 0.1, Math.PI, Math.PI * 2); c.closePath(); }, '#e8453c');
+};
+PAINT.fish = (g) => paintFish(g, '#d5e3ee', '#9fb6c9');
+PAINT.cooked_fish = (g) => {
+  paintFish(g, '#d08a44', '#a65f28');
+  for (const x of [0.4, 0.52, 0.64]) stroke(g, (c) => { c.moveTo(x, 0.4); c.lineTo(x - 0.07, 0.62); }, '#6e3c18', 0.035);
+};
 PAINT.carrot = paintCarrot;
 PAINT.wheat = paintWheat;
 PAINT.berries = paintBerries;
@@ -607,6 +627,9 @@ const OTHER_GRIPS = {
   pie: { gx: 0.5, gy: 0.68 },
   stew: { gx: 0.5, gy: 0.72 },
   boat: { gx: 0.5, gy: 0.68 },
+  fishing_rod: { gx: 0.22, gy: 0.8 },
+  fish: { gx: 0.25, gy: 0.55 },
+  cooked_fish: { gx: 0.25, gy: 0.55 },
   bucket: { gx: 0.5, gy: 0.12 },
   bucket_water: { gx: 0.5, gy: 0.12 },
   bucket_milk: { gx: 0.5, gy: 0.12 },
