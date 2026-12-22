@@ -1,12 +1,13 @@
 import { W, H, TILE } from '../core/constants.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
-import { hotbarSlotAt } from '../render/hudLayout.js';
+import { hotbarSlotAt, STICK, attackPad } from '../render/hudLayout.js';
 
 /**
  * Controls:
  *  - TAP world  → place / attack / (Kids: walk there)
  *  - HOLD world → mine the block under your finger
- *  - Kids mode: drag to pan free camera; no virtual stick
+ *  - Kids mode: drag to pan free camera
+ *  - Thumbstick (lower left), JUMP and HIT (lower right) in both modes
  */
 
 /** Hold this long to dig (short press still places / attacks). */
@@ -149,6 +150,17 @@ export function bindInput(input, canvas, getCam) {
     };
   }
 
+  // Fingers on the stick, JUMP, HIT, DOWN or hotbar. Kept apart from `pointers` so a
+  // thumb on the stick plus a thumb on JUMP is not mistaken for a pinch.
+  const pads = new Set();
+  // On window, ahead of the open-panel handlers that swallow the canvas events:
+  // a thumb lifted over an open bag must still let go of the stick.
+  const releasePad = (e) => {
+    if (pads.delete(e.pointerId)) handlePointer(input, stagePos(e), 'up', getCam);
+  };
+  window.addEventListener('pointerup', releasePad, true);
+  window.addEventListener('pointercancel', releasePad, true);
+
   function twoFingerDist() {
     if (pointers.size < 2) return 0;
     const pts = [];
@@ -161,7 +173,7 @@ export function bindInput(input, canvas, getCam) {
     pinchStartDist = twoFingerDist();
     const cam = getCam && getCam();
     pinchStartZoom = (cam && cam.zoom) || 1;
-    // Cancel any single-finger world / stick / dig so pinch isn't a false dig
+    // Cancel any single-finger world press / dig so pinch isn't a false dig
     input.pointerDown = false;
     input.holdMining = false;
     input._panning = false;
@@ -172,13 +184,6 @@ export function bindInput(input, canvas, getCam) {
     input.tapPlace = null;
     input.pressStart = 0;
     input._worldId = null;
-    input._stickId = null;
-    input.stickX = 0;
-    input.stickY = 0;
-    input._touchJump = false;
-    input._touchFlyUp = false;
-    input._touchFlyDown = false;
-    input.jump = false;
   }
 
   function endPinchIfNeeded() {
@@ -204,6 +209,11 @@ export function bindInput(input, canvas, getCam) {
     // Do NOT setPointerCapture — on iPad it steals taps from HTML chrome buttons
     input.lastPointerType = e.pointerType || 'mouse';
     const p = stagePos(e);
+    if (padAt(input, p)) {
+      pads.add(e.pointerId);
+      handlePointer(input, p, 'down', getCam);
+      return;
+    }
     pointers.set(e.pointerId, p);
     if (pointers.size >= 2) {
       beginPinch();
@@ -213,8 +223,12 @@ export function bindInput(input, canvas, getCam) {
     handlePointer(input, p, 'down', getCam);
   });
   canvas.addEventListener('pointermove', e => {
-    if (!pointers.has(e.pointerId)) return;
     const p = stagePos(e);
+    if (pads.has(e.pointerId)) {
+      handlePointer(input, p, 'move', getCam);
+      return;
+    }
+    if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, p);
     if (pointers.size >= 2) {
       if (!input.pinching) beginPinch();
@@ -226,6 +240,7 @@ export function bindInput(input, canvas, getCam) {
     handlePointer(input, p, 'move', getCam);
   });
   canvas.addEventListener('pointerup', e => {
+    if (!pointers.has(e.pointerId)) return;
     const p = stagePos(e);
     const wasPinch = input.pinching || pointers.size >= 2;
     pointers.delete(e.pointerId);
@@ -238,14 +253,8 @@ export function bindInput(input, canvas, getCam) {
     handlePointer(input, p, 'up', getCam);
   });
   canvas.addEventListener('pointercancel', e => {
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
     endPinchIfNeeded();
-    input.stickX = 0;
-    input.stickY = 0;
-    input.jump = false;
-    input._touchJump = false;
-    input._touchFlyUp = false;
-    input._touchFlyDown = false;
     input.pointerDown = false;
     input.holdMining = false;
     input.mineTx = null;
@@ -257,25 +266,36 @@ export function bindInput(input, canvas, getCam) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 }
 
-export function handlePointer(input, p, phase, getCam) {
-  const kids = input.controlMode === 'kids';
-  // Kids mode: no virtual stick — whole lower-left is free for taps / pan
+/** Which on-screen control is under `p`: 'hotbar', 'attack', 'jump', 'down', 'stick' or null. */
+export function padAt(input, p) {
   // Pads that aren't drawn must not be hit-testable, or a mouse click on the
   // lower-right world would silently jump instead of digging.
   const padsOn = input._touchUI !== false && input.lastPointerType !== 'mouse';
-  const inStick = !kids && padsOn && p.x < 145 && p.y > H - 245;
+  // Kids tap the world to walk and dig, so there the stick claims only its own
+  // circle; Classic keeps the whole corner.
+  const inStick = padsOn && (input.controlMode === 'kids'
+    ? Math.hypot(p.x - STICK.x, p.y - (H - STICK.up)) < STICK.r + 14
+    : p.x < 145 && p.y > H - 245);
   // Slightly larger hit zone matching the bright JUMP pad
   const inJump = padsOn && p.x > W - 130 && p.y > H - 235 && p.y < H - 85;
   // Creative fly: DOWN pad to the LEFT of JUMP (keeps clear of hotbar)
   const inFlyDown = !!input._flyPads && padsOn
     && p.x > W - 220 && p.x < W - 130
     && p.y > H - 220 && p.y < H - 100;
+  const hit = attackPad(input._flyPads);
+  const inAttack = padsOn && Math.hypot(p.x - (W - hit.right), p.y - (H - hit.up)) < hit.r + 4;
   const inHotbar = p.y > H - 70;
   // Stick + jump only — HTML chrome buttons are separate DOM and don't need a canvas dead-zone.
   // (A wide dead-zone here blocked mining/placing on the lower world.)
+  return inHotbar ? 'hotbar' : inAttack ? 'attack' : inJump ? 'jump' : inFlyDown ? 'down' : inStick ? 'stick' : null;
+}
+
+export function handlePointer(input, p, phase, getCam) {
+  const kids = input.controlMode === 'kids';
+  const pad = phase === 'down' ? padAt(input, p) : null;
 
   if (phase === 'down') {
-    if (inHotbar) {
+    if (pad === 'hotbar') {
       // Same geometry the renderer draws — these numbers used to be a second,
       // drifted copy (slot 40 / gap 4 vs the drawn 42 / 5), which selected the
       // wrong slot near the edges. Still swallow the tap either way: falling
@@ -284,20 +304,32 @@ export function handlePointer(input, p, phase, getCam) {
       if (i >= 0) input.hotbarTap = i;
       return;
     }
-    if (inJump) {
+    if (pad === 'attack') {
+      // Held: swings again each time the cooldown allows.
+      input._attackId = p.id;
+      input._touchAttack = true;
+      input.attackPressed = true; // so a tap shorter than a frame still swings
+      return;
+    }
+    if (pad === 'jump') {
+      input._jumpId = p.id;
       input._touchJump = true;
       input.jump = true;
       input.jumpPressed = true;
       input._touchFlyUp = true;
       return;
     }
-    if (inFlyDown) {
+    if (pad === 'down') {
+      input._flyDownId = p.id;
       input._touchFlyDown = true;
       input.down = true;
       return;
     }
-    if (inStick) {
+    if (pad === 'stick') {
       input._stickId = p.id;
+      // Taking the stick ends a look-around, so the camera follows him again.
+      input.camUserPanned = false;
+      input.panFreelookT = 0;
       updateStick(input, p);
       return;
     }
@@ -407,14 +439,15 @@ export function handlePointer(input, p, phase, getCam) {
       input.pressStart = 0;
       input._worldId = null;
     }
+    if (input._touchAttack && input._attackId === p.id) input._touchAttack = false;
     // End touch jump (and clear sticky jump if this release is the jump pad)
-    if (inJump || input._touchJump) {
+    if (input._touchJump && input._jumpId === p.id) {
       input._touchJump = false;
       input._touchFlyUp = false;
       // Only clear jump if Space isn't still held — pollInput will re-apply keys
       if (!input.keys[' ']) input.jump = false;
     }
-    if (inFlyDown || input._touchFlyDown) {
+    if (input._touchFlyDown && input._flyDownId === p.id) {
       input._touchFlyDown = false;
       if (!input.keys['s'] && !input.keys['arrowdown']) input.down = false;
     }
@@ -422,10 +455,8 @@ export function handlePointer(input, p, phase, getCam) {
 }
 
 export function updateStick(input, p) {
-  const cx = 70;
-  const cy = H - 160;
-  const dx = (p.x - cx) / 48;
-  const dy = (p.y - cy) / 48;
+  const dx = (p.x - STICK.x) / 48;
+  const dy = (p.y - (H - STICK.up)) / 48;
   const len = Math.hypot(dx, dy) || 1;
   const m = Math.min(1, len);
   input.stickX = (dx / len) * m;

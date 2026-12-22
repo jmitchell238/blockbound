@@ -72,3 +72,11 @@ export function hotbarSlotAt(W, H, hotbarSize, x, y) {
   }
   return -1;
 }
+
+/** Thumbstick: centre `x`, `up` from the bottom edge, ring radius `r`. Drawn and hit-tested from here. */
+export const STICK = { x: 70, up: 160, r: 52 };
+
+/** The HIT button: `right` and `up` from the lower-right corner. Moves above the DOWN pad when that shows. */
+export function attackPad(flyPads) {
+  return { right: 162, up: flyPads ? 250 : 124, r: 36 };
+}

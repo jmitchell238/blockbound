@@ -237,6 +237,66 @@ await scenario('iPad: kids-mode tap to walk', async () => {
     await until(page, (from) => window.__t.s.player.x > from + 2, goal.from);
     ok(true, 'tapping makes the character walk there');
 
+    // Thumbstick: works beside tap-to-walk, and with JUMP under the other thumb.
+    await settle(page);
+    const cdp = await context.newCDPSession(page);
+    const at = (x, y, id) => page.evaluate(([x, y, id]) => {
+      const { C } = window.__t;
+      const r = document.getElementById('cv').getBoundingClientRect();
+      return { x: r.left + (x < 0 ? C.W + x : x) / C.W * r.width, y: r.top + (C.H + y) / C.H * r.height, id };
+    }, [x, y, id]);
+    const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const state = () => page.evaluate(() => {
+      const { input, player, cam } = window.__t.s;
+      return { stick: input.stickX, jump: !!input._touchJump, x: player.x, zoom: cam.zoom || 1 };
+    });
+    const before = await state();
+    const mid = await at(70, -160, 1);
+    const left = await at(28, -160, 1);
+    const jump = await at(-70, -160, 2);
+    await touch('touchStart', mid);
+    await touch('touchMove', left);
+    await until(page, (x) => window.__t.s.player.x < x - 0.5, before.x);
+    ok(true, 'the thumbstick walks him in kids mode');
+    await touch('touchStart', left, jump);
+    await until(page, () => window.__t.s.input._touchJump && !window.__t.s.player.onGround);
+    let now = await state();
+    ok(now.stick < -0.5 && now.zoom === before.zoom, `he can walk and jump together (stick ${now.stick.toFixed(2)}, zoom ${now.zoom})`);
+    // Chrome's touch simulator only lifts every finger at once.
+    const lift = (key) => page.evaluate((key) => document.getElementById('cv').dispatchEvent(
+      new PointerEvent('pointerup', { pointerId: window.__t.s.input[key], pointerType: 'touch', bubbles: true })), key);
+    await lift('_jumpId');
+    await until(page, () => !window.__t.s.input._touchJump);
+    now = await state();
+    ok(now.stick < -0.5, 'letting go of JUMP keeps him walking');
+    await touch('touchEnd');
+    await until(page, () => window.__t.s.input.stickX === 0);
+    ok(true, 'letting go of the stick stops him');
+
+    // HIT, while running at a zombie.
+    await settle(page);
+    await page.evaluate(async () => {
+      const { s } = window.__t;
+      s.ents.hostiles.length = 0;
+      s.ents.hostiles.push({ kind: 'zombie', x: s.player.x - 1.2, y: s.player.y, vx: 0, vy: 0, hp: 30, facing: 1, anim: 0 });
+    });
+    await touch('touchStart', mid);
+    await touch('touchMove', left);
+    await until(page, () => window.__t.s.player.facing < 0);
+    await touch('touchStart', left, await at(-162, -124, 5));
+    await until(page, () => { const z = window.__t.s.ents.hostiles[0]; return !z || z.hp <= 15; });
+    ok((await state()).stick < -0.5, 'holding HIT keeps swinging while he runs, and hurts the zombie');
+    await touch('touchEnd');
+    await until(page, () => !window.__t.s.input._touchAttack);
+    await page.evaluate(() => { window.__t.s.ents.hostiles.length = 0; });
+    const a = await at(260, -300, 3);
+    const b = await at(380, -300, 4);
+    await touch('touchStart', a, b);
+    await touch('touchMove', { ...a, x: a.x - 60 }, { ...b, x: b.x + 60 });
+    await until(page, (z) => window.__t.s.cam.zoom > z + 0.1, before.zoom);
+    await touch('touchEnd');
+    ok(true, 'two fingers on the world still zoom');
+
     // Big enough at dpr 2 that the cap has to apply.
     await page.setViewportSize({ width: 1366, height: 1024 });
     await until(page, () => document.getElementById('cv').getBoundingClientRect().width > 1100);

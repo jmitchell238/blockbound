@@ -6,7 +6,7 @@ import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
 import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
-import { hudLayout } from './hudLayout.js';
+import { hudLayout, STICK, attackPad } from './hudLayout.js';
 import {
   wrapX, wrapDeltaX, getTile, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
@@ -1580,16 +1580,8 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   if (ui.showTouch) {
     const kids = ui.controlMode === 'kids';
 
-    // Classic only: virtual stick (kids use tap-to-walk instead)
-    if (!kids) {
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.beginPath();
-      ctx.arc(70, H - 160, 52, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    drawStick(ctx, ui.stickX || 0, ui.stickY || 0);
+    drawAttackPad(ctx, attackPad(player.canFly && player.flying), !!ui.attackHeld);
 
     // JUMP / UP pad — high contrast so kids can spot it on iPad
     const jx = W - 70;
@@ -1699,6 +1691,53 @@ export function drawItemIcon(ctx, x, y, s, id) {
     else if (face) ctx.drawImage(face, x, y, s, s);
     else if (BLOCK_META[id]) drawBlock(ctx, x, y, s, id, 1, 0, 0, 0);
   }
+}
+
+/** The thumbstick: a ring with left/right arrows and a thumb that follows the finger. */
+function drawStick(ctx, dx, dy) {
+  const x = STICK.x;
+  const y = H - STICK.up;
+  const held = Math.hypot(dx, dy) > 0.05;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 50, 32, 0.45)';
+  ctx.strokeStyle = held ? 'rgba(125, 255, 160, 0.95)' : 'rgba(125, 255, 160, 0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, STICK.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = dx * side > 0.2 ? '#e8fff0' : 'rgba(232, 255, 240, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(x + side * 44, y);
+    ctx.lineTo(x + side * 34, y - 7);
+    ctx.lineTo(x + side * 34, y + 7);
+    ctx.fill();
+  }
+  ctx.fillStyle = held ? 'rgba(160, 255, 190, 0.95)' : 'rgba(125, 255, 160, 0.7)';
+  ctx.beginPath();
+  ctx.arc(x + dx * 28, y + dy * 28, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawAttackPad(ctx, pad, held) {
+  const x = W - pad.right;
+  const y = H - pad.up;
+  ctx.save();
+  ctx.fillStyle = held ? 'rgba(170, 50, 40, 0.9)' : 'rgba(70, 22, 20, 0.72)';
+  ctx.strokeStyle = 'rgba(255, 140, 120, 0.95)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, pad.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  drawItemIcon(ctx, x - 15, y - 26, 30, 'iron_sword');
+  ctx.fillStyle = '#ffe3dc';
+  ctx.font = '800 13px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('HIT', x, y + 21);
+  ctx.restore();
 }
 
 /** Tiles the minimap shows across and down. */

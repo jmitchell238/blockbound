@@ -14,6 +14,7 @@ import { PREFABS } from './content/prefabs.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
+import { STICK } from './render/hudLayout.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
@@ -124,6 +125,13 @@ function resizeCanvas() {
   const cssH = Math.max(1, Math.floor(H * scale));
   cv.style.width = cssW + 'px';
   cv.style.height = cssH + 'px';
+  // The ☰ ⚒ 🎒 buttons are sized in screen pixels, the thumbstick in stage units.
+  // Portrait stacks the buttons above the stick; landscape keeps them below it,
+  // so on a short phone the stick moves up instead.
+  const landscape = ORIENTATION === 'landscape';
+  STICK.up = landscape ? Math.max(160, Math.ceil(137 / scale) + STICK.r + 6) : 160;
+  document.body.style.setProperty('--above-stick',
+    Math.ceil((STICK.up + STICK.r + 8) * scale + (vh - cssH) / 2) + 'px');
   // Keep stage box in sync so absolute menu screens cover the full canvas and center correctly
   const stage = document.getElementById('stage');
   if (stage) {
@@ -272,13 +280,13 @@ function updateControlModeUi() {
   const mode = getControlMode();
   if (btn) {
     btn.textContent = mode === 'kids'
-      ? 'Controls: Kids (tap to walk)'
+      ? 'Controls: Kids (tap or stick)'
       : 'Controls: Stick (classic)';
   }
   if (hint) {
     hint.textContent = mode === 'kids'
-      ? 'Kids mode: tap to walk · tap blocks to queue digging · select a block then tap to queue building. Character does the jobs. Tap again cancels. Drag to look around.'
-      : 'Classic: virtual stick + JUMP. Switch to Kids for Blockheads-style tap-to-walk, dig & build queue.';
+      ? 'Kids mode: use the stick or tap to walk · HIT to attack · tap blocks to queue digging · select a block then tap to queue building. Character does the jobs. Tap again cancels. Drag to look around.'
+      : 'Classic: stick + JUMP only. Switch to Kids to also tap to walk, dig & build.';
   }
   // Live session picks this up next frame via save.controlMode
   const s = getSession();
@@ -933,6 +941,7 @@ function resetInput() {
   appInput.mineTy = null;
   appInput.stickX = 0;
   appInput.stickY = 0;
+  appInput._touchAttack = false;
   appInput.jump = false;
   appInput.tapPlace = null;
   appInput.holdMining = false;

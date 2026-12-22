@@ -264,6 +264,7 @@ export async function enterPlay(continueSave, extra) {
     inp._touchJump = false;
     inp._touchFlyUp = false;
     inp._touchFlyDown = false;
+    inp._touchAttack = false;
     inp._kidsMining = false;
   }
   session = await createSession({
@@ -440,7 +441,7 @@ export function gameUpdate(dt) {
   }
 
   // Attack (X / J / Attack button)
-  if (input.attackPressed) {
+  if (input.attackPressed || input._touchAttack) {
     input.attackPressed = false;
     doPlayerAttack(s);
   }
@@ -465,6 +466,9 @@ export function gameUpdate(dt) {
     if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
   }
   ui.moveMarker = input.moveTarget;
+  ui.stickX = input.stickX;
+  ui.stickY = input.stickY;
+  ui.attackHeld = !!input._touchAttack;
   ui.kidsQueue = kidsQueueMarkers(input);
   ui.holdMining = !!input.holdMining;
   if (input.holdMining && input.mineTx != null) {
@@ -939,7 +943,7 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Sail' };
     } else if (slot && isFood(slot.id)) {
       ui.touchAct = { kind: 'eat', label: 'Eat' };
-    } else if (hostileNear) {
+    } else if (hostileNear && !ui.showTouch) { // touch has its own HIT button
       ui.touchAct = { kind: 'attack', label: 'Hit' };
     }
   }
