@@ -28,7 +28,7 @@ import {
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
-  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes,
+  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pauseTap, guideTap,
   cheatSetDaytime, TIME_PHASES, nearestTimePhase, cheatHealFeed, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
@@ -143,7 +143,7 @@ function cycleGraphics() {
 function watchFrameRate(ms, now, s) {
   const ui = s && s.ui;
   if (getGraphics() !== 'auto' || !ui || s.paused || document.hidden
-      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen) {
+      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen) {
     governor.reset();
     judgeFrom = now + JUDGE_DELAY_MS;
     return;
@@ -686,6 +686,8 @@ function renderWorldList() {
 
 function updateWorldActionButtons() {
   const has = !!selectedListId;
+  const awards = document.getElementById('btnWorldAwards');
+  if (awards) awards.disabled = !has;
   const play = document.getElementById('btnPlayWorld');
   if (play) {
     play.disabled = !has;
@@ -881,7 +883,8 @@ function ensureListeners() {
     e.stopImmediatePropagation();
   }, true);
 
-  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen));
+  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen
+    || s.ui.awardsOpen));
 
   const blockWorldInput = () => {
     appInput.pointerDown = false;
@@ -896,15 +899,24 @@ function ensureListeners() {
   cv.addEventListener('pointerdown', e => {
     if (screenName !== 'play') return;
     const s = getSession();
-    // Paused: any tap resumes, which is what the overlay now promises.
+    // Paused: any tap resumes, except on the Achievements button.
     if (s && s.paused) {
-      s.paused = false;
+      const at = eventToStage(e);
+      if (!pauseTap(at.x, at.y)) s.paused = false;
       e.preventDefault();
       e.stopPropagation();
       blockWorldInput();
       return;
     }
-    if (!menuOpen(s)) return;
+    if (!menuOpen(s)) {
+      const at = eventToStage(e);
+      if (guideTap(at.x, at.y)) {
+        e.preventDefault();
+        e.stopPropagation();
+        blockWorldInput();
+      }
+      return;
+    }
     // A tap on the window puts the on-screen keyboard away.
     search.blur();
     const p = eventToStage(e);
@@ -991,7 +1003,7 @@ function syncBlockSearch(ui) {
  */
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
-  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.travel));
+  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.awardsOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1337,6 +1349,10 @@ function wireUI() {
   });
   document.getElementById('btnPlayWorld').addEventListener('click', () => {
     playSelectedWorld();
+  });
+  document.getElementById('btnWorldAwards').addEventListener('click', async () => {
+    await playSelectedWorld();
+    openAwards();
   });
 
   // Edit world screen

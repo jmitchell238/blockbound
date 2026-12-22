@@ -39,7 +39,12 @@ import {
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
 import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests } from '../interact/crafting.js';
-import { seedKnown, learnFromInventory, unlockMessage } from '../interact/unlocks.js';
+import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
+import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
+import { watchAwards, grantOwned } from '../interact/milestones.js';
+import { guideLayout, pauseLayout, awardsLayout } from '../render/guideLayout.js';
+import { ACHIEVEMENTS } from '../content/milestones.js';
+import { isShelteredAir } from '../world/shelter.js';
 import {
   sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
 } from '../interact/bagOps.js';
@@ -102,6 +107,11 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
   const ui = {
     mode: 'mine',
     craftOpen: false,
+    awardsOpen: false,
+    awardsScroll: 0,
+    awards: [], // earned and waiting for a banner
+    awardShown: null, // { id, t }
+    guideCard: null, // what the first-day card says now
     craftHit: [],
     craftTab: 'basic',
     craftScroll: 0,
@@ -228,12 +238,15 @@ export async function createSession(opts) {
     if (!world.meta) world.meta = makeWorldMeta();
     seedKnown(world.meta, inv, false);
     world.meta.duskHint = 1;
+    if (!getDifficulty(difficultyId).creative) world.meta.guide = newGuide();
     placeHomePortal(world, sp);
     ents = makeEntityState();
     seedCritters(ents, world);
   }
 
-  return _finishSession(world, player, inv, timeOfDay, seed, ents, opts.input, difficultyId);
+  const made = _finishSession(world, player, inv, timeOfDay, seed, ents, opts.input, difficultyId);
+  if (world.meta && !getDifficulty(difficultyId).creative) grantOwned(world.meta, made.stats, null, made);
+  return made;
 }
 
 /**
@@ -387,7 +400,7 @@ export function gameUpdate(dt) {
   if (input.pauseToggle) {
     input.pauseToggle = false;
     // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen) closeOpenPanel(ui);
+    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
   }
   if (s.paused) {
@@ -413,6 +426,7 @@ export function gameUpdate(dt) {
     s.unlockT = 0.25;
     announceUnlocks(s);
   }
+  watchProgress(s, dt);
 
   // Zoom — wheel (delta) or iPad pinch (absolute)
   if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
@@ -512,7 +526,7 @@ export function gameUpdate(dt) {
   pollInput(input, ui.mode, cam);
   // Kids: run staged walk / dig / build queue
   let kidsNavResult = null;
-  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen) {
+  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen && !ui.awardsOpen) {
     kidsNavResult = applyKidsNav(player, world, input, dt);
     if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
   }
@@ -559,7 +573,7 @@ export function gameUpdate(dt) {
     s._pendingFlyToast = true;
   }
 
-  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen) {
+  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen) {
     // Don't mine/place while menus are open (keep pointer flags for UI)
     input.mineTx = null;
     input.mineTy = null;
@@ -1174,6 +1188,7 @@ function pickCrop(s, tx, ty) {
   }
   sfxPickup();
   spawnBurst(s.particles, x + 0.5, y + 0.5, '#7dd35a', 8);
+  unlockMilestone(world.meta, s.stats, ui, 'first_crop');
   toast(ui, 'Picked ' + r.got.map(([id, n]) => n + ' ' + itemName(id)).join(', '));
   syncEquippedTool(inv);
 }
@@ -1262,6 +1277,8 @@ export function handleUse(s, tapped) {
     return;
   }
   if (hit && hit.kind === 'chest') {
+    const found = !!(world.meta.treasure && world.meta.treasure[tileKey(hit.x, hit.y)]);
+    if (found) unlockMilestone(world.meta, stats, ui, 'treasure');
     delete world.meta.treasure[tileKey(hit.x, hit.y)];
     ui.craftOpen = false;
     ui.bagOpen = false;
@@ -1279,6 +1296,7 @@ export function handleUse(s, tapped) {
       // Counted first, so their banners do not cover the sleep message.
       unlockMilestone(world.meta, stats, ui, 'first_bed');
       unlockMilestone(world.meta, stats, ui, 'survived_night');
+      if (hit.id === BLOCK.GOLD_BED) unlockMilestone(world.meta, stats, ui, 'gold_bed');
       toast(ui, r.msg);
     } else {
       toast(ui, r.reason || 'Can\'t sleep');
@@ -1469,7 +1487,7 @@ function animalPrompt(s) {
 /** Eat, drop, sort, map and hide-the-screen keys. */
 function keyActions(s) {
   const { inv, input, ui, player } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen);
   if (input.eatPressed && !menu) {
     const ate = tryEatBest(inv, player);
     if (!ate) toast(ui, 'No food in your backpack');
@@ -1496,6 +1514,7 @@ function useCrystalAt(s, arr, i) {
   if (r.ok) {
     sfxCraft();
     syncEquippedTool(s.inv);
+    unlockMilestone(s.world.meta, s.stats, s.ui, 'heart_crystal');
     toast(s.ui, 'One more heart! You have ' + r.hearts);
   } else toast(s.ui, r.reason);
   return true;
@@ -1556,7 +1575,10 @@ function putWall(s, tx, ty, itemId) {
     return;
   }
   if (r.action === 'take') sfxPickup();
-  else sfxPlace();
+  else {
+    sfxPlace();
+    unlockMilestone(world.meta, s.stats, ui, 'back_wall');
+  }
   spawnBurst(s.particles, Math.floor(tx) + 0.5, Math.floor(ty) + 0.5, WALL_TYPES[wallKind(itemId)].color, 4);
   syncEquippedTool(inv);
 }
@@ -1587,7 +1609,7 @@ function wallTap(s, tx, ty, slot) {
 /** Hotbar taps, wheel steps and middle-click picks. */
 function updateHotbar(s) {
   const { world, inv, input, ui } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen);
 
   if (input.hotbarTap >= 0) {
     // Tapping the food you already hold eats it; touch has no F key.
@@ -1658,14 +1680,16 @@ export function gameRender(ctx) {
     ctx.fillRect(0, 0, W, H);
     // The same panel and button as the game windows. A tap anywhere resumes,
     // so the button needs no hit box of its own.
-    const panel = { x: W / 2 - 160, y: H / 2 - 74, w: 320, h: 148 };
+    const P = pauseLayout(W, H);
+    const panel = P.panel;
     windowBox(ctx, panel);
     words(ctx, 'Paused', W / 2, panel.y + 38, panel.w - 24, 26, '#f2fff7', 'center', 800);
-    button(ctx, { x: panel.x + 40, y: panel.y + 54, w: panel.w - 80, h: 48 }, 'Keep playing', 'green', 18);
+    button(ctx, P.keep, 'Keep playing', 'green', 18);
+    button(ctx, P.awards, 'Achievements', 'slate', 15);
     // Name something the player can actually do. Children on an iPad have no
     // Esc key, and the old line offered nothing else.
     words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
-      W / 2, panel.y + 128, panel.w - 24, 13, '#c4e6d2', 'center', 600);
+      W / 2, panel.y + 180, panel.w - 24, 13, '#c4e6d2', 'center', 600);
   }
 }
 
@@ -2040,6 +2064,7 @@ function closeOpenPanel(ui) {
   else if (ui.chestOpen) ui.chestOpen = null;
   else if (ui.craftOpen) ui.craftOpen = false;
   else if (ui.portalOpen) ui.portalOpen = null;
+  ui.awardsOpen = false;
   ui.invPick = null;
   ui.hoverTip = null;
   ui.hoverSlot = null;
@@ -2105,6 +2130,7 @@ function switchMenuTab(s, tab) {
   ui.craftOpen = tab === 'craft';
   ui.creativeOpen = tab === 'creative';
   ui.chestOpen = null;
+  ui.awardsOpen = false;
   ui.invPick = null;
   ui.invDrag = null;
   ui.hoverTip = null;
@@ -2121,7 +2147,8 @@ export function gameMenuWheel(deltaY) {
   const dir = Math.sign(ui.wheelAcc);
   ui.wheelAcc = 0;
   ui.hoverTip = null;
-  if (ui.portalOpen) ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + dir);
+  if (ui.awardsOpen) ui.awardsScroll = Math.max(0, ui.awardsScroll + dir);
+  else if (ui.portalOpen) ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + dir);
   else if (ui.craftOpen) ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + dir);
   else if (ui.creativeOpen) ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + dir);
 }
@@ -2248,6 +2275,130 @@ function arrive(s, to) {
   if (s.donkeyLeft) toast(ui, 'No room for the donkey. It waits behind');
   else if (name) toast(ui, name.name);
   s.donkeyLeft = false;
+  unlockMilestone(world.meta, s.stats, ui, 'portal_travel');
+}
+
+/** Achievements: drag to scroll, buttons act on release. */
+function awardsPointer(s, x, y, phase) {
+  const ui = s.ui;
+  const h = hitTest(ui.awardsHit, x, y);
+  const key = h ? h.kind + (h.dir || '') : null;
+  if (phase === 'down') {
+    ui.awardsPress = { key, y, scroll: ui.awardsScroll, moved: false };
+    return true;
+  }
+  const press = ui.awardsPress;
+  if (!press) return true;
+  if (phase === 'move') {
+    const step = ui.awardsArea && ui.awardsArea.step;
+    if (step && Math.abs(y - press.y) > 10) press.moved = true;
+    if (press.moved) {
+      const max = awardsLayout(W, H, ACHIEVEMENTS.length).maxScroll;
+      ui.awardsScroll = Math.max(0, Math.min(max, press.scroll + Math.round((press.y - y) / step)));
+    }
+    return true;
+  }
+  ui.awardsPress = null;
+  if (phase !== 'up' || press.moved || !h || key !== press.key) return true;
+  if (h.kind === 'close') ui.awardsOpen = false;
+  else if (h.kind === 'scroll') ui.awardsScroll = Math.max(0, ui.awardsScroll + h.dir);
+  return true;
+}
+
+export function openAwards() {
+  if (!session) return;
+  closeOpenPanel(session.ui);
+  session.ui.creativeOpen = session.ui.craftOpen = session.ui.bagOpen = false;
+  session.ui.chestOpen = session.ui.portalOpen = null;
+  session.ui.awardsOpen = true;
+  session.ui.awardsScroll = 0;
+  session.ui.awardsPress = null;
+  session.paused = false;
+}
+
+/** A tap while paused. Returns true when it opened the Achievements window. */
+export function pauseTap(x, y) {
+  const r = pauseLayout(W, H).awards;
+  if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
+  openAwards();
+  return true;
+}
+
+/** A tap on the guide card. False leaves it to the world underneath. */
+export function guideTap(x, y) {
+  const s = session;
+  if (!s || s.paused || s.ui.hideHud || !s.ui.guideCard || !s.world.meta.guide) return false;
+  const L = guideLayout(W, H, s.ui.guideCard.ask);
+  const inside = (r) => !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  if (!inside(L.card)) return false;
+  if (inside(L.yes)) startGuide(s.world.meta.guide, s.stats.distanceWalked);
+  else if (inside(L.no) || inside(L.close)) {
+    delete s.world.meta.guide;
+    s.ui.guideCard = null;
+  }
+  return true;
+}
+
+/** Banners, the things achievements watch for, and the guide card. */
+function watchProgress(s, dt) {
+  const { world, player, inv, ui, stats, ents } = s;
+  const meta = world.meta;
+  // A banner waits its turn: never over a message.
+  if (!ui.awardShown && ui.awards.length) ui.awardShown = { id: ui.awards.shift(), t: 3 };
+  ui.bannerOff = !!(ui.toastT > 0 || ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
+    || ui.portalOpen || ui.awardsOpen);
+  if (ui.awardShown && !ui.bannerOff) {
+    ui.awardShown.t -= dt;
+    if (ui.awardShown.t <= 0) ui.awardShown = null;
+  }
+  if (!ui.creative) watchAwards(meta, stats, ui, { inv, ents, player });
+  ui.guideCard = guideFor(s, dt);
+}
+
+function benchNear(world, player) {
+  const px = Math.floor(player.x);
+  const py = Math.floor(player.y);
+  for (let y = py - 5; y <= py + 4; y++) {
+    for (let x = px - 8; x <= px + 8; x++) if (getTile(world, wrapX(x), y) === BLOCK.WORKBENCH) return true;
+  }
+  return false;
+}
+
+function guideFor(s, dt) {
+  const { world, player, inv, ui, stats, input } = s;
+  const meta = world.meta;
+  const guide = meta.guide;
+  if (!guide || ui.creative || ui.signEdit) return null;
+  if (guide.ask) return { ask: true };
+  const cheer = guideTick(guide, {
+    got: progress(meta.known),
+    milestones: meta.milestones,
+    walked: (stats.distanceWalked || 0) - (guide.from || 0),
+    benchNear: !guide.done.includes('bench') && !!(meta.known && meta.known[BLOCK.WORKBENCH]) && benchNear(world, player),
+    safeAtNight: !!ui.wasNight && isShelteredAir(world, wrapX(Math.floor(player.x)), Math.floor(player.y - 1)),
+  });
+  if (cheer) s.guideCheer = { title: '\u2713 ' + cap(cheer), t: DONE_SECS };
+  if (s.guideCheer) {
+    s.guideCheer.t -= dt;
+    if (s.guideCheer.t > 0) return { title: s.guideCheer.title, how: 'Well done!', done: true };
+    s.guideCheer = null;
+  }
+  const step = currentStep(guide);
+  if (!step) {
+    // All done: the field goes, so the save is as if there had never been a guide.
+    delete meta.guide;
+    toast(ui, 'You finished the tour. Have fun!');
+    return null;
+  }
+  const slot = inv.hotbar.findIndex(t => t && t.id === BLOCK.WORKBENCH);
+  const recipe = stepRecipe(step.id, meta.known);
+  return {
+    title: cap(step.title),
+    how: guideHow(step.id, {
+      touch: ui.showTouch, kids: ui.controlMode === 'kids', keys: input.bindings, known: meta.known, slot,
+    }),
+    arrow: recipe ? { recipe } : step.id === 'bench' && slot >= 0 ? { slot } : null,
+  };
 }
 
 /** Buttons in the portal window act on release over the one pressed. */
@@ -2350,7 +2501,7 @@ function menuPointer(x, y, phase, opts) {
   const s = session;
   const ui = s.ui;
   const inv = s.inv;
-  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen);
+  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen);
   if (!menuOpen) {
     ui.hoverTip = null;
     ui.invDrag = null;
@@ -2370,6 +2521,7 @@ function menuPointer(x, y, phase, opts) {
     return true;
   }
 
+  if (ui.awardsOpen) return awardsPointer(s, x, y, phase);
   if (ui.portalOpen) return portalPointer(s, x, y, phase);
 
   if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase);

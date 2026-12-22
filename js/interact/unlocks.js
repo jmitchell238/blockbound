@@ -73,29 +73,59 @@ export function unlockMessage(recipes) {
 
 const PICKS = ['wood_pick', 'stone_pick', 'iron_pick', 'gold_pick'];
 
+/** The first jobs in a world, in words. nextStep and the first-day guide both use them. */
+export const TASKS = {
+  wood: 'chop a tree for Wood',
+  planks: 'make Planks',
+  bench: 'make a Workbench',
+  stick: 'make Sticks',
+  pick: 'make a Wood Pickaxe',
+  stone: 'dig down and mine Stone',
+  coal: 'find Coal (black spots in stone)',
+  torch: 'make Torches',
+};
+
+/** How far the things found so far take the player. */
+export function progress(known) {
+  const has = (...ids) => ids.some(id => !!(known && known[id]));
+  const pickFrom = (i) => has(...PICKS.slice(i));
+  return {
+    wood: has(BLOCK.WOOD, BLOCK.PLANKS),
+    planks: has(BLOCK.PLANKS),
+    bench: has(BLOCK.WORKBENCH),
+    stick: has('stick'),
+    pick: pickFrom(0),
+    stonePick: pickFrom(1),
+    ironPick: pickFrom(2),
+    stone: has(BLOCK.STONE),
+    coal: has(BLOCK.COAL),
+    torch: has(BLOCK.TORCH),
+  };
+}
+
 /** One line of advice worked out from what has been found. Null when done. */
 export function nextStep(known) {
   if (!known) return null;
   const has = (...ids) => ids.some(id => known[id]);
-  const pickFrom = (i) => has(...PICKS.slice(i));
+  const got = progress(known);
   const step = (text, recipe) => ({ text: 'Next: ' + text, recipe: recipe || null });
 
-  if (!pickFrom(0) || !has(BLOCK.WORKBENCH)) {
-    if (!has(BLOCK.WOOD, BLOCK.PLANKS)) return step('chop a tree for Wood');
-    if (!has(BLOCK.PLANKS)) return step('make Planks', 'planks');
-    if (!has(BLOCK.WORKBENCH)) return step('make a Workbench', 'workbench');
-    if (!has('stick')) return step('make Sticks', 'stick');
-    return step('make a Wood Pickaxe', 'wood_pick');
+  if (!got.pick || !got.bench) {
+    if (!got.wood) return step(TASKS.wood);
+    if (!got.planks) return step(TASKS.planks, 'planks');
+    if (!got.bench) return step(TASKS.bench, 'workbench');
+    if (!got.stick) return step(TASKS.stick, 'stick');
+    return step(TASKS.pick, 'wood_pick');
   }
-  if (!pickFrom(1)) {
-    if (!has(BLOCK.STONE)) return step('dig down and mine Stone');
+  if (!got.stonePick) {
+    if (!got.stone) return step(TASKS.stone);
     return step('make a Stone Pickaxe', 'stone_pick');
   }
-  if (!has(BLOCK.TORCH)) {
-    if (!has(BLOCK.COAL)) return step('find Coal (black spots in stone)');
-    return step('make Torches', 'torch');
+  if (!got.torch) {
+    if (!got.coal) return step(TASKS.coal);
+    return step(TASKS.torch, 'torch');
   }
-  if (!pickFrom(2)) {
+  if (!got.ironPick) {
     if (!has(BLOCK.FURNACE)) return step('make a Furnace', 'furnace');
     if (!has('iron_ingot')) {
       if (!has(BLOCK.IRON)) return step('find Iron Ore deeper down');
