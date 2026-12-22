@@ -53,7 +53,7 @@ const man = (x = 100) => {
 const idle = { left: false, right: false, up: false, down: false, jump: false, stickX: 0, stickY: 0 };
 
 console.log('The set');
-ok(IDS.length === 25 && IDS.every(id => id >= 64 && id < 128), 'twenty five blocks, ids 64 to 127');
+ok(IDS.length === 27 && IDS.every(id => id >= 64 && id < 128), 'twenty seven blocks, ids 64 to 127');
 ok(IDS.every(id => BLOCK_META[id].drops === id && FURNITURE_IDS.includes(id)), 'each drops itself and has a picture');
 ok(IDS.every(id => RECIPES.filter(r => r.out[0] === id).length === 1), 'one recipe each');
 ok(IDS.every(id => recipeTabId(RECIPES.find(r => r.out[0] === id)) === 'decor' && creativeGroup(id) === 'decor'
@@ -155,7 +155,7 @@ console.log('Rain, roofs and light');
 {
   const world = room();
   const thin = IDS.filter(isThin);
-  ok(thin.length === 8 && thin.every(id => !H.isRoofSolidId(id) && W.isLightTransparent(id)), 'furniture makes no roof or shade');
+  ok(thin.length === 10 && thin.every(id => !H.isRoofSolidId(id) && W.isLightTransparent(id)), 'furniture makes no roof or shade');
   ok(H.isRoofSolidId(BLOCK.RED_WOOL) && H.isRoofSolidId(BLOCK.RED_TILE) && H.isRoofSolidId(BLOCK.PILLAR), 'wool, tile and pillar do');
 }
 

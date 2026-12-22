@@ -184,6 +184,8 @@ const BLOCK_USES = {
   [BLOCK.RUG]: 'Covers the floor',
   [BLOCK.PILLAR]: 'Stack them into tall columns',
   [BLOCK.VINE]: 'Hangs down. You can climb it',
+  [BLOCK.WALL_LAMP]: 'A warm lamp for your wall',
+  [BLOCK.CANDLE]: 'A little light for a table or shelf',
   [BLOCK.FENCE]: 'Keeps animals and monsters out',
   wool: 'Soft wool from a sheep',
   egg: 'Cook it at a campfire',

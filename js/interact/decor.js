@@ -17,7 +17,8 @@ export function decorSupported(world, id, x, y) {
   const floor = isSolid(world, x, y + 1) || isPlatform(getTile(world, x, y + 1));
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   const wall = !!getWall(world, x, y);
-  if (id === BLOCK.SHELF || id === BLOCK.PICTURE) return wall || side;
+  if (id === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;
+  if (id === BLOCK.CANDLE) return floor || getTile(world, x, y + 1) === BLOCK.SHELF;
   if (id === BLOCK.BANNER) {
     return wall || side || isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1));
   }

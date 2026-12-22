@@ -4,6 +4,9 @@ import {
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
 import { decorVariant } from './decorArt.js';
+import {
+  LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
+} from './lampLight.js';
 import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
@@ -193,6 +196,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   let emitters = [];
   const now = performance.now();
+  _kids = !!ui && ui.controlMode === 'kids';
   try {
     emitters = collectEmitters(world, startTX, startTY, tilesX, tilesY);
   } catch (_) {
@@ -240,6 +244,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
             dayMul = Math.max(dayMul, skyMul * lightToBrightness(lvl, { ambient: 0.15 }));
           }
         } catch (_) {}
+        dayMul = roomShade(wx, ty, dayMul);
         const ao = 0;
         if (meta && !meta.solid && id !== BLOCK.WORKBENCH) {
           deferred.push({ sx, sy, id, dayMul, wx, ty, ao });
@@ -1131,7 +1136,9 @@ function drawDecor(tctx, world, decor, get) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
     } else {
-      drawFurniturePiece(tctx, x, y, Math.max(w, h), id, { variant: decorVariant(world, id, t.wx, ty) });
+      // A candle on a shelf stands down on the plank, in the cell below's picture.
+      const drop = id === BLOCK.CANDLE && get(tx, ty + 1) === BLOCK.SHELF ? h * 0.62 : 0;
+      drawFurniturePiece(tctx, x, y + drop, Math.max(w, h), id, { variant: decorVariant(world, id, t.wx, ty) });
     }
   }
 }
@@ -1189,6 +1196,7 @@ function drawMolten(ctx, vis, get, now, bx, by) {
  * change; the player's glow, the flames and the time of day are added on top.
  */
 let _lit = null;
+let _kids = false;
 
 const AMBIENT_INSIDE = { ambient: 0.06 };
 const AMBIENT_OUTSIDE = { ambient: 0.05 };
@@ -1220,13 +1228,15 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       soft: new Float32Array(n), boost: new Float32Array(n), flick: new Float32Array(n),
       wsum: new Float32Array(n), fsum: new Float32Array(n),
       kind: new Uint8Array(bw * bh), lvl: new Float32Array(bw * bh), sun: new Float32Array(bw * bh),
+      room: new Uint8Array(bw * bh), field: makeLampField(bw, bh),
       img: _tLightFieldCtx.createImageData(bw, bh),
     };
   }
   const L = _lit;
   L.gx0 = gx0;
   L.gy0 = gy0;
-  const { flat, spread, prev, soft, kind, lvl, sun } = L;
+  const { flat, spread, prev, soft, kind, lvl, sun, room } = L;
+  room.fill(0);
   for (let j = 0; j < gh; j++) {
     for (let i = 0; i < gw; i++) flat[j * gw + i] = getRenderLight(world, gx0 + i, gy0 + j);
   }
@@ -1262,6 +1272,8 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
     const sxf = fx - 0.5;
     const sx0 = Math.floor(sxf);
     const surf = surfaceAt(sx0) + (surfaceAt(sx0 + 1) - surfaceAt(sx0)) * (sxf - sx0);
+    let roomY = -1;
+    let roomHere = 0;
     for (let j = 0; j < bh; j++) {
       const t = j * bw + i;
       const fy = oty + (j + 0.5) / RES;
@@ -1286,8 +1298,41 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       lvl[t] = v;
       // Daylight reaches a few tiles into the ground and then lets go.
       sun[t] = smooth01(1 - (fy - surf - 2) / 7);
+      // A house, not a cave: at night only its own lamps light it.
+      if (tileY !== roomY) {
+        roomY = tileY;
+        roomHere = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
+      }
+      room[t] = roomHere;
     }
   }
+
+  const lamps = [];
+  for (let y = Math.max(0, oty - LAMP_REACH); y < Math.min(WORLD_H, oty + th + LAMP_REACH); y++) {
+    for (let x = otx - LAMP_REACH; x < otx + tw + LAMP_REACH; x++) {
+      const id = getTile(world, wrapX(x), y);
+      if (LAMPS[id]) lamps.push({ x: x + 0.5, y: y + 0.45, id });
+    }
+  }
+  fillLampField(L.field, lamps, otx, oty, RES, (tx, ty) => {
+    const i = Math.max(0, Math.min(gw - 1, tx - gx0));
+    const j = Math.max(0, Math.min(gh - 1, ty - gy0));
+    return Math.min(1, Math.max(0, flat[j * gw + i] - 1) / 4);
+  });
+  L.otx = otx;
+  L.oty = oty;
+}
+
+/** A block drawn on its own takes the same night dimming as the room round it. */
+function roomShade(wx, ty, mul) {
+  const L = _lit;
+  if (!L || !L.night) return mul;
+  const i = Math.floor((wrapDeltaX(L.otx, wx + 0.5)) * RES);
+  const j = Math.floor((ty + 0.5 - L.oty) * RES);
+  if (i < 0 || j < 0 || i >= L.bw || j >= L.bh) return mul;
+  const t = j * L.bw + i;
+  if (!L.room[t]) return mul;
+  return mul + (nightShade(L.field.strength[t], _kids) - mul) * L.night;
 }
 
 /** Flame flicker and glow at tile corners, visiting only what each one reaches. */
@@ -1349,10 +1394,13 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
   const day = Math.round((sky ? sky.day : 1) * 500) / 500;
   const night = 1 - day;
   const glow = !!player && Number.isFinite(player.x) && Number.isFinite(player.y);
-  const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32), glow && hasLamp(player)].join();
-  if (rebuilt || emitters.length || L.lamps || L.moved !== moved) {
+  const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32), glow && hasLamp(player), _kids].join();
+  // Flames and his own glow need no more than thirty repaints a second.
+  if (rebuilt || ((emitters.length || L.lamps || L.moved !== moved) && !(now - L.at < 30))) {
+    L.at = now;
     L.moved = moved;
     L.lamps = emitters.length > 0;
+    L.night = night;
     lightFlames(L, emitters, now);
     paintLight(L, otx, oty, day, night, glow ? player : null);
   }
@@ -1370,13 +1418,14 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
 const hasLamp = (p) => !!(p.worn && p.worn[0] && p.worn[0].id === 'glow_helmet');
 
 function paintLight(L, otx, oty, day, night, player) {
-  const { bw, bh, gw, gx0, gy0, boost, flick, kind, lvl: stored, sun: sunDepth, img } = L;
+  const { bw, bh, gw, gx0, gy0, boost, flick, kind, lvl: stored, sun: sunDepth, room, field, img } = L;
   const data = img.data;
   const chest = player ? player.y - player.h * 0.45 : 0;
   // The Glow Helmet: the same soft glow, wider and brighter, like a carried torch.
   const lamp = !!player && hasLamp(player);
   const reach = lamp ? 11 : 7.5;
   const peak = lamp ? 14 : 10;
+  const own = lamp ? HELMET : HERO;
   for (let i = 0; i < bw; i++) {
     const fx = otx + (i + 0.5) / RES;
     const x0 = Math.floor(fx);
@@ -1427,7 +1476,7 @@ function paintLight(L, otx, oty, day, night, player) {
         // Never pure-black caves: kids think the game crashed.
         lvl = Math.max(lvl, 1.8);
         const s = smooth01(Math.min(15, lvl) / 15);
-        v = (0.27 + 0.36 * Math.pow(s, 1.05)) * (0.95 + 0.05 * fl) / 0.72;
+        v = (0.27 + 0.36 * s * (0.95 + 0.05 * s)) * (0.95 + 0.05 * fl) / 0.72;
         // Cool in the dim, warm near a flame.
         r = 0.9 + 0.1 * s;
         g = 0.94;
@@ -1444,14 +1493,58 @@ function paintLight(L, otx, oty, day, night, player) {
         g = 0.96 - 0.02 * dim - 0.1 * night * sun;
         b = 0.9 + 0.12 * dim + 0.2 * night * sun + 0.07 * sun * day;
       }
+      // Colored lamps, and at night indoors or with the helmet, his own light.
+      let glow = field.strength[t];
+      const home = night > 0 && room[t] ? night : 0;
+      let mine = 0;
+      if (player && (lamp || home)) {
+        const dy = chest - fy;
+        mine = own.power * falloff(dx * dx + dy * dy, own.reach);
+      }
+      if (home) {
+        const all = 1 - (1 - glow) * (1 - mine);
+        v += (nightShade(all, _kids) * (0.96 + 0.04 * fl) - v) * home;
+        const lit = smooth01(all * 1.5);
+        r += (0.82 + 0.18 * lit - r) * home;
+        g += (0.88 + 0.08 * lit - g) * home;
+        b += (1.12 - 0.22 * lit - b) * home;
+      }
       const k = Math.max(20, Math.min(255, v * 255));
       // Stored as a dark glaze: how much to dim, plus a hint of the light's hue.
       const hi = Math.max(r, g, b);
       const lo = Math.min(r, g, b);
-      data[p] = 90 * (r - lo) / hi;
-      data[p + 1] = 90 * (g - lo) / hi;
-      data[p + 2] = 90 * (b - lo) / hi;
-      data[p + 3] = 255 - Math.min(255, k * hi);
+      const shade = 255 - Math.min(255, k * hi);
+      const hint = 90 / hi;
+      if (glow <= 0 && mine <= 0) {
+        data[p] = (r - lo) * hint;
+        data[p + 1] = (g - lo) * hint;
+        data[p + 2] = (b - lo) * hint;
+        data[p + 3] = shade;
+        continue;
+      }
+      let cr = field.r[t];
+      let cg = field.g[t];
+      let cb = field.b[t];
+      // The helmet tints cool wherever it is the brighter light.
+      if (mine > 0) {
+        const m = mine / (glow + mine);
+        cr += (own.rgb[0] - cr) * m;
+        cg += (own.rgb[1] - cg) * m;
+        cb += (own.rgb[2] - cb) * m;
+        glow = Math.max(glow, mine * (lamp ? 0.8 : 0.5));
+      }
+      const tint = glow * (room[t] ? 0.05 + 0.15 * night
+        : what === L_CAVE ? 0.11
+          : what === L_INSIDE ? 0.04 + 0.05 * night : 0.11 * night);
+      // The lamp's color goes over the glaze, both kept in one pixel.
+      const alpha = shade + (255 - shade) * tint;
+      const inv = alpha > 0 ? 1 / alpha : 0;
+      const under = shade * (1 - tint) * hint * inv;
+      const over = 255 * tint * inv;
+      data[p] = (r - lo) * under + cr * over;
+      data[p + 1] = (g - lo) * under + cg * over;
+      data[p + 2] = (b - lo) * under + cb * over;
+      data[p + 3] = alpha;
     }
   }
   _tLightFieldCtx.putImageData(img, 0, 0);
@@ -1506,6 +1599,10 @@ function collectEmitters(world, startTX, startTY, tilesX, tilesY) {
         power = 0.8; reach = 7; kind = 'lava';
       } else if (id === BLOCK.FURNACE) {
         power = 0.4; reach = 5; kind = 'furnace';
+      } else if (id === BLOCK.WALL_LAMP) {
+        power = 1.05; reach = 11; kind = 'lantern';
+      } else if (id === BLOCK.CANDLE) {
+        power = 0.6; reach = 7; kind = 'torch';
       } else {
         continue;
       }
