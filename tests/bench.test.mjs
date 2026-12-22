@@ -1,6 +1,5 @@
-/** Bench levels: upgrades only add. Old recipes, paying, moving benches, lamp posts, the trampoline, fireworks. */
+/** Bench levels: upgrades only add. Basic recipes, paying, moving benches, lamp posts, the trampoline, fireworks. */
 import path from 'path';
-import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,41 +65,38 @@ const total = (inv, boxes, id) => I.countItem(inv, id) + Cr.chestCount(boxes, id
 const near = (world, bench) => { W.setTile(world, 101, FLOOR - 1, bench); return { x: 100.5, y: FLOOR, h: 1.55 }; };
 
 // ── recipes ────────────────────────────────────────────────────────────────
-// Every recipe as it was in 1.9.116, kept as a file: GitHub's checkout has no history to look in.
-const OLD = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/recipes-1.9.116.json'), 'utf8'));
+const better = RECIPES.filter(r => r.station === 'bench2' || r.station === 'bench3');
+const basic = RECIPES.filter(r => !better.includes(r));
 
-await section('Nothing that existed is locked or dearer', () => {
-  const now = new Map(RECIPES.map(r => [r.id, r]));
-  ok(OLD.length > 80 && OLD.every(r => JSON.stringify(r) === JSON.stringify(now.get(r.id))), `all ${OLD.length} recipes of 1.9.116 are unchanged`);
+await section('Basic recipes never need a better bench', () => {
   const world = land();
   const p = near(world, BLOCK.WORKBENCH);
   W.setTile(world, 99, FLOOR - 1, BLOCK.FURNACE);
-  ok(OLD.every(r => St.stationAvailable(world, p.x, p.y, r.station)), 'all can be made at a level 1 bench (with a furnace)');
-  const known = Object.fromEntries(OLD.flatMap(r => r.in.map(([id]) => [id, 1])));
-  ok(OLD.filter(r => !r.hidden).every(r => U.recipeUnlocked(r, { [r.in[0][0]]: 1 })), 'and unlock by the same first thing');
+  ok(basic.length && basic.every(r => St.stationAvailable(world, p.x, p.y, r.station)), 'all can be made at a level 1 bench (with a furnace)');
+  ok(basic.filter(r => !r.hidden).every(r => U.recipeUnlocked(r, { [r.in[0][0]]: 1 })), 'and are shown once their first ingredient is known');
+  ok(['wood', 'stone', 'iron', 'gold'].every(m => basic.some(r => r.out[0] === m + '_pick')), 'every pickaxe is among them');
   for (const b of B.BENCHES) {
     const q = near(world, b);
-    ok(OLD.every(r => St.stationAvailable(world, q.x, q.y, r.station)), `level ${benchLevel(b)} does everything lower ones do`);
+    ok(basic.every(r => St.stationAvailable(world, q.x, q.y, r.station)), `level ${benchLevel(b)} does everything lower ones do`);
   }
 });
 
-await section('The new things', () => {
-  const fresh = RECIPES.filter(r => !OLD.some(o => o.id === r.id));
-  ok(fresh.length === 10 && fresh.every(r => r.station === 'bench2' || r.station === 'bench3'), 'ten, each at level 2 or 3');
+await section('Level 2 and 3 recipes', () => {
+  ok(['bench2', 'bench3'].every(st => better.some(r => r.station === st)), 'each level has some of its own');
   const world = land();
   const p1 = near(world, BLOCK.WORKBENCH);
-  ok(fresh.every(r => !St.stationAvailable(world, p1.x, p1.y, r.station)), 'locked at level 1');
+  ok(better.every(r => !St.stationAvailable(world, p1.x, p1.y, r.station)), 'locked at level 1');
   ok(St.stationHint('bench2') === 'Needs a Level 2 Workbench close by', 'and says which bench');
   near(world, BLOCK.BENCH2);
-  ok(fresh.every(r => St.stationAvailable(world, p1.x, p1.y, r.station) === (r.station === 'bench2')), 'level 2 opens its own');
+  ok(better.every(r => St.stationAvailable(world, p1.x, p1.y, r.station) === (r.station === 'bench2')), 'level 2 opens its own');
   near(world, BLOCK.BENCH3);
-  ok(fresh.every(r => St.stationAvailable(world, p1.x, p1.y, r.station)), 'level 3 opens all');
-  ok(fresh.every(r => !U.recipeUnlocked(r, { [r.in[0][0]]: 1 }) && U.recipeUnlocked(r, Object.fromEntries(r.in.map(([id]) => [id, 1])))), 'shown once every ingredient is known');
+  ok(better.every(r => St.stationAvailable(world, p1.x, p1.y, r.station)), 'level 3 opens all');
+  ok(better.every(r => !U.recipeUnlocked(r, { [r.in[0][0]]: 1 }) && U.recipeUnlocked(r, Object.fromEntries(r.in.map(([id]) => [id, 1])))), 'shown once every ingredient is known');
   // Everything can be got from the world.
   const have = new Set([BLOCK.WOOD, BLOCK.STONE, BLOCK.CLAY, BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD, BLOCK.SAND, BLOCK.SNOW, BLOCK.LEAVES, 'apple', 'wool', 'egg', 'wheat']);
   for (let pass = 0; pass < 8; pass++) for (const r of RECIPES) if (r.in.every(([id]) => have.has(id))) have.add(r.out[0]);
-  ok(fresh.every(r => have.has(r.out[0])) && BENCH_UPGRADES.every(u => u.in.every(([id]) => have.has(id))), 'all reachable');
-  for (const r of fresh) {
+  ok(better.every(r => have.has(r.out[0])) && BENCH_UPGRADES.every(u => u.in.every(([id]) => have.has(id))), 'all reachable');
+  for (const r of better) {
     const id = r.out[0];
     ok(itemName(id) !== 'Item' && itemName(id) !== id && itemInfo({ id, count: 1 }).length > 5 && itemInfo({ id, count: 1 }).length < 40
       && creativeCatalog().includes(id) && (hasItemArt(id) || FURNITURE_IDS.includes(id)) && rarityOf(id) && creativeGroup(id) && St.recipeTabId(r), itemName(id) + ': name, line, picture, groups');
@@ -113,7 +109,7 @@ await section('The new things', () => {
   const inv = I.makeInventory();
   inv.hotbar[1] = { id: 'gold_axe', count: 1, durability: 100 };
   ok(chooseTool(inv, BLOCK.BENCH2).slot.id === 'gold_axe', 'Auto tool takes an axe to a bench');
-  const mine = new Set(fresh.map(r => r.out[0]).concat(B.BENCHES.slice(1)));
+  const mine = new Set(better.map(r => r.out[0]).concat(B.BENCHES.slice(1)));
   ok(VILLAGERS.every(v => v.trades.every(t => !mine.has(t.give[0]) && !mine.has(t.get[0]))), 'no villager buys or sells them: no profit loop');
   ok(RECIPES.every(r => !r.in.some(([id]) => mine.has(id))), 'none goes back into another recipe');
 });

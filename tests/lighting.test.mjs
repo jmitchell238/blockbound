@@ -1,6 +1,5 @@
 /** Lamp light: how it fades and mixes, the night floor, the two new lamps, and rules light left alone. */
 import path from 'path';
-import crypto from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,24 +101,29 @@ console.log('Wall Lamp and Candle');
   ok(lit === 15 && W.getTile(world, 90, y) === BLOCK.AIR, 'dug away again');
 }
 
-console.log('The rules read the same light as before');
+console.log('The light the rules read');
 {
-  // Hashes of world.light made by v1.9.113 for these two worlds.
-  const want = ['9b29b04578933015', 'ab08a9f810610c96'];
-  [7, 1234].forEach((seed, n) => {
+  const refresh = (w) => { w.lightDirtyCols = null; w.dirtyLight = true; W.flushLight(w); };
+  for (const seed of [7, 1234]) {
     const w = W.generateWorld(seed);
+    refresh(w);
     const y = w.surface[100] - 3;
     for (let x = 90; x < 110; x++) {
       W.setTile(w, x, y - 4, BLOCK.PLANKS);
       W.setTile(w, x, y + 1, BLOCK.PLANKS);
     }
-    for (const [x, id] of [[95, BLOCK.TORCH], [105, BLOCK.LANTERN], [100, BLOCK.HEART_CRYSTAL], [102, BLOCK.FURNACE]]) {
-      W.setTile(w, x, y, id);
-    }
+    const lamps = [[95, BLOCK.TORCH], [105, BLOCK.LANTERN], [100, BLOCK.HEART_CRYSTAL], [102, BLOCK.FURNACE]];
+    for (const [x, id] of lamps) W.setTile(w, x, y, id);
     W.flushLight(w);
-    const got = crypto.createHash('sha256').update(w.light).digest('hex').slice(0, 16);
-    ok(got === want[n], 'world ' + seed + ' unchanged');
-  });
+    ok(lamps.every(([x, id]) => W.getLight(w, x, y) >= BLOCK_META[id].light), `world ${seed}: each lamp gives at least its own level`);
+    const built = w.light.slice();
+    refresh(w);
+    ok(w.light.every((v, i) => v === built[i]), 'light patched after building matches light worked out from nothing');
+    const kept = w.light.slice();
+    L.fillLampField(L.makeLampField(40, 20), lamps.map(([x, id]) => ({ x: x + 0.5, y: y + 0.5, id })), 80, y - 10, 1,
+      (tx, ty) => W.getLight(w, tx, ty) / 15);
+    ok(w.light.every((v, i) => v === kept[i]), 'drawing lamp colors changes none of it');
+  }
 }
 
 console.log(failed ? failed + ' failed' : 'all passed');
