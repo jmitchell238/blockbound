@@ -32,7 +32,7 @@ export function availableRecipes(inv, world, px, py) {
   return availableRecipesAt(inv, world, px, py);
 }
 
-const HOME = ['workbench', 'furnace', 'chest', 'bed', 'campfire', 'torch', 'lantern', 'portal'];
+const HOME = ['workbench', 'furnace', 'chest', 'bed', 'soft_bed', 'gold_bed', 'campfire', 'torch', 'lantern', 'portal'];
 
 export function recipeTabId(r) {
   if (r.id.startsWith('smelt_')) return 'smelt';

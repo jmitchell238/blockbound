@@ -5,6 +5,7 @@ import {
 } from '../inventory/inventory.js';
 import { getTile, setTile, isSolid, wrapX, wrapDeltaX } from '../world/index.js';
 import { isDoorOpen } from './meta.js';
+import { HEART_HP } from './hearts.js';
 
 export function isSolidWorld(world, meta, x, y) {
   const t = getTile(world, x, y);
@@ -83,17 +84,40 @@ function eat(inv, player, id) {
   return { ok: true, food };
 }
 
-export function trySleep(player, world, timeOfDay, bedPos) {
+/** Food given back by a night's sleep. Gold fills the whole bar. */
+const SLEEP_FOOD = { [BLOCK.BED]: 15, [BLOCK.SOFT_BED]: 40, [BLOCK.GOLD_BED]: Infinity };
+const SLEEP_EXTRA = { [BLOCK.SOFT_BED]: 'extra food', [BLOCK.GOLD_BED]: 'full food and energy' };
+
+export function trySleep(player, world, timeOfDay, bedPos, bedId = BLOCK.BED) {
   const day = Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
-  if (day > 0.45) return { ok: false, reason: 'You can only sleep at night' };
+  // A Gold Bed lets him turn in early: from dusk, so there is less waiting for night.
+  const early = bedId === BLOCK.GOLD_BED && timeOfDay > 0.5 && day <= 0.7;
+  if (day > 0.45 && !early) return { ok: false, reason: 'You can only sleep at night' };
+  const hearts = Math.ceil((player.maxHp - Math.max(0, player.hp)) / HEART_HP);
   player.hp = player.maxHp;
   player.energy = player.maxEnergy;
-  player.hunger = Math.min(player.maxHunger, player.hunger + 15);
+  player.hunger = Math.min(player.maxHunger, player.hunger + SLEEP_FOOD[bedId]);
   if (bedPos) {
     player.spawnX = bedPos.x;
     player.spawnY = bedPos.y;
   }
-  return { ok: true, timeOfDay: 0.28, setSpawn: !!bedPos };
+  const got = [];
+  if (hearts > 0) got.push('+' + hearts + (hearts === 1 ? ' heart' : ' hearts'));
+  if (SLEEP_EXTRA[bedId]) got.push(SLEEP_EXTRA[bedId]);
+  const msg = 'Slept well.' + (got.length ? ' ' + got.join(', ') : '');
+  return { ok: true, timeOfDay: 0.28, setSpawn: !!bedPos, msg };
+}
+
+/**
+ * Once in a new world, as the first evening comes on. Returns the words to show,
+ * or null. The flag goes either way, so it never comes back.
+ */
+export function duskReminder(meta, timeOfDay, creative, hasBed) {
+  if (!meta.duskHint || timeOfDay < 0.68) return null;
+  delete meta.duskHint;
+  if (creative) return null;
+  return hasBed ? 'It is getting dark. Time to find your Bed.'
+    : 'It is getting dark. Make a Bed or build a house.';
 }
 
 const BAG_FULL = 'Your bag is full!';

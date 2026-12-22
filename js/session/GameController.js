@@ -12,7 +12,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
@@ -34,7 +34,7 @@ import {
 import {
   makeWorldMeta, getChest, removeChest, nearInteract, isDoorOpen, toggleDoor,
   getSignText, setSignText, clearSignText,
-  tryEat, tryEatBest, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
+  tryEat, tryEatBest, trySleep, duskReminder, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
   unlockMilestone, stationHint,
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
@@ -227,6 +227,7 @@ export async function createSession(opts) {
     applyStarterKit(inv, difficultyId);
     if (!world.meta) world.meta = makeWorldMeta();
     seedKnown(world.meta, inv, false);
+    world.meta.duskHint = 1;
     placeHomePortal(world, sp);
     ents = makeEntityState();
     seedCritters(ents, world);
@@ -657,7 +658,7 @@ export function gameUpdate(dt) {
           unlockMilestone(world.meta, stats, ui, 'first_lantern');
         }
         if (placeId === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
-        if (placeId === BLOCK.BED) unlockMilestone(world.meta, stats, ui, 'first_bed');
+        if (isBed(placeId)) unlockMilestone(world.meta, stats, ui, 'first_bed');
         if (placeId === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
         if (placeId === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
         if (placeId === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
@@ -942,7 +943,7 @@ export function gameUpdate(dt) {
         const bx = placed.tx;
         const by = placed.ty;
         spawnBurst(s.particles, bx + 0.5, by + 0.5, (m && m.color) || '#fff', 5);
-        if (slot.id === BLOCK.BED) unlockMilestone(world.meta, stats, ui, 'first_bed');
+        if (isBed(slot.id)) unlockMilestone(world.meta, stats, ui, 'first_bed');
         if (slot.id === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
         if (slot.id === BLOCK.TORCH) {
           unlockMilestone(world.meta, stats, ui, 'first_torch');
@@ -1115,10 +1116,20 @@ function farmStep(s, dt) {
   const gone = s._clockAt == null ? 0 : (s.timeOfDay - s._clockAt + 1) % 1;
   s._clockAt = s.timeOfDay;
   advanceClock(s.world, gone * DAY_LEN);
+  remindAtDusk(s);
   s.tendT = (s.tendT || 0) - dt;
   if (s.tendT > 0) return;
   s.tendT = 1;
   for (const p of tendCrops(s.world, s.player.x)) dropAll(s, p.x, p.y, p.drops);
+}
+
+function remindAtDusk(s) {
+  const meta = s.world.meta;
+  if (!meta.duskHint) return;
+  const hasBed = !!(meta.milestones && meta.milestones.first_bed) || s.player.spawnX != null
+    || s.inv.hotbar.concat(s.inv.bag).some(slot => slot && isBed(slot.id));
+  const words = duskReminder(meta, s.timeOfDay, s.ui.creative, hasBed);
+  if (words) toast(s.ui, words);
 }
 
 function dropAll(s, x, y, drops) {
@@ -1261,11 +1272,11 @@ export function handleUse(s, tapped) {
   }
   if (hit && hit.kind === 'bed') {
     if (player.ride) { toast(ui, 'Get off the donkey to sleep'); return; }
-    const r = trySleep(player, world, s.timeOfDay, { x: hit.x, y: hit.y });
+    const r = trySleep(player, world, s.timeOfDay, { x: hit.x, y: hit.y }, hit.id);
     if (r.ok) {
       s.timeOfDay = r.timeOfDay;
       if (typeof sfxSleep === 'function') sfxSleep(); else sfxCraft();
-      toast(ui, r.setSpawn ? 'Slept · spawn set at bed' : 'Slept until morning');
+      toast(ui, r.msg);
       unlockMilestone(world.meta, stats, ui, 'first_bed');
     } else {
       toast(ui, r.reason || 'Can\'t sleep');

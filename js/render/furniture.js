@@ -115,13 +115,20 @@ function paintDoor(g, half, open) {
   dot(g, 0.747, 1.305, 0.015, '#fff4b0', 0);
 }
 
-function paintBed(g) {
+const BED_LOOKS = {
+  plain: { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, cover: '#e8607a', hi: '#ff9db0', low: '#b83f5c', fold: '#fbe3e8' },
+  soft: { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, cover: '#5a86d8', hi: '#a4c4f4', low: '#3c62a8', fold: '#eaf2ff' },
+  gold: { frame: '#f2b422', lit: '#fff1a8', rail: '#c8881a', cover: '#8a4ac0', hi: '#c090e8', low: '#62308c', fold: '#ffe27a' },
+};
+
+function paintBed(g, kind) {
+  const k = BED_LOOKS[kind] || BED_LOOKS.plain;
   // headboard and foot board
-  box(g, 0.02, 0.24, 0.15, 0.74, 0.07, WOOD.base);
-  seg(g, 0.06, 0.32, 0.06, 0.86, WOOD.light, 0.03);
-  box(g, 0.87, 0.5, 0.11, 0.48, 0.05, WOOD.base);
+  box(g, 0.02, 0.24, 0.15, 0.74, 0.07, k.frame);
+  seg(g, 0.06, 0.32, 0.06, 0.86, k.lit, 0.03);
+  box(g, 0.87, 0.5, 0.11, 0.48, 0.05, k.frame);
   // base rail
-  box(g, 0.13, 0.76, 0.78, 0.13, 0.03, WOOD.shade);
+  box(g, 0.13, 0.76, 0.78, 0.13, 0.03, k.rail);
   // mattress
   box(g, 0.14, 0.56, 0.76, 0.23, 0.07, '#f6efe4');
   // pillow
@@ -131,10 +138,18 @@ function paintBed(g) {
   shape(g, (c) => {
     c.moveTo(0.4, 0.54); c.quadraticCurveTo(0.6, 0.47, 0.84, 0.52); c.quadraticCurveTo(0.91, 0.55, 0.9, 0.64);
     c.lineTo(0.9, 0.77); c.lineTo(0.4, 0.77); c.closePath();
-  }, '#e8607a');
-  seg(g, 0.55, 0.53, 0.82, 0.55, '#ff9db0', 0.045);
-  seg(g, 0.47, 0.73, 0.86, 0.73, '#b83f5c', 0.045);
-  box(g, 0.39, 0.52, 0.11, 0.26, 0.04, '#fbe3e8', 0.025);
+  }, k.cover);
+  seg(g, 0.55, 0.53, 0.82, 0.55, k.hi, 0.045);
+  seg(g, 0.47, 0.73, 0.86, 0.73, k.low, 0.045);
+  box(g, 0.39, 0.52, 0.11, 0.26, 0.04, k.fold, 0.025);
+  if (kind === 'soft') {
+    // a second, puffy pillow
+    box(g, 0.19, 0.3, 0.22, 0.17, 0.08, '#cfe0ff');
+  } else if (kind === 'gold') {
+    dot(g, 0.095, 0.21, 0.08, '#ffd84a', 0.03);
+    dot(g, 0.925, 0.47, 0.065, '#ffd84a', 0.03);
+    dot(g, 0.68, 0.64, 0.055, '#ffd84a', 0.02);
+  }
 }
 
 /** A treasure chest nobody has opened has gold bands and a glint. */
@@ -303,7 +318,9 @@ const PAINTERS = {
   [BLOCK.FENCE]: paintFence,
   [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
   [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
-  [BLOCK.BED]: paintBed,
+  [BLOCK.BED]: (g) => paintBed(g, 'plain'),
+  [BLOCK.SOFT_BED]: (g) => paintBed(g, 'soft'),
+  [BLOCK.GOLD_BED]: (g) => paintBed(g, 'gold'),
   [BLOCK.CHEST]: paintChest,
   [BLOCK.HEART_CRYSTAL]: paintHeartCrystal,
   [BLOCK.FURNACE]: paintFurnace,

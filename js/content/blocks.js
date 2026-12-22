@@ -28,6 +28,8 @@ export const BLOCK = {
   CHEST: 24,
   HEART_CRYSTAL: 60,
   FENCE: 61,
+  SOFT_BED: 62,
+  GOLD_BED: 63,
   FURNACE: 25,
   PLATFORM: 26,
   CAMPFIRE: 27,
@@ -93,6 +95,8 @@ export const BLOCK_META = {
   // the gap off completely, and a chest in a corridor was a locked door you
   // could open but not pass.
   [BLOCK.BED]:       { name: 'Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.BED, color: '#c45a6a', top: '#e87890', interact: 'bed' },
+  [BLOCK.SOFT_BED]:  { name: 'Soft Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.SOFT_BED, color: '#5a86c8', top: '#8ab4e8', interact: 'bed' },
+  [BLOCK.GOLD_BED]:  { name: 'Gold Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.GOLD_BED, color: '#d8a520', top: '#ffd85a', interact: 'bed' },
   [BLOCK.CHEST]:     { name: 'Chest', solid: true, walkThrough: true, mine: 0.5, drops: BLOCK.CHEST, color: '#b8863a', top: '#d4a04a', interact: 'chest' },
   [BLOCK.HEART_CRYSTAL]: { name: 'Heart Crystal', solid: false, mine: 0.6, drops: 'heart_crystal', color: '#ff5c9a', light: 11 },
   [BLOCK.FURNACE]:   { name: 'Furnace', solid: true, walkThrough: true, mine: 0.7, drops: BLOCK.FURNACE, color: '#5a5a62', top: '#6e6e78', interact: 'furnace', light: 4 },
@@ -149,6 +153,10 @@ export function isPlatform(id) {
  */
 export function isWalkThrough(id) {
   return !!(BLOCK_META[id] && BLOCK_META[id].walkThrough);
+}
+
+export function isBed(id) {
+  return id === BLOCK.BED || id === BLOCK.SOFT_BED || id === BLOCK.GOLD_BED;
 }
 
 export function isFence(id) {
