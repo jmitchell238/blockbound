@@ -231,6 +231,17 @@ function drawTorso(ctx, J, lx) {
   ctx.moveTo(-0.035, -0.256);
   ctx.quadraticCurveTo(0.025, -0.215, 0.07, -0.252);
   ctx.stroke();
+  if (GEAR && GEAR.bib) {
+    const bib = new Path2D();
+    bib.moveTo(-0.045, -0.215);
+    bib.lineTo(0.062, -0.215);
+    bib.lineTo(0.07, -0.13);
+    bib.quadraticCurveTo(0.1, -0.08, 0.095, -0.036);
+    bib.quadraticCurveTo(0.005, -0.004, -0.088, -0.036);
+    bib.quadraticCurveTo(-0.08, -0.1, -0.052, -0.13);
+    bib.closePath();
+    paint(ctx, bib, GEAR.bib, LINE * 0.6);
+  }
   if (GEAR && GEAR.chest) chestPlate(ctx, lx);
   ctx.restore();
 }
@@ -930,6 +941,19 @@ function drawHat(ctx, hat, colour) {
     ctx.beginPath();
     ctx.arc(0.18 * R, -1.3 * R, 0.11 * R, 0, TAU);
     ctx.fill();
+    return;
+  }
+  if (hat === 'chef') {
+    // Puffy top, then the band.
+    const puff = new Path2D();
+    for (const [x, y, r] of [[-0.62, -1.72, 0.52], [0.6, -1.74, 0.5], [0, -2.06, 0.66]]) {
+      puff.moveTo((x + r) * R, y * R);
+      puff.arc(x * R, y * R, r * R, 0, TAU);
+    }
+    paint(ctx, puff, '#f6f3ea', LINE * 0.8);
+    paint(ctx, headShape((M, Q) => {
+      M(-1.04, -0.86); Q(-0.98, -1.5, -0.86, -1.62); Q(0, -1.78, 0.9, -1.6); Q(1.04, -1.3, 1.1, -0.9); Q(0, -1.28, -1.04, -0.86);
+    }), '#ffffff', LINE * 0.8);
     return;
   }
   const straw = hat === 'straw';

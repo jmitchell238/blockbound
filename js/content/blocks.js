@@ -73,6 +73,7 @@ export const BLOCK = {
 
   WALL_LAMP: 96,
   CANDLE: 97,
+  HOUSE_SIGN: 98,
 };
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
@@ -157,6 +158,8 @@ decor(BLOCK.RUG, 'Rug', '#9c4f6a', 0.15);
 decor(BLOCK.VINE, 'Vine', '#4f9a3e', 0.15, { climb: true });
 decor(BLOCK.WALL_LAMP, 'Wall Lamp', '#ffbe55', 0.2, { mount: true, light: 13 });
 decor(BLOCK.CANDLE, 'Candle', '#f4e8c8', 0.1, { light: 10 });
+// Tap it to see what the room still needs.
+decor(BLOCK.HOUSE_SIGN, 'House Sign', '#c9a063', 0.2, { mount: true, interact: 'house' });
 decor(BLOCK.PILLAR, 'Pillar', '#b9bfc9', 0.8, { solid: true, thin: false });
 COLORS.forEach((c, i) => {
   decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });

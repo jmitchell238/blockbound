@@ -22,6 +22,7 @@ export const RECIPES = [
   { id: 'chest', name: 'Chest', station: 'hand', in: [[BLOCK.PLANKS, 6]], out: [BLOCK.CHEST, 1] },
   { id: 'door', name: 'Door', station: 'hand', in: [[BLOCK.PLANKS, 6]], out: [BLOCK.DOOR, 1] },
   { id: 'sign', name: 'Sign ×2', station: 'hand', in: [[BLOCK.PLANKS, 4], ['stick', 1]], out: [BLOCK.SIGN, 2] },
+  { id: 'house_sign', name: 'House Sign', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 1]], out: [BLOCK.HOUSE_SIGN, 1] },
   { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.FENCE, 4] },
   { id: 'table', name: 'Table', station: 'hand', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: [BLOCK.TABLE, 1] },
   { id: 'chair', name: 'Chair', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.CHAIR, 1] },

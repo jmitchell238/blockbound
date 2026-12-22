@@ -28,7 +28,7 @@ const { FURNITURE_IDS } = await load('js/render/furniture.js');
 const { BLOCK, BLOCK_META, COLORS, isDecor, isThin } = C;
 
 S.applyWorldSize(1024);
-const IDS = Object.keys(BLOCK_META).map(Number).filter(isDecor);
+const IDS = Object.keys(BLOCK_META).map(Number).filter(isDecor).filter(id => id !== BLOCK.HOUSE_SIGN); // the sign is a Home thing
 const FLOOR = 60;
 
 /** A stone floor with open sky above, around column 100. */

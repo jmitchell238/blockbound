@@ -54,6 +54,8 @@ import { SX, SY } from './scale.js';
 import { makeRegionWatch, scrollRegions } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
+import { drawFolkPanel } from './folkMenu.js';
+import { drawFolk } from './folkDraw.js';
 import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDraw.js';
 import { isWholePortal } from '../interact/portals.js';
 import {
@@ -314,6 +316,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try {
     // Digging with Auto tool, he is seen holding the tool that is doing the work.
     const hand = ui && ui.autoHeld ? { hotbar: [ui.autoHeld], selected: 0 } : inv;
+    drawFolk(ctx, ui && ui.folk, cam, ts, !!(ui && ui.frozen));
     drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
     drawRope(ctx, player, cam, ts);
   } catch (err) {
@@ -360,12 +363,13 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try {
     if (ui.chestOpen) drawChestPanel(ctx, inv, ui);
     if (ui.portalOpen) drawPortalPanel(ctx, world, ui);
+    if (ui.folkOpen) drawFolkPanel(ctx, world, ui, inv);
     if (ui.bagOpen) drawBagPanel(ctx, inv, ui);
     if (ui.creativeOpen) drawCreativePanel(ctx, inv, ui);
     if (ui.craftOpen) drawCraftPanel(ctx, inv, world, player, ui);
     if (ui.awardsOpen) drawAwardsPanel(ctx, world.meta, ui, drawItemIcon);
     if (!ui.hideHud) drawGuide(ctx, ui);
-    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen) {
+    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
       drawInvDragGhost(ctx, ui);
       drawHoverTip(ctx, ui);
       drawMenuToast(ctx, ui);
@@ -2084,7 +2088,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   }
 
   // Minimap — top right
-  if (ui.showMinimap !== false) drawMinimap(ctx, world, player, cam);
+  if (ui.showMinimap !== false) drawMinimap(ctx, world, player, cam, ui.folk);
 
   // Interact prompt, above the hearts and clear of the touch pads.
   const obstacles = ui.showTouch ? padObstacles(W, H, {
@@ -2201,7 +2205,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 function drawGuide(ctx, ui) {
   const card = ui.guideCard;
   if (!card || ui.frozen) return;
-  const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen;
+  const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen;
   if (!panel) drawGuideCard(ctx, card);
   const to = card.arrow;
   if (!to) return;
@@ -2383,7 +2387,7 @@ export function minimapPixels(world, x0, y0, w, h, data) {
   return data;
 }
 
-export function drawMinimap(ctx, world, player, cam) {
+export function drawMinimap(ctx, world, player, cam, folk) {
   const mw = 88;
   const mh = 56;
   const mx = W - mw - 12;
@@ -2442,6 +2446,15 @@ export function drawMinimap(ctx, world, player, cam) {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+  }
+
+  // Villagers, only those the map covers.
+  for (const v of folk || []) {
+    const dx = wrapDeltaX(player.x, v.x) * px;
+    const dy = (v.y - 1 - player.y) * py;
+    if (Math.abs(dx) > mw / 2 - 2 || Math.abs(dy) > mh / 2 - 2) continue;
+    ctx.fillStyle = '#ffe27a';
+    ctx.fillRect(mx + mw / 2 + dx - 2, my + mh / 2 + dy - 2, 4, 4);
   }
 
   // Player blip
