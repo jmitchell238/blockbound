@@ -1,4 +1,4 @@
-/** Sorting, quick moves and chest shortcuts. Every one keeps the item total. Pure. */
+/** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
 import { BLOCK } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName } from '../content/items.js';
@@ -15,11 +15,14 @@ function sortGroup(id) {
   return 4;
 }
 
-/** Merge stacks and order them, in place. */
+/** Merge stacks and order them, in place. Starred slots stay exactly where they are. */
 export function sortSlots(arr) {
   const out = [];
   const stacks = new Map();
+  let room = 0;
   for (const s of arr) {
+    if (s && s.fav) continue;
+    room++;
     if (!s) continue;
     if (!canStack(s.id)) { out.push(s); continue; }
     stacks.set(s.id, (stacks.get(s.id) || 0) + s.count);
@@ -28,12 +31,14 @@ export function sortSlots(arr) {
     for (let left = total; left > 0; left -= 99) out.push({ id, count: Math.min(99, left) });
   }
   // Oversized stacks could need more room than there is; leave things be then.
-  if (out.length > arr.length) return false;
+  if (out.length > room) return false;
   out.sort((a, b) => sortGroup(a.id) - sortGroup(b.id)
     || itemName(a.id).localeCompare(itemName(b.id))
     || (b.durability || 0) - (a.durability || 0)
     || b.count - a.count);
-  for (let i = 0; i < arr.length; i++) arr[i] = out[i] || null;
+  for (let i = 0, n = 0; i < arr.length; i++) {
+    if (!(arr[i] && arr[i].fav)) arr[i] = out[n++] || null;
+  }
   return true;
 }
 
@@ -52,6 +57,7 @@ export function moveInto(from, i, targets) {
         const n = Math.min(99 - t.count, s.count);
         t.count += n;
         s.count -= n;
+        if (s.fav) t.fav = true;
       }
     }
   }
@@ -74,17 +80,67 @@ export function quickMove(inv, chest, from, i) {
   return moveInto(src, i, [chest || (from === 'hotbar' ? inv.bag : inv.hotbar)]);
 }
 
-/** Send the chest everything it already has some of. Tools stay with the player. */
+/** Send the chest everything it already has some of. Tools and starred things stay with the player. */
 export function putMatching(inv, chest) {
   const ids = new Set(chest.filter(Boolean).map(s => s.id));
   let moved = 0;
   for (const src of [inv.hotbar, inv.bag]) {
     for (let i = 0; i < src.length; i++) {
       const s = src[i];
-      if (s && ids.has(s.id) && !isTool(s.id)) moved += moveInto(src, i, [chest]);
+      if (s && ids.has(s.id) && !isTool(s.id) && !s.fav) moved += moveInto(src, i, [chest]);
     }
   }
   return moved;
+}
+
+/**
+ * Put away into every nearby chest that already holds the same thing.
+ * `left` counts what such a chest had no room for.
+ */
+export function putAway(inv, chests) {
+  let moved = 0;
+  for (const chest of chests) moved += putMatching(inv, chest);
+  const held = new Set();
+  for (const chest of chests) for (const s of chest) if (s) held.add(s.id);
+  let left = 0;
+  for (const s of inv.hotbar.concat(inv.bag)) {
+    if (s && !s.fav && !isTool(s.id) && held.has(s.id)) left += s.count;
+  }
+  return { moved, left };
+}
+
+/**
+ * Move `n` of one slot onto another: into an empty slot or the same kind.
+ * Returns how many went; a different item there takes none.
+ */
+export function moveSome(from, i, to, j, n) {
+  const s = from[i];
+  const t = to[j];
+  if (!s || t === s) return 0;
+  n = Math.min(n, s.count);
+  if (!t) {
+    if (n === s.count) {
+      to[j] = s;
+      from[i] = null;
+      return n;
+    }
+    to[j] = { id: s.id, count: n };
+  } else {
+    if (t.id !== s.id || !canStack(s.id)) return 0;
+    n = Math.max(0, Math.min(n, 99 - t.count));
+    t.count += n;
+    if (s.fav && n === s.count) t.fav = true;
+  }
+  s.count -= n;
+  if (s.count <= 0) from[i] = null;
+  return n;
+}
+
+/** Returns true when the slot is now starred. */
+export function toggleStar(slot) {
+  if (slot.fav) delete slot.fav;
+  else slot.fav = true;
+  return !!slot.fav;
 }
 
 export function takeAll(inv, chest) {

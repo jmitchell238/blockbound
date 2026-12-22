@@ -49,6 +49,14 @@ export function addItem(inv, id, count) {
   return count;
 }
 
+/** A slot's saved form. The star is only written when it is set, so old saves are unchanged. */
+function copySlot(s) {
+  if (!s) return null;
+  const out = { id: s.id, count: s.count, durability: s.durability };
+  if (s.fav) out.fav = true;
+  return out;
+}
+
 export function canStack(id) {
   return !isTool(id);
 }
@@ -171,6 +179,7 @@ export function transferSlot(fromArr, fromI, toArr) {
       const move = Math.min(space, s.count);
       toArr[i].count += move;
       s.count -= move;
+      if (s.fav) toArr[i].fav = true;
       if (s.count <= 0) { fromArr[fromI] = null; return true; }
     }
   }
@@ -195,6 +204,7 @@ export function moveOrSwap(fromArr, fromI, toArr, toI) {
     const move = Math.min(space, a.count);
     b.count += move;
     a.count -= move;
+    if (a.fav && move > 0) b.fav = true;
     if (a.count <= 0) fromArr[fromI] = null;
     return true;
   }
@@ -223,8 +233,8 @@ export function takeFromBag(inv, bagIndex) {
 
 export function serializeInv(inv) {
   return {
-    hotbar: inv.hotbar.map(s => s ? { id: s.id, count: s.count, durability: s.durability } : null),
-    bag: inv.bag.map(s => s ? { id: s.id, count: s.count, durability: s.durability } : null),
+    hotbar: inv.hotbar.map(copySlot),
+    bag: inv.bag.map(copySlot),
     selected: inv.selected,
     tool: inv.tool,
   };
@@ -236,13 +246,13 @@ export function deserializeInv(data) {
   if (data.hotbar) {
     for (let i = 0; i < HOTBAR_SIZE; i++) {
       const s = data.hotbar[i];
-      inv.hotbar[i] = s ? { id: s.id, count: s.count, durability: s.durability } : null;
+      inv.hotbar[i] = copySlot(s);
     }
   }
   if (data.bag) {
     for (let i = 0; i < BAG_SIZE; i++) {
       const s = data.bag[i];
-      inv.bag[i] = s ? { id: s.id, count: s.count, durability: s.durability } : null;
+      inv.bag[i] = copySlot(s);
     }
   }
   inv.selected = data.selected | 0;

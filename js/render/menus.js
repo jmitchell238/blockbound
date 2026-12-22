@@ -14,8 +14,9 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
-import { NAME_MS } from './hudDraw.js';
-import { drawItemIcon, roundRect, fitText, drawPill } from './index.js';
+import { NAME_MS, drawStar } from './hudDraw.js';
+import { drawItemIcon, roundRect, fitText, drawPill, heldItem } from './index.js';
+import { drawHero } from './hero/draw.js';
 
 const INK = '#f2fff7';
 const SOFT = '#c4e6d2';
@@ -92,12 +93,16 @@ function wearBar(ctx, x, y, cell, slot) {
   ctx.fillRect(x + 6, y + cell - 7, (cell - 12) * pct, 3);
 }
 
-export function drawInvSlot(ctx, x, y, cell, slot, selected) {
-  well(ctx, x, y, cell, selected ? '#23502f' : '#0a1a13', selected ? GREEN : null);
+/** A slightly different floor for each place things are kept. */
+const TINT = { hotbar: '#10243a', bag: '#0a1a13', chest: '#2b1d0c' };
+
+export function drawInvSlot(ctx, x, y, cell, slot, selected, fill = TINT.bag) {
+  well(ctx, x, y, cell, selected ? '#23502f' : fill, selected ? GREEN : null);
   if (!slot) return;
   drawItemIcon(ctx, x + 5, y + 5, cell - 10, slot.id);
   wearBar(ctx, x, y, cell, slot);
   if (slot.count > 1) countBadge(ctx, x, y, cell, slot.count);
+  if (slot.fav) drawStar(ctx, x + 10, y + 10);
 }
 
 export function shade(ctx) {
@@ -143,7 +148,12 @@ function frame(ctx, ui, f, current, hits) {
 function slots(ctx, ui, list, arr, from, hits) {
   for (const r of list) {
     const sel = ui.invPick && ui.invPick.from === from && ui.invPick.i === r.i;
-    drawInvSlot(ctx, r.x, r.y, r.w, arr[r.i], sel);
+    drawInvSlot(ctx, r.x, r.y, r.w, arr[r.i], sel, TINT[from]);
+    // Part of a stack in hand: say how many, over the slot it came from.
+    if (sel && ui.invPick.n) {
+      box(ctx, { x: r.x + r.w - 20, y: r.y + 2, w: 18, h: 14 }, 4, GREEN);
+      words(ctx, String(ui.invPick.n), r.x + r.w - 11, r.y + 13, 17, 11, '#08210f', 'center', 800);
+    }
     hits.push({ kind: 'slot', from, i: r.i, x: r.x, y: r.y, w: r.w, h: r.h });
   }
 }
@@ -165,25 +175,70 @@ export function drawBagPanel(ctx, inv, ui) {
   slots(ctx, ui, L.hotbarSlots, inv.hotbar, 'hotbar', ui.bagHit);
 
   words(ctx, 'Backpack ' + bagUsed(inv) + '/' + BAG_SIZE, L.bagLabel.x, L.bagLabel.y,
-    L.sort.x - L.bagLabel.x - 6, 13, GOLD);
+    L.landscape ? L.put.x - L.bagLabel.x - 6 : L.body.w, 13, GOLD);
+  button(ctx, L.put, 'Put away', 'green');
+  ui.bagHit.push({ kind: 'put', ...L.put });
   button(ctx, L.sort, 'Sort');
   ui.bagHit.push({ kind: 'sort', ...L.sort });
   button(ctx, L.stow, 'Empty hotbar');
   ui.bagHit.push({ kind: 'stow', ...L.stow });
   slots(ctx, ui, L.bagSlots, inv.bag, 'bag', ui.bagHit);
 
+  const slot = lookedAt(ui, inv);
+  if (L.hero) heroBox(ctx, L.hero, slot || inv.hotbar[inv.selected]);
+
   const info = L.info;
   box(ctx, info, 8, '#0a1a13');
-  const slot = lookedAt(ui, inv);
+  const held = heldCount(ui, inv);
   const cx = info.x + info.w / 2;
   if (slot) {
     drawItemIcon(ctx, info.x + 10, info.y + 10, 36, slot.id);
     words(ctx, itemName(slot.id) + (slot.count > 1 ? ' ×' + slot.count : ''), info.x + 56, info.y + 23, info.w - 64, 14);
     words(ctx, itemInfo(slot), info.x + 56, info.y + 43, info.w - 64, 12, SOFT, 'left', 600);
+    const canHalf = held > 1;
+    const room = info.w - 20 - (canHalf ? L.half.w + 4 : 0);
+    const note = ui.invPick && ui.invPick.n ? 'Holding ' + held + ' of ' + slot.count
+      : slot.fav ? 'Starred: it stays put' : '';
+    if (note && info.h >= 76) words(ctx, note, info.x + 10, info.y + 68, room, 12, GOLD, 'left', 600);
+    if (canHalf && info.h >= 76) {
+      button(ctx, L.half, 'Half');
+      ui.bagHit.push({ kind: 'half', ...L.half });
+    }
   } else {
-    words(ctx, 'Tap an item, then tap where to put it', cx, info.y + 23, info.w - 16, 12, SOFT, 'center', 600);
-    words(ctx, ui.showTouch ? 'Double-tap sends it across' : 'Shift+click or double-click moves it across', cx, info.y + 43, info.w - 16, 12, SOFT, 'center', 600);
+    const lines = ui.showTouch
+      ? ['Tap an item, then tap where to put it', 'Double-tap sends it across', 'Hold one to star it: it stays put']
+      : ['Shift+click or double-click moves it across', 'Right-click takes half or places one', 'Alt+click stars it: it stays put'];
+    lines.forEach((line, i) => {
+      if (info.y + 23 + i * 22 < info.y + info.h - 4) {
+        words(ctx, line, cx, info.y + 23 + i * 22, info.w - 16, 12, SOFT, 'center', 600);
+      }
+    });
   }
+}
+
+/** How many the pick holds: part of a stack after a split, else all of it. */
+function heldCount(ui, inv) {
+  const slot = ui.invPick && lookedAt(ui, inv);
+  return slot ? Math.min(ui.invPick.n || slot.count, slot.count) : 0;
+}
+
+/** Someone to stand in the window: still, facing right. */
+const MODEL = { x: 0, y: 0, vx: 0, vy: 0, w: 0.6, h: 1.55, facing: 1, onGround: true };
+
+function heroBox(ctx, r, slot) {
+  box(ctx, r, 8, '#173a28');
+  outline(ctx, r, 8, '#3f7a54', 1.5);
+  const h = Math.min(r.h - 22, 80);
+  ctx.save();
+  roundRect(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 7);
+  ctx.clip();
+  drawHero(ctx, MODEL, {
+    x: r.x + r.w / 2 - 6,
+    y: r.y + r.h - (r.h - h) / 2,
+    h,
+    item: slot ? heldItem({ hotbar: [slot], selected: 0 }, h) : null,
+  });
+  ctx.restore();
 }
 
 export function drawChestPanel(ctx, inv, ui) {
@@ -198,7 +253,14 @@ export function drawChestPanel(ctx, inv, ui) {
 
   words(ctx, 'Chest', labels.title.x, labels.title.y, 70, 19, GOLD);
   closeButton(ctx, close, ui.chestHit);
-  words(ctx, 'Tap an item, then a slot', labels.headerHint.x, labels.headerHint.y, close.x - labels.headerHint.x - 8, 12, SOFT, 'left', 600);
+  const held = heldCount(ui, inv);
+  const half = held > 1 ? { x: close.x - 82, y: close.y, w: 76, h: close.h } : null;
+  words(ctx, ui.invPick && ui.invPick.n ? 'Holding ' + held : 'Tap an item, then a slot', labels.headerHint.x, labels.headerHint.y,
+    (half || close).x - labels.headerHint.x - 8, 12, SOFT, 'left', 600);
+  if (half) {
+    button(ctx, half, 'Half');
+    ui.chestHit.push({ kind: 'half', ...half });
+  }
 
   const chest = ui.chestOpen.slots;
   words(ctx, 'In the chest', labels.chest.x, labels.chest.y, 170, 12, GOLD);
@@ -489,7 +551,7 @@ export function drawMenuToast(ctx, ui) {
   // In the empty part of the title bar, or above the window on a tall screen.
   if (W > H) {
     const left = r.x + (ui.creative ? 402 : 274);
-    const right = r.x + r.w - 54;
+    const right = r.x + r.w - (ui.chestOpen ? 138 : 54); // the chest's Half button
     drawPill(ctx, ui.toast, (left + right) / 2, r.y + 10, 30, right - left, '#1f5a2c');
   } else {
     drawPill(ctx, ui.toast, r.x + r.w / 2, r.y >= 40 ? r.y - 36 : r.y + 10, 30, r.w - 24, '#1f5a2c');

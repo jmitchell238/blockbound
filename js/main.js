@@ -24,7 +24,7 @@ import {
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
   formatSeedDisplay, persistSession, setControlMode, getControlMode, preferKidsOnTouch,
   getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, getCheat, setCheat, isCheatActive,
-  getGraphics, setGraphics, GRAPHICS_MODES, getKeys,
+  getGraphics, setGraphics, GRAPHICS_MODES, getKeys, getAutoTool, setAutoTool,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
@@ -106,6 +106,11 @@ const SPLASH = [
 /** Single input instance bound to DOM and injected into the session. */
 const appInput = makeInput();
 let listenersReady = false;
+
+function updateAutoToolUi() {
+  const btn = document.getElementById('btnAutoTool');
+  if (btn) btn.textContent = 'Auto tool: ' + (getAutoTool() ? 'On' : 'Off');
+}
 
 /** Options > Graphics. Auto lowers the resolution on devices that fall behind. */
 let governor = makeQualityGovernor();
@@ -823,6 +828,7 @@ function showOptions() {
   updateControlModeUi();
   updatePlayToggleUi();
   updateGraphicsUi();
+  updateAutoToolUi();
   setScreen('options');
 }
 
@@ -882,7 +888,9 @@ function ensureListeners() {
     }
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    gameUiPointer(p.x, p.y, 'down', { shift: e.shiftKey });
+    gameUiPointer(p.x, p.y, 'down', {
+      shift: e.shiftKey, alt: e.altKey, right: e.button === 2, touch: e.pointerType !== 'mouse',
+    });
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
@@ -908,6 +916,11 @@ function ensureListeners() {
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
+  }, true);
+
+  // A finger the system takes away must not go on to star anything.
+  cv.addEventListener('pointercancel', () => {
+    if (screenName === 'play' && menuOpen(getSession())) gameUiPointer(0, 0, 'cancel');
   }, true);
 
   // Ahead of the game's own wheel handling, so an open menu scrolls instead.
@@ -1323,6 +1336,10 @@ function wireUI() {
   });
   document.getElementById('btnOptions').addEventListener('click', showOptions);
   document.getElementById('btnGraphics').addEventListener('click', cycleGraphics);
+  document.getElementById('btnAutoTool').addEventListener('click', () => {
+    setAutoTool(!getAutoTool());
+    updateAutoToolUi();
+  });
   document.getElementById('btnOptionsBack').addEventListener('click', showTitle);
 
   controlsPage = makeControlsPage({
@@ -1392,6 +1409,7 @@ function wireUI() {
       const next = getControlMode() === 'kids' ? 'classic' : 'kids';
       setControlMode(next);
       updateControlModeUi();
+      updateAutoToolUi();
     });
   }
   document.getElementById('btnHub').addEventListener('click', () => {

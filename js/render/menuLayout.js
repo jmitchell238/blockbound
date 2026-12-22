@@ -86,19 +86,29 @@ export function bagLayout(W, H, bagLen = 24, hotbarLen = 8) {
   const bagX = b.x + (b.w - span(cols)) / 2;
   const hotY = b.y + 18;
   const rowY = hotY + cell + 8;
-  const bagY = rowY + 42;
+  // A tall screen gives the buttons a row of their own, under the label.
+  const btnY = f.landscape ? rowY : rowY + 18;
+  const bagY = btnY + 42;
   const gridBottom = bagY + Math.ceil(bagLen / cols) * (cell + gap) - gap;
-  const infoY = Math.min(gridBottom + 12, b.y + b.h - 56);
+  const infoY = Math.min(gridBottom + 8, b.y + b.h - 56);
+  const infoH = Math.min(112, b.y + b.h - infoY);
+  // The hero stands beside the details when there is height for him.
+  const heroW = infoH >= 90 ? 80 : 0;
+  const right = bagX + span(cols);
+  const putW = f.landscape ? 110 : right - bagX - 80 - 132 - 8;
   return {
     ...f,
     cell,
     hotbarLabel: { x: hotX, y: b.y + 12 },
     hotbarSlots: grid(hotbarLen, hotX, hotY, hotbarLen, cell, gap),
-    bagLabel: { x: bagX, y: rowY + 22 },
-    sort: rect(bagX + span(cols) - 228, rowY, 90, 36),
-    stow: rect(bagX + span(cols) - 132, rowY, 132, 36),
+    bagLabel: { x: bagX, y: f.landscape ? rowY + 22 : rowY + 12 },
+    put: rect(right - 132 - 80 - 8 - putW, btnY, putW, 36),
+    sort: rect(right - 132 - 4 - 80, btnY, 80, 36),
+    stow: rect(right - 132, btnY, 132, 36),
     bagSlots: grid(bagLen, bagX, bagY, cols, cell, gap),
-    info: rect(b.x, infoY, b.w, 56),
+    hero: heroW ? rect(b.x, infoY, heroW, infoH) : null,
+    info: rect(b.x + (heroW ? heroW + 6 : 0), infoY, b.w - (heroW ? heroW + 6 : 0), infoH),
+    half: rect(b.x + b.w - 80, infoY + infoH - 40, 74, 34),
   };
 }
 

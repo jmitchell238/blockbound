@@ -36,6 +36,7 @@ const ASSETS = [
   './js/interact/unlocks.js',
   './js/interact/crafting.js',
   './js/interact/bagOps.js',
+  './js/interact/autoTool.js',
   './js/interact/portals.js',
   './js/entities/index.js',
   './js/entities/state.js',

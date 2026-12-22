@@ -90,6 +90,23 @@ export function drawHotbarSlot(ctx, r, slot, { selected, pop, number }, drawIcon
     if (slot.count > 1) shadowText(ctx, String(slot.count), x + s - 4, y + s - 5, '700 13px system-ui', 'right');
   }
   if (number != null) shadowText(ctx, String(number), x + 4, y + 12, '700 11px system-ui', 'left');
+  if (slot && slot.fav) drawStar(ctx, x + s - 9, y + 9);
+}
+
+/** The mark on a favourite slot. */
+export function drawStar(ctx, cx, cy, r = 6) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const d = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#2a1c00';
+  ctx.stroke();
+  ctx.fillStyle = '#ffd23f';
+  ctx.fill();
 }
 
 function shadowText(ctx, text, x, y, font, align) {
