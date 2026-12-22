@@ -598,7 +598,7 @@ ok(gcSrc.includes("lastPtr !== 'mouse'"), 'showTouch follows the device last use
     && ['drawBagPanel', 'drawCraftPanel', 'drawCreativePanel'].every(n => /frame\(ctx, ui/.test(body(n)))
     && /ui\.panelRect = \{/.test(body('drawChestPanel')),
     'all four canvas panels publish their rect');
-  ok(/'Blocks ' \+ firstItem \+ '–' \+ lastItem \+ ' of ' \+ catalog\.length/.test(renSrc4),
+  ok(/\(first \+ 1\) \+ '–' \+ last \+ ' of ' \+ catalog\.length/.test(renSrc4),
     'creative label counts items, not grid rows');
 
   const gcSrc4 = fs.readFileSync(path.join(root, 'js/session/GameController.js'), 'utf8');
