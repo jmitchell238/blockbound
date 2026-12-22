@@ -1297,7 +1297,7 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       // Daylight reaches a few tiles into the ground and then lets go.
       sun[t] = smooth01(1 - (fy - surf - 2) / 7);
       // A house, not a cave: at night only its own lamps light it.
-      room[t] = inside && (tileY <= world.surface[wx] + 2 || getWall(world, wx, tileY)) ? 1 : 0;
+      room[t] = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
     }
   }
 
