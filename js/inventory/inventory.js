@@ -70,6 +70,21 @@ export function removeItem(inv, id, count) {
   return count === 0;
 }
 
+/**
+ * Trade one `outId` for one `inId`, or change nothing at all.
+ *
+ * Removing first and adding after destroys the new item when every slot is
+ * taken and the old one came off a stack, so the trade is tried on a copy.
+ */
+export function swapItem(inv, outId, inId) {
+  const copy = (arr) => arr.map(s => (s ? { ...s } : null));
+  const trial = { hotbar: copy(inv.hotbar), bag: copy(inv.bag) };
+  if (!removeItem(trial, outId, 1) || addItem(trial, inId, 1) > 0) return false;
+  inv.hotbar.splice(0, inv.hotbar.length, ...trial.hotbar);
+  inv.bag.splice(0, inv.bag.length, ...trial.bag);
+  return true;
+}
+
 export function countItem(inv, id) {
   let n = 0;
   for (const s of inv.hotbar) if (s && s.id === id) n += s.count;
@@ -127,10 +142,15 @@ export function canCraft(inv, recipe) {
 
 export function craft(inv, recipe) {
   if (!canCraft(inv, recipe)) return false;
-  for (const [id, n] of recipe.in) removeItem(inv, id, n);
   const [outId, outN] = recipe.out;
+  // All-or-nothing, as in swapItem: a full bag must not eat the ingredients.
+  const copy = (arr) => arr.map(s => (s ? { ...s } : null));
+  const trial = { hotbar: copy(inv.hotbar), bag: copy(inv.bag) };
+  for (const [id, n] of recipe.in) removeItem(trial, id, n);
+  if (addItem(trial, outId, isTool(outId) ? 1 : outN) > 0) return false;
+  inv.hotbar.splice(0, inv.hotbar.length, ...trial.hotbar);
+  inv.bag.splice(0, inv.bag.length, ...trial.bag);
   if (isTool(outId)) {
-    addItem(inv, outId, 1);
     for (const arr of [inv.hotbar, inv.bag]) {
       for (const s of arr) {
         if (s && s.id === outId && s.durability == null) {
@@ -138,8 +158,6 @@ export function craft(inv, recipe) {
         }
       }
     }
-  } else {
-    addItem(inv, outId, outN);
   }
   return true;
 }

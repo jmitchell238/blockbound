@@ -7,7 +7,7 @@ export {
 } from './meta.js';
 export {
   isSolidWorld, nearBlock, nearInteract,
-  tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat,
+  tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
 } from './use.js';
 export {
   CRAFT_TABS, stationAvailable, availableRecipesAt, availableRecipes,

@@ -1,0 +1,512 @@
+/**
+ * Placed furniture, torches and lanterns, painted as vectors.
+ *
+ * Furniture is painted in unit coordinates (one tile = 1). The static part is
+ * rasterised once per size and light bucket and darkened in that cached copy
+ * (ctx.filter is far too slow for this). Flames are drawn live on top and are
+ * never darkened, because they are the light.
+ */
+import { BLOCK } from '../content/blocks.js';
+import { deviceScale } from './iconCache.js';
+
+const OUTLINE = '#3a2418';
+const LINE = 0.035;
+const LIGHT_STEPS = 8;
+const MAX_ENTRIES = 220;
+const cache = new Map();
+
+const WOOD = { light: '#d9a865', base: '#bd8748', shade: '#96652f', deep: '#653d22' };
+const STONE = { light: '#bcc4d0', base: '#8f98a7', shade: '#687082' };
+const IRON = { light: '#c3cbd6', base: '#7d8796', shade: '#4c5565' };
+
+function rr(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function shape(g, build, fill, line) {
+  g.beginPath();
+  build(g);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (line !== 0) {
+    g.lineWidth = line || LINE;
+    g.strokeStyle = OUTLINE;
+    g.lineJoin = 'round';
+    g.stroke();
+  }
+}
+
+function box(g, x, y, w, h, r, fill, line) {
+  shape(g, (c) => rr(c, x, y, w, h, r), fill, line);
+}
+
+function stroke(g, build, color, width) {
+  g.beginPath();
+  build(g);
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  g.stroke();
+}
+
+function seg(g, x0, y0, x1, y1, color, width) {
+  stroke(g, (c) => { c.moveTo(x0, y0); c.lineTo(x1, y1); }, color, width);
+}
+
+function dot(g, x, y, r, fill, line) {
+  shape(g, (c) => c.arc(x, y, r, 0, Math.PI * 2), fill, line);
+}
+
+// ─── Static painters ────────────────────────────────────────────────────────
+
+/** One tall door in a 1 x 2 space; each half shows its own slice. */
+function paintDoor(g, half, open) {
+  g.translate(0, -half);
+  // frame
+  box(g, 0.08, 0.02, 0.84, 1.98, 0.09, WOOD.deep);
+  if (open) {
+    box(g, 0.16, 0.1, 0.68, 1.9, 0.05, '#2a1b14');
+    // warm floor inside the doorway keeps it from reading as a hole
+    box(g, 0.18, 1.82, 0.64, 0.17, 0.02, '#4a3020', 0);
+    // leaf swung back against the hinge side, seen nearly edge-on
+    shape(g, (c) => { c.moveTo(0.16, 0.1); c.lineTo(0.36, 0.2); c.lineTo(0.36, 1.88); c.lineTo(0.16, 1.99); c.closePath(); }, WOOD.base);
+    seg(g, 0.215, 0.2, 0.215, 1.88, WOOD.light, 0.03);
+    seg(g, 0.305, 0.27, 0.305, 1.82, WOOD.shade, 0.025);
+    dot(g, 0.31, 1.15, 0.035, '#f4c542', 0.02);
+    return;
+  }
+  box(g, 0.15, 0.09, 0.7, 1.91, 0.06, WOOD.base);
+  seg(g, 0.19, 0.16, 0.19, 1.94, WOOD.light, 0.035);
+  seg(g, 0.81, 0.16, 0.81, 1.94, WOOD.shade, 0.045);
+  // rounded window in the top half
+  shape(g, (c) => { c.moveTo(0.29, 0.66); c.lineTo(0.29, 0.44); c.bezierCurveTo(0.29, 0.17, 0.71, 0.17, 0.71, 0.44); c.lineTo(0.71, 0.66); c.closePath(); }, '#9fd8f4', 0.045);
+  seg(g, 0.36, 0.55, 0.47, 0.34, '#e8f8ff', 0.05);
+  seg(g, 0.5, 0.25, 0.5, 0.66, WOOD.deep, 0.035);
+  seg(g, 0.29, 0.47, 0.71, 0.47, WOOD.deep, 0.035);
+  // lower panels, the middle one bridging the tile join
+  for (const [y, h] of [[0.8, 0.46], [1.38, 0.46]]) {
+    box(g, 0.27, y, 0.46, h, 0.05, WOOD.shade, 0.02);
+    box(g, 0.305, y + 0.035, 0.405, h - 0.06, 0.035, WOOD.light, 0);
+    box(g, 0.32, y + 0.055, 0.39, h - 0.08, 0.03, WOOD.base, 0);
+  }
+  // hinges and handle
+  box(g, 0.15, 0.3, 0.09, 0.07, 0.02, IRON.shade, 0.015);
+  box(g, 0.15, 1.6, 0.09, 0.07, 0.02, IRON.shade, 0.015);
+  dot(g, 0.76, 1.32, 0.048, '#f4c542', 0.025);
+  dot(g, 0.747, 1.305, 0.015, '#fff4b0', 0);
+}
+
+function paintBed(g) {
+  // headboard and foot board
+  box(g, 0.02, 0.24, 0.15, 0.74, 0.07, WOOD.base);
+  seg(g, 0.06, 0.32, 0.06, 0.86, WOOD.light, 0.03);
+  box(g, 0.87, 0.5, 0.11, 0.48, 0.05, WOOD.base);
+  // base rail
+  box(g, 0.13, 0.76, 0.78, 0.13, 0.03, WOOD.shade);
+  // mattress
+  box(g, 0.14, 0.56, 0.76, 0.23, 0.07, '#f6efe4');
+  // pillow
+  box(g, 0.16, 0.43, 0.27, 0.19, 0.09, '#ffffff');
+  seg(g, 0.21, 0.57, 0.38, 0.57, '#cfdbee', 0.035);
+  // blanket
+  shape(g, (c) => {
+    c.moveTo(0.4, 0.54); c.quadraticCurveTo(0.6, 0.47, 0.84, 0.52); c.quadraticCurveTo(0.91, 0.55, 0.9, 0.64);
+    c.lineTo(0.9, 0.77); c.lineTo(0.4, 0.77); c.closePath();
+  }, '#e8607a');
+  seg(g, 0.55, 0.53, 0.82, 0.55, '#ff9db0', 0.045);
+  seg(g, 0.47, 0.73, 0.86, 0.73, '#b83f5c', 0.045);
+  box(g, 0.39, 0.52, 0.11, 0.26, 0.04, '#fbe3e8', 0.025);
+}
+
+function paintChest(g) {
+  const body = '#bd8748';
+  box(g, 0.08, 0.5, 0.84, 0.46, 0.06, body);
+  shape(g, (c) => { c.moveTo(0.08, 0.54); c.lineTo(0.08, 0.45); c.bezierCurveTo(0.1, 0.18, 0.9, 0.18, 0.92, 0.45); c.lineTo(0.92, 0.54); c.closePath(); }, WOOD.light);
+  seg(g, 0.2, 0.34, 0.45, 0.28, '#f2cf94', 0.04);
+  seg(g, 0.14, 0.73, 0.86, 0.73, WOOD.shade, 0.022);
+  seg(g, 0.13, 0.91, 0.87, 0.91, WOOD.shade, 0.05);
+  // iron bands
+  for (const x of [0.18, 0.73]) {
+    shape(g, (c) => { c.moveTo(x, 0.96); c.lineTo(x, 0.31); c.quadraticCurveTo(x + 0.045, 0.27, x + 0.09, 0.265); c.lineTo(x + 0.09, 0.96); c.closePath(); }, IRON.base, 0.025);
+    dot(g, x + 0.045, 0.62, 0.018, IRON.light, 0);
+    dot(g, x + 0.045, 0.85, 0.018, IRON.light, 0);
+  }
+  box(g, 0.07, 0.49, 0.86, 0.075, 0.03, IRON.base, 0.025);
+  box(g, 0.42, 0.48, 0.16, 0.2, 0.04, '#ffcb2e', 0.03);
+  dot(g, 0.5, 0.565, 0.028, OUTLINE, 0);
+  seg(g, 0.5, 0.57, 0.5, 0.625, OUTLINE, 0.028);
+  seg(g, 0.445, 0.51, 0.445, 0.63, '#fff4b0', 0.02);
+}
+
+function paintFurnace(g) {
+  box(g, 0.69, 0.02, 0.18, 0.25, 0.03, STONE.shade);
+  box(g, 0.66, 0.02, 0.24, 0.08, 0.03, STONE.base);
+  shape(g, (c) => { c.moveTo(0.05, 0.98); c.lineTo(0.05, 0.42); c.bezierCurveTo(0.07, 0.1, 0.93, 0.1, 0.95, 0.42); c.lineTo(0.95, 0.98); c.closePath(); }, STONE.base);
+  // a few fitted stones
+  box(g, 0.13, 0.3, 0.23, 0.13, 0.05, STONE.light, 0.018);
+  box(g, 0.39, 0.22, 0.22, 0.13, 0.05, STONE.light, 0.018);
+  box(g, 0.64, 0.3, 0.22, 0.13, 0.05, STONE.shade, 0.018);
+  box(g, 0.08, 0.6, 0.13, 0.15, 0.05, STONE.shade, 0.018);
+  box(g, 0.8, 0.58, 0.12, 0.17, 0.05, STONE.light, 0.018);
+  box(g, 0.08, 0.79, 0.14, 0.15, 0.05, STONE.light, 0.018);
+  box(g, 0.79, 0.79, 0.13, 0.15, 0.05, STONE.shade, 0.018);
+  // mouth
+  shape(g, (c) => { c.moveTo(0.23, 0.87); c.lineTo(0.23, 0.66); c.bezierCurveTo(0.25, 0.41, 0.75, 0.41, 0.77, 0.66); c.lineTo(0.77, 0.87); c.closePath(); }, '#2a1814', 0.05);
+  box(g, 0.19, 0.86, 0.62, 0.09, 0.03, IRON.base, 0.028);
+}
+
+function paintWorkbench(g) {
+  // legs and lower shelf
+  box(g, 0.12, 0.34, 0.14, 0.64, 0.035, WOOD.shade);
+  box(g, 0.74, 0.34, 0.14, 0.64, 0.035, WOOD.shade);
+  box(g, 0.2, 0.72, 0.6, 0.1, 0.02, WOOD.base);
+  box(g, 0.34, 0.54, 0.3, 0.18, 0.03, '#c9523f');
+  seg(g, 0.4, 0.595, 0.58, 0.595, '#f08a6a', 0.025);
+  // apron and top
+  box(g, 0.08, 0.34, 0.84, 0.16, 0.03, WOOD.base);
+  box(g, 0.01, 0.24, 0.98, 0.14, 0.045, WOOD.light);
+  seg(g, 0.08, 0.285, 0.5, 0.285, '#efcc92', 0.028);
+  seg(g, 0.55, 0.34, 0.9, 0.34, WOOD.shade, 0.022);
+  dot(g, 0.18, 0.43, 0.022, IRON.shade, 0);
+  dot(g, 0.82, 0.43, 0.022, IRON.shade, 0);
+  // hammer and saw resting on top
+  seg(g, 0.16, 0.2, 0.42, 0.2, OUTLINE, 0.085);
+  seg(g, 0.16, 0.2, 0.42, 0.2, WOOD.base, 0.045);
+  box(g, 0.37, 0.09, 0.12, 0.16, 0.03, IRON.base);
+  shape(g, (c) => { c.moveTo(0.58, 0.23); c.lineTo(0.92, 0.23); c.lineTo(0.92, 0.19); c.lineTo(0.62, 0.08); c.closePath(); }, IRON.light, 0.025);
+  box(g, 0.53, 0.08, 0.13, 0.16, 0.05, '#c9523f', 0.028);
+}
+
+/** Sits at the top of its tile because that is where feet land. */
+function paintPlatform(g) {
+  // brackets
+  for (const [x, d] of [[0.08, 1], [0.92, -1]]) {
+    shape(g, (c) => { c.moveTo(x - 0.035 * d, 0.18); c.lineTo(x + 0.14 * d, 0.18); c.quadraticCurveTo(x + 0.04 * d, 0.23, x + 0.035 * d, 0.37); c.lineTo(x - 0.035 * d, 0.37); c.closePath(); }, WOOD.shade, 0.028);
+  }
+  // no end caps: neighbours must read as one long shelf
+  g.fillStyle = WOOD.base;
+  g.fillRect(0, 0, 1, 0.21);
+  g.fillStyle = WOOD.light;
+  g.fillRect(0, 0, 1, 0.07);
+  g.fillStyle = WOOD.shade;
+  g.fillRect(0, 0.16, 1, 0.05);
+  seg(g, 0, 0.012, 1, 0.012, OUTLINE, 0.028);
+  seg(g, 0, 0.215, 1, 0.215, OUTLINE, 0.032);
+  seg(g, 0.5, 0.02, 0.5, 0.2, WOOD.deep, 0.022);
+  seg(g, 0.14, 0.115, 0.34, 0.115, WOOD.shade, 0.018);
+  seg(g, 0.64, 0.105, 0.86, 0.105, WOOD.shade, 0.018);
+  dot(g, 0.43, 0.11, 0.018, IRON.shade, 0);
+  dot(g, 0.57, 0.11, 0.018, IRON.shade, 0);
+}
+
+function paintCampfire(g) {
+  // crossed logs
+  for (const [x0, y0, x1, y1, col] of [[0.2, 0.9, 0.74, 0.65, WOOD.shade], [0.8, 0.9, 0.26, 0.65, '#875530']]) {
+    seg(g, x0, y0, x1, y1, OUTLINE, 0.165);
+    seg(g, x0, y0, x1, y1, col, 0.105);
+    seg(g, x0, y0 - 0.025, x1, y1 - 0.025, WOOD.base, 0.025);
+    dot(g, x0, y0, 0.062, WOOD.light, 0.025);
+    dot(g, x0, y0, 0.026, WOOD.shade, 0);
+  }
+  // ring of stones
+  const stones = [[0.115, 0.9, 0.088, STONE.base], [0.3, 0.94, 0.085, STONE.light], [0.5, 0.935, 0.095, STONE.base], [0.71, 0.94, 0.085, STONE.shade], [0.885, 0.9, 0.088, STONE.base]];
+  for (const [x, y, r, col] of stones) {
+    shape(g, (c) => c.ellipse(x, y, r + 0.015, r * 0.68, 0, 0, Math.PI * 2), col, 0.028);
+    seg(g, x - r * 0.45, y - r * 0.26, x + r * 0.05, y - r * 0.38, STONE.light, 0.022);
+  }
+}
+
+/** drawSignText centres words at y = 0.37, so the board is centred there. */
+function paintSign(g) {
+  box(g, 0.43, 0.55, 0.14, 0.45, 0.03, WOOD.shade);
+  seg(g, 0.47, 0.68, 0.47, 0.96, WOOD.base, 0.025);
+  box(g, 0.05, 0.11, 0.9, 0.52, 0.08, WOOD.base);
+  box(g, 0.1, 0.16, 0.8, 0.42, 0.05, '#e0b878', 0.018);
+  seg(g, 0.16, 0.22, 0.6, 0.22, '#f2d29a', 0.025);
+  seg(g, 0.2, 0.37, 0.52, 0.37, '#c99c5c', 0.018);
+  seg(g, 0.56, 0.47, 0.82, 0.47, '#c99c5c', 0.018);
+  for (const [x, y] of [[0.135, 0.195], [0.865, 0.195], [0.135, 0.545], [0.865, 0.545]]) dot(g, x, y, 0.02, IRON.shade, 0);
+}
+
+/** Rungs are evenly spaced so stacked ladders tile without a seam. */
+function paintLadder(g) {
+  for (const y of [0.125, 0.375, 0.625, 0.875]) {
+    seg(g, 0.22, y, 0.78, y, OUTLINE, 0.11);
+    seg(g, 0.22, y, 0.78, y, WOOD.base, 0.065);
+    seg(g, 0.3, y - 0.014, 0.66, y - 0.014, WOOD.light, 0.022);
+  }
+  for (const x of [0.2, 0.8]) {
+    g.fillStyle = OUTLINE;
+    g.fillRect(x - 0.075, 0, 0.15, 1);
+    g.fillStyle = WOOD.base;
+    g.fillRect(x - 0.045, 0, 0.09, 1);
+    g.fillStyle = WOOD.light;
+    g.fillRect(x - 0.035, 0, 0.028, 1);
+    for (const y of [0.125, 0.375, 0.625, 0.875]) dot(g, x, y, 0.022, WOOD.deep, 0);
+  }
+}
+
+const PAINTERS = {
+  [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
+  [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
+  [BLOCK.BED]: paintBed,
+  [BLOCK.CHEST]: paintChest,
+  [BLOCK.FURNACE]: paintFurnace,
+  [BLOCK.WORKBENCH]: paintWorkbench,
+  [BLOCK.PLATFORM]: paintPlatform,
+  [BLOCK.CAMPFIRE]: paintCampfire,
+  [BLOCK.SIGN]: paintSign,
+  [BLOCK.LADDER]: paintLadder,
+};
+
+export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
+
+// ─── Flames ─────────────────────────────────────────────────────────────────
+
+/** Flame tongue with its base at (x, y); h is negative-up in canvas space. */
+function flame(g, x, y, w, h, sway, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x + sway, y - h);
+  g.bezierCurveTo(x + w * 0.2 + sway * 0.4, y - h * 0.65, x + w * 1.15, y - h * 0.3, x + w * 0.62, y - h * 0.02);
+  g.quadraticCurveTo(x, y + w * 0.55, x - w * 0.62, y - h * 0.02);
+  g.bezierCurveTo(x - w * 1.15, y - h * 0.34, x - w * 0.15 + sway * 0.3, y - h * 0.6, x + sway, y - h);
+  g.fill();
+}
+
+const glowSprites = new Map();
+
+/** Soft radial glow, pre-rendered once per colour. */
+function glow(ctx, x, y, r, rgb, alpha) {
+  const a = Math.max(0, Math.min(1, alpha));
+  let c = glowSprites.get(rgb);
+  if (!c && typeof document !== 'undefined') {
+    c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, `rgba(${rgb},1)`);
+      grad.addColorStop(0.45, `rgba(${rgb},0.45)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      glowSprites.set(rgb, c);
+    }
+  }
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * a;
+  if (c && glowSprites.has(rgb)) ctx.drawImage(c, x - r, y - r, r * 2, r * 2);
+  else {
+    ctx.fillStyle = `rgba(${rgb},0.3)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = prev;
+}
+
+function campfireFlames(ctx, t) {
+  glow(ctx, 0.5, 0.6, 0.62, '255,150,40', 0.45 + 0.08 * Math.sin(t * 9));
+  const tongues = [[0.36, 0.78, 0.13, 0.4, 0], [0.65, 0.79, 0.12, 0.36, 2.1], [0.5, 0.8, 0.2, 0.62, 4.2]];
+  for (const [x, y, w, h, ph] of tongues) {
+    const hh = h * (0.86 + 0.14 * Math.sin(t * 8.3 + ph) + 0.06 * Math.sin(t * 17 + ph));
+    flame(ctx, x, y, w, hh, 0.055 * Math.sin(t * 5.2 + ph), '#ff6a1f');
+  }
+  flame(ctx, 0.5, 0.8, 0.135, 0.42 + 0.05 * Math.sin(t * 11), 0.04 * Math.sin(t * 6.1 + 1), '#ffb32e');
+  flame(ctx, 0.5, 0.8, 0.075, 0.25 + 0.03 * Math.sin(t * 14), 0.025 * Math.sin(t * 7.7), '#fff2a0');
+  ctx.fillStyle = '#ffd25a';
+  for (let i = 0; i < 4; i++) {
+    const p = (t * 0.55 + i * 0.27) % 1;
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * (1 - p);
+    ctx.beginPath();
+    ctx.arc(0.5 + Math.sin(i * 2.4 + p * 5) * 0.16, 0.5 - p * 0.46, 0.016, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = prev;
+  }
+}
+
+function furnaceFlames(ctx, t) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0.255, 0.855);
+  ctx.lineTo(0.255, 0.66);
+  ctx.bezierCurveTo(0.27, 0.45, 0.73, 0.45, 0.745, 0.66);
+  ctx.lineTo(0.745, 0.855);
+  ctx.closePath();
+  ctx.clip();
+  glow(ctx, 0.5, 0.84, 0.36, '255,120,30', 0.85 + 0.1 * Math.sin(t * 6));
+  for (const [x, h, ph] of [[0.37, 0.24, 0], [0.63, 0.22, 2], [0.5, 0.31, 4]]) {
+    flame(ctx, x, 0.84, 0.095, h * (0.85 + 0.18 * Math.sin(t * 9 + ph)), 0.03 * Math.sin(t * 6 + ph), '#ff7a1f');
+  }
+  flame(ctx, 0.5, 0.845, 0.085, 0.19 + 0.03 * Math.sin(t * 13), 0.02 * Math.sin(t * 8), '#ffd83a');
+  ctx.restore();
+  // grate bars sit in front of the fire
+  for (const x of [0.385, 0.5, 0.615]) seg(ctx, x, 0.73, x, 0.86, OUTLINE, 0.028);
+  seg(ctx, 0.27, 0.77, 0.73, 0.77, OUTLINE, 0.028);
+}
+
+const FLAMES = {
+  [BLOCK.CAMPFIRE]: campfireFlames,
+  [BLOCK.FURNACE]: furnaceFlames,
+};
+
+// ─── Cache ──────────────────────────────────────────────────────────────────
+
+function cachedPiece(id, open, px, bucket) {
+  if (typeof document === 'undefined') return null;
+  const key = `${id}|${open ? 1 : 0}|${px}|${bucket}`;
+  let c = cache.get(key);
+  if (c) {
+    cache.delete(key);
+    cache.set(key, c);
+    return c;
+  }
+  c = document.createElement('canvas');
+  c.width = c.height = px;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.save();
+  g.scale(px, px);
+  PAINTERS[id](g, open);
+  g.restore();
+  if (bucket < LIGHT_STEPS) {
+    // cool darkening, confined to the painted pixels
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = `rgba(9,10,30,${((1 - bucket / LIGHT_STEPS) * 0.9).toFixed(3)})`;
+    g.fillRect(0, 0, px, px);
+  }
+  cache.set(key, c);
+  if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
+  return c;
+}
+
+/**
+ * Draw one furniture tile. Returns false for ids this module does not paint.
+ * @param {{light?: number, doorOpen?: boolean, seed?: number, now?: number}} [opts]
+ */
+export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
+  if (!PAINTERS[id] || !(ts > 0)) return false;
+  const o = opts || {};
+  const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
+  const bucket = Math.round(light * LIGHT_STEPS);
+  const open = !!o.doorOpen && (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP);
+  const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
+  const c = cachedPiece(id, open, px, bucket);
+  if (c) {
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(c, sx, sy, ts, ts);
+    ctx.imageSmoothingEnabled = smooth;
+  } else {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(ts, ts);
+    ctx.beginPath();
+    ctx.rect(0, 0, 1, 1);
+    ctx.clip();
+    PAINTERS[id](ctx, open);
+    ctx.restore();
+  }
+  if (FLAMES[id]) {
+    const now = Number.isFinite(o.now) ? o.now : performance.now();
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(ts, ts);
+    FLAMES[id](ctx, now * 0.001 + (o.seed || 0) * 1.7);
+    ctx.restore();
+  }
+  return true;
+}
+
+// ─── Torch and lantern ──────────────────────────────────────────────────────
+
+/** Procedural torch: upright on floor, angled off walls, hanging from ceiling. */
+export function drawTorchSprite(ctx, sx, sy, ts, facing, seed) {
+  const t = performance.now() * 0.001 + (seed || 0);
+  const flicker = 0.88 + 0.1 * Math.sin(t * 7.1) + 0.06 * Math.sin(t * 15.3 + 1.7);
+  // base and tip match the previous sprite, so mounts still line up
+  let bx = 0.5, by = 0.9, tx = 0.5, ty = 0.38;
+  if (facing === 'left') { bx = 0.1; by = 0.66; tx = 0.46; ty = 0.34; }
+  else if (facing === 'right') { bx = 0.9; by = 0.66; tx = 0.54; ty = 0.34; }
+  else if (facing === 'ceil') { bx = 0.5; by = 0.08; tx = 0.5; ty = 0.6; }
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(ts, ts);
+  const up = facing !== 'ceil';
+  const fy = up ? ty : ty + 0.1;
+  glow(ctx, tx, fy - 0.08, 0.55, '255,160,50', 0.4 * flicker);
+
+  if (facing === 'left' || facing === 'right') {
+    const wx = facing === 'left' ? 0 : 0.91;
+    box(ctx, wx, 0.56, 0.09, 0.22, 0.03, IRON.shade, 0.025);
+  } else if (facing === 'ceil') {
+    box(ctx, 0.38, 0, 0.24, 0.09, 0.03, IRON.shade, 0.025);
+  }
+  seg(ctx, bx, by, tx, ty, OUTLINE, 0.15);
+  seg(ctx, bx, by, tx, ty, '#a9713f', 0.09);
+  // cloth wrap under the flame
+  const mx = bx * 0.25 + tx * 0.75;
+  const my = by * 0.25 + ty * 0.75;
+  seg(ctx, mx, my, tx, ty, OUTLINE, 0.19);
+  seg(ctx, mx, my, tx, ty, '#c9523f', 0.13);
+
+  // Flames rise even on a ceiling torch
+  const sway = 0.035 * Math.sin(t * 5.3);
+  const tall = up ? 1 : 0.85;
+  flame(ctx, tx, fy, 0.14, 0.33 * flicker * tall, sway, '#ff6a1f');
+  flame(ctx, tx, fy, 0.095, 0.23 * flicker * tall, sway * 0.7, '#ffb32e');
+  flame(ctx, tx, fy, 0.05, 0.13, sway * 0.4, '#fff2a0');
+  ctx.restore();
+}
+
+/**
+ * Hanging or floor lantern.
+ * @param {'hang'|'floor'} mode
+ */
+export function drawLanternSprite(ctx, sx, sy, ts, mode, seed) {
+  const t = performance.now() * 0.001 + (seed || 0);
+  const flicker = 0.9 + 0.1 * Math.sin(t * 9);
+  const hang = mode !== 'floor';
+  const top = hang ? 0.34 : 0.3;
+  const fy = top + 0.36;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(ts, ts);
+  glow(ctx, 0.5, top + 0.24, 0.72, '255,180,60', 0.5 * flicker);
+
+  if (hang) {
+    box(ctx, 0.36, 0, 0.28, 0.07, 0.025, IRON.shade, 0.025);
+    for (const [y, rx] of [[0.11, 0.05], [0.18, 0.03], [0.25, 0.05]]) {
+      stroke(ctx, (c) => c.ellipse(0.5, y, rx, 0.055, 0, 0, Math.PI * 2), OUTLINE, 0.055);
+      stroke(ctx, (c) => c.ellipse(0.5, y, rx, 0.055, 0, 0, Math.PI * 2), IRON.light, 0.022);
+    }
+  } else {
+    stroke(ctx, (c) => c.arc(0.5, top - 0.02, 0.13, Math.PI, Math.PI * 2), OUTLINE, 0.06);
+    stroke(ctx, (c) => c.arc(0.5, top - 0.02, 0.13, Math.PI, Math.PI * 2), IRON.light, 0.028);
+    box(ctx, 0.27, 0.9, 0.46, 0.09, 0.03, IRON.shade, 0.03);
+    box(ctx, 0.4, 0.82, 0.2, 0.1, 0.02, IRON.base, 0.03);
+  }
+  // glass
+  box(ctx, 0.3, top + 0.08, 0.4, 0.42, 0.1, '#ffc24a', 0.03);
+  glow(ctx, 0.5, fy - 0.07, 0.2, '255,252,200', 0.95 * flicker);
+  flame(ctx, 0.5, fy, 0.065, 0.2 * flicker, 0.012 * Math.sin(t * 6), '#ff8a1f');
+  flame(ctx, 0.5, fy, 0.035, 0.11, 0, '#fff6c0');
+  // cage
+  seg(ctx, 0.39, top + 0.1, 0.39, top + 0.48, IRON.shade, 0.03);
+  seg(ctx, 0.61, top + 0.1, 0.61, top + 0.48, IRON.shade, 0.03);
+  seg(ctx, 0.345, top + 0.18, 0.345, top + 0.3, 'rgba(255,255,255,0.8)', 0.028);
+  // cap and base plate
+  shape(ctx, (c) => { c.moveTo(0.24, top + 0.11); c.quadraticCurveTo(0.34, top - 0.06, 0.5, top - 0.06); c.quadraticCurveTo(0.66, top - 0.06, 0.76, top + 0.11); c.closePath(); }, IRON.base, 0.03);
+  seg(ctx, 0.35, top + 0.04, 0.46, top - 0.015, IRON.light, 0.028);
+  box(ctx, 0.27, top + 0.46, 0.46, 0.09, 0.03, IRON.base, 0.03);
+  ctx.restore();
+}

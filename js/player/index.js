@@ -54,6 +54,8 @@ export function makePlayer(spawnTileX, spawnTileY) {
     _flyTapT: 0,
     /** Hold down to crouch (reduces height slightly, uses crouch sprite) */
     crouching: false,
+    /** On a ladder under the player's own control, for the renderer. Not saved. */
+    climbing: false,
   };
 }
 
@@ -135,6 +137,8 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   const onLadder = isClimbable(world, Math.floor(p.x), Math.floor(p.y - 0.5));
   const wantClimb = !p.flying && onLadder && (input.up || input.down || Math.abs(input.stickY) > 0.3);
 
+  p.climbing = wantClimb;
+
   // Crouch: hold down while grounded (not climbing / flying)
   p.crouching = !!(!p.flying && p.onGround && !wantClimb
     && (input.down || (input.stickY != null && input.stickY > 0.55)));
@@ -188,6 +192,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
       p.vy = JUMP_VEL / TILE;
       p.jumpBuf = 0;
       p.onGround = false;
+      p.climbing = false;
     }
   } else {
     // Buoyancy. The swim stroke is applied at the end of a frame, so full

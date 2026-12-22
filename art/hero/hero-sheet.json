@@ -1,0 +1,118 @@
+{
+  "cell": 256,
+  "anchor": {
+    "x": 128,
+    "y": 212
+  },
+  "heroHeight": 170,
+  "clips": [
+    {
+      "name": "idle",
+      "row": 0,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "walk",
+      "row": 1,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "run",
+      "row": 2,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "skid",
+      "row": 3,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "jump",
+      "row": 4,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "apex",
+      "row": 5,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "fall",
+      "row": 6,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "land",
+      "row": 7,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "crouch",
+      "row": 8,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "crouchWalk",
+      "row": 9,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "climb",
+      "row": 10,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "swim",
+      "row": 11,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "tread",
+      "row": 12,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "fly",
+      "row": 13,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "row",
+      "row": 14,
+      "frames": 16,
+      "anchorY": 186
+    },
+    {
+      "name": "mine",
+      "row": 15,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "attack",
+      "row": 16,
+      "frames": 16,
+      "anchorY": 212
+    },
+    {
+      "name": "hurt",
+      "row": 17,
+      "frames": 16,
+      "anchorY": 212
+    }
+  ]
+}

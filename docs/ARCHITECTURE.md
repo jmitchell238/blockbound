@@ -61,7 +61,7 @@ main.js  →  session  →  systems / player / entities / world / inventory / in
   that owns the `requestAnimationFrame` loop.
 
 **The rule that matters:** domain and content modules stay free of `document`,
-`window`, and `CanvasRenderingContext2D`. This is what lets `tests/run.mjs`
+`window`, and `CanvasRenderingContext2D`. This is what lets the tests
 import them directly in Node with no browser shim. Breaking it breaks the test
 suite's ability to test behaviour at all.
 
@@ -227,15 +227,33 @@ height so the character can never settle behind the hotbar.
 1. Sky gradient (`skyColors` from time of day and weather)
 2. Sun / moon / stars (`drawCelestial`)
 3. Clouds, then parallax hills
-4. Cave backdrop (`drawSmoothCaveBackdrop`)
-5. Seamless terrain (`drawSeamlessTerrain`) onto an offscreen canvas
-6. Light multiplied onto terrain, then composited
+4. Cave walls, water, terrain, grass fringe and leaves (`drawSeamlessTerrain`)
+   onto one offscreen canvas
+5. A dark light glaze over that canvas (`source-atop`, so never over the sky)
+6. The canvas composited, then lava and magma, which light themselves
 7. Deferred non-terrain blocks — torches, doors, chests, ladders
 8. Entities, particles, player
 9. HUD — hotbar, bars, minimap, coordinates, toast, panels
 
-Two things to know:
+| File | Draws |
+|---|---|
+| `scale.js` | works out the canvas size in real screen pixels |
+| `tiles.js` | all block art, painted by code at load and cached |
+| `sky.js` | sun, moon, clouds, hills, rain and snow |
+| `furniture.js`, `items.js`, `iconCache.js` | doors, chests, torches; tools and food |
+| `hero/` | the player: `pose.js` (pure skeleton), `animator.js` (blending), `draw.js` |
 
+The hero is posed live every frame rather than played from a sprite sheet.
+`art/hero/hero-sheet.png` is an export of him (`scripts/export-hero-sheet.mjs`),
+and `art/hero/preview.html` and `art/props/preview.html` show the art on its own.
+The old PNGs under `assets/tiles`, `assets/items` and `assets/player` are unused.
+
+Three things to know:
+
+- **Draw in logical `W × H`; the canvas is bigger.** Offscreen layers that cover
+  the screen must be sized with `SX` / `SY` from `scale.js`, or they come out
+  stretched and grainy. Large shapes should be cached: filling the hills live
+  every frame cost 17 fps on a laptop.
 - **Every stage is wrapped in `try/catch` with a flat-colour fallback.** This is
   intentional. On an iPad there is no console to read, and a thrown render error
   would otherwise leave a child staring at a blank screen. `js/main.js` also
@@ -295,28 +313,49 @@ legacy bridge that exists only to rescue iPads stuck on an old shell.
 `blockbound-*` caches, registers `sw-bb.js`, and polls for a newer
 `GAME_VERSION` on the server — bouncing to `update.html` when it finds one.
 
-> **Invariant.** `GAME_VERSION` appears in seven places that must move together:
-> `core/constants.js`, `sw-bb.js` cache name, `manifest.webmanifest` start_url,
-> two `index.html` query strings plus its `BUILD` var, and two in `update.html`.
-> The test suite checks the constant against the worker cache name. Bump them
-> all, or the update path silently stops working.
+> **Invariant.** The version appears in six places that must move together:
+> `GAME_VERSION` in `core/constants.js`, the cache name in `sw-bb.js`, the
+> `start_url` in `manifest.webmanifest`, and in `index.html` the stylesheet
+> query, the script query and the `BUILD` var. `update.html` holds none; it
+> reads the version from the server. Change them with
+> `node scripts/bump-version.mjs X.Y.ZZZ`, which writes nothing if any place is
+> missing. The tests check all six; a mismatch silently breaks the update path.
+
+Separately, every JavaScript file reachable by imports from `js/main.js` must be
+listed in `ASSETS` in `sw-bb.js`, or it is missing offline. The tests check this
+too.
 
 ---
 
 ## 9. Testing
 
-`node tests/run.mjs` — a dependency-free runner using a single `ok(cond, msg)`
-helper. It mixes three kinds of check:
+`npm test` runs `tests/all.mjs`, which runs every other `tests/*.mjs` file as
+its own process, four at a time, prints the output of any that fail, and exits
+non-zero if one does. `npm run test:unit` leaves out the browser test. GitHub
+Actions runs `npm test` on every push and pull request.
 
-1. **Structure** — required files exist, version constants agree.
-2. **Source assertions** — a regression is pinned by asserting the source
-   contains (or no longer contains) a specific construct.
-3. **Behavioural** — modules imported directly and driven with stub worlds and
-   stub players. This is the valuable kind, and it is only possible because
-   domain modules avoid the DOM.
+| File | What it covers |
+|---|---|
+| `run.mjs` | the original suite: structure, source assertions and behaviour |
+| `fixes.test.mjs` | version places, the bump script, buckets, boats and crafting with a full bag, biome weather, the precache list |
+| `browser.test.mjs` | the real game in the installed Chrome: load, create, walk, mine, place, save and reload, iPad tap-to-walk, canvas resolution |
+| other `*.test.mjs` | one file per newer area (for example the hero and prop art) |
+
+Each file is plain Node with a small `ok(cond, msg)` helper and no framework.
+The one dev dependency is `playwright-core`, for the browser test.
+
+There are three kinds of check:
+
+1. **Structure**: required files exist, version strings agree.
+2. **Source assertions**: a regression is pinned by asserting the source
+   contains (or no longer contains) a specific construct. About a third of
+   `run.mjs` is like this. These can pass while the behaviour is broken, so
+   prefer the next kind.
+3. **Behavioural**: modules imported directly and driven with real or stub
+   state. This is possible because domain modules avoid the DOM.
 
 Many tests are named for the bug they pin. When fixing a regression, add the
-test that fails before the fix and passes after — and *verify it fails*, or it
+test that fails before the fix and passes after, and *verify it fails*, or it
 is decoration.
 
 ---
@@ -341,7 +380,7 @@ is decoration.
 | Horizontal maths | always `wrapX` / `wrapDeltaX` |
 | Lighting | `LIGHT_RADIUS` ≥ brightest emitter |
 | Liquids | keep levels sparse; a parallel array blows the save |
-| `GAME_VERSION` | seven places, must move together |
+| `GAME_VERSION` | six places, move them with `scripts/bump-version.mjs` |
 | Global `button` CSS | `button { width: 100% }` stretches any new chrome button unless it sets `width: auto` |
 | Storage quota | the reason for the two-tier save and the sparse liquid map |
 | Paused input | latched one-shot flags must be cleared |

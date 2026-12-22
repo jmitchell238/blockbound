@@ -1,0 +1,178 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hero preview</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #bfe3f7; color: #2a1a10; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+  figure { margin: 0; background: #d9f0fc; border-radius: 8px; padding: 4px; text-align: center; }
+  canvas { display: block; }
+</style>
+<div id="root"></div>
+<script type="module">
+import { drawHero, paintHero } from '../../js/render/hero/draw.js';
+import { drawItemArt, itemGrip } from '../../js/render/items.js';
+import { CLIPS, LOOPING, samplePose, solve, strideLength, addCarry } from '../../js/render/hero/pose.js';
+
+const q = new URLSearchParams(location.search);
+const root = document.getElementById('root');
+
+/** The game's own stone pickaxe, so what is previewed is what is held. */
+const pick = (size) => {
+  const g = itemGrip('stone_pick');
+  return {
+    gripX: g.gx, gripY: g.gy, size, restAngle: 0.55, kind: 'tool',
+    draw: (ctx, s) => drawItemArt(ctx, 'stone_pick', 0, 0, s),
+  };
+};
+
+function canvas(w, h, cssScale = 1) {
+  const c = document.createElement('canvas');
+  const dpr = devicePixelRatio || 1;
+  c.width = w * dpr; c.height = h * dpr;
+  c.style.width = w * cssScale + 'px'; c.style.height = h * cssScale + 'px';
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { c, ctx };
+}
+
+const speedOf = { walk: 3.19, run: 4.72, crouchWalk: 1.4 };
+const paramsFor = (clip, aim) => ({
+  speed: speedOf[clip], aim,
+  vx: clip === 'fly' || clip === 'swim' ? 5.5 : 0,
+  vy: 0,
+});
+
+function frame(ctx, clip, phase, x, y, h, { aim = 0, held = false, cache = true } = {}) {
+  const pose = samplePose(clip, phase, paramsFor(clip, aim));
+  if (held && clip !== 'mine' && clip !== 'attack') addCarry(pose, 1, 'tool');
+  const J = solve(pose);
+  J.actionW = clip === 'mine' || clip === 'attack' ? 1 : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(h, h);
+  if (J.squash !== 1) ctx.scale(1 / Math.sqrt(J.squash), J.squash);
+  const tool = held || clip === 'mine' || clip === 'attack';
+  paintHero(ctx, J, { h, cache, boat: clip === 'row', item: tool && clip !== 'row' ? pick(h * 0.36) : null });
+  ctx.restore();
+}
+
+if (q.has('export')) {
+  // A uniform transparent grid: one clip per row, no labels. Cells are 256 px,
+  // meant to be shown at 128 for a 2x screen.
+  const cell = 256, frames = 16, h = 170, foot = 212;
+  document.body.style.background = 'transparent';
+  const c = document.createElement('canvas');
+  c.id = 'sheet';
+  c.width = cell * frames;
+  c.height = cell * CLIPS.length;
+  c.style.width = c.width / 2 + 'px';
+  const ctx = c.getContext('2d');
+  // The oar dips well below the waterline, so the boat sits higher in its cell.
+  const footOf = (clip) => (clip === 'row' ? 186 : foot);
+  CLIPS.forEach((clip, row) => {
+    for (let i = 0; i < frames; i++) {
+      const phase = LOOPING.includes(clip) ? i / frames : i / (frames - 1);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(i * cell, row * cell, cell, cell);
+      ctx.clip();
+      frame(ctx, clip, phase, i * cell + cell / 2, row * cell + footOf(clip), h, { cache: false });
+      ctx.restore();
+    }
+  });
+  root.append(c);
+  window.__sheetMeta = JSON.stringify({ cell, anchor: { x: cell / 2, y: foot }, heroHeight: h, clips: CLIPS.map((name, row) => ({ name, row, frames, anchorY: footOf(name) })) });
+  window.__ready = true;
+} else if (q.has('clip')) {
+  const clip = q.get('clip');
+  const phase = +(q.get('phase') || 0);
+  const h = +(q.get('h') || 700);
+  const { c, ctx } = canvas(h * 1.4, h * 1.25);
+  frame(ctx, clip, phase, h * 0.7, h * 1.15, h, { aim: +(q.get('aim') || 0), held: q.has('held') });
+  root.append(c);
+  window.__ready = true;
+} else if (q.has('sheet')) {
+  document.body.style.background = 'transparent';
+  const h = +(q.get('h') || 120);
+  const cw = h * 1.3, ch = h * 1.3, label = 90;
+  const rows = [];
+  const only = q.get('only') && q.get('only').split(',');
+  for (const clip of CLIPS) {
+    if (only && !only.includes(clip)) continue;
+    if (clip === 'mine') for (const aim of [-1.5, 0, 1.5]) rows.push({ clip, aim, name: `mine ${aim}` });
+    else rows.push({ clip, aim: 0, name: clip });
+  }
+  const { c, ctx } = canvas(label + cw * 12, ch * rows.length);
+  rows.forEach((row, r) => {
+    ctx.fillStyle = '#2a1a10';
+    ctx.font = '600 14px system-ui';
+    ctx.fillText(row.name, 6, r * ch + ch / 2);
+    for (let i = 0; i < 12; i++) {
+      const phase = LOOPING.includes(row.clip) ? i / 12 : i / 11;
+      frame(ctx, row.clip, phase, label + cw * (i + 0.5), r * ch + h * 1.17, h, { aim: row.aim });
+    }
+  });
+  root.append(c);
+  window.__ready = true;
+} else {
+  const base = {
+    x: 0, y: 0, vx: 0, vy: 0, h: 1.55, facing: 1, onGround: true, invuln: 0,
+    attackT: 0, inBoat: false, swimming: 0, flying: false, crouching: false,
+  };
+  const walk = 155 / 28;
+  const shows = [
+    ['idle', {}], ['idle, holding', {}, { held: true }],
+    ['walk', { vx: walk }], ['run', { vx: walk * 1.48 }], ['walk left', { vx: -walk, facing: -1 }],
+    ['skid', { vx: -walk }], ['jump arc', {}, { jump: true }],
+    ['crouch', { crouching: true }], ['crouch walk', { crouching: true, vx: walk * 0.45 }],
+    ['climb', { onGround: false, vy: -(155 * 0.7) / 28 }],
+    ['swim', { onGround: false, swimming: 1, vx: walk }], ['tread', { onGround: false, swimming: 1 }],
+    ['fly', { flying: true, onGround: false, vx: walk * 1.5 }], ['hover', { flying: true, onGround: false }],
+    ['row', { inBoat: true, vx: walk }],
+    ['mine up', {}, { aim: -1.5, held: true }], ['mine forward', {}, { aim: 0, held: true }],
+    ['mine down', {}, { aim: 1.5, held: true }], ['walk + mine', { vx: walk }, { aim: -0.4, held: true }],
+    ['attack', {}, { attack: true, held: true }], ['hurt', {}, { hurt: true }],
+  ];
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  root.append(grid);
+  const views = shows.map(([name, extra, opt = {}]) => {
+    const fig = document.createElement('figure');
+    const big = canvas(360, 320);
+    const small = canvas(80, 70);
+    const cap = document.createElement('figcaption');
+    cap.textContent = name;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:flex-end';
+    row.append(big.c, small.c);
+    fig.append(row, cap);
+    grid.append(fig);
+    return { big, small, opt, p: { ...base, ...extra }, q: { ...base, ...extra }, t: 0 };
+  });
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    for (const v of views) {
+      v.t += dt;
+      for (const [view, p, h, x, y, W, H] of [
+        [v.big, v.p, 260, 180, 295, 360, 320], [v.small, v.q, 48, 40, 62, 80, 70],
+      ]) {
+        p.x = (p.x + p.vx * dt) % 4096;
+        if (v.opt.jump) {
+          const u = v.t % 1.4;
+          p.onGround = u > 0.6;
+          p.vy = p.onGround ? 0 : -19 + (u / 0.6) * 38;
+        }
+        if (v.opt.attack) p.attackT = Math.max(0, 0.22 - (v.t % 0.8));
+        if (v.opt.hurt) p.invuln = Math.max(0, 0.6 - (v.t % 1.5));
+        view.ctx.clearRect(0, 0, W, H);
+        const jumpY = v.opt.jump && !p.onGround ? -Math.sin(((v.t % 1.4) / 0.6) * Math.PI) * h * 0.12 : 0;
+        drawHero(view.ctx, p, { x, y: y + jumpY, h, dt, aim: v.opt.aim ?? null, item: v.opt.held ? pick(h * 0.36) : null });
+      }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>

@@ -1,7 +1,7 @@
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { FOOD, isFood } from '../content/tools.js';
 import {
-  selectedSlot, removeItem, addItem,
+  selectedSlot, removeItem, addItem, swapItem,
 } from '../inventory/inventory.js';
 import { getTile, setTile, isSolid, wrapX, wrapDeltaX } from '../world/index.js';
 import { isDoorOpen } from './meta.js';
@@ -81,23 +81,24 @@ export function trySleep(player, world, timeOfDay, bedPos) {
   return { ok: true, timeOfDay: 0.28, setSpawn: !!bedPos };
 }
 
+const BAG_FULL = 'Your bag is full!';
+
 export function tryBucket(inv, world, player, tx, ty) {
   const slot = selectedSlot(inv);
   if (!slot) return null;
   if (slot.id === 'bucket') {
     if (getTile(world, tx, ty) === BLOCK.WATER) {
+      // Trade first: the water must not vanish if the bucket has nowhere to go.
+      if (!swapItem(inv, 'bucket', 'bucket_water')) return { ok: false, reason: BAG_FULL };
       setTile(world, tx, ty, BLOCK.AIR);
-      removeItem(inv, 'bucket', 1);
-      addItem(inv, 'bucket_water', 1);
       return { ok: true, msg: 'Filled bucket' };
     }
     return { ok: false, reason: 'Aim at water' };
   }
   if (slot.id === 'bucket_water') {
     if (getTile(world, tx, ty) === BLOCK.AIR || getTile(world, tx, ty) === BLOCK.WATER) {
+      if (!swapItem(inv, 'bucket_water', 'bucket')) return { ok: false, reason: BAG_FULL };
       setTile(world, tx, ty, BLOCK.WATER);
-      removeItem(inv, 'bucket_water', 1);
-      addItem(inv, 'bucket', 1);
       return { ok: true, msg: 'Placed water' };
     }
     return { ok: false, reason: 'Need empty space' };
@@ -118,9 +119,17 @@ export function tryMountBoat(inv, player, world) {
   return { ok: false, reason: 'Stand in water to launch boat' };
 }
 
+/** Put the boat back in the bag; false when there is nowhere for it. */
+export function stowBoat(inv) {
+  return addItem(inv, 'boat', 1) === 0;
+}
+
+/**
+ * Always lets the player out. `stowed: false` means the caller has to leave
+ * the boat in the world. Null when not aboard.
+ */
 export function tryDismountBoat(player, inv) {
-  if (!player.inBoat) return false;
+  if (!player.inBoat) return null;
   player.inBoat = false;
-  addItem(inv, 'boat', 1);
-  return true;
+  return { stowed: stowBoat(inv) };
 }

@@ -1,0 +1,365 @@
+/**
+ * Vector art for every non-block item, painted into a 1x1 box.
+ *
+ * Tools share one convention: handle butt at lower-left, head at upper-right,
+ * along the 45 degree diagonal. The hand can then grip any of them at the same
+ * point and one swing animation looks right for all. They are painted in a
+ * frame rotated -45 degrees where +x runs from handle to head; a point (u, v)
+ * in that frame stays inside the box while |u| + |v| <= 0.707.
+ */
+
+const OUTLINE = '#3a2418';
+const LINE = 0.042;
+
+/** Where the hand holds a tool, along the handle axis. */
+const TOOL_GRIP_U = -0.36;
+/** Margin so outlines and blade curves never clip at the box edge. */
+const TOOL_FIT = 0.93;
+
+export const TIERS = {
+  wood:  { light: '#e8bd7c', base: '#c08a4a', shade: '#8d5d2c', bind: '#6d4324' },
+  stone: { light: '#c9d0da', base: '#939cab', shade: '#646e80', bind: '#8a5a32' },
+  iron:  { light: '#ffffff', base: '#d3dde9', shade: '#8fa0b6', bind: '#3d4a63' },
+  gold:  { light: '#fff6b0', base: '#ffcb2e', shade: '#d98f10', bind: '#c9402f' },
+};
+
+const METALS = {
+  iron_ingot:   { light: '#ffffff', base: '#cfdae6', shade: '#8798ae' },
+  gold_ingot:   { light: '#fff3a0', base: '#ffc928', shade: '#cf8a0c' },
+  copper_ingot: { light: '#ffc59a', base: '#e2804a', shade: '#a84d24' },
+};
+
+function shape(g, build, fill, line) {
+  g.beginPath();
+  build(g);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (line !== 0) {
+    g.lineWidth = line || LINE;
+    g.strokeStyle = OUTLINE;
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.stroke();
+  }
+}
+
+function stroke(g, build, color, width) {
+  g.beginPath();
+  build(g);
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  g.stroke();
+}
+
+function capsule(g, x0, y0, x1, y1, width, color) {
+  stroke(g, (c) => { c.moveTo(x0, y0); c.lineTo(x1, y1); }, OUTLINE, width + LINE * 1.6);
+  stroke(g, (c) => { c.moveTo(x0, y0); c.lineTo(x1, y1); }, color, width);
+}
+
+function oval(c, x, y, rx, ry, rot) {
+  c.moveTo(x + rx * Math.cos(rot || 0), y + rx * Math.sin(rot || 0));
+  c.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2);
+}
+
+function sparkle(g, x, y, r) {
+  shape(g, (c) => {
+    c.moveTo(x, y - r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.quadraticCurveTo(x, y, x, y + r);
+    c.quadraticCurveTo(x, y, x - r, y);
+    c.quadraticCurveTo(x, y, x, y - r);
+  }, '#ffffff', 0);
+}
+
+// ─── Tools ──────────────────────────────────────────────────────────────────
+
+function handle(g, from, to) {
+  capsule(g, from, 0, to, 0, 0.095, '#a9713f');
+  stroke(g, (c) => { c.moveTo(from, -0.02); c.lineTo(to, -0.02); }, '#d29a5c', 0.028);
+}
+
+function binding(g, u, color) {
+  shape(g, (c) => c.rect(u - 0.055, -0.072, 0.11, 0.144), color, 0.03);
+}
+
+function paintPick(g, t, tier) {
+  handle(g, -0.56, 0.3);
+  const rough = tier === 'stone';
+  const head = (c) => {
+    c.moveTo(0.06, -0.45);
+    c.quadraticCurveTo(0.4, -0.3, 0.47, 0);
+    c.quadraticCurveTo(0.4, 0.3, 0.06, 0.45);
+    if (rough) { c.lineTo(0.14, 0.27); c.lineTo(0.22, 0.14); } else c.quadraticCurveTo(0.22, 0.24, 0.25, 0.09);
+    c.lineTo(0.22, 0);
+    if (rough) { c.lineTo(0.22, -0.14); c.lineTo(0.14, -0.27); } else { c.lineTo(0.25, -0.09); c.quadraticCurveTo(0.22, -0.24, 0.06, -0.45); }
+    c.closePath();
+  };
+  shape(g, head, t.base);
+  stroke(g, (c) => { c.moveTo(0.16, -0.34); c.quadraticCurveTo(0.36, -0.22, 0.405, -0.02); }, t.light, 0.045);
+  stroke(g, (c) => { c.moveTo(0.3, 0.13); c.quadraticCurveTo(0.27, 0.24, 0.17, 0.33); }, t.shade, 0.045);
+  binding(g, 0.29, t.bind);
+}
+
+function paintAxe(g, t, tier) {
+  handle(g, -0.56, 0.42);
+  const rough = tier === 'stone';
+  const head = (c) => {
+    c.moveTo(0.18, -0.03);
+    c.quadraticCurveTo(0.14, -0.2, 0.02, -0.29);
+    if (rough) { c.lineTo(0.13, -0.43); c.lineTo(0.27, -0.42); c.lineTo(0.4, -0.29); } else c.bezierCurveTo(0.16, -0.5, 0.38, -0.42, 0.46, -0.2);
+    c.quadraticCurveTo(0.4, -0.13, 0.42, -0.03);
+    c.lineTo(0.41, 0.09);
+    c.lineTo(0.2, 0.09);
+    c.closePath();
+  };
+  shape(g, head, t.base);
+  stroke(g, (c) => { c.moveTo(0.08, -0.3); c.bezierCurveTo(0.18, -0.43, 0.33, -0.38, 0.4, -0.22); }, t.light, 0.05);
+  stroke(g, (c) => { c.moveTo(0.23, 0.045); c.lineTo(0.37, 0.045); }, t.shade, 0.045);
+  binding(g, 0.3, t.bind);
+}
+
+function paintShovel(g, t, tier) {
+  capsule(g, -0.565, -0.08, -0.565, 0.08, 0.065, '#a9713f');
+  handle(g, -0.56, 0.14);
+  const rough = tier === 'stone';
+  const blade = (c) => {
+    c.moveTo(0.08, -0.09);
+    c.lineTo(0.17, -0.19);
+    if (rough) { c.lineTo(0.4, -0.2); c.lineTo(0.54, -0.11); c.lineTo(0.6, 0.02); c.lineTo(0.5, 0.15); c.lineTo(0.38, 0.2); } else {
+      c.lineTo(0.36, -0.19);
+      c.quadraticCurveTo(0.55, -0.15, 0.64, 0);
+      c.quadraticCurveTo(0.55, 0.15, 0.36, 0.19);
+    }
+    c.lineTo(0.17, 0.19);
+    c.lineTo(0.08, 0.09);
+    c.closePath();
+  };
+  shape(g, blade, t.base);
+  stroke(g, (c) => { c.moveTo(0.19, -0.125); c.lineTo(0.42, -0.125); }, t.light, 0.05);
+  stroke(g, (c) => { c.moveTo(0.19, 0.125); c.lineTo(0.4, 0.125); }, t.shade, 0.05);
+  stroke(g, (c) => { c.moveTo(0.14, 0); c.lineTo(0.36, 0); }, t.shade, 0.04);
+  binding(g, 0.09, t.bind);
+}
+
+function paintSword(g, t, tier) {
+  capsule(g, -0.53, 0, -0.29, 0, 0.09, t.bind);
+  stroke(g, (c) => {
+    for (let u = -0.49; u < -0.3; u += 0.07) { c.moveTo(u, -0.042); c.lineTo(u + 0.025, 0.042); }
+  }, 'rgba(255,240,210,0.45)', 0.018);
+  const w = tier === 'wood' ? 0.1 : 0.092;
+  shape(g, (c) => {
+    c.moveTo(-0.24, -w);
+    c.lineTo(0.48, -w);
+    if (tier === 'wood') c.quadraticCurveTo(0.66, -0.05, 0.65, 0);
+    if (tier === 'wood') c.quadraticCurveTo(0.66, 0.05, 0.48, w);
+    else { c.lineTo(0.68, 0); c.lineTo(0.48, w); }
+    c.lineTo(-0.24, w);
+    c.closePath();
+  }, t.base);
+  stroke(g, (c) => { c.moveTo(-0.17, -0.042); c.lineTo(0.5, -0.042); }, t.light, 0.04);
+  stroke(g, (c) => { c.moveTo(-0.17, 0.042); c.lineTo(0.5, 0.042); }, t.shade, 0.036);
+  // Cross guard and pommel are tinted by tier so swords differ at a glance.
+  capsule(g, -0.265, -0.2, -0.265, 0.2, 0.085, tier === 'iron' ? '#5a78b8' : t.shade);
+  shape(g, (c) => oval(c, -0.575, 0, 0.066, 0.066), tier === 'iron' ? '#5a78b8' : t.base);
+}
+
+const TOOL_PAINT = { pick: paintPick, axe: paintAxe, shovel: paintShovel, sword: paintSword };
+
+function paintTool(g, tier, kind) {
+  g.translate(0.5, 0.5);
+  g.rotate(-Math.PI / 4);
+  g.scale(TOOL_FIT, TOOL_FIT);
+  const t = TIERS[tier];
+  TOOL_PAINT[kind](g, t, tier);
+  if (tier === 'wood') {
+    stroke(g, (c) => {
+      if (kind === 'sword') { c.moveTo(0.02, 0.005); c.quadraticCurveTo(0.2, -0.02, 0.34, 0.008); }
+      else if (kind === 'pick') { c.moveTo(0.33, -0.1); c.quadraticCurveTo(0.37, 0, 0.33, 0.12); }
+      else if (kind === 'axe') { c.moveTo(0.12, -0.3); c.quadraticCurveTo(0.26, -0.29, 0.31, -0.17); }
+      else { c.moveTo(0.22, -0.055); c.quadraticCurveTo(0.34, -0.09, 0.46, -0.04); }
+    }, t.shade, 0.026);
+  } else if (tier === 'stone') {
+    const spots = { pick: [[0.34, -0.14], [0.37, 0.07]], axe: [[0.18, -0.28], [0.32, -0.2]], shovel: [[0.3, -0.06], [0.45, 0.04]], sword: [[0.1, 0.01], [0.33, -0.005]] }[kind];
+    for (const [u, v] of spots) shape(g, (c) => oval(c, u, v, 0.032, 0.024), t.shade, 0);
+  }
+  if (tier === 'gold' || tier === 'iron') {
+    const at = { pick: [0.33, -0.18], axe: [0.24, -0.32], shovel: [0.44, -0.08], sword: [0.36, -0.05] }[kind];
+    sparkle(g, at[0], at[1], tier === 'gold' ? 0.1 : 0.075);
+    if (tier === 'gold') sparkle(g, at[0] - 0.3, at[1] - 0.04, 0.055);
+  }
+}
+
+// ─── Food, materials, gear ──────────────────────────────────────────────────
+
+function paintStick(g) {
+  capsule(g, 0.2, 0.8, 0.79, 0.22, 0.1, '#a9713f');
+  capsule(g, 0.52, 0.49, 0.53, 0.29, 0.055, '#a9713f');
+  stroke(g, (c) => { c.moveTo(0.2, 0.775); c.lineTo(0.76, 0.225); }, '#d29a5c', 0.03);
+  stroke(g, (c) => { c.moveTo(0.36, 0.66); c.lineTo(0.47, 0.55); }, '#7c5028', 0.022);
+}
+
+function paintApple(g) {
+  const body = (c) => {
+    c.moveTo(0.5, 0.33);
+    c.bezierCurveTo(0.68, 0.2, 0.92, 0.34, 0.87, 0.58);
+    c.bezierCurveTo(0.83, 0.8, 0.68, 0.94, 0.54, 0.86);
+    c.quadraticCurveTo(0.5, 0.84, 0.46, 0.86);
+    c.bezierCurveTo(0.32, 0.94, 0.17, 0.8, 0.13, 0.58);
+    c.bezierCurveTo(0.08, 0.34, 0.32, 0.2, 0.5, 0.33);
+    c.closePath();
+  };
+  shape(g, body, '#e8453c');
+  stroke(g, (c) => { c.moveTo(0.76, 0.46); c.quadraticCurveTo(0.8, 0.68, 0.62, 0.8); }, '#b8272f', 0.07);
+  shape(g, (c) => oval(c, 0.3, 0.47, 0.065, 0.1, 0.5), '#ff9a86', 0);
+  shape(g, (c) => oval(c, 0.28, 0.43, 0.025, 0.035, 0.5), '#ffffff', 0);
+  capsule(g, 0.5, 0.34, 0.54, 0.15, 0.045, '#8a5830');
+  shape(g, (c) => {
+    c.moveTo(0.54, 0.21);
+    c.quadraticCurveTo(0.66, 0.05, 0.83, 0.13);
+    c.quadraticCurveTo(0.72, 0.31, 0.54, 0.21);
+  }, '#6cc04a');
+}
+
+function paintBread(g) {
+  shape(g, (c) => {
+    c.moveTo(0.1, 0.72);
+    c.bezierCurveTo(0.02, 0.46, 0.22, 0.26, 0.5, 0.26);
+    c.bezierCurveTo(0.8, 0.26, 0.98, 0.46, 0.9, 0.72);
+    c.quadraticCurveTo(0.88, 0.8, 0.78, 0.8);
+    c.lineTo(0.2, 0.8);
+    c.quadraticCurveTo(0.12, 0.8, 0.1, 0.72);
+    c.closePath();
+  }, '#dd9c48');
+  stroke(g, (c) => { c.moveTo(0.17, 0.53); c.bezierCurveTo(0.22, 0.37, 0.4, 0.32, 0.55, 0.33); }, '#f6c879', 0.07);
+  stroke(g, (c) => { c.moveTo(0.17, 0.74); c.lineTo(0.83, 0.74); }, '#b06c26', 0.06);
+  for (const x of [0.3, 0.49, 0.68]) {
+    shape(g, (c) => oval(c, x + 0.02, 0.48, 0.045, 0.14, 0.55), '#ffe2a8', 0.024);
+  }
+}
+
+function paintStew(g) {
+  stroke(g, (c) => {
+    c.moveTo(0.38, 0.33); c.bezierCurveTo(0.27, 0.24, 0.45, 0.2, 0.36, 0.08);
+    c.moveTo(0.6, 0.33); c.bezierCurveTo(0.49, 0.24, 0.67, 0.2, 0.58, 0.08);
+  }, 'rgba(255,255,255,0.85)', 0.042);
+  shape(g, (c) => {
+    c.moveTo(0.08, 0.55);
+    c.bezierCurveTo(0.12, 0.99, 0.88, 0.99, 0.92, 0.55);
+    c.closePath();
+  }, '#c4713c');
+  stroke(g, (c) => { c.moveTo(0.19, 0.67); c.quadraticCurveTo(0.3, 0.83, 0.48, 0.84); }, '#e39a5e', 0.055);
+  stroke(g, (c) => { c.moveTo(0.82, 0.65); c.quadraticCurveTo(0.76, 0.76, 0.68, 0.81); }, '#8d4b25', 0.055);
+  shape(g, (c) => oval(c, 0.5, 0.54, 0.42, 0.14), '#e0a064');
+  shape(g, (c) => oval(c, 0.5, 0.55, 0.34, 0.095), '#a85a2a', 0);
+  shape(g, (c) => oval(c, 0.36, 0.55, 0.075, 0.05), '#ff9a3c', 0.022);
+  shape(g, (c) => oval(c, 0.56, 0.52, 0.085, 0.052), '#f3dc9a', 0.022);
+  shape(g, (c) => oval(c, 0.69, 0.57, 0.055, 0.038), '#6cc04a', 0.022);
+}
+
+function paintIngot(g, m) {
+  shape(g, (c) => { c.moveTo(0.07, 0.62); c.lineTo(0.27, 0.35); c.lineTo(0.79, 0.35); c.lineTo(0.63, 0.62); c.closePath(); }, m.light);
+  shape(g, (c) => { c.moveTo(0.07, 0.62); c.lineTo(0.63, 0.62); c.lineTo(0.6, 0.83); c.lineTo(0.11, 0.83); c.closePath(); }, m.base);
+  shape(g, (c) => { c.moveTo(0.63, 0.62); c.lineTo(0.79, 0.35); c.lineTo(0.93, 0.55); c.lineTo(0.6, 0.83); c.closePath(); }, m.shade);
+  stroke(g, (c) => { c.moveTo(0.24, 0.55); c.lineTo(0.34, 0.42); c.lineTo(0.66, 0.42); c.lineTo(0.58, 0.55); c.closePath(); }, m.base, 0.03);
+  sparkle(g, 0.33, 0.4, 0.1);
+}
+
+function paintBoat(g) {
+  capsule(g, 0.78, 0.25, 0.3, 0.63, 0.045, '#a9713f');
+  shape(g, (c) => oval(c, 0.82, 0.215, 0.095, 0.052, -0.67), '#d9a865');
+  const hull = (c) => {
+    c.moveTo(0.05, 0.47);
+    c.quadraticCurveTo(0.5, 0.6, 0.95, 0.47);
+    c.bezierCurveTo(0.88, 0.76, 0.72, 0.84, 0.52, 0.84);
+    c.bezierCurveTo(0.3, 0.84, 0.12, 0.74, 0.05, 0.47);
+    c.closePath();
+  };
+  shape(g, hull, '#bd8748');
+  stroke(g, (c) => { c.moveTo(0.13, 0.62); c.quadraticCurveTo(0.5, 0.73, 0.87, 0.62); }, '#96652f', 0.028);
+  stroke(g, (c) => { c.moveTo(0.3, 0.76); c.quadraticCurveTo(0.52, 0.8, 0.74, 0.75); }, '#96652f', 0.028);
+  capsule(g, 0.06, 0.47, 0.5, 0.53, 0.05, '#e3b876');
+  capsule(g, 0.5, 0.53, 0.94, 0.47, 0.05, '#e3b876');
+}
+
+function paintBucket(g, water) {
+  stroke(g, (c) => { c.moveTo(0.19, 0.38); c.bezierCurveTo(0.2, 0.02, 0.8, 0.02, 0.81, 0.38); }, OUTLINE, 0.085);
+  stroke(g, (c) => { c.moveTo(0.19, 0.38); c.bezierCurveTo(0.2, 0.02, 0.8, 0.02, 0.81, 0.38); }, '#aebccd', 0.042);
+  shape(g, (c) => {
+    c.moveTo(0.15, 0.38);
+    c.lineTo(0.27, 0.86);
+    c.quadraticCurveTo(0.5, 0.96, 0.73, 0.86);
+    c.lineTo(0.85, 0.38);
+    c.closePath();
+  }, '#c4d0de');
+  stroke(g, (c) => { c.moveTo(0.27, 0.5); c.lineTo(0.34, 0.81); }, '#f2f7fc', 0.065);
+  stroke(g, (c) => { c.moveTo(0.73, 0.5); c.lineTo(0.66, 0.83); }, '#8798ae', 0.065);
+  stroke(g, (c) => { c.moveTo(0.23, 0.69); c.quadraticCurveTo(0.5, 0.77, 0.77, 0.69); }, '#8798ae', 0.035);
+  shape(g, (c) => oval(c, 0.5, 0.38, 0.35, 0.115), water ? '#3a9be0' : '#66768e');
+  if (water) {
+    stroke(g, (c) => { c.moveTo(0.28, 0.37); c.quadraticCurveTo(0.38, 0.32, 0.5, 0.37); c.quadraticCurveTo(0.6, 0.42, 0.7, 0.37); }, '#a8e4fb', 0.035);
+    shape(g, (c) => {
+      c.moveTo(0.73, 0.46);
+      c.quadraticCurveTo(0.84, 0.6, 0.77, 0.65);
+      c.bezierCurveTo(0.68, 0.68, 0.66, 0.57, 0.73, 0.46);
+    }, '#6cc6f2', 0.025);
+  }
+}
+
+const PAINT = Object.create(null);
+for (const tier of Object.keys(TIERS)) {
+  for (const kind of Object.keys(TOOL_PAINT)) PAINT[tier + '_' + kind] = (g) => paintTool(g, tier, kind);
+}
+for (const id of Object.keys(METALS)) PAINT[id] = (g) => paintIngot(g, METALS[id]);
+PAINT.stick = paintStick;
+PAINT.apple = paintApple;
+PAINT.bread = paintBread;
+PAINT.stew = paintStew;
+PAINT.boat = paintBoat;
+PAINT.bucket = (g) => paintBucket(g, false);
+PAINT.bucket_water = (g) => paintBucket(g, true);
+
+export const ITEM_ART_IDS = Object.keys(PAINT);
+
+export function hasItemArt(id) {
+  return typeof id === 'string' && !!PAINT[id];
+}
+
+/** Paint item `id` into the box (x, y, s, s). False when there is no art. */
+export function drawItemArt(ctx, id, x, y, s) {
+  if (!hasItemArt(id)) return false;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  PAINT[id](ctx);
+  ctx.restore();
+  return true;
+}
+
+const OTHER_GRIPS = {
+  stick: { gx: 0.29, gy: 0.71 },
+  apple: { gx: 0.5, gy: 0.62 },
+  bread: { gx: 0.5, gy: 0.62 },
+  stew: { gx: 0.5, gy: 0.72 },
+  boat: { gx: 0.5, gy: 0.68 },
+  bucket: { gx: 0.5, gy: 0.12 },
+  bucket_water: { gx: 0.5, gy: 0.12 },
+};
+
+function isToolId(id) {
+  return typeof id === 'string' && /^(wood|stone|iron|gold)_(pick|axe|shovel|sword)$/.test(id);
+}
+
+/** Point of the icon that sits in the hand, normalised to the 1x1 box. */
+export function itemGrip(id) {
+  if (isToolId(id)) {
+    const k = TOOL_GRIP_U * TOOL_FIT * Math.SQRT1_2;
+    return { gx: 0.5 + k, gy: 0.5 - k };
+  }
+  const g = OTHER_GRIPS[id];
+  return g ? { gx: g.gx, gy: g.gy } : { gx: 0.5, gy: 0.55 };
+}
+
+/** Canvas angle of the icon's handle-to-head axis, so swings can aim it. */
+export function itemRest(id) {
+  return isToolId(id) || id === 'stick' ? -Math.PI / 4 : -Math.PI / 2;
+}

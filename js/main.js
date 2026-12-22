@@ -13,6 +13,7 @@ import { CHEATS } from './content/cheats.js';
 import { PREFABS } from './content/prefabs.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
+import { computeBacking, setRenderScale } from './render/scale.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
@@ -102,6 +103,16 @@ const appInput = makeInput();
 let listenersReady = false;
 
 function resizeCanvas() {
+  // Dragging the window to a monitor with another pixel ratio does not always
+  // fire 'resize', so watch the ratio itself.
+  function watchPixelRatio() {
+    if (!window.matchMedia) return;
+    const prev = resizeCanvas.ratioQuery;
+    if (prev && prev.removeEventListener) prev.removeEventListener('change', resizeCanvas);
+    const q = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+    if (q.addEventListener) q.addEventListener('change', resizeCanvas);
+    resizeCanvas.ratioQuery = q;
+  }
   const vw = Math.max(320, window.innerWidth || 320);
   const vh = Math.max(320, window.innerHeight || 320);
   applyViewport(vw, vh);
@@ -119,14 +130,20 @@ function resizeCanvas() {
     stage.style.width = cssW + 'px';
     stage.style.height = cssH + 'px';
   }
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.max(1, Math.floor(W * dpr));
-  cv.height = Math.max(1, Math.floor(H * dpr));
+  // Backing store in real device pixels; game code keeps drawing in W × H.
+  const back = computeBacking(cssW, cssH, window.devicePixelRatio || 1);
+  cv.width = back.width;
+  cv.height = back.height;
+  const sx = back.width / W;
+  const sy = back.height / H;
+  setRenderScale(sx, sy);
+  watchPixelRatio();
   // alpha:false → failed frames stay opaque (not "green body showing through")
   ctx = cv.getContext('2d', { alpha: false });
   if (ctx) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(sx, 0, 0, sy, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
   } else {
     // No context => nothing ever paints and the page background (dark green)
     // shows through. Never fail silently here.

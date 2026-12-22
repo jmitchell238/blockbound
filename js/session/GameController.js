@@ -22,7 +22,7 @@ import {
 import {
   makeWorldMeta, getChest, removeChest, nearInteract, isDoorOpen, toggleDoor,
   getSignText, setSignText, clearSignText,
-  tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat,
+  tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
   unlockMilestone, recipesInTab, stationAvailable, missingMaterials, stationHint,
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
@@ -129,6 +129,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     worldName: (save && save.worldName) || 'World',
     seedString: (save && save.seedString) || String(seed >>> 0),
     saveTimer: 0, lightTimer: 0, hungerTimer: 0,
+    // A save made aboard still owes the player a boat if they beach at once.
+    _hadBoat: !!player.inBoat,
     particles: makeParticleSystem(),
     paused: false, dead: false,
   };
@@ -905,9 +907,9 @@ export function gameUpdate(dt) {
 
   // Recover boat if left on shore
   if (!player.inBoat && s._hadBoat) {
-    addItem(inv, 'boat', 1);
+    if (stowBoat(inv)) toast(ui, 'Picked up boat');
+    else dropBoatAtFeet(s);
     s._hadBoat = false;
-    toast(ui, 'Picked up boat');
   }
   if (player.inBoat) s._hadBoat = true;
 
@@ -982,6 +984,15 @@ export function gameUpdate(dt) {
   updateWorldServices(s, dt);
 }
 
+/** Long enough to never expire in play, and finite so it survives a JSON save. */
+const BOAT_DROP_LIFE = 1e9;
+
+function dropBoatAtFeet(s) {
+  spawnDrop(s.ents, s.player.x, s.player.y - 0.5, 'boat', 1);
+  s.ents.drops[s.ents.drops.length - 1].life = BOAT_DROP_LIFE;
+  toast(s.ui, 'Bag full - boat is on the ground');
+}
+
 export function handleUse(s) {
   const { world, player, inv, ui, stats } = s;
   // Prefer eat if food selected and no interact
@@ -1052,9 +1063,12 @@ export function handleUse(s) {
 
   // Boat
   if (player.inBoat) {
-    if (tryDismountBoat(player, inv)) {
+    const left = tryDismountBoat(player, inv);
+    if (left) {
+      // Cleared here so the shore recovery in gameUpdate can't hand out a second.
       s._hadBoat = false;
-      toast(ui, 'Left the boat');
+      if (left.stowed) toast(ui, 'Left the boat');
+      else dropBoatAtFeet(s);
       return;
     }
   } else {
@@ -1099,6 +1113,7 @@ export function gameRender(ctx) {
   const lastPtr = s.input && s.input.lastPointerType;
   s.ui.showTouch = canTouch && lastPtr !== 'mouse';
   if (s.input) s.input._touchUI = s.ui.showTouch;
+  s.ui.frozen = !!s.paused;
   renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -1663,6 +1678,9 @@ export function gameClickCraft(x, y) {
         syncEquippedTool(inv);
         unlockMilestone(session.world.meta, session.stats, ui, 'first_craft');
         if (isTool(recipe.out[0])) unlockMilestone(session.world.meta, session.stats, ui, 'first_tool');
+      } else {
+        // Materials were checked above, so the only refusal left is no room.
+        toast(ui, 'Your bag is full!');
       }
       return true;
     }

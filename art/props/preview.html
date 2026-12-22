@@ -1,0 +1,161 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Blockbound props preview</title>
+<style>body{margin:0;background:#222}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { BLOCK } from '../../js/content/blocks.js';
+import { W as GW, H as GH } from '../../js/core/constants.js';
+import { drawCreature, drawDrop } from '../../js/entities/draw.js';
+import { drawFurniturePiece, drawTorchSprite, drawLanternSprite } from '../../js/render/furniture.js';
+import { drawItemCached } from '../../js/render/iconCache.js';
+import { ITEM_ART_IDS, itemGrip } from '../../js/render/items.js';
+import { MOB, makeMob } from '../../js/entities/mobs.js';
+import { makeParticleSystem, spawnBurst, updateParticles, drawParticles } from '../../js/particles/particles.js';
+
+// ?view=creatures|furniture|items shows one section; default is all of them
+const view = new URLSearchParams(location.search).get('view') || 'all';
+const BIG = 76, SMALL = 28;
+const W = 1600;
+const show = (v) => view === 'all' || view === v;
+const H = view === 'all' ? 2300 : view === 'creatures' ? 1180 : view === 'furniture' ? 700 : 720;
+const dpr = window.devicePixelRatio || 1;
+const canvas = document.getElementById('c');
+canvas.width = W * dpr; canvas.height = H * dpr;
+canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+const ctx = canvas.getContext('2d');
+
+const kinds = Object.keys(MOB);
+const mobs = kinds.map((k) => makeMob(k, 0, 0));
+const ps = makeParticleSystem();
+let last = performance.now(), burst = 0;
+
+function panel(x, y, w, h, dark) {
+  ctx.fillStyle = dark ? '#161a30' : '#a9dcf5';
+  ctx.fillRect(x, y, w, h);
+}
+function ground(x, y, w, dark) {
+  ctx.fillStyle = dark ? '#2b2334' : '#7ccb4a';
+  ctx.fillRect(x, y, w, 8);
+}
+function label(t, x, y, dark) {
+  ctx.fillStyle = dark ? '#cfd6ff' : '#23334a';
+  ctx.font = '13px system-ui';
+  ctx.fillText(t, x, y);
+}
+
+const furniture = [
+  ['door', BLOCK.DOOR, false], ['door open', BLOCK.DOOR, true], ['bed', BLOCK.BED], ['chest', BLOCK.CHEST],
+  ['furnace', BLOCK.FURNACE], ['workbench', BLOCK.WORKBENCH], ['platform', BLOCK.PLATFORM],
+  ['campfire', BLOCK.CAMPFIRE], ['sign', BLOCK.SIGN], ['ladder', BLOCK.LADDER],
+];
+const lights = [['torch floor', (x, y, t) => drawTorchSprite(ctx, x, y, t, 'floor', 1)],
+  ['left', (x, y, t) => drawTorchSprite(ctx, x, y, t, 'left', 2)],
+  ['right', (x, y, t) => drawTorchSprite(ctx, x, y, t, 'right', 3)],
+  ['ceil', (x, y, t) => drawTorchSprite(ctx, x, y, t, 'ceil', 4)],
+  ['lantern hang', (x, y, t) => drawLanternSprite(ctx, x, y, t, 'hang', 1)],
+  ['floor', (x, y, t) => drawLanternSprite(ctx, x, y, t, 'floor', 2)]];
+
+function furnitureRow(y, ts, dark) {
+  const step = ts * 1.3;
+  panel(0, y, W, ts * 2 + 40, dark);
+  const base = y + ts * 2 + 8;
+  ground(0, base, W, dark);
+  const light = dark ? 0.35 : 1;
+  let x = 12;
+  for (const [name, id, open] of furniture) {
+    if (id === BLOCK.DOOR) drawFurniturePiece(ctx, x, base - ts * 2, ts, BLOCK.DOOR_TOP, { light, doorOpen: open });
+    drawFurniturePiece(ctx, x, base - ts, ts, id, { light, doorOpen: open });
+    if (id === BLOCK.PLATFORM || id === BLOCK.LADDER) {
+      drawFurniturePiece(ctx, x, base - ts * 2, ts, id, { light });
+      if (id === BLOCK.PLATFORM) drawFurniturePiece(ctx, x + ts, base - ts * 2, ts, id, { light });
+    }
+    if (id === BLOCK.SIGN) label('HOME', x + ts / 2 - 18, base - ts + ts * 0.37 + 4, false);
+    label(name, x, y + 16, dark);
+    x += id === BLOCK.PLATFORM ? ts * 2.3 : step;
+  }
+  for (const [name, fn] of lights) { fn(x, base - ts, ts); label(name, x, y + 16, dark); x += step; }
+}
+
+function creatureRow(y, ts, dark, mode) {
+  const h = ts * 2.4;
+  panel(0, y, W, h, dark);
+  ground(0, y + h - 14, W, dark);
+  let x = ts * 1.4;
+  const now = performance.now() / 1000;
+  for (const m of mobs) {
+    const view2 = { ...m, facing: 1, vx: mode === 'idle' ? 0 : MOB[m.kind].speed, anim: now * (6 + MOB[m.kind].speed * 3), atkCd: (now % 3) < 1 ? 1 : 0, hp: m.maxHp };
+    drawCreature(ctx, view2, x, y + h - 14, ts);
+    drawCreature(ctx, { ...view2, facing: -1, anim: view2.anim + 1.6, hp: m.hostile ? m.maxHp * 0.6 : m.maxHp }, x + ts * 1.9, y + h - 14, ts);
+    x += ts * 4.3;
+  }
+}
+
+/** Frozen poses across one walk cycle, to judge the motion. */
+function cycleRow(y, m, ts) {
+  const h = ts * 2;
+  panel(0, y, W, h, false);
+  ground(0, y + h - 12, W, false);
+  for (let i = 0; i < 8; i++) {
+    drawCreature(ctx, { ...m, facing: 1, hp: m.maxHp, vx: 1, anim: (i / 8) * Math.PI * 2 }, ts * 1.2 + i * ts * 2.5, y + h - 12, ts);
+  }
+}
+
+function itemsBlock(y, s, dark, cols) {
+  const step = s * 1.35;
+  const rows = Math.ceil(ITEM_ART_IDS.length / cols);
+  panel(0, y, W, rows * step + 16, dark);
+  ITEM_ART_IDS.forEach((id, i) => {
+    const x = 12 + (i % cols) * step, yy = y + 10 + Math.floor(i / cols) * step;
+    drawItemCached(ctx, id, x, yy, s);
+  });
+  return y + rows * step + 16;
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H);
+  let y = 0;
+  if (show('creatures')) {
+    creatureRow(y, BIG, false, 'walk'); y += BIG * 2.4 + 6;
+    creatureRow(y, BIG, true, 'idle'); y += BIG * 2.4 + 6;
+    creatureRow(y, SMALL, false, 'walk'); creatureRow(y + SMALL * 2.4, SMALL, true, 'walk'); y += SMALL * 4.8 + 6;
+    for (const m of mobs) { cycleRow(y, m, BIG); y += BIG * 2 + 4; }
+  }
+  if (show('furniture')) {
+    furnitureRow(y, BIG, false); y += BIG * 2 + 46;
+    furnitureRow(y, BIG, true); y += BIG * 2 + 46;
+    furnitureRow(y, SMALL, false); y += SMALL * 2 + 46;
+    furnitureRow(y, SMALL, true); y += SMALL * 2 + 46;
+  }
+  if (show('items')) {
+    y = itemsBlock(y, 96, false, 12) + 6;
+    y = itemsBlock(y, 34, false, 26) + 6;
+    y = itemsBlock(y, 34, true, 26) + 6;
+    panel(0, y, W, 150, false);
+    ground(0, y + 130, W, false);
+    const ids = ['apple', 'iron_pick', 'gold_ingot', BLOCK.DIRT, BLOCK.TORCH, BLOCK.CHEST, 'bucket_water', BLOCK.STONE];
+    ids.forEach((id, i) => {
+      drawDrop(ctx, { id, count: i % 3 === 0 ? 3 : 1, bob: now / 170 + i, life: 60 }, 60 + i * 100, y + 130, BIG);
+      drawDrop(ctx, { id, count: 1, bob: now / 170 + i, life: 60 }, 900 + i * 45, y + 130, SMALL);
+    });
+    // grip markers
+    ['wood_pick', 'iron_axe', 'gold_pick', 'stone_shovel', 'iron_sword'].forEach((id, i) => {
+      const x = 1280 + i * 62, g = itemGrip(id);
+      drawItemCached(ctx, id, x, y + 20, 56);
+      ctx.fillStyle = '#e0119d'; ctx.beginPath(); ctx.arc(x + g.gx * 56, y + 20 + g.gy * 56, 3, 0, 7); ctx.fill();
+    });
+    burst -= dt;
+    if (burst <= 0) { burst = 0.3; spawnBurst(ps, 13, 0, '#a5703f', 10); spawnBurst(ps, 15.5, 0, '#a3abb8', 10); }
+    updateParticles(ps, dt);
+    // drawParticles centres on the game screen (W x H), so shift that onto this panel
+    ctx.save();
+    ctx.translate(1100 - GW / 2, y + 70 - GH / 2);
+    drawParticles(ctx, ps, { x: 14.25, y: 0 }, BIG);
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

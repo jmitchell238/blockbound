@@ -1,0 +1,254 @@
+/**
+ * End-to-end: the real game in the installed Chrome.
+ *
+ * State is read by importing the game's own modules inside the page, so the
+ * assertions are about what the game believes, not about pixels or source text.
+ * Every wait polls state; there are no fixed sleeps.
+ */
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { computeBacking, MAX_PIXELS } from '../js/render/scale.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let failed = 0;
+const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright-core'));
+} catch {
+  console.error('Browser test needs playwright-core. Run: npm ci');
+  process.exit(1);
+}
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+};
+const server = http.createServer((req, res) => {
+  let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(root, rel);
+  if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(data);
+  });
+});
+await new Promise(done => server.listen(0, '127.0.0.1', done));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+let browser;
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+} catch (e) {
+  console.error('Browser test needs Google Chrome installed (playwright channel "chrome").\n' + e.message);
+  server.close();
+  process.exit(1);
+}
+
+const watchdog = setTimeout(() => {
+  console.error('  ✗ browser test ran past 55 s');
+  process.exit(1);
+}, 55000);
+
+async function open(options) {
+  const context = await browser.newContext({ serviceWorkers: 'block', ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  // The game catches its own update and render errors, so they only reach the console.
+  page.on('console', m => {
+    if (m.type() === 'error') errors.push('console: ' + m.text());
+  });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  await page.goto(url);
+  await hook(page);
+  return { context, page, errors };
+}
+
+/** Expose the game's live modules; must be redone after every reload. */
+function hook(page) {
+  return page.evaluate(async () => {
+    const [session, C, World, blocks] = await Promise.all([
+      import('/js/session/index.js'), import('/js/core/constants.js'),
+      import('/js/world/index.js'), import('/js/content/blocks.js'),
+    ]);
+    window.__t = { get s() { return session.getSession(); }, C, World, BLOCK: blocks.BLOCK };
+  });
+}
+
+const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling: 'raf' });
+
+async function createWorld(page, press) {
+  await press('#btnSingleplayer');
+  await press('.create-card-tile');
+  await page.fill('#inputWorldName', 'Test World');
+  await page.fill('#inputSeed', '12345');
+  await press('#sizeRow [data-size="tour"]');
+  await press('#btnCreatePlay');
+  await until(page, () => window.__t.s && window.__t.s.player.onGround);
+}
+
+/** Wait for the camera to stop, so a screen point maps to the tile we meant. */
+const settle = (page) => until(page, () => {
+  const { cam, player } = window.__t.s;
+  const prev = window.__cam;
+  window.__cam = { x: cam.x, y: cam.y };
+  return prev && player.onGround && Math.abs(player.vx) < 0.01
+    && Math.abs(prev.x - cam.x) < 0.002 && Math.abs(prev.y - cam.y) < 0.002;
+});
+
+function screenPoint(page, tx, ty) {
+  return page.evaluate(([tx, ty]) => {
+    const { s, C, World } = window.__t;
+    const ts = C.TILE * (s.cam.zoom || 1);
+    const rect = document.getElementById('cv').getBoundingClientRect();
+    const x = C.W / 2 + World.wrapDeltaX(s.cam.x, tx + 0.5) * ts;
+    const y = C.H / 2 + (ty + 0.5 - s.cam.y) * ts;
+    return { x: rect.left + x / C.W * rect.width, y: rect.top + y / C.H * rect.height };
+  }, [tx, ty]);
+}
+
+const tileAt = (page, t) => page.evaluate(
+  ([x, y]) => window.__t.World.getTile(window.__t.s.world, x, y), [t.tx, t.ty]);
+
+const distinctColours = (page) => page.evaluate(() => {
+  const small = document.createElement('canvas');
+  small.width = 64; small.height = 64;
+  const g = small.getContext('2d');
+  g.drawImage(document.getElementById('cv'), 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data;
+  const seen = new Set();
+  for (let i = 0; i < d.length; i += 4) seen.add((d[i] >> 3) + ',' + (d[i + 1] >> 3) + ',' + (d[i + 2] >> 3));
+  return seen.size;
+});
+
+async function backingMatchesDisplay(page, label) {
+  const m = await page.evaluate(() => {
+    const cv = document.getElementById('cv');
+    const rect = cv.getBoundingClientRect();
+    return { w: cv.width, h: cv.height, cssW: rect.width, cssH: rect.height, dpr: window.devicePixelRatio };
+  });
+  const want = computeBacking(m.cssW, m.cssH, m.dpr);
+  ok(Math.abs(m.w - want.width) <= 2 && Math.abs(m.h - want.height) <= 2,
+    `${label}: canvas backing matches the display (${m.w}x${m.h} for ${want.width}x${want.height})`);
+  ok(m.w * m.h <= MAX_PIXELS, `${label}: canvas stays under the pixel cap`);
+}
+
+async function scenario(name, fn) {
+  console.log('\n' + name);
+  try { await fn(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]}`); }
+}
+
+await scenario('Desktop: keyboard and mouse', async () => {
+  const { context, page, errors } = await open({ viewport: { width: 1280, height: 720 } });
+  const press = (sel) => page.click(sel);
+  try {
+    ok(await page.isVisible('#btnSingleplayer'), 'title screen loads');
+    ok(errors.length === 0, `no errors on load (${errors.join(' | ') || 'none'})`);
+    await createWorld(page, press);
+    ok(true, 'creates a world');
+    ok(await distinctColours(page) > 20, 'the play canvas draws a picture');
+    await backingMatchesDisplay(page, 'desktop');
+
+    const x0 = await page.evaluate(() => window.__t.s.player.x);
+    await page.keyboard.down('d');
+    await until(page, (from) => window.__t.s.player.x > from + 2, x0).finally(() => page.keyboard.up('d'));
+    ok(true, 'the player walks right with the keyboard');
+    await settle(page);
+
+    // A soft ground tile a couple of columns away, clear of the player's body.
+    const target = await page.evaluate(() => {
+      const { s, World, BLOCK } = window.__t;
+      const soft = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.SAND, BLOCK.SNOW];
+      for (const dx of [2, -2, 3, -3]) {
+        const tx = World.wrapX(Math.floor(s.player.x) + dx);
+        for (let ty = Math.floor(s.player.y) - 2; ty <= Math.floor(s.player.y) + 1; ty++) {
+          const id = World.getTile(s.world, tx, ty);
+          if (id === BLOCK.AIR) continue;
+          if (soft.includes(id)) return { tx, ty, id };
+          break;
+        }
+      }
+      return null;
+    });
+    if (!target) throw new Error('no mineable ground near the player');
+
+    let p = await screenPoint(page, target.tx, target.ty);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await until(page, (t) => window.__t.World.getTile(window.__t.s.world, t.tx, t.ty) !== t.id, target)
+      .finally(() => page.mouse.up());
+    ok(await tileAt(page, target) !== target.id, 'holding the mouse mines the block');
+
+    const slot = await page.evaluate(() => window.__t.s.inv.hotbar.findIndex(x => x && x.id === window.__t.BLOCK.WOOD));
+    if (slot < 0) throw new Error('starter kit has no wood in the hotbar');
+    await page.keyboard.press(String(slot + 1));
+    await until(page, (i) => window.__t.s.inv.selected === i, slot);
+    await settle(page);
+    p = await screenPoint(page, target.tx, target.ty);
+    await page.mouse.click(p.x, p.y);
+    await until(page, (t) => window.__t.World.getTile(window.__t.s.world, t.tx, t.ty) === window.__t.BLOCK.WOOD, target);
+    ok(true, 'clicking places the selected block');
+
+    // The menu button saves; reload is a cold start from storage.
+    await page.click('#btnMenu');
+    await page.waitForSelector('#screenWorlds:not(.hidden)');
+    await page.reload();
+    await hook(page);
+    await page.click('#btnSingleplayer');
+    await page.click('.world-card:not(.create-card-tile)');
+    await page.click('#btnPlayWorld');
+    await until(page, () => !!window.__t.s);
+    ok(await tileAt(page, target) === await page.evaluate(() => window.__t.BLOCK.WOOD),
+      'the edit survives save, reload and reopen');
+    ok(errors.length === 0, `no errors during play (${errors.join(' | ') || 'none'})`);
+  } finally {
+    await context.close();
+  }
+});
+
+await scenario('iPad: kids-mode tap to walk', async () => {
+  const { context, page, errors } = await open({
+    viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
+  });
+  try {
+    await createWorld(page, (sel) => page.tap(sel));
+    ok(await page.evaluate(() => window.__t.s.ui.controlMode === 'kids'), 'a touch device gets kids mode');
+    await backingMatchesDisplay(page, 'iPad');
+    await settle(page);
+    const goal = await page.evaluate(() => {
+      const { s, World, BLOCK } = window.__t;
+      const tx = Math.floor(s.player.x) + 5;
+      for (let ty = Math.floor(s.player.y) - 1; ty > Math.floor(s.player.y) - 6; ty--) {
+        if (World.getTile(s.world, tx, ty) === BLOCK.AIR) return { tx, ty, from: s.player.x };
+      }
+      return null;
+    });
+    if (!goal) throw new Error('no open air to tap on');
+    const p = await screenPoint(page, goal.tx, goal.ty);
+    await page.touchscreen.tap(p.x, p.y);
+    await until(page, (from) => window.__t.s.player.x > from + 2, goal.from);
+    ok(true, 'tapping makes the character walk there');
+
+    // Big enough at dpr 2 that the cap has to apply.
+    await page.setViewportSize({ width: 1366, height: 1024 });
+    await until(page, () => document.getElementById('cv').getBoundingClientRect().width > 1100);
+    await backingMatchesDisplay(page, 'large retina screen');
+    ok(errors.length === 0, `no errors on iPad (${errors.join(' | ') || 'none'})`);
+  } finally {
+    await context.close();
+  }
+});
+
+clearTimeout(watchdog);
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nAll browser tests passed');
+process.exit(failed ? 1 : 0);
