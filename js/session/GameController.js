@@ -1276,8 +1276,10 @@ export function handleUse(s, tapped) {
     if (r.ok) {
       s.timeOfDay = r.timeOfDay;
       if (typeof sfxSleep === 'function') sfxSleep(); else sfxCraft();
-      toast(ui, r.msg);
+      // Counted first, so their banners do not cover the sleep message.
       unlockMilestone(world.meta, stats, ui, 'first_bed');
+      unlockMilestone(world.meta, stats, ui, 'survived_night');
+      toast(ui, r.msg);
     } else {
       toast(ui, r.reason || 'Can\'t sleep');
     }
