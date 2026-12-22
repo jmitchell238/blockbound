@@ -32,14 +32,14 @@ await section('Groups', () => {
   const counted = tabs.reduce((n, t) => n + find(t.id).length, 0);
   ok(find('all').length === all.length && counted === all.length, 'every item is in exactly one group');
   ok(tabs.every(t => find(t.id).length > 0), 'no empty group');
-  ok(find('wear').length === 12 && find('wear').every(isArmour), 'armor has its own tab');
+  ok(find('wear').length === 14 && find('wear').every(isArmour), 'armor has its own tab');
   ok(SEED_ITEMS.every(id => find('farm').includes(id)), 'seeds are under Farm');
   ok(WALL_ITEMS.every(id => find('walls').includes(id)), 'walls are under Walls');
   ok(find('home').includes(BLOCK.PORTAL), 'the portal is under Home');
 });
 
 await section('Search', () => {
-  ok(find('all', 'armor').length === 12, '"armor" finds every piece');
+  ok(find('all', 'armor').length === 14, '"armor" finds every piece');
   ok(find('food', 'SEEDS').length >= 4 && find('food', 'SEEDS').every(id => SEED_ITEMS.includes(id)), 'typing looks through every tab, any case');
   ok(WALL_ITEMS.every(id => find('all', 'wall').includes(id)), '"wall"');
   ok(find('all', 'portal').join() === String(BLOCK.PORTAL), '"portal"');
