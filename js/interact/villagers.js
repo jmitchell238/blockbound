@@ -158,7 +158,7 @@ export function homeSpots(world, resident) {
 
 /**
  * Every place reachable on foot from `start` without leaving the neighborhood,
- * as key -> the key it was reached from. Never more than one step up or two down.
+ * as key -> the key it was reached from. Never more than one step up or down.
  */
 export function reachable(world, start, home) {
   const from = new Map([[start[0] + ',' + start[1], null]]);
@@ -168,11 +168,12 @@ export function reachable(world, start, home) {
     for (const dir of [-1, 1]) {
       const nx = wrapX(x + dir);
       if (Math.abs(wrapDeltaX(home.sx + 0.5, nx + 0.5)) > ROAM) continue;
-      for (const dy of [0, -1, 1, 2]) {
+      // One step up or down only, so there is always a way back.
+      for (const dy of [0, -1, 1]) {
         const ny = y + dy;
         if (Math.abs(ny - home.sy) > 8 || !canStand(world, nx, ny)) continue;
         if (dy < 0 && !canOccupy(world, x, y - 3)) continue;
-        if (dy > 0 && !(canOccupy(world, nx, y - 2) && canOccupy(world, nx, y - 1))) continue;
+        if (dy > 0 && !canOccupy(world, nx, y - 2)) continue;
         const k = nx + ',' + ny;
         if (!from.has(k)) { from.set(k, x + ',' + y); queue.push([nx, ny]); }
         break;
