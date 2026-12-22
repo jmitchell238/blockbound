@@ -12,6 +12,7 @@ async function section(name, fn) {
 }
 
 globalThis.window = globalThis;
+globalThis.Path2D ||= class { constructor() { return new Proxy(this, { get: (t, k) => t[k] || (() => {}) }); } };
 globalThis.performance = globalThis.performance || { now: () => Date.now() };
 
 const { BLOCK } = await load('js/content/blocks.js');

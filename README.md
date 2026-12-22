@@ -43,6 +43,7 @@ The Controls button in the menu switches touch controls between Stick and Kids. 
 - Building: doors, chests, furnace, platforms, campfires, a boat, a bucket, wall torches
 - Portals: a Home portal in every new world, craft more and jump between them
 - Combat with fists or a sword, a backpack inventory, chests, and tabbed crafting
+- Put away into nearby chests, starred (favourite) slots, split stacks, and an auto tool for digging
 
 ### World sizes
 

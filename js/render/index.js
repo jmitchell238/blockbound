@@ -299,7 +299,9 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
 
   try {
-    drawPlayer(ctx, player, cam, ts, inv, !!(ui && ui.frozen));
+    // Digging with Auto tool, he is seen holding the tool that is doing the work.
+    const hand = ui && ui.autoHeld ? { hotbar: [ui.autoHeld], selected: 0 } : inv;
+    drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
   } catch (err) {
     // Absolute last-resort player so the world never looks empty
     try {
@@ -1657,7 +1659,7 @@ const REST = { pick: 0.55, axe: 0.55, sword: 0.7, shovel: 0.85 };
 let _heroAt = 0;
 
 /** What the hero is holding, in the shape drawHero wants. */
-function heldItem(inv, h) {
+export function heldItem(inv, h) {
   const slot = inv && inv.hotbar ? inv.hotbar[inv.selected] : null;
   const id = slot && slot.id != null && slot.id !== 'hand' ? slot.id : null;
   if (id == null) return null;

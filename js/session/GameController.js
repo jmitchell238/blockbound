@@ -30,7 +30,10 @@ import {
 } from '../interact/index.js';
 import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests } from '../interact/crafting.js';
 import { seedKnown, learnFromInventory, unlockMessage } from '../interact/unlocks.js';
-import { sortSlots, quickMove, putMatching, takeAll, swapSlots, itemInfo } from '../interact/bagOps.js';
+import {
+  sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
+} from '../interact/bagOps.js';
+import { chooseTool, wearTool } from '../interact/autoTool.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
   updateHostiles, tryMeleeAttack, spawnDrop,
@@ -41,7 +44,7 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal,
 } from '../audio/audio.js';
-import { save, persistSession, setPlayToggle } from '../save/save.js';
+import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.js';
 import { keyLabel } from '../input/keys.js';
 import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
@@ -101,7 +104,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     creativeOpen: false,
     creativeHit: [],
     creativeScroll: 0,
-    invPick: null, // { from: 'hotbar'|'bag'|'chest', i }
+    invPick: null, // { from: 'hotbar'|'bag'|'chest', i, id, n: part of the stack }
+    autoHeld: null, // the tool Auto tool is digging with
     /** Drag ghost: { from, i, id, count, durability, x, y, active } */
     invDrag: null,
     /** Hover tooltip { text, x, y } */
@@ -378,6 +382,7 @@ export function gameUpdate(dt) {
     return;
   }
 
+  holdForStar(s);
   s.unlockT = (s.unlockT || 0) - dt;
   if (s.unlockT <= 0) {
     s.unlockT = 0.25;
@@ -559,9 +564,18 @@ export function gameUpdate(dt) {
     input.mineTy = input.placeTy;
   }
 
+  // Auto tool: the right carried tool does this dig. The chosen slot never moves.
+  let auto = null;
+  if (input.mineTx != null && !player.godMode && getAutoTool()) {
+    auto = chooseTool(inv, getTile(world, input.mineTx, input.mineTy));
+    if (auto && auto.slot === selectedSlot(inv)) auto = null;
+    if (auto) minePower = Math.max(minePower, TOOLS[auto.slot.id].power);
+  }
+
   const prevX = player.x;
   const wasFlying = !!player.flying;
   const result = updatePlayer(player, world, input, dt, minePower);
+  ui.autoHeld = auto && player.mining ? auto.slot : null;
   if (s._pendingFlyToast || (wasFlying !== !!player.flying)) {
     s._pendingFlyToast = false;
     if (player.canFly && wasFlying !== !!player.flying) {
@@ -716,8 +730,9 @@ export function gameUpdate(dt) {
       if (felled.length) stats.blocksMined += felled.length;
     }
 
-    if (inv.tool !== 'hand' && !player.godMode) {
-      const worn = wearSelectedTool(inv);
+    if (!player.godMode) {
+      const worn = auto ? wearTool(inv, auto) : inv.tool !== 'hand' ? wearSelectedTool(inv) : null;
+      if (auto) syncEquippedTool(inv);
       if (worn) toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
     }
   }
@@ -1167,7 +1182,12 @@ const DROP_WAIT = 2;
 
 /** Throw from the selected slot, in front of him. */
 function dropSelected(s, all) {
-  const { inv, ents, player } = s;
+  const { inv, ents, player, ui } = s;
+  const held = selectedSlot(inv);
+  if (held && held.fav) {
+    toast(ui, 'Starred things are not dropped');
+    return;
+  }
   const out = takeSelected(inv, all);
   if (!out) return;
   spawnDrop(ents, player.x, player.y - 1.2, out.id, out.count);
@@ -1365,8 +1385,9 @@ function voidInvPick(s) {
     return false;
   }
   const name = slotLabel(arr[ui.invPick.i]);
-  arr[ui.invPick.i] = null;
+  const { i, n } = ui.invPick;
   ui.invPick = null;
+  if (!voidSlot(ui, arr, i, n)) return true;
   syncEquippedTool(s.inv);
   sfxPlace();
   toast(ui, 'Removed ' + name);
@@ -1380,14 +1401,119 @@ function voidInvDrag(s) {
   const arr = getInvArray(s, d.from);
   if (arr && arr[d.i]) {
     const name = slotLabel(arr[d.i]);
-    arr[d.i] = null;
-    syncEquippedTool(s.inv);
-    sfxPlace();
-    toast(ui, 'Removed ' + name);
+    if (voidSlot(ui, arr, d.i, d.n)) {
+      syncEquippedTool(s.inv);
+      sfxPlace();
+      toast(ui, 'Removed ' + name);
+    }
   }
   ui.invDrag = null;
   ui.invPick = null;
   return true;
+}
+
+function voidSlot(ui, arr, i, n) {
+  if (arr[i].fav) {
+    toast(ui, 'Starred things are not thrown away');
+    return false;
+  }
+  if (n && n < arr[i].count) arr[i].count -= n;
+  else arr[i] = null;
+  return true;
+}
+
+/** Long enough that a slow tap is still a tap. */
+const STAR_HOLD_MS = 500;
+
+function starSlot(s, from, i) {
+  const ui = s.ui;
+  const arr = getInvArray(s, from);
+  if (!arr || !arr[i]) return;
+  toast(ui, toggleStar(arr[i]) ? 'Starred: it stays put' : 'Star taken off');
+  sfxPickup();
+  ui.invPick = null;
+  ui.invDrag = null;
+  ui.invClickLast = null;
+  ui.hoverTip = null;
+}
+
+/** A finger held still on a slot stars it. */
+function holdForStar(s) {
+  const ui = s.ui;
+  const d = ui.invDrag;
+  if (!d || !d.touch || d.active || d.give || performance.now() - d.t0 < STAR_HOLD_MS) return;
+  if (!(ui.bagOpen || ui.chestOpen || ui.creativeOpen)) return;
+  starSlot(s, d.from, d.i);
+  ui.swallowUp = true;
+}
+
+/** The slot array the pick came from, or null if what was picked has gone. */
+function pickSource(s) {
+  const pick = s.ui.invPick;
+  const arr = pick && getInvArray(s, pick.from);
+  const slot = arr && arr[pick.i];
+  return slot && (!pick.id || slot.id === pick.id) ? arr : null;
+}
+
+/** Put `n` of the picked stack on a slot; the rest stays in hand. */
+function placeSome(s, fromArr, arr, i, n) {
+  const ui = s.ui;
+  const pick = ui.invPick;
+  const held = Math.min(pick.n || fromArr[pick.i].count, fromArr[pick.i].count);
+  const moved = moveSome(fromArr, pick.i, arr, i, n);
+  if (!moved) {
+    toast(ui, 'Pick an empty slot for those');
+    return;
+  }
+  sfxPickup();
+  if (held - moved <= 0 || !fromArr[pick.i]) ui.invPick = null;
+  else pick.n = held - moved;
+  syncEquippedTool(s.inv);
+}
+
+/** Right-click: with nothing held take half, else put one down. */
+export function handleInvRightClick(s, from, i) {
+  const ui = s.ui;
+  const arr = getInvArray(s, from);
+  if (!arr) return;
+  ui.invClickLast = null;
+  const fromArr = pickSource(s);
+  if (!fromArr) {
+    const slot = arr[i];
+    ui.invPick = slot ? { from, i, id: slot.id, n: slot.count > 1 ? Math.ceil(slot.count / 2) : undefined } : null;
+    return;
+  }
+  const pick = ui.invPick;
+  if (pick.from === from && pick.i === i) {
+    // Back onto its own stack: one fewer in hand.
+    const held = Math.min(pick.n || arr[i].count, arr[i].count);
+    if (held <= 1) ui.invPick = null;
+    else pick.n = held - 1;
+    return;
+  }
+  placeSome(s, fromArr, arr, i, 1);
+}
+
+/** The Half button: hold half of what is in hand. */
+function halvePick(s) {
+  const arr = pickSource(s);
+  if (!arr) return;
+  const pick = s.ui.invPick;
+  pick.n = Math.ceil(Math.min(pick.n || arr[pick.i].count, arr[pick.i].count) / 2);
+}
+
+function putAwayNearby(s) {
+  const { world, player, inv, ui } = s;
+  const chests = nearbyChests(world, player.x, player.y);
+  if (!chests.length) {
+    toast(ui, 'No chest close by');
+    return;
+  }
+  const { moved, left } = putAway(inv, chests);
+  if (moved) sfxPlace();
+  toast(ui, moved
+    ? 'Put away ' + moved + (moved === 1 ? ' item' : ' items') + (left ? '. No room for ' + left : '')
+    : left ? 'Those chests are full' : 'No chest close by has these');
 }
 
 /**
@@ -1453,7 +1579,7 @@ export function handleInvSlotClick(s, from, i, opts) {
       // empty — nothing
       return;
     }
-    ui.invPick = { from, i };
+    ui.invPick = { from, i, id: arr[i].id };
     return;
   }
 
@@ -1463,9 +1589,14 @@ export function handleInvSlotClick(s, from, i, opts) {
     return;
   }
 
-  const fromArr = getInvArray(s, ui.invPick.from);
-  if (!fromArr || !fromArr[ui.invPick.i]) {
+  const fromArr = pickSource(s);
+  if (!fromArr) {
     ui.invPick = null;
+    return;
+  }
+
+  if (ui.invPick.n && ui.invPick.n < fromArr[ui.invPick.i].count) {
+    placeSome(s, fromArr, arr, i, ui.invPick.n);
     return;
   }
 
@@ -1483,7 +1614,8 @@ export function stowHotbarToBag(s) {
   // Stow from end of hotbar (keep selected tool if possible)
   for (let i = 0; i < HOTBAR_SIZE; i++) {
     if (i === s.inv.selected) continue;
-    if (s.inv.hotbar[i] && stowToBag(s.inv, i)) moved++;
+    const slot = s.inv.hotbar[i];
+    if (slot && !slot.fav && stowToBag(s.inv, i)) moved++;
   }
   if (moved) {
     sfxPlace();
@@ -1834,6 +1966,12 @@ function menuPointer(x, y, phase, opts) {
     return false;
   }
 
+  if (phase === 'cancel') {
+    ui.invDrag = null;
+    return true;
+  }
+  if (phase === 'down') ui.swallowUp = false;
+
   // Tap outside the panel to dismiss. Never while an item is mid-drag or
   // picked up, or a fumbled drop would close the panel under the player.
   if (phase === 'down' && !ui.invDrag && !ui.invPick && outsidePanel(ui, x, y)) {
@@ -1860,10 +1998,11 @@ function menuPointer(x, y, phase, opts) {
         slot = arr && arr[h.i];
       }
       setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
-    } else if (ui.invPick) {
+    } else if (ui.invPick && !(h && h.kind === 'half')) {
       const arr = getInvArray(s, ui.invPick.from);
       const slot = arr && arr[ui.invPick.i];
-      setHoverTip(ui, slot && 'held' + slot.id, slot && { text: slotLabel(slot) + ' (click to place)', x, y });
+      const held = slot && { ...slot, count: Math.min(ui.invPick.n || slot.count, slot.count) };
+      setHoverTip(ui, held && 'held' + held.id + held.count, held && { text: slotLabel(held) + ' (click to place)', x, y });
     } else {
       setHoverTip(ui, null, null);
     }
@@ -1871,7 +2010,8 @@ function menuPointer(x, y, phase, opts) {
     if (ui.invDrag) {
       const dx = x - ui.invDrag.originX;
       const dy = y - ui.invDrag.originY;
-      if (!ui.invDrag.active && (dx * dx + dy * dy) > 64) {
+      // A held finger wobbles more than a mouse does.
+      if (!ui.invDrag.active && Math.hypot(dx, dy) > (ui.invDrag.touch ? 14 : 8)) {
         ui.invDrag.active = true;
         ui.invPick = null; // drag takes over click-click
       }
@@ -1892,7 +2032,14 @@ function menuPointer(x, y, phase, opts) {
       ui.invPick = null;
       ui.invDrag = null;
       ui.invClickLast = null;
-      ui.shiftClicked = true;
+      ui.swallowUp = true;
+      return true;
+    }
+    if (h && h.kind === 'slot' && opts && (opts.alt || opts.right)) {
+      ui.invDrag = null;
+      if (opts.alt) starSlot(s, h.from, h.i);
+      else handleInvRightClick(s, h.from, h.i);
+      ui.swallowUp = true;
       return true;
     }
     if (h && h.kind === 'slot') {
@@ -1910,8 +2057,13 @@ function menuPointer(x, y, phase, opts) {
           x,
           y,
           active: false,
+          touch: !!(opts && opts.touch),
           t0: performance.now(),
         };
+        const pick = ui.invPick;
+        if (pick && pick.n && pick.from === h.from && pick.i === h.i && pick.n < slot.count) {
+          ui.invDrag.n = ui.invDrag.count = pick.n;
+        }
       } else {
         ui.invDrag = null;
       }
@@ -1937,8 +2089,8 @@ function menuPointer(x, y, phase, opts) {
 
   // ——— UP: complete click, drag-drop, double-click ———
   if (phase === 'up') {
-    if (ui.shiftClicked) {
-      ui.shiftClicked = false;
+    if (ui.swallowUp) {
+      ui.swallowUp = false;
       return true;
     }
     const drag = ui.invDrag;
@@ -1974,7 +2126,9 @@ function menuPointer(x, y, phase, opts) {
           const fromArr = getInvArray(s, drag.from);
           const toArr = getInvArray(s, h.from);
           if (fromArr && toArr && fromArr[drag.i]) {
-            if (moveOrSwap(fromArr, drag.i, toArr, h.i)) {
+            const same = fromArr === toArr && drag.i === h.i;
+            const part = drag.n && drag.n < fromArr[drag.i].count;
+            if (same ? false : part ? moveSome(fromArr, drag.i, toArr, h.i, drag.n) : moveOrSwap(fromArr, drag.i, toArr, h.i)) {
               sfxPickup();
               syncEquippedTool(inv);
             }
@@ -2043,6 +2197,16 @@ function menuPointer(x, y, phase, opts) {
       }
       ui.invPick = null;
       syncEquippedTool(inv);
+      return true;
+    }
+    if (h.kind === 'put') {
+      putAwayNearby(s);
+      ui.invPick = null;
+      syncEquippedTool(inv);
+      return true;
+    }
+    if (h.kind === 'half') {
+      halvePick(s);
       return true;
     }
     if (h.kind === 'scroll') {

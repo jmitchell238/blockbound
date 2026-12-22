@@ -315,6 +315,17 @@ export function setControlMode(mode) {
   return next;
 }
 
+/** Options > Auto tool. Until it is chosen, on in Kids mode and off with the stick. */
+export function getAutoTool() {
+  return typeof library.autoTool === 'boolean' ? library.autoTool : save.controlMode !== 'classic';
+}
+
+export function setAutoTool(on) {
+  library.autoTool = !!on;
+  writeLibrary();
+  return library.autoTool;
+}
+
 export const GRAPHICS_MODES = ['auto', 'sharp', 'fast'];
 
 export function getGraphics() {
