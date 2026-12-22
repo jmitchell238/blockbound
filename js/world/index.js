@@ -3,7 +3,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, valueNoise1D, valueNoise2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop } from '../content/blocks.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
@@ -650,7 +650,7 @@ function clearSpawnTrees(world, sx) {
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
     || t === BLOCK.TORCH || t === BLOCK.LANTERN || t === BLOCK.LEAVES || t === BLOCK.GLASS
-    || isPortal(t);
+    || isPortal(t) || isCrop(t);
 }
 
 export function emitLight(t) {
@@ -694,7 +694,7 @@ export function fillSkyColumn(world, x) {
 export function lightBlocksPropagation(t) {
   if (t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
       || t === BLOCK.TORCH || t === BLOCK.LANTERN || t === BLOCK.LEAVES
-      || t === BLOCK.CAMPFIRE) {
+      || t === BLOCK.CAMPFIRE || isCrop(t)) {
     return false;
   }
   // Glass lets light through

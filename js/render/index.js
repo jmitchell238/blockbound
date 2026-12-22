@@ -3,7 +3,9 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
-import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { cropStage } from '../interact/farming.js';
+import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
 import {
@@ -805,6 +807,8 @@ function paintStaticLayer(c, world, get) {
     tctx.drawImage(m.img, x - padX, y - padY + h * 0.02, w + padX * 2, h * (FRINGE_H + FRINGE_PAD));
   }
 
+  drawTufts(tctx, world, vis);
+
   // The leaves at the back never move; the clumps in front are drawn live.
   drawLeaves(tctx, c.leaves, get, 0, 0, c.steps);
 }
@@ -1563,6 +1567,10 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       doorShape: id === BLOCK.DOOR && world && getTile(world, wx, ty - 1) !== BLOCK.DOOR_TOP ? 'short' : null,
       seed: wx * 3 + (ty || 0), now: performance.now(),
     });
+  } else if (isCrop(id)) {
+    const stage = world ? cropStage(world, wx, ty) : 3;
+    drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, stage });
+    if (stage === 3 && id !== BLOCK.SAPLING) drawRipeTwinkle(ctx, sx, sy, ts, wx * 3 + ty, performance.now(), shade);
   } else {
     const face = getTileTex(id) || getCubeTex(id);
     if (isDrawable(face)) ctx.drawImage(face, sx, sy, ts, ts);
@@ -1990,6 +1998,7 @@ const MINI_COLORS = (() => {
   set(0xeeeeff, BLOCK.SNOW);
   set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
+  set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING);
   return c;
 })();
 let _mini = null;

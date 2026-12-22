@@ -1,9 +1,13 @@
+import { CROPS, isSeed } from '../content/crops.js';
+import {
+  advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
+} from '../interact/farming.js';
 import {
   DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
 import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
@@ -378,6 +382,8 @@ export function gameUpdate(dt) {
     return;
   }
 
+  farmStep(s, dt);
+
   s.unlockT = (s.unlockT || 0) - dt;
   if (s.unlockT <= 0) {
     s.unlockT = 0.25;
@@ -590,7 +596,9 @@ export function gameUpdate(dt) {
       if (slotNow && isBlockItem(slotNow.id)) placeId = slotNow.id;
       else placeId = null;
     }
-    if (isWallItem(blockId)) {
+    if (isSeed(blockId)) {
+      plantSeed(s, tx, ty, blockId);
+    } else if (isWallItem(blockId)) {
       const held = selectedSlot(inv);
       // Out of that kind: put up whichever wall is in hand instead.
       const id = countItem(inv, blockId) > 0 || !(held && isWallItem(held.id)) ? blockId : held.id;
@@ -624,7 +632,9 @@ export function gameUpdate(dt) {
     }
   }
   if (kidsNavResult && kidsNavResult.used) {
-    if (!openPortalAt(s, kidsNavResult.used.tx, kidsNavResult.used.ty)) handleUse(s);
+    const { tx, ty } = kidsNavResult.used;
+    if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
+    else if (!openPortalAt(s, tx, ty)) handleUse(s);
   }
 
   if (player.mining && Math.random() < dt * 10) {
@@ -701,6 +711,14 @@ export function gameUpdate(dt) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, dropId, dropN);
     }
 
+    if (isCrop(result.mined.id)) {
+      spillCrop(s, result.mined.tx, result.mined.ty, result.mined.id);
+    } else if (isCrop(getTile(world, result.mined.tx, result.mined.ty - 1))) {
+      // Its soil is gone.
+      spillCrop(s, result.mined.tx, result.mined.ty - 1);
+    }
+    spillSeeds(s, result.mined, wasTall(world, result.mined.tx, result.mined.ty));
+
     // Chop the base of a tree and the whole tree comes down. Anything left
     // hanging in the air reads as the game ignoring the tap.
     if (result.mined.id === BLOCK.WOOD) {
@@ -712,6 +730,7 @@ export function gameUpdate(dt) {
           spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, 'apple', 1);
         }
         if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
+        spillSeeds(s, t, false);
       }
       if (felled.length) stats.blocksMined += felled.length;
     }
@@ -767,7 +786,9 @@ export function gameUpdate(dt) {
 
     const kids = ui.controlMode === 'kids';
 
-    if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
+    if (!mobAtTap && !player.inBoat && cropTap(s, ptx, pty, slot)) {
+      // Handled: planted, picked, or said how it is getting on.
+    } else if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
       // Handled: a wall went up, came down, or was queued.
     } else if (kids) {
       // ── Kids command staging (Blockheads-style queue) ──
@@ -968,6 +989,8 @@ export function gameUpdate(dt) {
       else if (hit.kind === 'craft') label = 'Craft';
       else if (hit.kind === 'portal') label = 'Travel';
       ui.touchAct = { kind: 'use', label };
+    } else if (ripeNear(world, player)) {
+      ui.touchAct = { kind: 'use', label: 'Pick' };
     } else if (player.inBoat) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
@@ -1003,14 +1026,17 @@ export function gameUpdate(dt) {
     ui.prompt = ui.touchAct
       ? ('Tap ' + ui.touchAct.label)
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
+      : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
       : (slot && isBlockItem(slot.id)
         ? 'Tap to place · hold to dig · stick to move'
         : 'Stick to move · hold to dig · tap enemies');
   } else {
-    ui.prompt = slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
+    ui.prompt = ripeNear(world, player) ? 'F / Tap · Pick'
+      : slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
       : player.inBoat ? 'F · Leave boat'
       : slot && isFood(slot.id) ? 'F · Eat'
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
+      : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
       : slot && (slot.id === 'bucket' || slot.id === 'bucket_water') ? 'Tap to use bucket'
       : slot && isAttachableBlock(slot.id) ? 'Tap wall/floor to place · hold to dig'
       : slot && isBlockItem(slot.id) ? 'Tap empty tile to place · hold to dig'
@@ -1020,6 +1046,114 @@ export function gameUpdate(dt) {
   updateCamera(s, dt);
   tickLiquids(world, dt, LIQUID_API);
   updateWorldServices(s, dt);
+}
+
+/** The world clock follows the sun, so sleeping and menus count as they should. */
+function farmStep(s, dt) {
+  const gone = s._clockAt == null ? 0 : (s.timeOfDay - s._clockAt + 1) % 1;
+  s._clockAt = s.timeOfDay;
+  advanceClock(s.world, gone * DAY_LEN);
+  s.tendT = (s.tendT || 0) - dt;
+  if (s.tendT > 0) return;
+  s.tendT = 1;
+  for (const p of tendCrops(s.world, s.player.x, s.player)) dropAll(s, p.x, p.y, p.drops);
+}
+
+function dropAll(s, x, y, drops) {
+  for (const [id, n] of drops) spawnDrop(s.ents, x + 0.5, y + 0.5, id, n);
+}
+
+function spillCrop(s, x, y, was) {
+  dropAll(s, x, y, uproot(s.world, x, y, was));
+}
+
+function spillSeeds(s, at, tall) {
+  dropAll(s, at.tx, at.ty, seedDrops(at.id, tall).map(id => [id, 1]));
+}
+
+/** A ripe crop within arm's reach, for the use key. */
+function ripeNear(world, player) {
+  let best = null;
+  let bestD = 1.8;
+  for (let dy = -2; dy <= 1; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const x = wrapX(Math.floor(player.x) + dx);
+      const y = Math.floor(player.y - 0.5) + dy;
+      const id = getTile(world, x, y);
+      const d = Math.hypot(wrapDeltaX(player.x, x + 0.5), (player.y - 0.5) - (y + 0.5));
+      if (isCrop(id) && id !== BLOCK.SAPLING && d <= bestD && isRipe(world, x, y)) {
+        best = { x, y };
+        bestD = d;
+      }
+    }
+  }
+  return best;
+}
+
+function pickCrop(s, tx, ty) {
+  const { world, inv, ui } = s;
+  const x = wrapX(Math.floor(tx));
+  const y = Math.floor(ty);
+  const r = harvest(inv, world, x, y);
+  if (!r.ok) {
+    toast(ui, r.why);
+    return;
+  }
+  sfxPickup();
+  spawnBurst(s.particles, x + 0.5, y + 0.5, '#7dd35a', 8);
+  toast(ui, 'Picked ' + r.got.map(([id, n]) => n + ' ' + itemName(id)).join(', '));
+  syncEquippedTool(inv);
+}
+
+function plantSeed(s, tx, ty, seed) {
+  const { world, player, inv, ui } = s;
+  if (countItem(inv, seed) < 1 && !player.godMode) {
+    toast(ui, 'No more ' + itemName(seed));
+    return;
+  }
+  const spot = plantSpot(world, tx, ty);
+  if (!spot || !plant(world, spot.x, spot.y, seed)) {
+    toast(ui, 'Plant on grass or dirt');
+    return;
+  }
+  if (!player.godMode) consumePlaced(inv, seed);
+  sfxPlace();
+  spawnBurst(s.particles, spot.x + 0.5, spot.y + 0.9, '#8b5a2b', 5);
+  syncEquippedTool(inv);
+}
+
+/** A tap on a crop, or with a seed in hand. False when it means something else. */
+function cropTap(s, tx, ty, slot) {
+  const { world, player, input, ui } = s;
+  const x = wrapX(Math.floor(tx));
+  const y = Math.floor(ty);
+  const id = getTile(world, x, y);
+  const kids = ui.controlMode === 'kids';
+  if (isCrop(id)) {
+    if (slot && isWallItem(slot.id)) return false;
+    if (id !== BLOCK.SAPLING && isRipe(world, x, y)) {
+      if (wallInReach(player, x, y)) pickCrop(s, x, y);
+      else if (kids) toast(ui, queueUse(input, x, y) === 'cancel' ? 'Canceled' : 'Will pick that');
+      else toast(ui, 'Too far away');
+    } else {
+      toast(ui, id !== BLOCK.SAPLING ? BLOCK_META[id].name + ': still growing'
+        : isRipe(world, x, y) ? 'Sapling needs more room to grow' : 'Sapling: still growing');
+      // Walking through a field must not stop at every plant.
+      if (kids) setMoveTarget(input, x, y);
+    }
+    return true;
+  }
+  if (!slot || !isSeed(slot.id)) return false;
+  const spot = plantSpot(world, x, y);
+  if (!spot) return false;
+  const near = wallInReach(player, spot.x, spot.y);
+  const queued = kids && (input.kidsQueue || []).some(a => a.kind === 'place' && a.tx === spot.x && a.ty === spot.y);
+  if (near && !queued) plantSeed(s, spot.x, spot.y, slot.id);
+  else if (kids) {
+    const r = queuePlace(input, spot.x, spot.y, slot.id);
+    toast(ui, r === 'cancel' ? 'Canceled planting' : r === 'full' ? 'Too many jobs' : 'Will plant there');
+  } else toast(ui, 'Too far away');
+  return true;
 }
 
 /** Long enough to never expire in play, and finite so it survives a JSON save. */
@@ -1095,6 +1229,12 @@ export function handleUse(s) {
       ui.craftTab = 'all';
       toast(ui, 'Workbench — all recipes');
     }
+    return;
+  }
+
+  const ripe = ripeNear(world, player);
+  if (ripe) {
+    pickCrop(s, ripe.x, ripe.y);
     return;
   }
 
@@ -1253,7 +1393,8 @@ function updateHotbar(s) {
     const id = getTile(world, tx, ty);
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
-      const item = id === BLOCK.DOOR_TOP ? BLOCK.DOOR : isPortal(id) ? BLOCK.PORTAL : id;
+      const item = isCrop(id) ? CROPS[id].seed
+        : id === BLOCK.DOOR_TOP ? BLOCK.DOOR : isPortal(id) ? BLOCK.PORTAL : id;
       pickToHotbar(inv, [item, drops].filter(v => v != null));
     } else if (!menu && getWall(world, tx, ty)) {
       pickToHotbar(inv, [WALL_TYPES[getWall(world, tx, ty)].item]);

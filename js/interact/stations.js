@@ -17,6 +17,7 @@ export function stationAvailable(world, px, py, station) {
   if (station === 'hand') return true;
   if (station === 'workbench') return !!nearBlock(world, px, py, BLOCK.WORKBENCH, 3);
   if (station === 'furnace') return !!nearBlock(world, px, py, BLOCK.FURNACE, 3);
+  if (station === 'cook') return !!(nearBlock(world, px, py, BLOCK.CAMPFIRE, 3) || nearBlock(world, px, py, BLOCK.FURNACE, 3));
   return false;
 }
 
@@ -42,15 +43,9 @@ export function recipeTabId(r) {
 }
 
 export function allRecipesForUi(world, px, py) {
-  const atBench = stationAvailable(world, px, py, 'workbench');
-  const atFurn = stationAvailable(world, px, py, 'furnace');
-  return RECIPES.filter(r => !r.hidden).map(r => {
-    let stationOk = false;
-    if (r.station === 'hand') stationOk = true;
-    else if (r.station === 'workbench') stationOk = atBench;
-    else if (r.station === 'furnace') stationOk = atFurn;
-    return { recipe: r, stationOk };
-  });
+  return RECIPES.filter(r => !r.hidden).map(r => (
+    { recipe: r, stationOk: stationAvailable(world, px, py, r.station) }
+  ));
 }
 
 export function recipesInTab(tabId, world, px, py) {
@@ -71,5 +66,6 @@ export function missingMaterials(inv, recipe) {
 export function stationHint(station) {
   if (station === 'workbench') return 'Needs a Workbench close by';
   if (station === 'furnace') return 'Needs a Furnace close by';
+  if (station === 'cook') return 'Needs a Campfire or Furnace close by';
   return '';
 }

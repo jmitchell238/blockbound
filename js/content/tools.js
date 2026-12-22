@@ -23,6 +23,10 @@ export const FOOD = {
   apple: { name: 'Apple', hunger: 28, heal: 6, color: '#e74c3c' },
   bread: { name: 'Bread', hunger: 45, heal: 12, color: '#d4a060' },
   stew:  { name: 'Hearty Stew', hunger: 70, heal: 25, color: '#c07040' },
+  carrot:  { name: 'Carrot', hunger: 20, heal: 3, color: '#f08a24' },
+  berries: { name: 'Berries', hunger: 14, heal: 4, color: '#6a4ac0' },
+  soup:    { name: 'Carrot Soup', hunger: 65, heal: 20, color: '#e8862a' },
+  pie:     { name: 'Pumpkin Pie', hunger: 85, heal: 30, color: '#d8791e' },
 };
 
 export const ITEM_NAMES = {
@@ -43,6 +47,17 @@ export const ITEM_NAMES = {
   apple: 'Apple',
   bread: 'Bread',
   stew: 'Hearty Stew',
+  carrot: 'Carrot',
+  berries: 'Berries',
+  soup: 'Carrot Soup',
+  pie: 'Pumpkin Pie',
+  wheat: 'Wheat',
+  pumpkin: 'Pumpkin',
+  seed_carrot: 'Carrot Seeds',
+  seed_wheat: 'Wheat Seeds',
+  seed_berry: 'Berry Seeds',
+  seed_pumpkin: 'Pumpkin Seeds',
+  sapling: 'Sapling',
   iron_ingot: 'Iron Ingot',
   gold_ingot: 'Gold Ingot',
   copper_ingot: 'Copper Ingot',

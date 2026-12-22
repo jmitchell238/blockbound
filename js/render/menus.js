@@ -381,7 +381,7 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
     }
   });
 
-  const need = recipe.station === 'workbench' ? 'Workbench' : recipe.station === 'furnace' ? 'Furnace' : '';
+  const need = { workbench: 'Workbench', furnace: 'Furnace', cook: 'Campfire or Furnace' }[recipe.station] || '';
   const stationLine = !need ? 'Make it anywhere'
     : stationOk ? need + ' is close by' : 'Needs a ' + need + ' close by';
   words(ctx, stationLine, d.x + d.w / 2, L.stationY, d.w - 12, 12, stationOk ? SOFT : RED, 'center');

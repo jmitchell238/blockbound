@@ -20,6 +20,10 @@ export function makeWorldMeta() {
     signText: Object.create(null),
     /** tileKey of a portal's bottom-left cell → { name }. See interact/portals.js. */
     portals: Object.create(null),
+    /** tileKey of a crop → [growth banked, clock then, watered]. See interact/farming.js. */
+    crops: Object.create(null),
+    /** Seconds of world time gone by. */
+    clock: 0,
   };
 }
 
@@ -109,6 +113,13 @@ export function clearSignText(meta, x, y) {
   if (meta && meta.signText) delete meta.signText[tileKey(x, y)];
 }
 
+/** Whole seconds are plenty, and keep a big farm small in the save. */
+function packCrops(crops) {
+  const out = {};
+  for (const k in crops) out[k] = crops[k].map(Math.round);
+  return out;
+}
+
 export function serializeMeta(meta) {
   return {
     openDoors: Object.assign({}, meta.openDoors),
@@ -119,6 +130,8 @@ export function serializeMeta(meta) {
     liquid: Object.assign({}, meta.liquid || {}),
     signText: Object.assign({}, meta.signText || {}),
     portals: Object.assign({}, meta.portals || {}),
+    crops: packCrops(meta.crops),
+    clock: Math.round(meta.clock || 0),
     known: meta.known ? Object.assign({}, meta.known) : undefined,
     fresh: Object.assign({}, meta.fresh || {}),
   };
@@ -135,6 +148,8 @@ export function deserializeMeta(data) {
   if (data.liquid) meta.liquid = Object.assign(Object.create(null), data.liquid);
   if (data.signText) meta.signText = Object.assign(Object.create(null), data.signText);
   if (data.portals) meta.portals = Object.assign(Object.create(null), data.portals);
+  if (data.crops) meta.crops = Object.assign(Object.create(null), data.crops);
+  meta.clock = data.clock || 0;
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;

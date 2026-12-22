@@ -4,6 +4,7 @@ import { TOOLS, FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
 import { isWallItem } from '../content/walls.js';
+import { isSeed } from '../content/crops.js';
 
 const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
 
@@ -143,5 +144,8 @@ export function itemInfo(slot) {
   if (isFood(id)) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
   if (BLOCK_USES[id]) return BLOCK_USES[id];
   if (isWallItem(id)) return 'Goes behind things';
+  if (isSeed(id)) return 'Tap grass or dirt to plant';
+  if (id === 'wheat') return 'Bake it at a campfire';
+  if (id === 'pumpkin') return 'Makes pumpkin pie';
   return typeof id === 'number' ? 'Build with it' : 'Used for crafting';
 }

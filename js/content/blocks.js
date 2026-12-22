@@ -43,6 +43,14 @@ export const BLOCK = {
 
   // Portals (ids 40 up). The item and its bottom-left cell; see PORTAL_CELLS.
   PORTAL: 40,
+
+  // Growing things (ids 50 up). The tile says what was planted; how far it has
+  // grown is worked out from world.meta.crops.
+  CARROT_CROP: 50,
+  WHEAT_CROP: 51,
+  BERRY_CROP: 52,
+  PUMPKIN_CROP: 53,
+  SAPLING: 54,
 };
 
 export const BLOCK_META = {
@@ -93,6 +101,18 @@ export const BLOCK_META = {
   /** Hangs from ceilings / platforms, or sits on the floor — brighter/farther than torch. */
   [BLOCK.LANTERN]:   { name: 'Lantern', solid: false, mine: 0.2, drops: BLOCK.LANTERN, color: '#ffc866', light: 14, hang: true },
 };
+
+const CROP_NAMES = {
+  [BLOCK.CARROT_CROP]: 'Carrots', [BLOCK.WHEAT_CROP]: 'Wheat', [BLOCK.BERRY_CROP]: 'Berry Bush',
+  [BLOCK.PUMPKIN_CROP]: 'Pumpkin', [BLOCK.SAPLING]: 'Sapling',
+};
+for (const id in CROP_NAMES) {
+  BLOCK_META[id] = { name: CROP_NAMES[id], solid: false, mine: 0.25, drops: null, color: '#5cae3c' };
+}
+
+export function isCrop(id) {
+  return id >= BLOCK.CARROT_CROP && id <= BLOCK.SAPLING;
+}
 
 /**
  * A portal is 2 wide and 3 tall and its cells are PORTAL + 0..5, left to right,

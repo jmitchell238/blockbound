@@ -2,7 +2,7 @@
  * Pure cave / outdoor shelter helpers — no canvas dependency.
  * Used by the renderer and by tests.
  */
-import { BLOCK, BLOCK_META, isPortal } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPortal, isCrop } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -25,7 +25,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || id === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || id === BLOCK.GLASS || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || isPortal(id);
+    || id === BLOCK.GLASS || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || isPortal(id) || isCrop(id);
 }
 
 /**
