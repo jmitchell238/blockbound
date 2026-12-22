@@ -154,6 +154,15 @@ export function homeSpots(world, resident) {
     const fy = standingNear(world, x, resident.sy, 1, 6);
     if (fy != null) return [[x, fy]];
   }
+  if (resident.village) {
+    // The house is gone: anywhere nearby to stand, however far down.
+    for (let d = 0; d <= ROAM; d++) {
+      for (const x of [wrapX(resident.sx - d), wrapX(resident.sx + d)]) {
+        const fy = standingNear(world, x, resident.sy, 8, 40);
+        if (fy != null) return [[x, fy]];
+      }
+    }
+  }
   return [];
 }
 
@@ -209,7 +218,11 @@ function put(v, spot) {
 /** Keep the walkers matching who lives here; newcomers start at home. */
 export function syncWalkers(world, walkers) {
   const list = residents(world.meta);
-  for (let i = walkers.length - 1; i >= 0; i--) if (!list.includes(walkers[i].resident)) walkers.splice(i, 1);
+  for (let i = walkers.length - 1; i >= 0; i--) {
+    const r = walkers[i].resident;
+    // Village folk come and go with their village (townsfolk.js).
+    if (!r.village && !list.includes(r)) walkers.splice(i, 1);
+  }
   for (const r of list) {
     if (walkers.some(v => v.resident === r)) continue;
     const spots = homeSpots(world, r);
@@ -278,7 +291,8 @@ function walkerFrame(world, v, dt, { night, player, seen, rand = Math.random }) 
 
   if (!canStand(world, cx, fy)) {
     // The floor changed under them: step down if it is safe, or go home unseen.
-    const down = standingNear(world, cx, fy, 1, 3);
+    // Village folk drop to whatever is below rather than hang in the air.
+    const down = standingNear(world, cx, fy, 1, home.village ? 40 : 3);
     if (down != null) put(v, [cx, down]);
     else if (!seen) {
       const spots = homeSpots(world, home);

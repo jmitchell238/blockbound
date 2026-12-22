@@ -1,3 +1,4 @@
+import { villageAt } from '../world/villages.js';
 import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
@@ -362,7 +363,8 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     while (feet < WORLD_H - 1 && !isSolid(world, sx, feet)) feet++;
     // Nothing comes out of thin air in front of a wall someone built.
     const walled = getWall(world, sx, feet - 1) || getWall(world, sx, feet - 2);
-    if (!walled && feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
+    // Nor out of the middle of a village.
+    if (!walled && !villageAt(world, sx, 6) && feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
       let kind;
       if (night) {
         const r = Math.random();

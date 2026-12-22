@@ -9,6 +9,7 @@ import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
 import { placeTreasure } from './treasure.js';
+import { placeVillages } from './villages.js';
 
 /**
  * Wrapping 2D tile world — the signature Blockheads feel:
@@ -440,6 +441,7 @@ export function generateWorld(seed, onProgress) {
 
   const spawnX = Math.floor(WORLD_W / 2);
   ensureSpawn(world, spawnX);
+  placeVillages(world);
   placeTreasure(world);
   report(0.9);
 
@@ -602,6 +604,7 @@ export async function generateWorldAsync(seed, onProgress) {
   }
 
   ensureSpawn(world, Math.floor(WORLD_W / 2));
+  placeVillages(world);
   placeTreasure(world);
   report(0.92);
   await _yieldFrame();

@@ -36,6 +36,8 @@ const ASSETS = [
   './js/content/rarity.js',
   './js/content/loot.js',
   './js/world/treasure.js',
+  './js/world/villages.js',
+  './js/interact/townsfolk.js',
   './js/interact/hearts.js',
   './js/content/cheats.js',
   './js/content/prefabs.js',

@@ -73,6 +73,7 @@ import {
   noteSign, forgetSign, notePlaced, noteCooked, moveIn, syncWalkers, stepWalker, tendHouses, checkResident,
   residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning,
 } from '../interact/villagers.js';
+import { tickVillages } from '../interact/townsfolk.js';
 import { villagerOf } from '../content/villagers.js';
 import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
@@ -192,7 +193,7 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
   }
   return {
     world, player, inv, input, ui, cam, timeOfDay, stats, seed, ents,
-    folk: [], folkTend: {},
+    folk: [], folkTend: {}, villageState: [],
     difficultyId: diff.id,
     worldName: (save && save.worldName) || 'World',
     seedString: (save && save.seedString) || String(seed >>> 0),
@@ -2454,6 +2455,11 @@ function tickFolk(s, dt) {
   const news = tendHouses(world, s.folkTend, dt);
   if (news) toast(ui, news.text);
   syncWalkers(world, folk);
+  const village = tickVillages(world, player, folk, s.ents, s.villageState);
+  if (village) {
+    toast(ui, 'You found ' + village.name + '!');
+    unlockMilestone(meta, stats, ui, 'first_village');
+  }
   const ts = TILE * (cam.zoom || 1);
   const night = isNight(s.timeOfDay);
   for (const v of folk) {
@@ -2475,8 +2481,10 @@ function talkTarget(s, hit) {
 
 function openTalk(s, walker) {
   const ui = s.ui;
-  checkResident(s.world, walker.resident);
-  if (!residents(s.world.meta).includes(walker.resident)) return;
+  if (!walker.resident.village) {
+    checkResident(s.world, walker.resident);
+    if (!residents(s.world.meta).includes(walker.resident)) return;
+  }
   walker.facing = wrapDeltaX(walker.x, s.player.x) < 0 ? -1 : 1;
   s._said = (s._said | 0) + 1;
   ui.folkPress = null;

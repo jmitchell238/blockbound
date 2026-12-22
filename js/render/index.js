@@ -2420,6 +2420,19 @@ export function minimapPixels(world, x0, y0, w, h, data) {
   return data;
 }
 
+/** A little house. */
+function drawVillageMark(ctx, x, y) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - 5); ctx.lineTo(x + 5.5, y); ctx.lineTo(x + 3.5, y); ctx.lineTo(x + 3.5, y + 4.5);
+  ctx.lineTo(x - 3.5, y + 4.5); ctx.lineTo(x - 3.5, y); ctx.lineTo(x - 5.5, y);
+  ctx.closePath();
+  ctx.fillStyle = '#ff9a4a';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+}
+
 export function drawMinimap(ctx, world, player, cam, folk) {
   const mw = 88;
   const mh = 56;
@@ -2479,6 +2492,19 @@ export function drawMinimap(ctx, world, player, cam, folk) {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+  }
+
+  // Villages he has found; off the map, only the nearest stays pinned to its edge.
+  const villages = ((world.meta && world.meta.villages) || []).filter(v => v.found);
+  const off = (v) => Math.abs(wrapDeltaX(player.x, v.cx + 0.5));
+  const nearest = villages.reduce((a, v) => (!a || off(v) < off(a) ? v : a), null);
+  for (const v of villages) {
+    if (v !== nearest && off(v) > MINI_X / 2) continue;
+    const dx = wrapDeltaX(player.x, v.cx + 0.5) * px;
+    const dy = (v.g - 7 - player.y) * py;
+    const x = mx + mw / 2 + Math.max(-mw / 2 + 5, Math.min(mw / 2 - 5, dx));
+    const y = my + mh / 2 + Math.max(-mh / 2 + 5, Math.min(mh / 2 - 5, dy));
+    drawVillageMark(ctx, x, y);
   }
 
   // Villagers, only those the map covers.

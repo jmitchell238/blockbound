@@ -36,6 +36,7 @@ export const ACHIEVEMENTS = [
   ['bench_three', 'Master builder!', 'You made a Level 3 Workbench.', BLOCK.BENCH3],
   ['first_firework', 'Happy fireworks!', 'You set off your first firework.', 'firework'],
   ['first_villager', 'A new neighbor!', 'A villager moved into your house.', BLOCK.HOUSE_SIGN],
+  ['first_village', 'A village!', 'You found a village.', BLOCK.SIGN],
   ['all_villagers', 'A whole village!', 'All four villagers have moved in.', BLOCK.HOUSE_SIGN],
 ].map(([id, name, line, icon]) => ({ id, name, line, icon }));
 
