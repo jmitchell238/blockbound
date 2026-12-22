@@ -14,7 +14,7 @@ export const ANIMALS = {
   sheep:   { name: 'Sheep', w: 0.9, h: 0.8, speed: 1.0, hp: 8, gift: 'wool', count: 2, wait: 240 },
   chicken: { name: 'Chicken', w: 0.5, h: 0.55, speed: 1.2, hp: 8, gift: 'egg', count: 1, wait: 200 },
   cow:     { name: 'Cow', w: 1.1, h: 1.0, speed: 0.85, hp: 8, gift: 'bucket_milk', count: 1, wait: 150 },
-  donkey:  { name: 'Donkey', w: 1.0, h: 1.15, speed: 1.1, hp: 8 },
+  donkey:  { name: 'Donkey', w: 1.1, h: 1.28, speed: 1.1, hp: 8 },
 };
 export const ANIMAL_KINDS = Object.keys(ANIMALS);
 export const MAX_TAME = 24;

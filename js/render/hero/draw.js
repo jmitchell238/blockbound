@@ -1023,7 +1023,7 @@ function drawHull(ctx, lx) {
 // --------------------------------------------------------------------- entry
 
 /** How far a donkey's back raises him, in his own heights. */
-const SEAT = 0.25;
+const SEAT = 0.31;
 
 /** Paint solved joints at unit height, feet at the origin, facing +x. */
 export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, cache = true, gear = null, mount = null } = {}) {
@@ -1093,7 +1093,7 @@ export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item =
     const d = player.ride;
     const bob = d.moving ? Math.abs(Math.sin(d.anim)) * 0.022 : 0;
     const lift = SEAT + bob;
-    ctx.translate(0, -lift);
+    ctx.translate(-0.06, -lift);
     const lifted = ctx.getTransform();
     over = () => {
       ctx.save();

@@ -62,10 +62,9 @@ export function rideStep(world, p, dir) {
 
 /** An opening he could walk through alone, but not on the donkey. */
 export function tooSmall(world, p, dir) {
-  if (rideFits(world, p.x + dir * 0.3, p.y)) return false;
   const ax = wrapX(Math.floor(p.x + dir * (RIDE_W / 2 + 0.2)));
   const row = Math.floor(p.y - 0.02);
-  return !blocksWay(world, ax, row) && !blocksWay(world, ax, row - 1);
+  return !blocksWay(world, ax, row) && !blocksWay(world, ax, row - 1) && stopsRider(world, ax, row - 2);
 }
 
 /** Get on. False when there is no room for the two of them there. */

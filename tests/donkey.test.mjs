@@ -235,5 +235,55 @@ console.log('\nportal room');
   ok(R.rideSpot(world, 200, FLOOR - 1) === null, 'a low room has none');
 }
 
+console.log('\nthrough a portal in the game');
+{
+  const store = {};
+  globalThis.localStorage ||= { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const GC = await load('js/session/GameController.js');
+  const Po = await load('js/interact/portals.js');
+  const In = await load('js/input/input.js');
+  const s = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 123, input: In.makeInput() });
+  const { world, ui, input, player } = s;
+  const home = Po.listPortals(world)[0];
+  const farX = W.wrapX(home.x + 700), farY = 20;
+  const room = (top) => {
+    for (let x = farX - 8; x < farX + 10; x++) {
+      for (let y = farY - 8; y <= farY; y++) if (!Po.arrivalSpot || !(W.getTile(world, x, y) >= BLOCK.PORTAL && W.getTile(world, x, y) < BLOCK.PORTAL + 6)) W.setTile(world, x, y, y < top ? BLOCK.STONE : BLOCK.AIR);
+      W.setTile(world, x, farY + 1, BLOCK.STONE);
+    }
+  };
+  room(farY - 8);
+  Po.placePortal(world, farX, farY);
+  const travel = () => {
+    s.ents.hostiles.length = 0;
+    ui.portalOpen = { x: home.x, y: home.y, scroll: 0 };
+    ui.panelRect = { x: 0, y: 0, w: 640, h: 400 };
+    ui.portalHit = [{ x: 10, y: 10, w: 40, h: 40, kind: 'go', x0: farX, y0: farY }];
+    GC.gameUiPointer(20, 20, 'down');
+    GC.gameUiPointer(20, 20, 'up');
+    for (let i = 0; i < 40; i++) GC.gameUpdate(1 / 30);
+  };
+  const start = () => {
+    for (let x = home.x - 3; x < home.x + 6; x++) for (let y = home.y - 8; y <= home.y; y++) if (!(W.getTile(world, x, y) >= BLOCK.PORTAL && W.getTile(world, x, y) < BLOCK.PORTAL + 6)) W.setTile(world, x, y, BLOCK.AIR);
+    player.x = home.x + 1; player.y = home.y + 0.99; player.onGround = true;
+    const d = Object.assign(A.makeAnimal('donkey', home.x + 1, home.y + 1), { tame: true });
+    s.ents.animals.length = 0; s.ents.animals.push(d);
+    ok(R.mount(world, player, d), 'on beside the home portal');
+    return d;
+  };
+  let d = start();
+  travel();
+  ok(player.ride === d && Math.abs(W.wrapDeltaX(d.x, farX + 1)) < 4 && d.x === player.x, 'the donkey goes too');
+  R.getOff(world, player);
+  // The arch itself always has room; take the floor away round it and leave a low passage.
+  room(farY - 1);
+  for (let x = farX - 2; x < farX + 6; x++) for (let y = farY + 1; y < farY + 9; y++) W.setTile(world, x, y, BLOCK.AIR);
+  d = start();
+  const from = d.x;
+  travel();
+  ok(!player.ride && s.ents.animals.includes(d) && Math.abs(W.wrapDeltaX(d.x, from)) < 1.5 && Math.abs(W.wrapDeltaX(player.x, farX + 1)) < 9,
+    'no room: he arrives on foot and it waits at home');
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall donkey tests passed');
 process.exit(failed ? 1 : 0);
