@@ -5,7 +5,7 @@ import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, isPlatform } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
-import { getTile, isSolid, wrapX, wrapDeltaX } from '../world/index.js';
+import { getTile, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 
 /**
@@ -134,6 +134,9 @@ export function updateDrops(ents, world, player, inv, dt) {
     d.life -= dt;
     d.bob += dt * 6;
     d.vy += (GRAVITY / TILE) * 0.35 * dt;
+    // An empty boat floats; everything else sinks.
+    const top = d.id === 'boat' ? waterTop(world, d.x, d.y) : null;
+    if (top != null) d.vy = Math.max(-4, Math.min(3, (top + 0.1 - d.y) * 8));
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     d.vx *= 0.96;

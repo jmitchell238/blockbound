@@ -49,6 +49,15 @@ export function idx(x, y) {
   return wrapX(x) + y * WORLD_W;
 }
 
+/** Row where the water holding (x, y) meets the air, or null when it is dry. */
+export function waterTop(world, x, y) {
+  const tx = Math.floor(x);
+  let ty = Math.floor(y);
+  if (getTile(world, tx, ty) !== BLOCK.WATER) return null;
+  while (ty > 0 && getTile(world, tx, ty - 1) === BLOCK.WATER) ty--;
+  return ty;
+}
+
 export function getTile(world, x, y) {
   y = Math.floor(y);
   if (y < 0 || y >= WORLD_H) return BLOCK.BEDROCK;

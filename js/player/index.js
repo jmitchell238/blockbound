@@ -5,9 +5,12 @@ import {
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem } from '../content/blocks.js';
 import {
-  getTile, setTile, isSolid, isClimbable, wrapX, wrapDeltaX,
+  getTile, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
+
+/** How far the hull sits in the water, in tiles. */
+const BOAT_DRAFT = 0.2;
 
 export function makePlayer(spawnTileX, spawnTileY) {
   return {
@@ -320,10 +323,15 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   }
 
   if (p.inBoat) {
-    // Fast horizontal on water, no fall through
+    // Fast horizontal on water
     const targetBoat = ix * (MOVE_SPEED * 1.35) / TILE;
     p.vx += (targetBoat - p.vx) * Math.min(1, dt * 6);
-    p.vy = Math.min(p.vy, 1.2);
+    // Float: head for the surface, cancelling the gravity the next frame adds.
+    const top = waterTop(world, p.x, p.y) ?? waterTop(world, p.x, p.y - p.h * 0.5);
+    if (top != null) {
+      const lift = (top + BOAT_DRAFT - p.y) * 8;
+      p.vy = Math.max(-4, Math.min(3, lift)) - (GRAVITY / TILE) * dt;
+    }
     if (feet !== BLOCK.WATER && body !== BLOCK.WATER) {
       // Beached
       p.vy = 0;

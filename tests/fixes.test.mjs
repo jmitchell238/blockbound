@@ -399,6 +399,83 @@ await section('Trees at the starting spot', async () => {
   ok(floating === 0, `no tree hangs in the air where you start (${floating} in ${seeds} worlds)`);
 });
 
+await section('Boats float', async () => {
+  const W = await load('js/world/index.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const P = await load('js/player/index.js');
+  const M = await load('js/entities/mobs.js');
+  const { makeInput } = await load('js/input/input.js');
+  // A lake ten deep: the surface is at 20, the bed at 30, air above.
+  const w = W.generateWorld(3);
+  const X = 200, TOP = 20, BED = 30;
+  for (let x = X - 14; x <= X + 14; x++) {
+    for (let y = TOP - 10; y < TOP; y++) W.setTile(w, x, y, BLOCK.AIR);
+    for (let y = TOP; y < BED; y++) W.setTile(w, x, y, Math.abs(x - X) > 12 ? BLOCK.STONE : BLOCK.WATER);
+    W.setTile(w, x, BED, BLOCK.STONE);
+  }
+  const sail = (from, secs, keys = {}) => {
+    const p = P.makePlayer(X + 0.5, from);
+    p.inBoat = true;
+    let high = Infinity, low = -Infinity;
+    const n = Math.round(secs * 60);
+    for (let i = 0; i < n; i++) {
+      P.updatePlayer(p, w, Object.assign(makeInput(), keys), 1 / 60);
+      if (i > n - 120) { high = Math.min(high, p.y); low = Math.max(low, p.y); }
+    }
+    return { p, high, low };
+  };
+  for (const depth of [0.1, 0.9, 3, 8]) {
+    const { p, high, low } = sail(TOP + depth, 8);
+    ok(p.inBoat && p.y > TOP && p.y < TOP + 0.8 && low - high < 0.05,
+      `launched ${depth} deep, it rides at the surface (${(p.y - TOP).toFixed(2)} below, moving ${(low - high).toFixed(3)})`);
+  }
+  const { p: sailed } = sail(TOP + 0.3, 1.5, { right: true });
+  ok(sailed.x > X + 3 && sailed.y < TOP + 0.8, `and stays up while sailing (${(sailed.x - X).toFixed(1)} along)`);
+
+  // Sail at the bank and hop when it stops him, letting go once he is over it.
+  const ashore = P.makePlayer(X + 0.5, TOP + 0.3);
+  ashore.inBoat = true;
+  for (let i = 0; i < 360 && ashore.inBoat; i++) {
+    const jump = ashore.x > X + 11 && ashore.x < X + 13.2;
+    P.updatePlayer(ashore, w, Object.assign(makeInput(), { right: true, jump }), 1 / 60);
+  }
+  ok(!ashore.inBoat && ashore.x > X + 12, 'and can still hop out onto the bank');
+
+  const Nav = await load('js/systems/nav.js');
+  const tapBank = (lip) => {
+    for (const x of [X + 13, X + 14]) W.setTile(w, x, TOP - 1, lip ? BLOCK.STONE : BLOCK.AIR);
+    const p = P.makePlayer(X + 6, TOP + 0.3);
+    p.inBoat = true;
+    const input = makeInput();
+    Nav.setMoveTarget(input, X + 13, TOP - 1 - lip);
+    for (let i = 0; i < 480 && input.kidsQueue.length; i++) {
+      Object.assign(input, { left: false, right: false, up: false, down: false, jump: false });
+      Nav.applyKidsNav(p, w, input, 1 / 60);
+      P.updatePlayer(p, w, input, 1 / 60);
+    }
+    for (let i = 0; i < 60; i++) P.updatePlayer(p, w, makeInput(), 1 / 60);
+    return p;
+  };
+  for (const lip of [0, 1]) {
+    const p = tapBank(lip);
+    ok(!p.inBoat && p.onGround && p.x > X + 12.6, `tapping a bank ${lip} above the water sails there and gets out (x ${(p.x - X).toFixed(1)}, aboard ${p.inBoat})`);
+  }
+  for (const x of [X + 13, X + 14]) W.setTile(w, x, TOP - 1, BLOCK.AIR);
+
+  const drift = (id, from) => {
+    const ents = { drops: [], critters: [], hostiles: [] };
+    M.spawnDrop(ents, X + 0.5, from, id, 1);
+    Object.assign(ents.drops[0], { vx: 0, life: 1e9 });
+    for (let i = 0; i < 600; i++) M.updateDrops(ents, w, { x: X + 60, y: 5, h: 1.7 }, { hotbar: [], bag: [] }, 1 / 60);
+    return ents.drops[0].y;
+  };
+  for (const from of [TOP - 3, TOP + 0.5, TOP + 6]) {
+    const y = drift('boat', from);
+    ok(Math.abs(y - TOP) < 0.6, `an empty boat left at ${from - TOP} floats (${(y - TOP).toFixed(2)} from the surface)`);
+  }
+  ok(drift(BLOCK.STONE, TOP + 0.5) > BED - 1, 'a stone still sinks');
+});
+
 await section('Minimap', async () => {
   const W = await load('js/world/index.js');
   const { BLOCK } = await load('js/content/blocks.js');

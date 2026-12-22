@@ -437,6 +437,16 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
     input.up = true;
   }
 
+  // Same again for a boat, which floats just below the top of the bank: hop
+  // over a bank up to one block above the water, or he parks against it.
+  if (player.inBoat && Math.abs(dx) > 0.18) {
+    const row = Math.floor(player.y + 0.1);
+    const lip = isSolid(world, ax, row - 1) ? 1 : 0;
+    if ((lip || isSolid(world, ax, row)) && !isSolid(world, ax, row - lip - 1) && !isSolid(world, ax, row - lip - 2)) {
+      input.jump = true;
+    }
+  }
+
   if (wantHigher && !onLadder) {
     for (let dyL = -2; dyL <= 1; dyL++) {
       for (let dxL = -1; dxL <= 1; dxL++) {
