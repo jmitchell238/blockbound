@@ -43,6 +43,10 @@ export const RECIPES = [
   { id: 'iron_shovel', name: 'Iron Shovel', station: 'workbench', in: [['iron_ingot', 1], ['stick', 2]], out: ['iron_shovel', 1] },
   { id: 'iron_sword', name: 'Iron Sword', station: 'workbench', in: [['iron_ingot', 2], ['stick', 1]], out: ['iron_sword', 1] },
   { id: 'gold_pick', name: 'Gold Pickaxe', station: 'workbench', in: [['gold_ingot', 3], ['stick', 2]], out: ['gold_pick', 1] },
+  ...['copper', 'iron', 'gold'].flatMap(m => [['helmet', 4], ['chestplate', 6], ['leggings', 5], ['boots', 3]].map(([p, n]) => ({
+    id: m + '_' + p, name: m[0].toUpperCase() + m.slice(1) + ' ' + p[0].toUpperCase() + p.slice(1),
+    station: 'workbench', in: [[m + '_ingot', n]], out: [m + '_' + p, 1],
+  }))),
   { id: 'bread', name: 'Bread', station: 'hand', in: [['apple', 2], [BLOCK.LEAVES, 1]], out: ['bread', 1] },
   { id: 'stew', name: 'Hearty Stew', station: 'furnace', in: [['apple', 2], [BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: ['stew', 1] },
   { id: 'bread_wheat', name: 'Wheat Bread', station: 'cook', in: [['wheat', 3]], out: ['bread', 1] },

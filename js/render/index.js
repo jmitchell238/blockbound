@@ -6,12 +6,12 @@ import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
 import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
-import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
+import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
-import { hudEffects, drawTray, drawHotbarSlot, drawPips, drawCached, pipUnits } from './hudDraw.js';
+import { hudEffects, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
   wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
@@ -42,6 +42,8 @@ import { drawFurniturePiece, drawTorchSprite, drawLanternSprite } from './furnit
 import { itemGrip } from './items.js';
 import { drawItemCached } from './iconCache.js';
 import { drawHero } from './hero/draw.js';
+import { heroGear } from './hero/gear.js';
+import { shieldCount } from '../interact/wear.js';
 import { SX, SY } from './scale.js';
 import { makeRegionWatch, scrollRegions } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
@@ -1773,7 +1775,7 @@ export function heldItem(inv, h) {
   const slot = inv && inv.hotbar ? inv.hotbar[inv.selected] : null;
   const id = slot && slot.id != null && slot.id !== 'hand' ? slot.id : null;
   if (id == null) return null;
-  const kind = isWeapon(id) ? 'weapon' : isTool(id) ? 'tool' : typeof id === 'number' ? 'block' : 'item';
+  const kind = isWeapon(id) ? 'weapon' : isTool(id) && !isArmour(id) ? 'tool' : typeof id === 'number' ? 'block' : 'item';
   const type = typeof id === 'string' ? id.split('_').pop() : '';
   const grip = typeof id === 'number' ? { gx: 0.5, gy: 0.6 } : itemGrip(id);
   return {
@@ -1801,6 +1803,7 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
     dt,
     aim: aim ? aim.ang : null,
     item: p.inBoat ? null : heldItem(inv, h),
+    gear: heroGear(p.look, inv && inv.worn),
   });
 }
 
@@ -1879,6 +1882,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
       drawCached(ctx, 'pips', hp.x - 2, hp.y - 2, hunger.x + hunger.w - hp.x + 4, hp.h + 4,
         pipUnits(health) + ',' + pipUnits(food) + ',' + fx.flash, pips);
     }
+    // Only with armour on, in the gap between the hearts and the drumsticks.
+    const shields = shieldCount(inv.worn);
+    if (shields) drawShields(ctx, hud.bars.shields, shields);
     // Only while it is actually limiting them — see hudLayout.
     const efrac = player.energy / player.maxEnergy;
     if (efrac < 0.999) {

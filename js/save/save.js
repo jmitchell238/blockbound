@@ -647,6 +647,7 @@ export function persistSession(world, player, inv, timeOfDay, stats, ents, diffi
       spawnX: player.spawnX,
       spawnY: player.spawnY,
       inBoat: !!player.inBoat,
+      ...(player.look ? { look: player.look } : {}),
     },
     inv: serializeInv(inv),
     ents: ents ? serializeEntities(ents) : null,

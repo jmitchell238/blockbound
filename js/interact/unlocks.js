@@ -35,7 +35,7 @@ export function seedKnown(meta, inv, deep = true) {
       if (r.out[0] === id) for (const [need] of r.in) learn(need);
     }
   };
-  eachSlot([inv.hotbar, inv.bag, ...Object.values(meta.chests || {})], learn);
+  eachSlot([inv.hotbar, inv.bag, inv.worn, ...Object.values(meta.chests || {})], learn);
   meta.known = known;
   meta.fresh = Object.create(null);
   return known;
@@ -49,7 +49,7 @@ export function learnFromInventory(meta, inv) {
   if (!meta.known) { seedKnown(meta, inv); return []; }
   const known = meta.known;
   let added = null;
-  eachSlot([inv.hotbar, inv.bag], (id) => {
+  eachSlot([inv.hotbar, inv.bag, inv.worn], (id) => {
     if (known[id]) return;
     if (!added) added = VISIBLE.filter(r => !recipeUnlocked(r, known));
     known[id] = 1;

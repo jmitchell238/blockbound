@@ -56,6 +56,7 @@ export function hudLayout(W, H, hotbarSize) {
     // play, present exactly when it explains something. Its slot is reserved
     // whether or not it is drawn, so the bars above never jump.
     energy: { x: hx, y: barsY + BAR_H + 1, w: total, h: ENERGY_H },
+    shields: { x: hx + barW + 2, y: barsY, w: total - 2 * barW - 4, h: BAR_H },
   };
 
   return { slot, gap, total, hx, hy, tray, slots, bars };

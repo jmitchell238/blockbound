@@ -92,8 +92,22 @@ export function bagLayout(W, H, bagLen = 24, hotbarLen = 8) {
   const gridBottom = bagY + Math.ceil(bagLen / cols) * (cell + gap) - gap;
   const infoY = Math.min(gridBottom + 8, b.y + b.h - 56);
   const infoH = Math.min(112, b.y + b.h - infoY);
-  // The hero stands beside the details when there is height for him.
-  const heroW = infoH >= 90 ? 80 : 0;
+  // What is worn sits with the hero: beside the details on a wide screen, in a
+  // row of its own under them on a tall one.
+  const slot = f.landscape ? 40 : 46;
+  const pair = slot * 2 + 4;
+  const wearY = f.landscape ? infoY : infoY + infoH + 8;
+  const wearH = f.landscape ? infoH : Math.min(128, b.y + b.h - wearY);
+  const heroW = f.landscape ? 64 : 90;
+  const lookW = f.landscape ? 0 : 90;
+  const wearX = f.landscape ? b.x : b.x + (b.w - (pair + 8 + heroW + 8 + lookW)) / 2;
+  const slotY = wearY + Math.max(0, (wearH - pair) / 2);
+  const heroX = wearX + pair + (f.landscape ? 4 : 8);
+  const hero = rect(heroX, wearY, heroW, f.landscape ? wearH - 38 : wearH);
+  const look = f.landscape
+    ? rect(heroX, wearY + wearH - 34, heroW, 34)
+    : rect(heroX + heroW + 8, wearY + (wearH - 40) / 2, lookW, 40);
+  const infoX = f.landscape ? heroX + heroW + 6 : b.x;
   const right = bagX + span(cols);
   const putW = f.landscape ? 110 : right - bagX - 80 - 132 - 8;
   return {
@@ -106,8 +120,10 @@ export function bagLayout(W, H, bagLen = 24, hotbarLen = 8) {
     sort: rect(right - 132 - 4 - 80, btnY, 80, 36),
     stow: rect(right - 132, btnY, 132, 36),
     bagSlots: grid(bagLen, bagX, bagY, cols, cell, gap),
-    hero: heroW ? rect(b.x, infoY, heroW, infoH) : null,
-    info: rect(b.x + (heroW ? heroW + 6 : 0), infoY, b.w - (heroW ? heroW + 6 : 0), infoH),
+    wornSlots: grid(4, wearX, slotY, 2, slot, 4),
+    hero,
+    look,
+    info: rect(infoX, infoY, b.x + b.w - infoX, infoH),
     half: rect(b.x + b.w - 80, infoY + infoH - 40, 74, 34),
   };
 }
@@ -138,4 +154,41 @@ export function creativeLayout(W, H, bagLen = 24, hotbarLen = 8) {
     hotbarSlots: grid(hotbarLen, b.x + (b.w - span(hotbarLen)) / 2, hotY, hotbarLen, cell, gap),
     bagSlots: grid(bagLen, b.x + (b.w - span(cols)) / 2, hotY + cell + gap + 4, cols, cell, gap),
   };
+}
+
+/** The clothes page: a row of swatches for each thing, hats, and him wearing it. */
+export function lookLayout(W, H) {
+  const f = menuFrame(W, H);
+  const b = f.body;
+  const cell = 40;
+  const gap = f.landscape ? 4 : 3;
+  const labelW = f.landscape ? 66 : 0;
+  const step = f.landscape ? 44 : 58;
+  const lead = f.landscape ? 0 : 16;          // a label above each row when tall
+  const rowsW = labelW + 8 * cell + 7 * gap;
+  const x = f.landscape ? b.x : b.x + (b.w - rowsW) / 2;
+  const text = (i) => ({ x, y: b.y + i * step + (f.landscape ? 25 : 12), w: f.landscape ? labelW - 4 : rowsW });
+  const rowY = (i) => b.y + i * step + lead;
+  const names = [['hair', 'Hair', 0], ['shirt', 'Shirt', 1], ['trousers', 'Trousers', 2], ['boots', 'Boots', 3], ['hatColour', 'Hat colour', 5]];
+  const rows = names.map(([key, label, i]) => ({
+    key, label, text: text(i),
+    swatches: grid(8, x + labelW, rowY(i), 8, cell, gap).map(r => ({ ...r, v: r.i })),
+  }));
+  const hatW = (8 * cell + 7 * gap - 4 * 4) / 5;
+  const hats = [0, 1, 2, 3, 4].map(v => ({ v, ...rect(x + labelW + v * (hatW + 4), rowY(4), hatW, cell) }));
+  let hero, armour, done;
+  if (f.landscape) {
+    const sx = x + rowsW + 10;
+    const w = b.x + b.w - sx;
+    hero = rect(sx, b.y, w, b.h - 92);
+    armour = rect(sx, b.y + b.h - 86, w, 40);
+    done = rect(sx, b.y + b.h - 42, w, 40);
+  } else {
+    const y = b.y + 6 * step + 4;
+    const h = Math.min(160, b.y + b.h - y);
+    hero = rect(x, y, 120, h);
+    armour = rect(x + 128, y + h / 2 - 44, rowsW - 128, 40);
+    done = rect(x + 128, y + h / 2 + 4, rowsW - 128, 40);
+  }
+  return { ...f, rows, hats, hatText: text(4), hero, armour, done };
 }

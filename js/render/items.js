@@ -479,6 +479,32 @@ function paintWall(g, kind) {
 }
 for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt']) PAINT['wall_' + k] = (g) => paintWall(g, k);
 
+function paintArmour(g, piece, m) {
+  if (piece === 'helmet') {
+    shape(g, (c) => { c.moveTo(0.12, 0.74); c.bezierCurveTo(0.08, 0.06, 0.92, 0.06, 0.88, 0.74); c.lineTo(0.68, 0.74); c.lineTo(0.66, 0.54); c.quadraticCurveTo(0.5, 0.46, 0.34, 0.54); c.lineTo(0.32, 0.74); c.closePath(); }, m.base);
+    stroke(g, (c) => { c.moveTo(0.5, 0.21); c.lineTo(0.5, 0.46); }, m.shade, 0.07);
+    stroke(g, (c) => { c.moveTo(0.23, 0.5); c.quadraticCurveTo(0.27, 0.3, 0.4, 0.26); }, m.light, 0.07);
+  } else if (piece === 'chestplate') {
+    shape(g, (c) => { c.moveTo(0.08, 0.26); c.lineTo(0.3, 0.12); c.quadraticCurveTo(0.5, 0.34, 0.7, 0.12); c.lineTo(0.92, 0.26); c.lineTo(0.84, 0.46); c.lineTo(0.76, 0.42); c.lineTo(0.76, 0.86); c.quadraticCurveTo(0.5, 0.94, 0.24, 0.86); c.lineTo(0.24, 0.42); c.lineTo(0.16, 0.46); c.closePath(); }, m.base);
+    stroke(g, (c) => { c.moveTo(0.5, 0.36); c.lineTo(0.5, 0.8); c.moveTo(0.3, 0.7); c.quadraticCurveTo(0.5, 0.78, 0.7, 0.7); }, m.shade, 0.055);
+    stroke(g, (c) => { c.moveTo(0.33, 0.6); c.lineTo(0.33, 0.36); }, m.light, 0.07);
+  } else if (piece === 'leggings') {
+    shape(g, (c) => { c.moveTo(0.22, 0.1); c.lineTo(0.78, 0.1); c.lineTo(0.84, 0.9); c.lineTo(0.58, 0.9); c.lineTo(0.5, 0.42); c.lineTo(0.42, 0.9); c.lineTo(0.16, 0.9); c.closePath(); }, m.base);
+    stroke(g, (c) => { c.moveTo(0.25, 0.24); c.lineTo(0.75, 0.24); }, m.shade, 0.07);
+    for (const x of [0.29, 0.71]) shape(g, (c) => oval(c, x, 0.6, 0.085, 0.1), m.light, 0.028);
+  } else {
+    for (const x of [0.06, 0.52]) {
+      shape(g, (c) => { c.moveTo(x + 0.06, 0.24); c.lineTo(x + 0.26, 0.24); c.lineTo(x + 0.26, 0.58); c.quadraticCurveTo(x + 0.44, 0.6, x + 0.42, 0.8); c.lineTo(x + 0.04, 0.8); c.closePath(); }, m.base);
+      stroke(g, (c) => { c.moveTo(x + 0.08, 0.34); c.lineTo(x + 0.24, 0.34); }, m.shade, 0.06);
+      stroke(g, (c) => { c.moveTo(x + 0.12, 0.45); c.lineTo(x + 0.12, 0.68); }, m.light, 0.05);
+    }
+  }
+}
+for (const [metal, m] of Object.entries(METALS)) {
+  const tier = metal.split('_')[0];
+  for (const piece of ['helmet', 'chestplate', 'leggings', 'boots']) PAINT[tier + '_' + piece] = (g) => paintArmour(g, piece, m);
+}
+
 export const ITEM_ART_IDS = Object.keys(PAINT);
 
 export function hasItemArt(id) {

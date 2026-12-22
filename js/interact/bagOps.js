@@ -1,6 +1,7 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
 import { BLOCK } from '../content/blocks.js';
-import { TOOLS, FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
+import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
+import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
 import { isWallItem } from '../content/walls.js';
@@ -9,6 +10,7 @@ import { isSeed } from '../content/crops.js';
 const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
 
 function sortGroup(id) {
+  if (isArmour(id)) return 1.5;
   if (isWeapon(id)) return 1;
   if (isTool(id) || id === 'boat' || id === 'bucket' || id === 'bucket_water') return 0;
   if (isFood(id)) return 2;
@@ -77,7 +79,9 @@ export function moveInto(from, i, targets) {
 /** Shift-click: hotbar and backpack trade places; with a chest open, to or from it. */
 export function quickMove(inv, chest, from, i) {
   if (from === 'chest') return chest ? moveInto(chest, i, [inv.hotbar, inv.bag]) : 0;
+  if (from === 'worn') return takeOff(inv, i);
   const src = from === 'hotbar' ? inv.hotbar : inv.bag;
+  if (!chest && src[i] && isArmour(src[i].id)) return putOn(inv, src, i);
   return moveInto(src, i, [chest || (from === 'hotbar' ? inv.bag : inv.hotbar)]);
 }
 
@@ -177,7 +181,7 @@ const BLOCK_USES = {
   stick: 'Used to make tools',
   iron_ingot: 'Used to make tools',
   gold_ingot: 'Used to make tools',
-  copper_ingot: 'A shiny metal bar',
+  copper_ingot: 'Used to make armour',
   boat: 'Float across water',
   bucket: 'Scoops up water',
   bucket_water: 'Pour water out',
@@ -191,6 +195,11 @@ const TOOL_USES = {
 /** One short, plain line about an item. */
 export function itemInfo(slot) {
   const id = slot.id;
+  if (isArmour(id)) {
+    const n = TOOLS[id].armour.shields;
+    const left = slot.durability == null ? 1 : slot.durability / TOOLS[id].durability;
+    return 'Protects: ' + n + (n === 1 ? ' shield. ' : ' shields. ') + Math.max(1, Math.round(left * 100)) + '% left';
+  }
   if (isTool(id)) {
     const t = TOOLS[id];
     const use = TOOL_USES[id] || (t.weapon ? 'For fighting' : t.shovel ? 'Digs dirt and sand' : 'Chops wood');

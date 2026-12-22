@@ -261,3 +261,29 @@ export function drawPips(ctx, r, frac, kind, { flash = false, shake = false, now
     ctx.drawImage(pipCanvas(kind, fill, flash, px), x, r.y + dy, size, size);
   }
 }
+
+/** A small shield and how many: what the armour is worth. */
+export function drawShields(ctx, r, n) {
+  const x = r.x + r.w / 2 - 15;
+  const y = r.y;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, y + 2);
+  ctx.quadraticCurveTo(x + 7, y - 1, x + 14, y + 2);
+  ctx.quadraticCurveTo(x + 13, y + 11, x + 7, y + 15);
+  ctx.quadraticCurveTo(x + 1, y + 11, x, y + 2);
+  ctx.closePath();
+  ctx.fillStyle = '#cfdae6';
+  ctx.fill();
+  ctx.strokeStyle = '#14241b';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = '800 12px system-ui';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 3;
+  ctx.strokeText(String(n), x + 17, y + 12);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(String(n), x + 17, y + 12);
+  ctx.restore();
+}
