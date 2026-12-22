@@ -4,6 +4,7 @@
  * Hunger times are wall-clock seconds to empty a full bar at the base drain rate
  * (movement nudges rate slightly around that target).
  */
+import { SEED_ITEMS } from '../content/crops.js';
 import { BLOCK } from '../content/blocks.js';
 import { TOOLS, FOOD } from '../content/tools.js';
 import { WALL_ITEMS } from '../content/walls.js';
@@ -144,6 +145,8 @@ export function creativeCatalog() {
     // The upper half of a door is written by the lower half, never carried.
     // Handing it out on its own gives you half a door that cannot be opened.
     BLOCK.DOOR_TOP,
+    // Crops are grown from the seed items, never carried as blocks.
+    BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
   ]);
   /** @type {Array<number|string>} */
   const out = [];
@@ -159,6 +162,7 @@ export function creativeCatalog() {
   const extras = [
     'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
     'boat', 'bucket', 'bucket_water',
+    ...SEED_ITEMS, 'wheat', 'pumpkin',
     ...WALL_ITEMS,
   ];
   for (const id of extras) {

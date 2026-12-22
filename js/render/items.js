@@ -305,6 +305,112 @@ function paintBucket(g, water) {
   }
 }
 
+// ─── Farming ────────────────────────────────────────────────────────────────
+
+function greenLeaf(g, x, y, tx, ty, w, color) {
+  const mx = (x + tx) / 2;
+  const my = (y + ty) / 2;
+  const d = Math.hypot(tx - x, ty - y) || 1;
+  const nx = -(ty - y) / d * w;
+  const ny = (tx - x) / d * w;
+  shape(g, (c) => {
+    c.moveTo(x, y);
+    c.quadraticCurveTo(mx + nx, my + ny, tx, ty);
+    c.quadraticCurveTo(mx - nx, my - ny, x, y);
+  }, color || '#5cbc38', 0.032);
+}
+
+function paintCarrot(g) {
+  greenLeaf(g, 0.66, 0.34, 0.62, 0.05, 0.11, '#8ede52');
+  greenLeaf(g, 0.66, 0.34, 0.94, 0.12, 0.11);
+  greenLeaf(g, 0.66, 0.34, 0.95, 0.4, 0.09, '#4fae33');
+  shape(g, (c) => {
+    c.moveTo(0.1, 0.92);
+    c.quadraticCurveTo(0.26, 0.5, 0.52, 0.27);
+    c.quadraticCurveTo(0.72, 0.22, 0.76, 0.48);
+    c.quadraticCurveTo(0.52, 0.76, 0.1, 0.92);
+    c.closePath();
+  }, '#ff8c1f');
+  stroke(g, (c) => { c.moveTo(0.28, 0.66); c.quadraticCurveTo(0.42, 0.45, 0.56, 0.35); }, '#ffc066', 0.06);
+  stroke(g, (c) => { c.moveTo(0.34, 0.63); c.lineTo(0.43, 0.68); c.moveTo(0.53, 0.45); c.lineTo(0.63, 0.51); }, '#c45a0c', 0.035);
+}
+
+function paintWheat(g) {
+  for (const [bx, tx, ty, rot] of [[0.4, 0.2, 0.26, -0.4], [0.6, 0.8, 0.26, 0.4], [0.5, 0.5, 0.18, 0]]) {
+    capsule(g, bx, 0.93, tx, ty + 0.14, 0.04, '#d9a62f');
+    shape(g, (c) => oval(c, tx, ty + 0.04, 0.09, 0.2, rot), '#ffd257', 0.034);
+    stroke(g, (c) => {
+      for (const y of [-0.06, 0.03, 0.12]) { c.moveTo(tx - 0.07, ty + y - 0.05); c.lineTo(tx, ty + y); c.lineTo(tx + 0.07, ty + y - 0.05); }
+    }, '#b4801c', 0.026);
+  }
+  shape(g, (c) => c.rect(0.33, 0.64, 0.34, 0.1), '#c9523f', 0.035);
+}
+
+function paintBerries(g) {
+  greenLeaf(g, 0.5, 0.34, 0.1, 0.16, 0.17);
+  greenLeaf(g, 0.5, 0.34, 0.9, 0.14, 0.17, '#8ede52');
+  for (const [x, y] of [[0.33, 0.5], [0.67, 0.5], [0.5, 0.71]]) {
+    shape(g, (c) => oval(c, x, y, 0.2, 0.2), '#7446d8');
+    shape(g, (c) => oval(c, x - 0.07, y - 0.07, 0.06, 0.05), '#d3bcff', 0);
+  }
+}
+
+function paintPumpkin(g) {
+  for (const [x, rx] of [[0.29, 0.22], [0.71, 0.22], [0.5, 0.26]]) shape(g, (c) => oval(c, x, 0.6, rx, 0.31), '#f5871c');
+  shape(g, (c) => oval(c, 0.41, 0.48, 0.055, 0.11, 0.4), '#ffbe5a', 0);
+  capsule(g, 0.5, 0.3, 0.6, 0.12, 0.09, '#6f8a2c');
+}
+
+function paintSoup(g) {
+  stroke(g, (c) => {
+    c.moveTo(0.4, 0.3); c.bezierCurveTo(0.29, 0.21, 0.47, 0.17, 0.38, 0.06);
+    c.moveTo(0.62, 0.3); c.bezierCurveTo(0.51, 0.21, 0.69, 0.17, 0.6, 0.06);
+  }, 'rgba(255,255,255,0.85)', 0.042);
+  shape(g, (c) => {
+    c.moveTo(0.08, 0.55);
+    c.bezierCurveTo(0.12, 0.99, 0.88, 0.99, 0.92, 0.55);
+    c.closePath();
+  }, '#4f86c6');
+  stroke(g, (c) => { c.moveTo(0.19, 0.67); c.quadraticCurveTo(0.3, 0.83, 0.48, 0.84); }, '#86b6ea', 0.055);
+  shape(g, (c) => oval(c, 0.5, 0.54, 0.42, 0.14), '#cfe4fa');
+  shape(g, (c) => oval(c, 0.5, 0.55, 0.34, 0.095), '#f08a24', 0);
+  for (const [x, y] of [[0.36, 0.55], [0.57, 0.52], [0.68, 0.57]]) shape(g, (c) => oval(c, x, y, 0.065, 0.042), '#ffb45c', 0.022);
+  greenLeaf(g, 0.47, 0.57, 0.62, 0.45, 0.05);
+}
+
+function paintPie(g) {
+  shape(g, (c) => { c.moveTo(0.06, 0.56); c.lineTo(0.14, 0.82); c.quadraticCurveTo(0.5, 0.94, 0.86, 0.82); c.lineTo(0.94, 0.56); c.closePath(); }, '#d99a48');
+  shape(g, (c) => oval(c, 0.5, 0.55, 0.44, 0.22), '#f0b862');
+  shape(g, (c) => oval(c, 0.5, 0.54, 0.34, 0.15), '#e8761a', 0.03);
+  shape(g, (c) => oval(c, 0.38, 0.5, 0.09, 0.045, -0.2), '#ffa24a', 0);
+  shape(g, (c) => {
+    c.moveTo(0.44, 0.54);
+    c.bezierCurveTo(0.34, 0.46, 0.46, 0.34, 0.54, 0.4);
+    c.bezierCurveTo(0.66, 0.36, 0.72, 0.52, 0.6, 0.55);
+    c.closePath();
+  }, '#fff6e4', 0.03);
+}
+
+/** A seed packet showing what comes up. */
+function paintPacket(g, picture) {
+  shape(g, (c) => { c.moveTo(0.14, 0.14); c.lineTo(0.86, 0.14); c.lineTo(0.82, 0.93); c.lineTo(0.18, 0.93); c.closePath(); }, '#f3e2b8');
+  shape(g, (c) => c.rect(0.12, 0.07, 0.76, 0.14), '#4fae33', 0.035);
+  g.save();
+  g.translate(0.22, 0.24);
+  g.scale(0.56, 0.56);
+  picture(g);
+  g.restore();
+  for (const x of [0.32, 0.5, 0.68]) shape(g, (c) => oval(c, x, 0.86, 0.04, 0.028, 0.5), '#8a5a2a', 0.02);
+}
+
+function paintSapling(g) {
+  shape(g, (c) => { c.moveTo(0.18, 0.93); c.quadraticCurveTo(0.24, 0.72, 0.5, 0.72); c.quadraticCurveTo(0.76, 0.72, 0.82, 0.93); c.closePath(); }, '#8b5a2b');
+  capsule(g, 0.5, 0.76, 0.5, 0.42, 0.07, '#a9713f');
+  greenLeaf(g, 0.5, 0.6, 0.12, 0.42, 0.15);
+  greenLeaf(g, 0.5, 0.52, 0.9, 0.34, 0.15, '#8ede52');
+  greenLeaf(g, 0.5, 0.46, 0.42, 0.06, 0.15, '#8ede52');
+}
+
 const PAINT = Object.create(null);
 for (const tier of Object.keys(TIERS)) {
   for (const kind of Object.keys(TOOL_PAINT)) PAINT[tier + '_' + kind] = (g) => paintTool(g, tier, kind);
@@ -315,6 +421,16 @@ PAINT.apple = paintApple;
 PAINT.bread = paintBread;
 PAINT.stew = paintStew;
 PAINT.boat = paintBoat;
+PAINT.carrot = paintCarrot;
+PAINT.wheat = paintWheat;
+PAINT.berries = paintBerries;
+PAINT.pumpkin = paintPumpkin;
+PAINT.soup = paintSoup;
+PAINT.pie = paintPie;
+PAINT.sapling = paintSapling;
+for (const [id, picture] of [['carrot', paintCarrot], ['wheat', paintWheat], ['berry', paintBerries], ['pumpkin', paintPumpkin]]) {
+  PAINT['seed_' + id] = (g) => paintPacket(g, picture);
+}
 PAINT.bucket = (g) => paintBucket(g, false);
 PAINT.bucket_water = (g) => paintBucket(g, true);
 
@@ -384,6 +500,8 @@ const OTHER_GRIPS = {
   stick: { gx: 0.29, gy: 0.71 },
   apple: { gx: 0.5, gy: 0.62 },
   bread: { gx: 0.5, gy: 0.62 },
+  soup: { gx: 0.5, gy: 0.72 },
+  pie: { gx: 0.5, gy: 0.68 },
   stew: { gx: 0.5, gy: 0.72 },
   boat: { gx: 0.5, gy: 0.68 },
   bucket: { gx: 0.5, gy: 0.12 },

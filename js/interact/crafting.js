@@ -128,6 +128,7 @@ export function craftView(inv, world, player, ui, creative) {
     hand: true,
     workbench: stationAvailable(world, player.x, player.y, 'workbench'),
     furnace: stationAvailable(world, player.x, player.y, 'furnace'),
+    cook: stationAvailable(world, player.x, player.y, 'cook'),
   };
   const row = (recipe) => {
     const stationOk = !!at[recipe.station];

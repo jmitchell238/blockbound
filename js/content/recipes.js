@@ -10,7 +10,7 @@ export const SMELTS = [
   { in: BLOCK.CLAY, out: BLOCK.BRICK, fuel: BLOCK.COAL, outCount: 1 },
 ];
 
-/** Crafting recipes. station: 'hand' | 'workbench' | 'furnace' */
+/** Crafting recipes. station: 'hand' | 'workbench' | 'furnace' | 'cook' (campfire or furnace) */
 export const RECIPES = [
   { id: 'planks', name: 'Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1]], out: [BLOCK.PLANKS, 4] },
   { id: 'stick', name: 'Sticks ×4', station: 'hand', in: [[BLOCK.PLANKS, 1]], out: ['stick', 4] },
@@ -45,6 +45,9 @@ export const RECIPES = [
   { id: 'gold_pick', name: 'Gold Pickaxe', station: 'workbench', in: [['gold_ingot', 3], ['stick', 2]], out: ['gold_pick', 1] },
   { id: 'bread', name: 'Bread', station: 'hand', in: [['apple', 2], [BLOCK.LEAVES, 1]], out: ['bread', 1] },
   { id: 'stew', name: 'Hearty Stew', station: 'furnace', in: [['apple', 2], [BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: ['stew', 1] },
+  { id: 'bread_wheat', name: 'Wheat Bread', station: 'cook', in: [['wheat', 3]], out: ['bread', 1] },
+  { id: 'soup', name: 'Carrot Soup', station: 'cook', in: [['carrot', 3]], out: ['soup', 1] },
+  { id: 'pie', name: 'Pumpkin Pie', station: 'cook', in: [['pumpkin', 1], ['wheat', 2]], out: ['pie', 1] },
   { id: 'smelt_iron', name: 'Iron Ingot', station: 'furnace', in: [[BLOCK.IRON, 1], [BLOCK.COAL, 1]], out: ['iron_ingot', 1] },
   { id: 'smelt_gold', name: 'Gold Ingot', station: 'furnace', in: [[BLOCK.GOLD, 1], [BLOCK.COAL, 1]], out: ['gold_ingot', 1] },
   { id: 'smelt_copper', name: 'Copper Ingot', station: 'furnace', in: [[BLOCK.COPPER, 1], [BLOCK.COAL, 1]], out: ['copper_ingot', 1] },

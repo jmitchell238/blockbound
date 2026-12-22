@@ -6,7 +6,8 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { CROP_PAINTERS } from './crops.js';
 import { paintPortalFrame } from './portalArt.js';
 import { deviceScale } from './iconCache.js';
 
@@ -285,6 +286,9 @@ for (let i = 0; i < PORTAL_CELLS; i++) {
   };
 }
 
+// Crops share the cache and the night darkening; their second argument is the stage.
+Object.assign(PAINTERS, CROP_PAINTERS);
+
 export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
 
 // ─── Flames ─────────────────────────────────────────────────────────────────
@@ -417,7 +421,8 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const o = opts || {};
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
-  const open = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
+  const open = isCrop(id) ? o.stage | 0
+    : (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
   const c = cachedPiece(id, open, px, bucket);
   if (c) {

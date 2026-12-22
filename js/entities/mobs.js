@@ -2,7 +2,7 @@ import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform } from '../content/blocks.js';
+import { BLOCK, isPlatform, isCrop } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
@@ -198,7 +198,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     const tile = getTile(world, tx, ty);
     if (tile === BLOCK.AIR || tile === BLOCK.WATER || tile === BLOCK.LADDER
         || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || tile === BLOCK.LEAVES || tile === BLOCK.GLASS
-        || tile === BLOCK.CAMPFIRE || isPlatform(tile)) {
+        || tile === BLOCK.CAMPFIRE || isPlatform(tile) || isCrop(tile)) {
       continue;
     }
     if (tile === BLOCK.DOOR && world.meta && world.meta.openDoors
