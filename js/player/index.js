@@ -5,7 +5,7 @@ import {
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem } from '../content/blocks.js';
 import {
-  getTile, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
+  getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
 
@@ -602,7 +602,7 @@ export function adjacentPlaceCell(p, world, solidTx, solidTy) {
 
 /**
  * Which face a torch is mounted on.
- * @returns {'floor'|'ceil'|'left'|'right'}
+ * @returns {'floor'|'ceil'|'left'|'right'|'wall'}
  */
 export function resolveTorchAttach(world, placeTx, placeTy, solidTx, solidTy) {
   if (solidTx != null && solidTy != null) {
@@ -622,7 +622,7 @@ export function resolveTorchAttach(world, placeTx, placeTy, solidTx, solidTy) {
     return 'floor';
   }
   if (isSolid(world, placeTx, placeTy - 1)) return 'ceil';
-  return 'floor';
+  return getWall(world, placeTx, placeTy) ? 'wall' : 'floor';
 }
 
 function hasHangSupport(world, tx, ty) {
@@ -728,6 +728,11 @@ export function tryPlace(p, world, tx, ty, blockId) {
     // Cave "back wall" is visual only (air) — ladders may mount anywhere underground/sheltered.
     if (!hasSupport && blockId === BLOCK.LADDER
         && isShelteredAir(world, wrapX(placeTx), placeTy)) {
+      hasSupport = true;
+    }
+    // Things that hang can hang on a wall the player built.
+    if (!hasSupport && (blockId === BLOCK.LADDER || blockId === BLOCK.TORCH || blockId === BLOCK.SIGN)
+        && getWall(world, placeTx, placeTy)) {
       hasSupport = true;
     }
     if (!hasSupport) return false;

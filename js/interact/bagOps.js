@@ -3,6 +3,7 @@ import { BLOCK } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
+import { isWallItem } from '../content/walls.js';
 
 const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
 
@@ -140,5 +141,6 @@ export function itemInfo(slot) {
   }
   if (isFood(id)) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
   if (BLOCK_USES[id]) return BLOCK_USES[id];
+  if (isWallItem(id)) return 'Goes behind things';
   return typeof id === 'number' ? 'Build with it' : 'Used for crafting';
 }

@@ -445,7 +445,8 @@ export function drawTorchSprite(ctx, sx, sy, ts, facing, seed) {
   const flicker = 0.88 + 0.1 * Math.sin(t * 7.1) + 0.06 * Math.sin(t * 15.3 + 1.7);
   // base and tip match the previous sprite, so mounts still line up
   let bx = 0.5, by = 0.9, tx = 0.5, ty = 0.38;
-  if (facing === 'left') { bx = 0.1; by = 0.66; tx = 0.46; ty = 0.34; }
+  if (facing === 'wall') { by = 0.76; ty = 0.34; }
+  else if (facing === 'left') { bx = 0.1; by = 0.66; tx = 0.46; ty = 0.34; }
   else if (facing === 'right') { bx = 0.9; by = 0.66; tx = 0.54; ty = 0.34; }
   else if (facing === 'ceil') { bx = 0.5; by = 0.08; tx = 0.5; ty = 0.6; }
 
@@ -461,6 +462,8 @@ export function drawTorchSprite(ctx, sx, sy, ts, facing, seed) {
     box(ctx, wx, 0.56, 0.09, 0.22, 0.03, IRON.shade, 0.025);
   } else if (facing === 'ceil') {
     box(ctx, 0.38, 0, 0.24, 0.09, 0.03, IRON.shade, 0.025);
+  } else if (facing === 'wall') {
+    box(ctx, 0.38, 0.6, 0.24, 0.2, 0.04, IRON.shade, 0.025);
   }
   seg(ctx, bx, by, tx, ty, OUTLINE, 0.15);
   seg(ctx, bx, by, tx, ty, '#a9713f', 0.09);

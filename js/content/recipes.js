@@ -1,4 +1,5 @@
 import { BLOCK } from './blocks.js';
+import { WALL_TYPES } from './walls.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
 export const SMELTS = [
@@ -47,4 +48,8 @@ export const RECIPES = [
   { id: 'smelt_copper', name: 'Copper Ingot', station: 'furnace', in: [[BLOCK.COPPER, 1], [BLOCK.COAL, 1]], out: ['copper_ingot', 1] },
   { id: 'glass', name: 'Glass', station: 'furnace', in: [[BLOCK.SAND, 1], [BLOCK.COAL, 1]], out: [BLOCK.GLASS, 1] },
   { id: 'brick', name: 'Brick', station: 'furnace', in: [[BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: [BLOCK.BRICK, 1] },
+  // One front block makes four back walls, so they unlock with the block.
+  ...Object.values(WALL_TYPES).map(w => (
+    { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1]], out: [w.item, 4] }
+  )),
 ];

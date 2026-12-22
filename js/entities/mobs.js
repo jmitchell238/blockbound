@@ -5,7 +5,7 @@ import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, isPlatform } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
-import { getTile, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
+import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 
 /**
@@ -295,7 +295,9 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     const sx = wrapX(Math.floor(player.x) + side * (10 + Math.floor(Math.random() * 12)));
     let feet = world.surface[sx] + 1;
     while (feet < WORLD_H - 1 && !isSolid(world, sx, feet)) feet++;
-    if (feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
+    // Nothing comes out of thin air in front of a wall someone built.
+    const walled = getWall(world, sx, feet - 1) || getWall(world, sx, feet - 2);
+    if (!walled && feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
       let kind;
       if (night) {
         const r = Math.random();

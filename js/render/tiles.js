@@ -7,6 +7,7 @@
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { WALL } from '../content/walls.js';
 
 export const TILE_PX = 128;
 export const PATCH = 4;
@@ -1094,6 +1095,64 @@ export function getWaterStrip() {
 const shades = new Map();
 
 /** Soft shadow cast onto a cave wall by the solid sides in `mask`. */
+const builtWalls = new Map();
+
+/**
+ * One tile of a wall the player built. Flat, dim and repeating, so it cannot be
+ * read as a block you would bump into.
+ */
+export function getBuiltWall(kind) {
+  let cv = builtWalls.get(kind);
+  if (cv) return cv;
+  cv = makeCanvas(64, 64);
+  const c = cv.getContext('2d');
+  const fill = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  // Rows of bricks or blocks, every other row half a length along.
+  const courses = (rows, len, mortar, tones) => {
+    const h = 64 / rows;
+    fill(mortar, 0, 0, 64, 64);
+    for (let r = 0; r < rows; r++) {
+      for (let x = r % 2 ? -len / 2 : 0, i = 0; x < 64; x += len, i++) {
+        fill(tones[(r + i + 2) % tones.length], x + 1, r * h + 1, len - 2, h - 2);
+      }
+    }
+  };
+  if (kind === WALL.WOOD) {
+    for (let i = 0; i < 4; i++) {
+      fill(i % 2 ? '#66482a' : '#72522f', i * 16, 0, 16, 64);
+      fill('#3d2915', i * 16, 0, 2, 64);
+      fill('#3d2915', i * 16 + 7, 8, 3, 3);
+    }
+  } else if (kind === WALL.STONE) {
+    courses(2, 32, '#353a46', ['#545a68', '#4d5360']);
+  } else if (kind === WALL.BRICK) {
+    courses(4, 32, '#3f201c', ['#74372f', '#66302a']);
+  } else if (kind === WALL.SAND) {
+    courses(3, 64, '#6b562e', ['#9a8049', '#8d7441', '#a2894f']);
+  } else if (kind === WALL.DIRT) {
+    fill('#4e3421', 0, 0, 64, 64);
+    const rng = seededRng(97);
+    for (let i = 0; i < 46; i++) {
+      fill(i % 3 ? '#3b2718' : '#66462d', 2 + rng() * 56, 2 + rng() * 56, 3 + rng() * 4, 3 + rng() * 3);
+    }
+  } else if (kind === WALL.GLASS) {
+    fill('rgba(180,222,248,0.26)', 0, 0, 64, 64);
+    c.strokeStyle = 'rgba(62,92,118,0.9)';
+    c.lineWidth = 3;
+    c.strokeRect(0, 0, 64, 64);
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(12, 30);
+    c.lineTo(30, 12);
+    c.moveTo(14, 46);
+    c.lineTo(22, 38);
+    c.stroke();
+  }
+  builtWalls.set(kind, cv);
+  return cv;
+}
+
 export function getShadowPiece(mask) {
   let cv = shades.get(mask);
   if (cv) return cv;

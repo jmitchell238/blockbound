@@ -569,5 +569,19 @@ await section('Walking past beds and chests', async () => {
   ok(P.autoJumpStep(w, { x: wall - 1.4, y: F, w: 0.55, h: 1.55 }, 1), 'a chest on a step does not block the hop');
 });
 
+await section('Rain stops at roofs', async () => {
+  const W = await load('js/world/index.js');
+  const { rainStops } = await load('js/render/sky.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const w = W.makeWorld(5);
+  for (let x = 300; x < 310; x++) W.setTile(w, x, 40, BLOCK.GRASS);
+  for (let x = 303; x < 307; x++) W.setTile(w, x, 34, BLOCK.PLANKS);
+  W.setTile(w, 308, 33, BLOCK.LEAVES);
+  const cam = { x: 305, y: 38 };
+  const stops = rainStops(w, cam, 28, 300, 10);
+  ok(stops[0] === 40 && stops[4] === 34 && stops[8] === 40, `ground 40, roof 34, through leaves 40 (${[...stops]})`);
+  ok(rainStops(w, { x: 305, y: 60 }, 28, 300, 10)[4] === 34, 'a roof above the screen still keeps it dry');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nAll fix tests passed');
 process.exit(failed ? 1 : 0);

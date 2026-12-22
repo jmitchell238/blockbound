@@ -7,6 +7,8 @@
 import { SX, SY } from './scale.js';
 import { W, H, TILE, WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
+import { BLOCK_META } from '../content/blocks.js';
+import { getTile } from '../world/index.js';
 import { seededRng, makeCanvas, mod } from './tiles.js';
 
 function rgb(h) {
@@ -494,6 +496,25 @@ export function drawParallax(ctx, camX, day, opts) {
 /**
  * @param {{precip?:'rain'|'snow'|'none', world?:object, ts?:number}} [opts]
  */
+/**
+ * Row where rain stops in each column on screen: the first solid thing down
+ * from the sky, so it never falls through a roof.
+ */
+export function rainStops(world, cam, ts, x0, cols) {
+  const out = new Int16Array(cols);
+  const bottom = Math.min(WORLD_H, Math.ceil(cam.y + H / (2 * ts)) + 1);
+  for (let i = 0; i < cols; i++) {
+    let y = 0;
+    while (y < bottom) {
+      const m = BLOCK_META[getTile(world, x0 + i, y)];
+      if (m && m.solid) break;
+      y++;
+    }
+    out[i] = y;
+  }
+  return out;
+}
+
 export function drawRain(ctx, intensity, cam, timeOfDay, opts) {
   opts = opts || {};
   const kind = opts.precip || 'rain';
@@ -501,6 +522,14 @@ export function drawRain(ctx, intensity, cam, timeOfDay, opts) {
   const ts = opts.ts || TILE;
   const t = performance.now() * 0.001;
   const shift = cam.x * ts;
+  const world = opts.world;
+  const colX = Math.floor(cam.x - W / (2 * ts)) - 1;
+  const stops = world && world.tiles ? rainStops(world, cam, ts, colX, Math.ceil(W / ts) + 3) : null;
+  const covered = (x, y) => {
+    if (!stops) return false;
+    const i = Math.floor((x - W / 2) / ts + cam.x) - colX;
+    return i >= 0 && i < stops.length && (y - H / 2) / ts + cam.y >= stops[i];
+  };
   const vshift = cam.y * ts;
   ctx.save();
   ctx.lineCap = 'round';
@@ -511,6 +540,7 @@ export function drawRain(ctx, intensity, cam, timeOfDay, opts) {
       const depth = 0.5 + (i % 5) * 0.14;
       const x = mod(i * 97.3 - shift * depth + Math.sin(t * (0.6 + (i % 7) * 0.1) + i) * 18, W + 20) - 10;
       const y = mod(i * 53.7 + t * (26 + (i % 6) * 7) * depth - vshift * depth, H + 20) - 10;
+      if (covered(x, y)) continue;
       ctx.beginPath();
       ctx.arc(x, y, 1 + depth * 1.6, 0, Math.PI * 2);
       ctx.fill();
@@ -528,26 +558,26 @@ export function drawRain(ctx, intensity, cam, timeOfDay, opts) {
     for (let i = pass; i < n; i += 2) {
       const x = mod(i * 97 + t * 90 - shift, W + 20) - 10;
       const y = mod(i * 53 + t * (pass ? 520 : 380) - vshift, H + 30) - 20;
+      const drop = len * (pass ? 1 : 0.7);
+      if (covered(x, y + drop)) continue;
       ctx.moveTo(x, y);
-      ctx.lineTo(x - len * 0.18, y + len * (pass ? 1 : 0.7));
+      ctx.lineTo(x - len * 0.18, y + drop);
     }
     ctx.stroke();
   }
-  const world = opts.world;
-  if (world && world.surface) {
-    // Little crowns where drops meet the natural ground.
+  if (stops) {
+    // Little crowns where drops land.
     ctx.strokeStyle = `rgba(215,236,255,${0.35 + intensity * 0.3})`;
     ctx.lineWidth = 1;
-    const cols = Math.ceil(W / ts) + 2;
-    const x0 = Math.floor(cam.x - W / (2 * ts)) - 1;
     for (let i = 0; i < 26; i++) {
       const cycle = t * 2.2 + i * 0.37;
       const k = Math.floor(cycle);
       const f = cycle - k;
       const r = Math.abs(Math.sin(k * 12.9 + i * 78.2));
       const r2 = Math.abs(Math.sin(k * 39.3 + i * 11.7));
-      const tx = x0 + Math.floor(r * cols);
-      const sy = world.surface[mod(tx, world.surface.length)] + 1;
+      const col = Math.floor(r * (stops.length - 1));
+      const tx = colX + col;
+      const sy = stops[col];
       if (sy >= WORLD_H) continue;
       const x = (tx + r2 - cam.x) * ts + W / 2;
       const y = (sy - cam.y) * ts + H / 2;

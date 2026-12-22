@@ -29,6 +29,7 @@ export function clampY(y) {
 export function makeWorld(seed) {
   const tiles = new Uint8Array(WORLD_W * WORLD_H);
   const light = new Uint8Array(WORLD_W * WORLD_H);
+  const walls = new Uint8Array(WORLD_W * WORLD_H); // back walls, content/walls.js
   const surface = new Int16Array(WORLD_W);
   const biome = new Uint8Array(WORLD_W); // 0 forest, 1 desert, 2 snow, 3 plains
   return {
@@ -36,6 +37,7 @@ export function makeWorld(seed) {
     w: WORLD_W,
     h: WORLD_H,
     tiles,
+    walls,
     light,
     surface,
     biome,
@@ -82,6 +84,18 @@ export function setTile(world, x, y, id, opts) {
     scheduleCell(world, wrapX(x), y);
   }
   return true;
+}
+
+export function getWall(world, x, y) {
+  y = Math.floor(y);
+  if (!world.walls || y < 0 || y >= WORLD_H) return 0;
+  return world.walls[idx(Math.floor(x), y)];
+}
+
+export function setWall(world, x, y, kind) {
+  y = Math.floor(y);
+  if (!world.walls || y < 0 || y >= WORLD_H) return;
+  world.walls[idx(Math.floor(x), y)] = kind;
 }
 
 export function markLightDirty(world, x, y) {
@@ -879,24 +893,31 @@ export function wrapDeltaX(from, to) {
   return d;
 }
 
-export function serializeWorld(world) {
+/** [value, count, ...] runs. */
+function packRuns(data) {
   const rle = [];
-  let prev = world.tiles[0];
+  let prev = data[0];
   let count = 1;
-  for (let i = 1; i < world.tiles.length; i++) {
-    if (world.tiles[i] === prev && count < 65535) count++;
+  for (let i = 1; i < data.length; i++) {
+    if (data[i] === prev && count < 65535) count++;
     else {
       rle.push(prev, count);
-      prev = world.tiles[i];
+      prev = data[i];
       count = 1;
     }
   }
   rle.push(prev, count);
+  return rle;
+}
+
+export function serializeWorld(world) {
   return {
     seed: world.seed,
     w: world.w || WORLD_W,
     h: world.h || WORLD_H,
-    rle,
+    rle: packRuns(world.tiles),
+    // Left out until a wall is built, so other saves do not grow.
+    walls: world.walls && world.walls.some(v => v) ? packRuns(world.walls) : undefined,
     surface: Array.from(world.surface),
     biome: Array.from(world.biome),
     meta: world.meta ? serializeMeta(world.meta) : null,
@@ -917,6 +938,15 @@ export function deserializeWorld(data) {
     for (let c = 0; c < count && i < need; c++) world.tiles[i++] = id;
   }
   if (i !== need) return null;
+  if (Array.isArray(data.walls)) {
+    let j = 0;
+    for (let k = 0; k < data.walls.length; k += 2) {
+      const v = data.walls[k];
+      const end = Math.min(need, j + data.walls[k + 1]);
+      if (v > 0 && v <= 6) world.walls.fill(v, j, end);
+      j = end;
+    }
+  }
   if (data.surface && data.surface.length === WORLD_W) world.surface.set(data.surface);
   if (data.biome && data.biome.length === WORLD_W) world.biome.set(data.biome);
   if (data.meta) {
