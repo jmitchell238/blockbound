@@ -1,0 +1,144 @@
+/** Sorting, quick moves and chest shortcuts. Every one keeps the item total. Pure. */
+import { BLOCK } from '../content/blocks.js';
+import { TOOLS, FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
+import { itemName } from '../content/items.js';
+import { canStack } from '../inventory/inventory.js';
+
+const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
+
+function sortGroup(id) {
+  if (isWeapon(id)) return 1;
+  if (isTool(id) || id === 'boat' || id === 'bucket' || id === 'bucket_water') return 0;
+  if (isFood(id)) return 2;
+  if (MATERIALS.includes(id)) return 3;
+  return 4;
+}
+
+/** Merge stacks and order them, in place. */
+export function sortSlots(arr) {
+  const out = [];
+  const stacks = new Map();
+  for (const s of arr) {
+    if (!s) continue;
+    if (!canStack(s.id)) { out.push(s); continue; }
+    stacks.set(s.id, (stacks.get(s.id) || 0) + s.count);
+  }
+  for (const [id, total] of stacks) {
+    for (let left = total; left > 0; left -= 99) out.push({ id, count: Math.min(99, left) });
+  }
+  // Oversized stacks could need more room than there is; leave things be then.
+  if (out.length > arr.length) return false;
+  out.sort((a, b) => sortGroup(a.id) - sortGroup(b.id)
+    || itemName(a.id).localeCompare(itemName(b.id))
+    || (b.durability || 0) - (a.durability || 0)
+    || b.count - a.count);
+  for (let i = 0; i < arr.length; i++) arr[i] = out[i] || null;
+  return true;
+}
+
+/**
+ * Move one slot into `targets`: top up matching stacks first, then take an
+ * empty slot. Whatever does not fit stays put. Returns how many items moved.
+ */
+export function moveInto(from, i, targets) {
+  const s = from[i];
+  if (!s) return 0;
+  const start = s.count;
+  if (canStack(s.id)) {
+    for (const to of targets) {
+      for (const t of to) {
+        if (!t || t === s || t.id !== s.id || t.count >= 99 || s.count <= 0) continue;
+        const n = Math.min(99 - t.count, s.count);
+        t.count += n;
+        s.count -= n;
+      }
+    }
+  }
+  if (s.count <= 0) { from[i] = null; return start; }
+  for (const to of targets) {
+    const free = to.findIndex(t => !t);
+    if (free >= 0) {
+      to[free] = s;
+      from[i] = null;
+      return start;
+    }
+  }
+  return start - s.count;
+}
+
+/** Shift-click: hotbar and backpack trade places; with a chest open, to or from it. */
+export function quickMove(inv, chest, from, i) {
+  if (from === 'chest') return chest ? moveInto(chest, i, [inv.hotbar, inv.bag]) : 0;
+  const src = from === 'hotbar' ? inv.hotbar : inv.bag;
+  return moveInto(src, i, [chest || (from === 'hotbar' ? inv.bag : inv.hotbar)]);
+}
+
+/** Send the chest everything it already has some of. Tools stay with the player. */
+export function putMatching(inv, chest) {
+  const ids = new Set(chest.filter(Boolean).map(s => s.id));
+  let moved = 0;
+  for (const src of [inv.hotbar, inv.bag]) {
+    for (let i = 0; i < src.length; i++) {
+      const s = src[i];
+      if (s && ids.has(s.id) && !isTool(s.id)) moved += moveInto(src, i, [chest]);
+    }
+  }
+  return moved;
+}
+
+export function takeAll(inv, chest) {
+  let moved = 0;
+  for (let i = 0; i < chest.length; i++) moved += moveInto(chest, i, [inv.hotbar, inv.bag]);
+  return moved;
+}
+
+/** Swap any slot with a hotbar slot. */
+export function swapSlots(a, i, b, j) {
+  const t = a[i];
+  a[i] = b[j];
+  b[j] = t;
+}
+
+const BLOCK_USES = {
+  [BLOCK.WORKBENCH]: 'Lets you make tools',
+  [BLOCK.FURNACE]: 'Melts ore, sand and clay',
+  [BLOCK.CHEST]: 'Keeps your things safe',
+  [BLOCK.BED]: 'Sleep until morning',
+  [BLOCK.CAMPFIRE]: 'Sit by it to warm up',
+  [BLOCK.TORCH]: 'Lights up the dark',
+  [BLOCK.LANTERN]: 'A bright, far light',
+  [BLOCK.DOOR]: 'Opens and closes',
+  [BLOCK.LADDER]: 'Climb up and down',
+  [BLOCK.PLATFORM]: 'Stand on it, jump up through it',
+  [BLOCK.SIGN]: 'Write words on it',
+  [BLOCK.COAL]: 'Fuel for torches and furnaces',
+  [BLOCK.IRON]: 'Melt it in a Furnace',
+  [BLOCK.GOLD]: 'Melt it in a Furnace',
+  [BLOCK.COPPER]: 'Melt it in a Furnace',
+  stick: 'Used to make tools',
+  iron_ingot: 'Used to make tools',
+  gold_ingot: 'Used to make tools',
+  copper_ingot: 'A shiny metal bar',
+  boat: 'Float across water',
+  bucket: 'Scoops up water',
+  bucket_water: 'Pour water out',
+};
+
+const TOOL_USES = {
+  wood_pick: 'Digs stone', stone_pick: 'Digs stone and iron',
+  iron_pick: 'Digs stone, iron and gold', gold_pick: 'Digs very fast',
+};
+
+/** One short, plain line about an item. */
+export function itemInfo(slot) {
+  const id = slot.id;
+  if (isTool(id)) {
+    const t = TOOLS[id];
+    const use = TOOL_USES[id] || (t.weapon ? 'For fighting' : t.shovel ? 'Digs dirt and sand' : 'Chops wood');
+    const left = slot.durability == null ? 1 : slot.durability / t.durability;
+    return use + '. ' + Math.max(1, Math.round(left * 100)) + '% left';
+  }
+  if (isFood(id)) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
+  if (BLOCK_USES[id]) return BLOCK_USES[id];
+  return typeof id === 'number' ? 'Build with it' : 'Used for crafting';
+}

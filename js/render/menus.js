@@ -1,0 +1,496 @@
+/**
+ * The menu windows: Backpack, Craft and Creative share one frame with tabs, and
+ * the chest uses the same size. Rects come from menuLayout.js / chestLayout.js;
+ * every clickable one is pushed to a ui.*Hit list for the controller.
+ */
+import { W, H } from '../core/constants.js';
+import { BLOCK } from '../content/blocks.js';
+import { TOOLS, isTool } from '../content/tools.js';
+import { itemName } from '../content/items.js';
+import { creativeCatalog } from '../core/difficulty.js';
+import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem } from '../inventory/inventory.js';
+import { craftView, recipeFor, chestCount, materialBatches, maxBatches } from '../interact/crafting.js';
+import { nextStep, shortName } from '../interact/unlocks.js';
+import { itemInfo } from '../interact/bagOps.js';
+import { chestPanelLayout } from './chestLayout.js';
+import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
+import { drawItemIcon, roundRect, fitText, drawPill } from './index.js';
+
+const INK = '#f2fff7';
+const SOFT = '#c4e6d2';
+const GREEN = '#8be05c';
+const GOLD = '#ffd873';
+const RED = '#ff9a90';
+
+const BUTTONS = {
+  green: ['#8be05c', '#4ca636', '#245a1f'],
+  slate: ['#55677c', '#40506a', '#202a3f'],
+  off: ['#3a443f', '#333c38', '#1c231f'],
+};
+
+const font = (px, weight = 700) => `${weight} ${px}px system-ui`;
+
+/** Words at the current size; shrinks only as far as fitText allows. */
+function words(ctx, text, x, y, maxW, px, color = INK, align = 'left', weight = 700) {
+  ctx.font = font(px, weight);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  fitText(ctx, text, x, y, maxW);
+}
+
+function box(ctx, r, radius, fill) {
+  ctx.fillStyle = fill;
+  roundRect(ctx, r.x, r.y, r.w, r.h, radius);
+  ctx.fill();
+}
+
+function outline(ctx, r, radius, color, width = 2) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  roundRect(ctx, r.x + width / 2, r.y + width / 2, r.w - width, r.h - width, radius);
+  ctx.stroke();
+}
+
+/** A chunky button with a lip, like the ones on the title screen. */
+function button(ctx, r, label, kind = 'slate', px = 13) {
+  const [top, bottom, lip] = BUTTONS[kind];
+  box(ctx, r, 9, lip);
+  const face = { x: r.x, y: r.y, w: r.w, h: r.h - 3 };
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  box(ctx, face, 9, g);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(r.x + 7, r.y + 2, r.w - 14, 2);
+  if (label) words(ctx, label, r.x + r.w / 2, r.y + face.h / 2 + px * 0.36, r.w - 10, px,
+    kind === 'off' ? '#d7e2db' : '#fff', 'center', 800);
+}
+
+/** A sunken square an item sits in. */
+function well(ctx, x, y, cell, fill = '#0a1a13', edge = null) {
+  box(ctx, { x, y, w: cell, h: cell }, 7, '#030b07');
+  box(ctx, { x: x + 2, y: y + 2, w: cell - 2, h: cell - 2 }, 6, '#3d6a52');
+  box(ctx, { x: x + 2, y: y + 2, w: cell - 4, h: cell - 4 }, 5, fill);
+  if (edge) outline(ctx, { x, y, w: cell, h: cell }, 7, edge, 2.5);
+}
+
+function countBadge(ctx, x, y, cell, n) {
+  ctx.font = font(12, 800);
+  const w = Math.max(14, ctx.measureText(String(n)).width + 6);
+  box(ctx, { x: x + cell - w - 2, y: y + cell - 16, w, h: 14 }, 4, 'rgba(0,0,0,0.72)');
+  words(ctx, String(n), x + cell - 5, y + cell - 5, cell, 12, '#fff', 'right', 800);
+}
+
+function wearBar(ctx, x, y, cell, slot) {
+  const t = isTool(slot.id) && TOOLS[slot.id];
+  if (!t || slot.durability == null || slot.durability >= t.durability) return;
+  const pct = Math.max(0, slot.durability / t.durability);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(x + 6, y + cell - 7, cell - 12, 3);
+  ctx.fillStyle = `hsl(${Math.round(pct * 110)}, 85%, 55%)`;
+  ctx.fillRect(x + 6, y + cell - 7, (cell - 12) * pct, 3);
+}
+
+export function drawInvSlot(ctx, x, y, cell, slot, selected) {
+  well(ctx, x, y, cell, selected ? '#23502f' : '#0a1a13', selected ? GREEN : null);
+  if (!slot) return;
+  drawItemIcon(ctx, x + 5, y + 5, cell - 10, slot.id);
+  wearBar(ctx, x, y, cell, slot);
+  if (slot.count > 1) countBadge(ctx, x, y, cell, slot.count);
+}
+
+function shade(ctx) {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function windowBox(ctx, r) {
+  box(ctx, { x: r.x, y: r.y + 4, w: r.w, h: r.h }, 16, 'rgba(0,0,0,0.45)');
+  box(ctx, r, 16, '#12301f');
+  outline(ctx, r, 16, '#081710', 3);
+  outline(ctx, { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 }, 13, '#3f7a54', 1.5);
+}
+
+function closeButton(ctx, r, hits) {
+  button(ctx, r, '', 'slate');
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const cx = r.x + r.w / 2;
+  const cy = r.y + (r.h - 3) / 2;
+  ctx.moveTo(cx - 6, cy - 6); ctx.lineTo(cx + 6, cy + 6);
+  ctx.moveTo(cx + 6, cy - 6); ctx.lineTo(cx - 6, cy + 6);
+  ctx.stroke();
+  hits.push({ kind: 'close', ...r });
+}
+
+/** Window, tabs and close button shared by Backpack, Craft and Creative. */
+function frame(ctx, ui, f, current, hits) {
+  shade(ctx);
+  windowBox(ctx, f.win);
+  ui.panelRect = { x: f.win.x, y: f.win.y, w: f.win.w, h: f.win.h };
+  const tabs = [['bag', 'Backpack'], ['craft', 'Craft']];
+  if (ui.creative) tabs.push(['creative', 'Creative']);
+  const rects = menuFrame(W, H, tabs.length).tabs;
+  tabs.forEach(([id, label], i) => {
+    button(ctx, rects[i], label, id === current ? 'green' : 'slate', 14);
+    hits.push({ kind: 'wtab', tab: id, ...rects[i] });
+  });
+  closeButton(ctx, f.close, hits);
+}
+
+function slots(ctx, ui, list, arr, from, hits) {
+  for (const r of list) {
+    const sel = ui.invPick && ui.invPick.from === from && ui.invPick.i === r.i;
+    drawInvSlot(ctx, r.x, r.y, r.w, arr[r.i], sel);
+    hits.push({ kind: 'slot', from, i: r.i, x: r.x, y: r.y, w: r.w, h: r.h });
+  }
+}
+
+/** The slot picked up, or failing that the one under the pointer. */
+function lookedAt(ui, inv) {
+  const at = ui.invPick || ui.hoverSlot;
+  if (!at) return null;
+  const arr = at.from === 'hotbar' ? inv.hotbar : at.from === 'bag' ? inv.bag : ui.chestOpen && ui.chestOpen.slots;
+  return (arr && arr[at.i]) || null;
+}
+
+export function drawBagPanel(ctx, inv, ui) {
+  const L = bagLayout(W, H, inv.bag.length, HOTBAR_SIZE);
+  ui.bagHit = [];
+  frame(ctx, ui, L, 'bag', ui.bagHit);
+
+  words(ctx, 'Hotbar (keys 1-8)', L.hotbarLabel.x, L.hotbarLabel.y, L.body.w, 12, SOFT);
+  slots(ctx, ui, L.hotbarSlots, inv.hotbar, 'hotbar', ui.bagHit);
+
+  words(ctx, 'Backpack ' + bagUsed(inv) + '/' + BAG_SIZE, L.bagLabel.x, L.bagLabel.y,
+    L.sort.x - L.bagLabel.x - 6, 13, GOLD);
+  button(ctx, L.sort, 'Sort');
+  ui.bagHit.push({ kind: 'sort', ...L.sort });
+  button(ctx, L.stow, 'Empty hotbar');
+  ui.bagHit.push({ kind: 'stow', ...L.stow });
+  slots(ctx, ui, L.bagSlots, inv.bag, 'bag', ui.bagHit);
+
+  const info = L.info;
+  box(ctx, info, 8, '#0a1a13');
+  const slot = lookedAt(ui, inv);
+  const cx = info.x + info.w / 2;
+  if (slot) {
+    drawItemIcon(ctx, info.x + 10, info.y + 10, 36, slot.id);
+    words(ctx, itemName(slot.id) + (slot.count > 1 ? ' ×' + slot.count : ''), info.x + 56, info.y + 23, info.w - 64, 14);
+    words(ctx, itemInfo(slot), info.x + 56, info.y + 43, info.w - 64, 12, SOFT, 'left', 600);
+  } else {
+    words(ctx, 'Tap an item, then tap where to put it', cx, info.y + 23, info.w - 16, 12, SOFT, 'center', 600);
+    words(ctx, 'Shift+click or double-click moves it across', cx, info.y + 43, info.w - 16, 12, SOFT, 'center', 600);
+  }
+}
+
+export function drawChestPanel(ctx, inv, ui) {
+  const layout = chestPanelLayout(W, H, inv.bag.length, HOTBAR_SIZE);
+  const { panel, close, buttons, chestSlots, hotbarSlots, bagSlots, labels } = layout;
+  ui.chestHit = [];
+  ui.bagHit = [];
+
+  shade(ctx);
+  windowBox(ctx, panel);
+  ui.panelRect = { x: panel.x, y: panel.y, w: panel.w, h: panel.h };
+
+  words(ctx, 'Chest', labels.title.x, labels.title.y, 70, 19, GOLD);
+  closeButton(ctx, close, ui.chestHit);
+  words(ctx, 'Tap an item, then a slot', labels.headerHint.x, labels.headerHint.y, close.x - labels.headerHint.x - 8, 12, SOFT, 'left', 600);
+
+  const chest = ui.chestOpen.slots;
+  words(ctx, 'In the chest', labels.chest.x, labels.chest.y, 170, 12, GOLD);
+  slots(ctx, ui, chestSlots, chest, 'chest', ui.chestHit);
+
+  button(ctx, buttons.match, 'Put in matching items', 'green', 12);
+  ui.chestHit.push({ kind: 'match', ...buttons.match });
+  button(ctx, buttons.take, 'Take all');
+  ui.chestHit.push({ kind: 'takeall', ...buttons.take });
+
+  words(ctx, 'Hotbar', labels.hotbar.x, labels.hotbar.y, 170, 12, SOFT);
+  slots(ctx, ui, hotbarSlots, inv.hotbar, 'hotbar', ui.chestHit);
+
+  words(ctx, 'Backpack ' + bagUsed(inv) + '/' + BAG_SIZE, labels.bag.x, labels.bag.y, 170, 12, SOFT);
+  slots(ctx, ui, bagSlots, inv.bag, 'bag', ui.chestHit);
+
+  const slot = lookedAt(ui, inv);
+  words(ctx, slot ? itemName(slot.id) + ' - ' + itemInfo(slot) : 'Shift+click sends an item across',
+    labels.footer.x, labels.footer.y, panel.w - 24, 12, slot ? INK : SOFT, 'center', 600);
+}
+
+const GROUP_ICON = { blocks: BLOCK.PLANKS, tools: 'wood_pick', home: BLOCK.WORKBENCH, food: 'apple', smelt: 'iron_ingot' };
+
+function groupChip(ctx, r, tab, on) {
+  button(ctx, r, '', on ? 'green' : 'slate');
+  const icon = GROUP_ICON[tab.id];
+  const cx = r.x + r.w / 2;
+  if (icon != null) drawItemIcon(ctx, cx - 11, r.y + 2, 22, icon);
+  else {
+    ctx.fillStyle = '#fff';
+    for (const [dx, dy] of [[-9, 0], [1, 0], [-9, 10], [1, 10]]) ctx.fillRect(cx + dx, r.y + 4 + dy, 8, 8);
+  }
+  words(ctx, tab.label, cx, r.y + r.h - 6, r.w - 4, 11, '#fff', 'center', 800);
+}
+
+function arrow(ctx, r, dir, live) {
+  button(ctx, r, '', live ? 'slate' : 'off');
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2 - 1;
+  ctx.fillStyle = live ? '#fff' : '#6d7a73';
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, cy - 4 * dir);
+  ctx.lineTo(cx + 8, cy - 4 * dir);
+  ctx.lineTo(cx, cy + 6 * dir);
+  ctx.fill();
+}
+
+function freshDot(ctx, x, y) {
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffcf3f';
+  ctx.fill();
+  ctx.strokeStyle = '#3a2800';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+export function drawCraftPanel(ctx, inv, world, player, ui) {
+  const L = craftLayout(W, H);
+  ui.craftHit = [];
+  const hits = ui.craftHit;
+  frame(ctx, ui, L, 'craft', hits);
+
+  const view = craftView(inv, world, player, ui, ui.creative);
+  const { list, selected } = view;
+  const known = world.meta && world.meta.known;
+
+  const hint = !ui.creative && nextStep(known);
+  if (hint) {
+    box(ctx, L.next, 8, '#3a3413');
+    outline(ctx, L.next, 8, '#b99c3a', 1.5);
+    words(ctx, hint.text, L.next.x + 10, L.next.y + 22, L.next.w - 20, 13, '#ffe9a3');
+    if (hint.recipe && view.all.some(r => r.recipe.id === hint.recipe)) {
+      hits.push({ kind: 'next', id: hint.recipe, ...L.next });
+    }
+  } else {
+    words(ctx, ui.creative ? 'Creative: every recipe is open' : 'You have made it all. Build something!',
+      L.next.x + 4, L.next.y + 22, L.next.w - 8, 13, SOFT);
+  }
+
+  view.tabs.forEach((t, i) => {
+    groupChip(ctx, L.groups[i], t, t.id === view.tab);
+    hits.push({ kind: 'tab', tab: t.id, ...L.groups[i] });
+  });
+
+  const step = L.cell + L.gap;
+  const maxScroll = Math.max(0, Math.ceil(list.length / L.cols) - L.rows);
+  ui.craftScroll = Math.max(0, Math.min(maxScroll, ui.craftScroll | 0));
+  ui.craftArea = { ...L.area, step };
+  const start = ui.craftScroll * L.cols;
+  for (let n = start; n < Math.min(list.length, start + L.cols * L.rows); n++) {
+    const row = list[n];
+    const x = L.area.x + ((n - start) % L.cols) * step;
+    const y = L.area.y + Math.floor((n - start) / L.cols) * step;
+    const on = selected && selected.recipe.id === row.recipe.id;
+    well(ctx, x, y, L.cell, row.can ? '#24492c' : '#0e1d16', row.can ? GREEN : null);
+    ctx.globalAlpha = row.can ? 1 : 0.5;
+    drawItemIcon(ctx, x + 6, y + 6, L.cell - 12, row.recipe.out[0]);
+    ctx.globalAlpha = 1;
+    if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
+    if (on) outline(ctx, { x: x - 2, y: y - 2, w: L.cell + 4, h: L.cell + 4 }, 9, '#fff', 3);
+    if (row.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
+    hits.push({ kind: 'select', id: row.recipe.id, x, y, w: L.cell, h: L.cell });
+  }
+  if (!list.length) {
+    words(ctx, ui.craftCanOnly ? 'Nothing you can make yet' : 'Pick up things to find recipes',
+      L.area.x + L.area.w / 2, L.area.y + 30, L.area.w - 8, 13, SOFT, 'center');
+  }
+  if (maxScroll > 0) {
+    arrow(ctx, L.up, -1, ui.craftScroll > 0);
+    arrow(ctx, L.down, 1, ui.craftScroll < maxScroll);
+    hits.push({ kind: 'scroll', dir: -1, ...L.up });
+    hits.push({ kind: 'scroll', dir: 1, ...L.down });
+  }
+
+  const c = L.canOnly;
+  button(ctx, c, '', ui.craftCanOnly ? 'green' : 'slate');
+  box(ctx, { x: c.x + 9, y: c.y + 7, w: 18, h: 18 }, 4, '#0a1a13');
+  if (ui.craftCanOnly) box(ctx, { x: c.x + 13, y: c.y + 11, w: 10, h: 10 }, 2, '#fff');
+  words(ctx, 'Can make now', c.x + 36, c.y + 21, c.w - 42, 13);
+  hits.push({ kind: 'canOnly', ...c });
+
+  box(ctx, L.detail, 10, '#0c2116');
+  outline(ctx, L.detail, 10, '#2f5c41', 1.5);
+  if (!selected) {
+    words(ctx, 'Nothing to make yet', L.detail.x + L.detail.w / 2, L.detail.y + 40, L.detail.w - 16, 13, SOFT, 'center');
+    return;
+  }
+  recipeDetail(ctx, inv, ui, L, view, known);
+}
+
+function recipeDetail(ctx, inv, ui, L, view, known) {
+  const hits = ui.craftHit;
+  const d = L.detail;
+  const { recipe, stationOk } = view.selected;
+  const { chests, count } = view;
+  const [outId, outN] = recipe.out;
+  const p = L.picture;
+  const back = !!(ui.craftBack && ui.craftBack.length);
+  const nameW = d.x + d.w - (back ? 46 : 8) - (p.x + p.w + 10);
+
+  well(ctx, p.x, p.y, p.w);
+  drawItemIcon(ctx, p.x + 6, p.y + 6, p.w - 12, outId);
+  words(ctx, shortName(recipe), p.x + p.w + 10, p.y + 21, nameW, 16);
+  words(ctx, 'Makes ' + outN * count, p.x + p.w + 10, p.y + 41, nameW, 12, SOFT, 'left', 600);
+  if (back) {
+    button(ctx, L.back, '', 'slate');
+    const cx = L.back.x + L.back.w / 2;
+    const cy = L.back.y + L.back.h / 2 - 1;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy);
+    ctx.lineTo(cx, cy - 9);
+    ctx.lineTo(cx, cy + 9);
+    ctx.fill();
+    ctx.fillRect(cx - 1, cy - 3, 11, 6);
+    hits.push({ kind: 'back', ...L.back });
+  }
+
+  let usesChest = false;
+  const slotW = Math.min(76, (d.w - 16) / Math.max(1, recipe.in.length));
+  recipe.in.forEach(([id, n], i) => {
+    const x = d.x + 8 + i * slotW;
+    const y = L.ingredientsY;
+    const need = n * count;
+    const own = countItem(inv, id);
+    const boxed = chestCount(chests, id);
+    if (own < need && boxed > 0) usesChest = true;
+    const short = own + boxed < need;
+    const jump = recipeFor(id, known, ui.creative);
+    const cx = x + slotW / 2;
+    well(ctx, cx - 20, y, 40, '#0a1a13', short ? RED : null);
+    drawItemIcon(ctx, cx - 15, y + 5, 30, id);
+    words(ctx, (own + boxed) + '/' + need, cx, y + 54, slotW - 4, 13, short ? RED : INK, 'center', 800);
+    if (jump) {
+      // A small "+" says this one can be made too.
+      box(ctx, { x: cx + 11, y: y - 4, w: 14, h: 14 }, 7, '#4ca636');
+      words(ctx, '+', cx + 18, y + 7, 14, 13, '#fff', 'center', 800);
+      hits.push({ kind: 'ingredient', id: jump.id, x: cx - 22, y, w: 44, h: 58 });
+    }
+  });
+
+  const need = recipe.station === 'workbench' ? 'Workbench' : recipe.station === 'furnace' ? 'Furnace' : '';
+  const stationLine = !need ? 'Make it anywhere'
+    : stationOk ? need + ' is close by' : 'Needs a ' + need + ' close by';
+  words(ctx, stationLine, d.x + d.w / 2, L.stationY, d.w - 12, 12, stationOk ? SOFT : RED, 'center');
+  if (usesChest) words(ctx, 'using nearby chests', d.x + d.w / 2, L.chestNoteY, d.w - 12, 11, GOLD, 'center', 600);
+
+  const most = materialBatches(inv, chests, recipe);
+  button(ctx, L.minus, '−', count > 1 ? 'slate' : 'off', 20);
+  button(ctx, L.plus, '+', count < most ? 'slate' : 'off', 20);
+  button(ctx, L.max, 'Max', most > 1 ? 'slate' : 'off');
+  words(ctx, '×' + count, L.count.x + L.count.w / 2, L.count.y + 23, L.count.w, 16, INK, 'center', 800);
+  hits.push({ kind: 'minus', ...L.minus }, { kind: 'plus', ...L.plus }, { kind: 'max', ...L.max });
+
+  const short = recipe.in.find(([id, n]) => countItem(inv, id) + chestCount(chests, id) < n * count);
+  let why = '';
+  if (!stationOk) why = 'Needs a ' + need + ' close by';
+  else if (short) why = 'Need ' + (short[1] * count - countItem(inv, short[0]) - chestCount(chests, short[0])) + ' more ' + itemName(short[0]);
+  else if (maxBatches(inv, chests, recipe) < count) why = 'Your bag is full';
+  const r = L.craft;
+  if (why) {
+    button(ctx, r, '', 'off');
+    words(ctx, "Can't craft yet", r.x + r.w / 2, r.y + 17, r.w - 10, 11, '#b9c6be', 'center', 600);
+    words(ctx, why, r.x + r.w / 2, r.y + 33, r.w - 10, 13, '#fff', 'center', 800);
+  } else {
+    button(ctx, r, count > 1 ? 'CRAFT ×' + count : 'CRAFT', 'green', 18);
+  }
+  hits.push({ kind: 'craft', recipe, stationOk, ...r });
+}
+
+/** Creative: the block catalogue above your own pockets. */
+export function drawCreativePanel(ctx, inv, ui) {
+  const L = creativeLayout(W, H, inv.bag.length, HOTBAR_SIZE);
+  ui.creativeHit = [];
+  const hits = ui.creativeHit;
+  // Dropping an item on empty window space deletes it; buttons sit on top.
+  hits.push({ kind: 'void', x: L.win.x, y: L.win.y, w: L.win.w, h: L.win.h });
+  frame(ctx, ui, L, 'creative', hits);
+
+  const catalog = creativeCatalog();
+  const { catCols, rows, area } = L;
+  const maxScroll = Math.max(0, Math.ceil(catalog.length / catCols) - rows);
+  const scroll = Math.max(0, Math.min(maxScroll, ui.creativeScroll | 0));
+  ui.creativeScroll = scroll;
+
+  arrow(ctx, L.up, -1, scroll > 0);
+  arrow(ctx, L.down, 1, scroll < maxScroll);
+  hits.push({ kind: 'scroll', dir: -1, ...L.up }, { kind: 'scroll', dir: 1, ...L.down });
+
+  // Count items, not grid rows: this said "Blocks 1–5 / 6" with 40 on screen.
+  const firstItem = scroll * catCols + 1;
+  const lastItem = Math.min(catalog.length, (scroll + rows) * catCols);
+  words(ctx, ui.invPick ? 'Tap a block above to throw yours away' : 'Blocks ' + firstItem + '–' + lastItem + ' of ' + catalog.length,
+    L.countLabel.x, L.countLabel.y, L.countLabel.w, 12, SOFT);
+
+  const step = L.cell + L.gap;
+  for (let i = scroll * catCols; i < lastItem; i++) {
+    const n = i - scroll * catCols;
+    const x = area.x + (n % catCols) * step;
+    const y = area.y + Math.floor(n / catCols) * step;
+    well(ctx, x, y, L.cell);
+    drawItemIcon(ctx, x + 5, y + 5, L.cell - 10, catalog[i]);
+    hits.push({ kind: 'give', id: catalog[i], x, y, w: L.cell, h: L.cell });
+  }
+
+  words(ctx, 'Yours: hotbar and backpack ' + bagUsed(inv) + '/' + BAG_SIZE,
+    L.invLabel.x, L.invLabel.y, L.body.w, 11, GOLD);
+  slots(ctx, ui, L.hotbarSlots, inv.hotbar, 'hotbar', hits);
+  slots(ctx, ui, L.bagSlots, inv.bag, 'bag', hits);
+}
+
+export function drawHoverTip(ctx, ui) {
+  const tip = ui && ui.hoverTip;
+  if (!tip || !tip.text) return;
+  ctx.font = font(12);
+  let tw = ctx.measureText(tip.text).width;
+  if (tip.sub) {
+    ctx.font = font(11, 600);
+    tw = Math.max(tw, ctx.measureText(tip.sub).width);
+  }
+  const bw = Math.min(W - 12, tw + 20);
+  const bh = tip.sub ? 38 : 22;
+  let bx = tip.x + 14;
+  let by = tip.y - bh - 8;
+  if (bx + bw > W - 6) bx = W - bw - 6;
+  if (bx < 6) bx = 6;
+  if (by < 6) by = tip.y + 16;
+  box(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#060e0a');
+  outline(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#5d9a74', 1.5);
+  words(ctx, tip.text, bx + 10, by + 15, bw - 20, 12);
+  if (tip.sub) words(ctx, tip.sub, bx + 10, by + 31, bw - 20, 11, SOFT, 'left', 600);
+}
+
+/** The HUD toast sits under the window, so say it again on top. */
+export function drawMenuToast(ctx, ui) {
+  if (!ui.toast || !(ui.toastT > 0) || !ui.panelRect) return;
+  const r = ui.panelRect;
+  ctx.globalAlpha = Math.min(1, ui.toastT * 2);
+  ctx.font = font(13);
+  drawPill(ctx, ui.toast, r.x + r.w / 2, r.y + 48, 30, r.w - 24, '#1f5a2c');
+  ctx.globalAlpha = 1;
+}
+
+export function drawInvDragGhost(ctx, ui) {
+  const d = ui && ui.invDrag;
+  if (!d || !d.active || d.id == null) return;
+  const size = 40;
+  const x = d.x - size / 2;
+  const y = d.y - size / 2;
+  ctx.globalAlpha = 0.9;
+  well(ctx, x, y, size);
+  drawItemIcon(ctx, x + 5, y + 5, size - 10, d.id);
+  if (d.count > 1) countBadge(ctx, x, y, size, d.count);
+  ctx.globalAlpha = 1;
+}

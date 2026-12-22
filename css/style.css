@@ -637,7 +637,8 @@ button.ghost.danger {
   pointer-events: none;
   line-height: normal;
 }
-.play-chrome-layer.panel-open .icon-btn {
+.play-chrome-layer.panel-open .icon-btn,
+.play-chrome-layer.panel-open .touch-act-btn {
   /* A canvas panel owns the screen — don't float buttons over it. */
   display: none !important;
 }
@@ -680,6 +681,17 @@ button.ghost.danger {
 .craft-btn {
   left: max(68px, calc(env(safe-area-inset-left, 0px) + 58px));
   bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
+}
+.craft-btn.has-new::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffcf3f;
+  border: 2px solid #3a2800;
 }
 .bag-btn {
   left: max(126px, calc(env(safe-area-inset-left, 0px) + 116px));

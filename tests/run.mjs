@@ -591,8 +591,12 @@ ok(gcSrc.includes("lastPtr !== 'mouse'"), 'showTouch follows the device last use
 
 // —— Tap outside a panel to close it (v1.9.049) ——
 {
-  const renSrc4 = fs.readFileSync(path.join(root, 'js/render/index.js'), 'utf8');
-  ok((renSrc4.match(/ui\.panelRect = \{/g) || []).length === 4,
+  const renSrc4 = fs.readFileSync(path.join(root, 'js/render/menus.js'), 'utf8');
+  // Three windows share frame(), which publishes the rect; the chest does its own.
+  const body = (name) => renSrc4.slice(renSrc4.indexOf(`export function ${name}`)).split('\nexport function')[0];
+  ok(/function frame\([\s\S]*?ui\.panelRect = \{/.test(renSrc4)
+    && ['drawBagPanel', 'drawCraftPanel', 'drawCreativePanel'].every(n => /frame\(ctx, ui/.test(body(n)))
+    && /ui\.panelRect = \{/.test(body('drawChestPanel')),
     'all four canvas panels publish their rect');
   ok(/'Blocks ' \+ firstItem \+ '–' \+ lastItem \+ ' of ' \+ catalog\.length/.test(renSrc4),
     'creative label counts items, not grid rows');
@@ -780,7 +784,8 @@ console.log('\nChest panel layout');
 
   // The renderer must not reintroduce a hardcoded panel size, and every label
   // must set its own textAlign — drawInvSlot leaves it on the count badge.
-  const renChest = renSrc.slice(renSrc.indexOf('export function drawChestPanel'));
+  const menuSrc = fs.readFileSync(path.join(root, 'js/render/menus.js'), 'utf8');
+  const renChest = menuSrc.slice(menuSrc.indexOf('export function drawChestPanel'));
   const chestBody = renChest.slice(0, renChest.indexOf('\nexport function'));
   ok(/chestPanelLayout\(W, H/.test(chestBody), 'drawChestPanel sizes itself from W/H');
   ok(!/const ph = \d+;/.test(chestBody), 'drawChestPanel has no hardcoded panel height');
@@ -789,7 +794,8 @@ console.log('\nChest panel layout');
   ok(drawnLabels.size === 6,
     `all six chest labels draw from the layout (got ${[...drawnLabels].join(',')})`);
   // Each label must reset alignment; drawInvSlot leaves textAlign on the badge.
-  ok((chestBody.match(/ctx\.textAlign = /g) || []).length >= 6,
+  // words() does that for every caller, so no label may bypass it.
+  ok(/function words\([^]*?ctx\.textAlign = align;/.test(menuSrc) && !/ctx\.fillText\(/.test(chestBody),
     'every chest label sets its own textAlign');
 }
 

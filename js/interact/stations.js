@@ -1,13 +1,15 @@
 import { BLOCK } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
-import { isTool, isWeapon } from '../content/tools.js';
+import { isTool, isFood } from '../content/tools.js';
 import { countItem } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 
 export const CRAFT_TABS = [
   { id: 'all', label: 'All' },
-  { id: 'basic', label: 'Basic' },
+  { id: 'blocks', label: 'Blocks' },
   { id: 'tools', label: 'Tools' },
+  { id: 'home', label: 'Home' },
+  { id: 'food', label: 'Food' },
   { id: 'smelt', label: 'Smelt' },
 ];
 
@@ -29,10 +31,14 @@ export function availableRecipes(inv, world, px, py) {
   return availableRecipesAt(inv, world, px, py);
 }
 
+const HOME = ['workbench', 'furnace', 'chest', 'bed', 'campfire', 'torch', 'lantern'];
+
 export function recipeTabId(r) {
-  if (r.station === 'furnace') return 'smelt';
-  if (r.station === 'workbench' || isTool(r.out[0]) || isWeapon(r.out[0])) return 'tools';
-  return 'basic';
+  if (r.id.startsWith('smelt_')) return 'smelt';
+  if (isTool(r.out[0]) || r.id === 'boat' || r.id === 'bucket') return 'tools';
+  if (HOME.includes(r.id)) return 'home';
+  if (isFood(r.out[0])) return 'food';
+  return 'blocks';
 }
 
 export function allRecipesForUi(world, px, py) {
@@ -63,7 +69,7 @@ export function missingMaterials(inv, recipe) {
 }
 
 export function stationHint(station) {
-  if (station === 'workbench') return 'Place a Workbench nearby';
-  if (station === 'furnace') return 'Place a Furnace nearby';
+  if (station === 'workbench') return 'Needs a Workbench close by';
+  if (station === 'furnace') return 'Needs a Furnace close by';
   return '';
 }

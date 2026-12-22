@@ -5,6 +5,10 @@ export function makeWorldMeta() {
     openDoors: Object.create(null),
     chests: Object.create(null),
     milestones: Object.create(null),
+    /** item id → 1 for everything ever held. null until first looked at. */
+    known: null,
+    /** recipe id → 1 newly unlocked, 2 noticed but not yet looked at. */
+    fresh: Object.create(null),
     /** tileKey → 'floor'|'ceil'|'left'|'right' — wall torches angle off the mount */
     torchFacing: Object.create(null),
     /** tileKey → 'hang'|'floor' — lanterns hang from ceilings or sit on the ground */
@@ -112,6 +116,8 @@ export function serializeMeta(meta) {
     lanternMode: Object.assign({}, meta.lanternMode || {}),
     liquid: Object.assign({}, meta.liquid || {}),
     signText: Object.assign({}, meta.signText || {}),
+    known: meta.known ? Object.assign({}, meta.known) : undefined,
+    fresh: Object.assign({}, meta.fresh || {}),
   };
 }
 
@@ -125,5 +131,7 @@ export function deserializeMeta(data) {
   if (data.lanternMode) meta.lanternMode = Object.assign(Object.create(null), data.lanternMode);
   if (data.liquid) meta.liquid = Object.assign(Object.create(null), data.liquid);
   if (data.signText) meta.signText = Object.assign(Object.create(null), data.signText);
+  if (data.known) meta.known = Object.assign(Object.create(null), data.known);
+  if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;
 }
