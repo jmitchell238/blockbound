@@ -15,6 +15,7 @@ import { windowBox, button, words } from '../render/menus.js';
 import { isBed, BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
+import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
 import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
@@ -754,6 +755,11 @@ export function gameUpdate(dt) {
     if (result.mined.id === BLOCK.SIGN) {
       clearSignText(world.meta, result.mined.tx, result.mined.ty);
     }
+    if (result.mined.id === BLOCK.PLANT_POT) {
+      const has = potItem(world, result.mined.tx, result.mined.ty);
+      if (has) spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.3, has, 1);
+      setPot(world, result.mined.tx, result.mined.ty, null);
+    }
     if (result.mined.id === BLOCK.TORCH) {
       clearTorchFacing(world.meta, result.mined.tx, result.mined.ty);
     }
@@ -771,6 +777,7 @@ export function gameUpdate(dt) {
       spillCrop(s, result.mined.tx, result.mined.ty - 1);
     }
     spillSeeds(s, result.mined, wasTall(world, result.mined.tx, result.mined.ty));
+    spillVines(s, result.mined.tx, result.mined.ty);
 
     // Chop the base of a tree and the whole tree comes down. Anything left
     // hanging in the air reads as the game ignoring the tap.
@@ -784,6 +791,7 @@ export function gameUpdate(dt) {
         }
         if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
         spillSeeds(s, t, false);
+        spillVines(s, t.tx, t.ty);
       }
       if (felled.length) stats.blocksMined += felled.length;
     }
@@ -843,6 +851,8 @@ export function gameUpdate(dt) {
 
     if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
+    } else if (!mobAtTap && !player.inBoat && potTap(s, ptx, pty, slot)) {
+      // Handled: a plant went into a pot, or came out.
     } else if (!mobAtTap && !player.inBoat && cropTap(s, ptx, pty, slot)) {
       // Handled: planted, picked, or said how it is getting on.
     } else if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
@@ -1150,8 +1160,37 @@ function dropAll(s, x, y, drops) {
   for (const [id, n] of drops) spawnDrop(s.ents, x + 0.5, y + 0.5, id, n);
 }
 
+function potTap(s, tx, ty, slot) {
+  const { world, player, inv, ui } = s;
+  if (getTile(world, tx, ty) !== BLOCK.PLANT_POT) return false;
+  const has = potItem(world, tx, ty);
+  const give = slot && slot.id !== 'hand' ? slot.id : null;
+  if (!has && !canPot(give)) return false;
+  if (has && give != null && !canPot(give)) {
+    toast(ui, 'Use an empty hand to take the plant out');
+    return true;
+  }
+  if (Math.hypot(wrapDeltaX(player.x, tx + 0.5), (player.y - 0.8) - (ty + 0.5)) > 4.2) {
+    toast(ui, 'Get closer to the pot');
+  } else if (has && give != null) {
+    toast(ui, 'The pot is full');
+  } else if (has) {
+    if (!player.godMode && addItem(inv, has, 1) !== 0) toast(ui, 'Your bag is full');
+    else { setPot(world, tx, ty, null); sfxPickup(); }
+  } else {
+    setPot(world, tx, ty, give);
+    if (!player.godMode) consumePlaced(inv, give);
+    sfxPlace();
+  }
+  return true;
+}
+
 function spillCrop(s, x, y, was) {
   dropAll(s, x, y, uproot(s.world, x, y, was));
+}
+
+function spillVines(s, x, y) {
+  for (const row of dropVines(s.world, x, y)) spawnDrop(s.ents, x + 0.5, row + 0.5, BLOCK.VINE, 1);
 }
 
 function spillSeeds(s, at, tall) {

@@ -6,8 +6,9 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, isCrop, isDecor } from '../content/blocks.js';
 import { CROP_PAINTERS } from './crops.js';
+import { DECOR_PAINTERS } from './decorArt.js';
 import { paintPortalFrame } from './portalArt.js';
 import { deviceScale } from './iconCache.js';
 
@@ -341,6 +342,8 @@ for (let i = 0; i < PORTAL_CELLS; i++) {
 
 // Crops share the cache and the night darkening; their second argument is the stage.
 Object.assign(PAINTERS, CROP_PAINTERS);
+// Their second argument is the variant: joins, or what is in a pot.
+Object.assign(PAINTERS, DECOR_PAINTERS);
 
 export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
 
@@ -475,7 +478,8 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const o = opts || {};
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
-  const open = isCrop(id) ? o.stage | 0
+  const open = isDecor(id) ? o.variant || 0
+    : isCrop(id) ? o.stage | 0
     : id === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
     : id === BLOCK.CHEST ? !!o.treasure
     : (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);

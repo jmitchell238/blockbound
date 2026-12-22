@@ -44,8 +44,8 @@ export function craftLayout(W, H) {
   const detailW = f.landscape ? 226 : b.w;
   const leftW = f.landscape ? b.w - detailW - 10 : b.w;
   const next = rect(b.x, b.y, leftW, 34);
-  const groupW = (leftW - 5 * 4) / 6;
-  const groups = [0, 1, 2, 3, 4, 5].map(i => rect(b.x + i * (groupW + 4), b.y + 38, groupW, 40));
+  const groupW = (leftW - 6 * 4) / 7;
+  const groups = [0, 1, 2, 3, 4, 5, 6].map(i => rect(b.x + i * (groupW + 4), b.y + 38, groupW, 40));
   const detail = f.landscape
     ? rect(b.x + leftW + 10, b.y, detailW, b.h)
     : rect(b.x, b.y + b.h - 244, b.w, 244);
@@ -143,11 +143,11 @@ export function creativeLayout(W, H, bagLen = 24, hotbarLen = 8) {
   const search = rect(b.x, b.y, f.landscape ? 240 : b.w - 96, searchH);
   const up = rect(search.x + search.w + 6, b.y, 42, searchH);
   const down = rect(up.x + 48, b.y, 42, searchH);
-  // Eight group chips: one row when wide, two when tall.
-  const perRow = f.landscape ? 8 : 4;
+  // Nine group chips: one row when wide, two when tall.
+  const perRow = f.landscape ? 9 : 5;
   const chipW = (b.w - (perRow - 1) * gap) / perRow;
   const chipY = b.y + searchH + 4;
-  const chips = [0, 1, 2, 3, 4, 5, 6, 7].map(i => rect(
+  const chips = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => rect(
     b.x + (i % perRow) * (chipW + gap), chipY + Math.floor(i / perRow) * 44, chipW, 40));
   const gridTop = chipY + Math.ceil(chips.length / perRow) * 44;
   const rows = Math.max(1, Math.floor((invY - 8 - gridTop + gap) / (cell + gap)));

@@ -1,0 +1,265 @@
+/**
+ * Pictures for the decorations, in unit coordinates (one tile = 1). They never
+ * move, so they go into the ground cache. The second argument is the variant
+ * from decorVariant.
+ */
+import { BLOCK, COLORS } from '../content/blocks.js';
+import { getTile } from '../world/index.js';
+import { potItem } from '../interact/decor.js';
+
+const OUT = '#3a2418';
+const WOOD = { light: '#d9a865', base: '#bd8748', shade: '#96652f' };
+const STONE = { light: '#d3d8e0', base: '#b4bbc6', shade: '#868f9f' };
+const LEAF = ['#3d8c3a', '#5cae3c', '#86c95a'];
+
+/** An outlined rounded box. */
+function box(g, x, y, w, h, r, fill, line = 0.035) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  if (!line) return;
+  g.strokeStyle = OUT;
+  g.lineWidth = line;
+  g.stroke();
+}
+
+function bar(g, x, y, w, h, fill) {
+  g.fillStyle = fill;
+  g.fillRect(x, y, w, h);
+}
+
+function disc(g, x, y, rx, fill, line = 0.03, ry = rx) {
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+  if (!line) return;
+  g.strokeStyle = OUT;
+  g.lineWidth = line;
+  g.stroke();
+}
+
+function line(g, pts, color, width) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.stroke();
+}
+
+/** A stem or leg with a dark edge. */
+function stem(g, pts, color, width) {
+  line(g, pts, OUT, width + 0.05);
+  line(g, pts, color, width);
+}
+
+// The top sits at the top of the tile, where his feet land.
+function table(g) {
+  for (const x of [0.14, 0.73]) box(g, x, 0.14, 0.13, 0.85, 0.03, WOOD.shade);
+  box(g, 0.2, 0.2, 0.6, 0.1, 0.02, WOOD.shade);
+  box(g, 0.02, 0.02, 0.96, 0.17, 0.05, WOOD.base);
+  bar(g, 0.07, 0.05, 0.86, 0.035, WOOD.light);
+}
+
+function chair(g) {
+  box(g, 0.2, 0.08, 0.13, 0.9, 0.04, WOOD.base);
+  box(g, 0.26, 0.16, 0.14, 0.12, 0.03, WOOD.light);
+  box(g, 0.26, 0.34, 0.14, 0.1, 0.03, WOOD.light);
+  box(g, 0.66, 0.6, 0.12, 0.38, 0.03, WOOD.shade);
+  box(g, 0.18, 0.54, 0.64, 0.14, 0.05, WOOD.base);
+  bar(g, 0.34, 0.57, 0.42, 0.03, WOOD.light);
+}
+
+function shelf(g) {
+  // a jar, two books and a little pot on the plank
+  box(g, 0.14, 0.34, 0.2, 0.28, 0.07, '#8fc8e0');
+  bar(g, 0.18, 0.4, 0.04, 0.16, '#d8f0fa');
+  box(g, 0.43, 0.26, 0.1, 0.36, 0.02, '#c4544a');
+  box(g, 0.53, 0.31, 0.1, 0.31, 0.02, '#4f86c4');
+  disc(g, 0.77, 0.42, 0.11, LEAF[1]);
+  box(g, 0.69, 0.47, 0.17, 0.15, 0.03, '#c0704a');
+  for (const x of [0.12, 0.76]) {
+    stem(g, [[x, 0.72], [x, 0.9], [x + 0.12, 0.72]], WOOD.shade, 0.045);
+  }
+  box(g, 0.02, 0.62, 0.96, 0.12, 0.03, WOOD.base);
+  bar(g, 0.06, 0.645, 0.88, 0.03, WOOD.light);
+}
+
+function plant(g, item) {
+  const stalk = (x, top) => stem(g, [[0.5, 0.66], [x, top]], LEAF[1], 0.035);
+  if (item === 'seed_carrot' || item === 'carrot') {
+    for (const [x, y] of [[0.3, 0.2], [0.5, 0.1], [0.7, 0.2]]) stalk(x, y);
+    disc(g, 0.5, 0.58, 0.11, '#e8862e');
+  } else if (item === 'seed_wheat' || item === 'wheat') {
+    for (const [x, y] of [[0.3, 0.2], [0.44, 0.08], [0.6, 0.12], [0.72, 0.24]]) {
+      stalk(x, y);
+      disc(g, x, y, 0.05, '#e8c552', 0.025, 0.11);
+    }
+  } else if (item === 'seed_pumpkin' || item === 'pumpkin') {
+    disc(g, 0.3, 0.45, 0.14, LEAF[1]);
+    disc(g, 0.55, 0.46, 0.23, '#e8862e', 0.035, 0.19);
+    line(g, [[0.55, 0.3], [0.55, 0.62]], '#b8601c', 0.03);
+    stem(g, [[0.55, 0.28], [0.6, 0.18]], LEAF[0], 0.045);
+  } else if (item === 'sapling') {
+    stem(g, [[0.5, 0.66], [0.5, 0.36]], '#8b5a2b', 0.07);
+    for (const [x, y, c] of [[0.36, 0.34, 0], [0.64, 0.34, 0], [0.5, 0.2, 1]]) disc(g, x, y, 0.17, LEAF[c]);
+  } else {
+    // a bush; berries and apples show their fruit, seeds and leaves a flower
+    for (const [x, y, c] of [[0.32, 0.48, 0], [0.68, 0.48, 0], [0.5, 0.3, 1]]) disc(g, x, y, 0.2, LEAF[c]);
+    const fruit = item === 'apple' ? '#d8453a' : item === 'berries' || item === 'seed_berry' ? '#8a63b8' : '';
+    if (fruit) for (const [x, y] of [[0.34, 0.45], [0.56, 0.26], [0.66, 0.5]]) disc(g, x, y, 0.07, fruit);
+    else if (item !== BLOCK.LEAVES) disc(g, 0.5, 0.24, 0.09, '#f48ab0');
+  }
+}
+
+function pot(g, item) {
+  if (item) plant(g, item);
+  else disc(g, 0.5, 0.65, 0.22, '#5c3d26', 0, 0.05);
+  g.beginPath();
+  g.moveTo(0.26, 0.68);
+  g.lineTo(0.74, 0.68);
+  g.lineTo(0.66, 0.98);
+  g.lineTo(0.34, 0.98);
+  g.closePath();
+  g.fillStyle = '#c0704a';
+  g.fill();
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.035;
+  g.stroke();
+  box(g, 0.21, 0.62, 0.58, 0.11, 0.03, '#d98a5e');
+}
+
+function banner(g) {
+  stem(g, [[0.12, 0.08], [0.88, 0.08]], WOOD.base, 0.07);
+  g.beginPath();
+  g.moveTo(0.22, 0.12);
+  g.lineTo(0.78, 0.12);
+  g.lineTo(0.78, 0.96);
+  g.lineTo(0.5, 0.76);
+  g.lineTo(0.22, 0.96);
+  g.closePath();
+  g.fillStyle = '#b8434a';
+  g.fill();
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.035;
+  g.stroke();
+  bar(g, 0.27, 0.17, 0.07, 0.66, '#d96a66');
+  disc(g, 0.52, 0.4, 0.15, '#ffd85a');
+}
+
+function picture(g) {
+  box(g, 0.08, 0.14, 0.84, 0.72, 0.05, '#d8a83c');
+  box(g, 0.18, 0.24, 0.64, 0.52, 0.02, '#a8dcf4', 0.025);
+  disc(g, 0.66, 0.37, 0.08, '#ffe27a', 0);
+  g.fillStyle = LEAF[1];
+  g.beginPath();
+  g.moveTo(0.19, 0.75);
+  g.quadraticCurveTo(0.34, 0.38, 0.55, 0.64);
+  g.quadraticCurveTo(0.68, 0.52, 0.81, 0.7);
+  g.lineTo(0.81, 0.75);
+  g.fill();
+}
+
+/** `joins`: 1 = rug on the left, 2 = on the right. */
+function rug(g, joins) {
+  const x0 = joins & 1 ? 0 : 0.04;
+  const x1 = joins & 2 ? 1 : 0.96;
+  box(g, x0, 0.9, x1 - x0, 0.095, 0, '#9c4f6a', 0);
+  bar(g, x0, 0.93, x1 - x0, 0.03, '#e8b86a');
+  line(g, [[x0, 0.9], [x1, 0.9]], OUT, 0.03);
+  if (!(joins & 1)) for (const y of [0.92, 0.96]) line(g, [[0, y], [0.05, y]], '#e8d8b0', 0.02);
+  if (!(joins & 2)) for (const y of [0.92, 0.96]) line(g, [[0.95, y], [1, y]], '#e8d8b0', 0.02);
+}
+
+/** `joins`: 1 = pillar above, 2 = pillar below. */
+function pillar(g, joins) {
+  const top = joins & 1 ? 0 : 0.16;
+  const end = joins & 2 ? 1 : 0.84;
+  bar(g, 0.22, top, 0.56, end - top, STONE.base);
+  bar(g, 0.3, top, 0.08, end - top, STONE.light);
+  bar(g, 0.62, top, 0.09, end - top, STONE.shade);
+  bar(g, 0.48, top, 0.035, end - top, STONE.shade);
+  for (const x of [0.22, 0.78]) line(g, [[x, top], [x, end]], OUT, 0.035);
+  if (!(joins & 1)) {
+    box(g, 0.08, 0.005, 0.84, 0.11, 0.03, STONE.light);
+    box(g, 0.15, 0.1, 0.7, 0.08, 0.02, STONE.base);
+  }
+  if (!(joins & 2)) {
+    box(g, 0.15, 0.82, 0.7, 0.08, 0.02, STONE.base);
+    box(g, 0.08, 0.885, 0.84, 0.11, 0.03, STONE.shade);
+  }
+}
+
+/** `tail`: 1 = nothing hangs below. */
+function vine(g, tail) {
+  const end = tail ? 0.8 : 1;
+  const pts = [[0.5, 0], [0.4, 0.25], [0.55, 0.5], [0.45, 0.75], [0.5, end]];
+  stem(g, pts, LEAF[0], 0.05);
+  const leaves = [[0.3, 0.14, 1], [0.66, 0.34, 2], [0.32, 0.6, 2], [0.64, 0.72, 1]];
+  for (const [x, y, c] of leaves) disc(g, x, y, 0.13, LEAF[c], 0.03, 0.085);
+  if (tail) disc(g, 0.5, 0.86, 0.09, LEAF[2], 0.03, 0.11);
+}
+
+function wool(g, hex) {
+  box(g, 0, 0, 1, 1, 0.06, hex, 0);
+  g.globalAlpha = 0.22;
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 3; i++) {
+      const x = 0.18 + i * 0.32;
+      const y = 0.18 + j * 0.32;
+      disc(g, x, y - 0.02, 0.13, '#ffffff', 0);
+      disc(g, x + 0.02, y + 0.04, 0.11, '#000000', 0);
+      disc(g, x, y, 0.11, hex, 0);
+    }
+  }
+  g.globalAlpha = 1;
+  line(g, [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98], [0.02, 0.02]], 'rgba(20,12,8,0.45)', 0.035);
+}
+
+function tile(g, hex) {
+  bar(g, 0, 0, 1, 1, '#e9e2d2');
+  for (const x of [0.025, 0.515]) {
+    for (const y of [0.025, 0.515]) {
+      box(g, x, y, 0.46, 0.46, 0.05, hex, 0.025);
+      bar(g, x + 0.06, y + 0.055, 0.22, 0.045, 'rgba(255,255,255,0.45)');
+      bar(g, x + 0.06, y + 0.37, 0.34, 0.04, 'rgba(0,0,0,0.2)');
+    }
+  }
+}
+
+export const DECOR_PAINTERS = {
+  [BLOCK.TABLE]: table,
+  [BLOCK.CHAIR]: chair,
+  [BLOCK.SHELF]: shelf,
+  [BLOCK.PLANT_POT]: pot,
+  [BLOCK.BANNER]: banner,
+  [BLOCK.PICTURE]: picture,
+  [BLOCK.RUG]: rug,
+  [BLOCK.PILLAR]: pillar,
+  [BLOCK.VINE]: vine,
+};
+COLORS.forEach((c, i) => {
+  DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);
+  DECOR_PAINTERS[BLOCK.RED_TILE + i] = (g) => tile(g, c.hex);
+});
+
+/** What about its neighbors changes a piece's picture. */
+export function decorVariant(world, id, x, y) {
+  if (!world) return id === BLOCK.VINE ? 1 : 0;
+  if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
+  if (id === BLOCK.PILLAR) {
+    return (getTile(world, x, y - 1) === id ? 1 : 0) | (getTile(world, x, y + 1) === id ? 2 : 0);
+  }
+  if (id === BLOCK.RUG) {
+    return (getTile(world, x - 1, y) === id ? 1 : 0) | (getTile(world, x + 1, y) === id ? 2 : 0);
+  }
+  return id === BLOCK.VINE && getTile(world, x, y + 1) !== id ? 1 : 0;
+}

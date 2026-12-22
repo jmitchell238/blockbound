@@ -1,4 +1,4 @@
-import { BLOCK } from './blocks.js';
+import { BLOCK, COLORS } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
@@ -23,6 +23,19 @@ export const RECIPES = [
   { id: 'door', name: 'Door', station: 'hand', in: [[BLOCK.PLANKS, 6]], out: [BLOCK.DOOR, 1] },
   { id: 'sign', name: 'Sign ×2', station: 'hand', in: [[BLOCK.PLANKS, 4], ['stick', 1]], out: [BLOCK.SIGN, 2] },
   { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.FENCE, 4] },
+  { id: 'table', name: 'Table', station: 'hand', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: [BLOCK.TABLE, 1] },
+  { id: 'chair', name: 'Chair', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.CHAIR, 1] },
+  { id: 'shelf', name: 'Shelf ×2', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 1]], out: [BLOCK.SHELF, 2] },
+  { id: 'plant_pot', name: 'Plant Pot', station: 'hand', in: [[BLOCK.CLAY, 2]], out: [BLOCK.PLANT_POT, 1] },
+  { id: 'banner', name: 'Banner', station: 'hand', in: [['wool', 1], ['stick', 1]], out: [BLOCK.BANNER, 1] },
+  { id: 'picture', name: 'Picture Frame', station: 'hand', in: [['stick', 4], [BLOCK.LEAVES, 1]], out: [BLOCK.PICTURE, 1] },
+  { id: 'rug', name: 'Rug ×2', station: 'hand', in: [['wool', 1]], out: [BLOCK.RUG, 2] },
+  { id: 'pillar', name: 'Pillar ×2', station: 'workbench', in: [[BLOCK.STONE, 2]], out: [BLOCK.PILLAR, 2] },
+  { id: 'vine', name: 'Vine ×3', station: 'hand', in: [[BLOCK.LEAVES, 3]], out: [BLOCK.VINE, 3] },
+  ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_wool', name: c.name + ' Wool ×2', station: 'hand',
+    in: [['wool', 1], [c.from, 1]], out: [BLOCK.RED_WOOL + i, 2] })),
+  ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_tile', name: c.name + ' Tile ×4', station: 'hand',
+    in: [[BLOCK.CLAY, 2], [c.from, 1]], out: [BLOCK.RED_TILE + i, 4] })),
   { id: 'campfire', name: 'Campfire', station: 'hand', in: [['stick', 4], [BLOCK.COAL, 1]], out: [BLOCK.CAMPFIRE, 1] },
   { id: 'bed', name: 'Bed', station: 'workbench', in: [[BLOCK.PLANKS, 3], [BLOCK.LEAVES, 3]], out: [BLOCK.BED, 1] },
   { id: 'soft_bed', name: 'Soft Bed', station: 'workbench', in: [['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.SOFT_BED, 1] },

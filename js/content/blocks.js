@@ -55,7 +55,34 @@ export const BLOCK = {
   BERRY_CROP: 52,
   PUMPKIN_CROP: 53,
   SAPLING: 54,
+
+  // Decorations (ids 64 up). Colored blocks follow the order of COLORS.
+  TABLE: 64,
+  CHAIR: 65,
+  SHELF: 66,
+  PLANT_POT: 67,
+  BANNER: 68,
+  PICTURE: 69,
+  RUG: 70,
+  PILLAR: 71,
+  VINE: 72,
+  RED_WOOL: 80, ORANGE_WOOL: 81, YELLOW_WOOL: 82, GREEN_WOOL: 83,
+  BLUE_WOOL: 84, PURPLE_WOOL: 85, WHITE_WOOL: 86, BLACK_WOOL: 87,
+  RED_TILE: 88, ORANGE_TILE: 89, YELLOW_TILE: 90, GREEN_TILE: 91,
+  BLUE_TILE: 92, PURPLE_TILE: 93, WHITE_TILE: 94, BLACK_TILE: 95,
 };
+
+/** The colors of wool and tile, each with the one thing that dyes it. */
+export const COLORS = [
+  { key: 'RED', name: 'Red', hex: '#c4544a', from: 'apple' },
+  { key: 'ORANGE', name: 'Orange', hex: '#d9843a', from: 'carrot' },
+  { key: 'YELLOW', name: 'Yellow', hex: '#e0bd4a', from: 'wheat' },
+  { key: 'GREEN', name: 'Green', hex: '#5d9e4c', from: BLOCK.LEAVES },
+  { key: 'BLUE', name: 'Blue', hex: '#4f86c4', from: BLOCK.COPPER },
+  { key: 'PURPLE', name: 'Purple', hex: '#8a63b8', from: 'berries' },
+  { key: 'WHITE', name: 'White', hex: '#e8e4da', from: BLOCK.SNOW },
+  { key: 'BLACK', name: 'Black', hex: '#45414e', from: BLOCK.COAL },
+];
 
 export const BLOCK_META = {
   [BLOCK.AIR]:       { name: 'Air', solid: false, mine: 0, drops: null, color: null },
@@ -110,6 +137,32 @@ export const BLOCK_META = {
   /** Hangs from ceilings / platforms, or sits on the floor — brighter/farther than torch. */
   [BLOCK.LANTERN]:   { name: 'Lantern', solid: false, mine: 0.2, drops: BLOCK.LANTERN, color: '#ffc866', light: 14, hang: true },
 };
+
+// `decor` pieces are painted once into the ground picture. `thin` ones are not
+// full blocks: light, rain and the cave backdrop pass them.
+const decor = (id, name, color, mine, more) => {
+  BLOCK_META[id] = { name, color, mine, drops: id, decor: true, solid: false, thin: true, ...more };
+};
+// Only the table is furniture to stand on; the rest is walked straight past.
+decor(BLOCK.TABLE, 'Table', '#bd8748', 0.4, { solid: true, walkThrough: true });
+decor(BLOCK.CHAIR, 'Chair', '#a8743c', 0.3);
+decor(BLOCK.SHELF, 'Shelf', '#d9a865', 0.3, { mount: true });
+decor(BLOCK.PLANT_POT, 'Plant Pot', '#c0704a', 0.2);
+decor(BLOCK.BANNER, 'Banner', '#b8434a', 0.2, { mount: true });
+decor(BLOCK.PICTURE, 'Picture Frame', '#d8a83c', 0.2, { mount: true });
+decor(BLOCK.RUG, 'Rug', '#9c4f6a', 0.15);
+decor(BLOCK.VINE, 'Vine', '#4f9a3e', 0.15, { climb: true });
+decor(BLOCK.PILLAR, 'Pillar', '#b9bfc9', 0.8, { solid: true, thin: false });
+COLORS.forEach((c, i) => {
+  decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });
+  decor(BLOCK.RED_TILE + i, c.name + ' Tile', c.hex, 0.7, { solid: true, thin: false, cube: true });
+});
+
+export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
+/** Not a full block, so it never makes a roof or blocks light. */
+export const isThin = (id) => !!(BLOCK_META[id] && BLOCK_META[id].thin);
+/** A colored block: square like planks, but with its own picture. */
+export const isCube = (id) => !!(BLOCK_META[id] && BLOCK_META[id].cube);
 
 const CROP_NAMES = {
   [BLOCK.CARROT_CROP]: 'Carrots', [BLOCK.WHEAT_CROP]: 'Wheat', [BLOCK.BERRY_CROP]: 'Berry Bush',
