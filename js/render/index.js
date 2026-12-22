@@ -11,6 +11,7 @@ import { itemName, isBlockItem, tileKey } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
+import { guideLayout } from './guideLayout.js';
 import { rarityOf } from '../content/rarity.js';
 import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
@@ -49,6 +50,7 @@ import { SX, SY } from './scale.js';
 import { makeRegionWatch, scrollRegions } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
+import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDraw.js';
 import { isWholePortal } from '../interact/portals.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
@@ -354,6 +356,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     if (ui.bagOpen) drawBagPanel(ctx, inv, ui);
     if (ui.creativeOpen) drawCreativePanel(ctx, inv, ui);
     if (ui.craftOpen) drawCraftPanel(ctx, inv, world, player, ui);
+    if (ui.awardsOpen) drawAwardsPanel(ctx, world.meta, ui, drawItemIcon);
+    if (!ui.hideHud) drawGuide(ctx, ui);
     if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen) {
       drawInvDragGhost(ctx, ui);
       drawHoverTip(ctx, ui);
@@ -2029,14 +2033,41 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     }
   }
 
+  if (ui.awardShown && !ui.bannerOff && !ui.frozen) drawBanner(ctx, ui.awardShown.id, Math.min(1, ui.awardShown.t * 2), drawItemIcon);
+
   if (ui.toast && ui.toastT > 0) {
     ctx.globalAlpha = Math.min(1, ui.toastT * 2);
     ctx.font = '600 13px system-ui';
     // Beside the minimap when there is room, under it on a tall screen.
     const wide = W > H;
-    drawPill(ctx, ui.toast, W / 2, wide ? 56 : 104, 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
+    // A notch can push the guide card down to where the toast goes.
+    const under = wide && ui.guideCard ? guideLayout(W, H).card : null;
+    drawPill(ctx, ui.toast, W / 2, wide ? Math.max(56, under ? under.y + under.h + 2 : 0) : 104, 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
     ctx.globalAlpha = 1;
   }
+}
+
+/** The card when nothing is open; in the Craft window only the arrow. */
+function drawGuide(ctx, ui) {
+  const card = ui.guideCard;
+  if (!card || ui.frozen) return;
+  const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen;
+  if (!panel) drawGuideCard(ctx, card);
+  const to = card.arrow;
+  if (!to) return;
+  let at = null;
+  if (ui.craftOpen) {
+    if (to.recipe) {
+      const hits = ui.craftHit || [];
+      at = (ui.craftSelected === to.recipe && hits.find(h => h.kind === 'craft' && h.recipe.id === to.recipe && h.stationOk))
+        || hits.find(h => h.kind === 'select' && h.id === to.recipe && ui.craftSelected !== to.recipe);
+    }
+  } else if (!panel) {
+    if (to.slot != null) at = hudLayout(W, H, HOTBAR_SIZE).slots[to.slot];
+    else if (to.recipe) at = chromeLayout(W, H).craft;
+  }
+  // Above CRAFT sit the count buttons, so there it points from inside the button's bare end.
+  if (at) drawArrow(ctx, at, ui.reducedMotion, at.kind === 'craft');
 }
 
 /** A fence reaches to another fence or to a full block. */
