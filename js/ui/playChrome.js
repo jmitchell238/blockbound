@@ -83,6 +83,12 @@ const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'cr
 const badges = new Map();
 
 export function syncKeyBadges(bindings, touchActKind) {
+  // Called every frame. The keys are replaced whole when changed, so the same
+  // object with the same button on screen means there is nothing to write.
+  if (bindings === shownKeys && touchActKind === shownKind
+    && [...badges.values()].every((kbd) => kbd && kbd.isConnected)) return;
+  shownKeys = bindings;
+  shownKind = touchActKind;
   const set = (id, text) => {
     let kbd = badges.get(id);
     if (!kbd || !kbd.isConnected) badges.set(id, kbd = document.querySelector('#' + id + ' .key'));
@@ -93,3 +99,6 @@ export function syncKeyBadges(bindings, touchActKind) {
   set('btnMenu', actionFor(bindings, 'escape') === 'pause' ? 'Esc' : keyLabel(bindings.pause));
   set('btnTouchAct', keyLabel(bindings[touchActKind === 'attack' ? 'attack' : 'use']));
 }
+
+let shownKeys = null;
+let shownKind = null;
