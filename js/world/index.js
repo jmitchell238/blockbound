@@ -1,3 +1,4 @@
+import { forgetTrees } from './trees.js';
 import {
   WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS,
 } from '../core/constants.js';
@@ -78,6 +79,7 @@ export function setTile(world, x, y, id, opts) {
   if (world.tiles[i] === id) return true;
   const was = world.tiles[i];
   world.tiles[i] = id;
+  forgetTrees(world, x, y);
   if (!opts || !opts.silent) markLightDirty(world, wrapX(x), y);
   // Any tile change can start or stop a flow — wake the neighbourhood.
   if (isLiquid(id) || isLiquid(was) || was === BLOCK.AIR || id === BLOCK.AIR) {
@@ -96,6 +98,7 @@ export function setWall(world, x, y, kind) {
   y = Math.floor(y);
   if (!world.walls || y < 0 || y >= WORLD_H) return;
   world.walls[idx(Math.floor(x), y)] = kind;
+  forgetTrees(world, Math.floor(x), y);
 }
 
 export function markLightDirty(world, x, y) {
@@ -199,6 +202,8 @@ export function tickGravity(world) {
 
     world.tiles[idx(x, y)] = below === BLOCK.WATER ? BLOCK.WATER : BLOCK.AIR;
     world.tiles[idx(x, y + 1)] = id;
+    forgetTrees(world, x, y);
+    forgetTrees(world, x, y + 1);
     markLightDirty(world, x, y);
     markLightDirty(world, x, y + 1);
     // Gravity writes tiles directly rather than through setTile, so it has to
@@ -238,6 +243,8 @@ export function tickGravityNear(world, cx, cy, radius) {
         // Fall one step
         world.tiles[idx(x, y)] = below === BLOCK.WATER ? BLOCK.WATER : BLOCK.AIR;
         world.tiles[idx(x, y + 1)] = id;
+        forgetTrees(world, x, y);
+        forgetTrees(world, x, y + 1);
         markLightDirty(world, x, y);
         markLightDirty(world, x, y + 1);
         // Gravity writes tiles directly rather than through setTile, so it has

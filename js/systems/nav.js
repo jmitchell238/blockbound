@@ -7,8 +7,8 @@
  *
  * Queue is FIFO; character auto-walks, auto-jumps, then acts when in range.
  */
-import { isSolid, isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
-import { blocksWay } from '../player/index.js';
+import { isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
+import { blocksWay, bodySolid } from '../world/trees.js';
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
@@ -442,8 +442,8 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
   // over a bank up to one block above the water, or he parks against it.
   if (player.inBoat && Math.abs(dx) > 0.18) {
     const row = Math.floor(player.y + 0.1);
-    const lip = isSolid(world, ax, row - 1) ? 1 : 0;
-    if ((lip || isSolid(world, ax, row)) && !isSolid(world, ax, row - lip - 1) && !isSolid(world, ax, row - lip - 2)) {
+    const lip = bodySolid(world, ax, row - 1) ? 1 : 0;
+    if ((lip || bodySolid(world, ax, row)) && !bodySolid(world, ax, row - lip - 1) && !bodySolid(world, ax, row - lip - 2)) {
       input.jump = true;
     }
   }

@@ -4,6 +4,8 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } from '../content/blocks.js';
+import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
+export { blocksWay };
 import { placePortal } from '../interact/portals.js';
 import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
@@ -84,14 +86,6 @@ export function autoJumpStep(world, p, ix) {
   return blocksWay(world, ax, footY)          // a step, exactly one tall...
     && !blocksWay(world, ax, footY - 1)       // ...with room to stand on it...
     && !blocksWay(world, ax, footY - 2);      // ...and room for their head.
-}
-
-/**
- * Stops someone walking. Furniture is solid only from above: he walks in front
- * of it, so nothing that steers him should treat it as a wall or a step.
- */
-export function blocksWay(world, x, y) {
-  return isSolid(world, x, y) && !isWalkThrough(getTile(world, x, y));
 }
 
 /**
@@ -239,12 +233,16 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     }
   }
 
+  // Wood he is already inside (a trunk that just stopped being a tree) must
+  // not shove him about: he walks or jumps out of it.
+  const inside = woodAround(p, world);
+
   // Move X with collision
   p.x += p.vx * dt;
   // Keep x in a comfortable numeric range while preserving wrap equivalence
   if (p.x < 0) p.x += WORLD_W;
   if (p.x >= WORLD_W) p.x -= WORLD_W;
-  resolveAxis(p, world, 'x');
+  resolveAxis(p, world, 'x', inside);
 
   // Move Y — track peak fall speed and distance for damage
   if (!p.flying && p.vy > 0) {
@@ -254,14 +252,14 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   p.y += p.vy * dt;
   const wasGround = p.onGround;
   if (!p.flying) p.onGround = false;
-  resolveAxis(p, world, 'y');
+  resolveAxis(p, world, 'y', inside);
 
   // A player buried in solid rock cannot be resolved by overlap: every side is
   // blocked, and the smaller number happens to point down, so the collision
   // step pushed them a little deeper every frame until they reached the magma
   // at the bottom of the world. Flying into the ground is how you get buried;
   // stopping the flight is when the sinking starts. Lift them out instead.
-  if (!p.flying && ejectFromSolid(p, world)) {
+  if (!p.flying && ejectFromSolid(p, world, inside)) {
     p.fallDist = 0;
     p.fallVy = 0;
   }
@@ -449,15 +447,16 @@ export function updatePlayer(p, world, input, dt, toolPower) {
  * so it should be rare, and doing nothing is not an option: the alternative is
  * sinking through the world.
  */
-export function ejectFromSolid(p, world) {
+export function ejectFromSolid(p, world, inside) {
   const cx = Math.floor(p.x);
   const feetY = Math.floor(p.y - 0.05);
   const headY = Math.floor(p.y - p.h + 0.05);
-  if (!isSolid(world, cx, feetY) || !isSolid(world, cx, headY)) return false;
+  const stuck = (y) => bodySolid(world, cx, y) && !(inside && inside.has(key(cx, y)));
+  if (!stuck(feetY) || !stuck(headY)) return false;
 
   // Scan up for two clear tiles — one to stand in, one for the head.
   for (let y = headY; y >= 1; y--) {
-    if (isSolid(world, cx, y) || isSolid(world, cx, y - 1)) continue;
+    if (bodySolid(world, cx, y) || bodySolid(world, cx, y - 1)) continue;
     p.y = y + 1;
     p.vy = 0;
     p.onGround = false;
@@ -466,7 +465,22 @@ export function ejectFromSolid(p, world) {
   return false;
 }
 
-export function resolveAxis(p, world, axis) {
+/** Wood his body overlaps, and all the wood joined to it, by "x,y". */
+function woodAround(p, world) {
+  const box = playerAABB(p);
+  let found = null;
+  for (let ty = Math.floor(box.top + 0.02); ty <= Math.floor(box.bottom - 0.02); ty++) {
+    for (let tx = Math.floor(box.left + 0.02); tx <= Math.floor(box.right - 0.02); tx++) {
+      if (getTile(world, tx, ty) !== BLOCK.WOOD || isTreeTrunk(world, tx, ty)) continue;
+      if (!found) found = new Set();
+      if (found.has(key(tx, ty))) continue;
+      for (const t of collectWood(world, tx, ty).tiles) found.add(key(t.tx, t.ty));
+    }
+  }
+  return found;
+}
+
+export function resolveAxis(p, world, axis, inside) {
   const box = playerAABB(p);
   const minTX = Math.floor(box.left);
   const maxTX = Math.floor(box.right);
@@ -481,7 +495,8 @@ export function resolveAxis(p, world, axis) {
       // but it never stops you walking past. A bed beside a doorway should not
       // be a wall.
       const isPlat = isPlatform(tid) || isWalkThrough(tid);
-      if (!isSolid(world, tx, ty) && !isPlat) continue;
+      if (!bodySolid(world, tx, ty) && !isPlat) continue;
+      if (inside && inside.has(key(tx, ty))) continue;
 
       const rel = nearestTileX(p.x, tx);
       const tl = rel;
@@ -789,14 +804,14 @@ export function findSpawn(world, player) {
       }
     }
     if (ok) {
-      while (sy < WORLD_H - 1 && isSolid(world, sx, sy)) sy++;
+      while (sy < WORLD_H - 1 && bodySolid(world, sx, sy)) sy++;
       return { x: sx, y: sy, atBed: true };
     }
   }
   // No valid bed found; fall back to world-centre spawn
   const sx = Math.floor(WORLD_W / 2);
   let sy = world.surface[sx];
-  while (sy < WORLD_H - 1 && !isSolid(world, sx, sy + 1)) sy++;
-  while (sy > SKY_LIMIT && isSolid(world, sx, sy)) sy--;
+  while (sy < WORLD_H - 1 && !bodySolid(world, sx, sy + 1)) sy++;
+  while (sy > SKY_LIMIT && bodySolid(world, sx, sy)) sy--;
   return { x: sx, y: sy + 1, atBed: false };
 }
