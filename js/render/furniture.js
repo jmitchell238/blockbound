@@ -478,7 +478,8 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const o = opts || {};
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
-  const open = isDecor(id) ? o.variant || 0
+  // With no variant it is an icon or a drop: a flat rug would not show there.
+  const open = isDecor(id) ? o.variant ?? (id === BLOCK.RUG ? 4 : 0)
     : isCrop(id) ? o.stage | 0
     : id === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
     : id === BLOCK.CHEST ? !!o.treasure

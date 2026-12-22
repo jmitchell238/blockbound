@@ -159,6 +159,13 @@ console.log('Rain, roofs and light');
   ok(H.isRoofSolidId(BLOCK.RED_WOOL) && H.isRoofSolidId(BLOCK.RED_TILE) && H.isRoofSolidId(BLOCK.PILLAR), 'wool, tile and pillar do');
 }
 
+console.log('Frame cost');
+{
+  // Still pictures: in the ground cache, and left out of the every-frame pass.
+  const R = (await import('fs')).readFileSync(path.join(root, 'js/render/index.js'), 'utf8');
+  ok(/function isLayerBlock\(id\) \{\s*return isDecor\(id\)/.test(R) && /c\.decor = vis\.filter\([^\n]*isDecor/.test(R), 'a room of decorations adds no per-frame drawing');
+}
+
 console.log('Bodies');
 {
   const world = room();

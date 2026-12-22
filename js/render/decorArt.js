@@ -168,8 +168,14 @@ function picture(g) {
   g.fill();
 }
 
-/** `joins`: 1 = rug on the left, 2 = on the right. */
+/** `joins`: 1 = rug on the left, 2 = on the right; 4 = the rolled-out icon. */
 function rug(g, joins) {
+  if (joins & 4) {
+    box(g, 0.08, 0.3, 0.84, 0.42, 0.04, '#9c4f6a');
+    box(g, 0.2, 0.4, 0.6, 0.22, 0.02, '#e8b86a', 0.02);
+    box(g, 0.34, 0.46, 0.32, 0.1, 0.02, '#9c4f6a', 0);
+    return;
+  }
   const x0 = joins & 1 ? 0 : 0.04;
   const x1 = joins & 2 ? 1 : 0.96;
   box(g, x0, 0.9, x1 - x0, 0.095, 0, '#9c4f6a', 0);
