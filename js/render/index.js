@@ -7,6 +7,8 @@ import { decorVariant } from './decorArt.js';
 import {
   LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
 } from './lampLight.js';
+import { drawShape } from './shapeArt.js';
+import { isShaped } from '../world/shapes.js';
 import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
@@ -407,7 +409,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.GLASS || id === BLOCK.LADDER
+  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.GLASS || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -588,6 +590,8 @@ function isWetId(id) { return id === BLOCK.WATER; }
 
 /** Terrain edges stay square against these; everything else counts as air. */
 function coversTerrain(id, side) {
+  // A half block or slope is flush with its neighbours except across its open top.
+  if (isShaped(id)) return side !== 4;
   if (id === BLOCK.WOOD) return side !== 1;
   return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.GLASS;
 }
@@ -851,7 +855,7 @@ function paintStaticLayer(c, world, get, from, flow) {
 
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
-  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER || isDecor(t.id));
+  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
@@ -1138,6 +1142,9 @@ function drawDecor(tctx, world, decor, get) {
     if (id === BLOCK.GLASS) {
       tctx.drawImage(getGlassPiece(neighbourMask(get, tx, ty, (n) => n === BLOCK.GLASS)), x, y, w, h);
       drawGlint(tctx, x, y, w, h, tx * 2 + ty);
+    } else if (BLOCK_META[id].shape) {
+      const held = (dx) => { const m = BLOCK_META[get(tx + dx, ty)]; return !!(m && m.solid); };
+      drawShape(tctx, id, x, y, w, h, t.wx, ty, held);
     } else if (id === BLOCK.LADDER) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
@@ -1561,7 +1568,7 @@ export function isTerrainBlock(id) {
   return id === BLOCK.GRASS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
     || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || id === BLOCK.PLANKS
-    || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA;
+    || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
 }
 
 /**
@@ -2237,6 +2244,7 @@ export function drawItemIcon(ctx, x, y, s, id) {
   if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
   if (id === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
+  if (BLOCK_META[id] && BLOCK_META[id].shape) return drawShape(ctx, id, x, y, s, s);
   if (isDecor(id) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {
@@ -2346,6 +2354,8 @@ const MINI_COLORS = (() => {
   const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
   set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES);
   set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
+  set(0xccaa66, BLOCK.SANDSTONE);
+  for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   set(0x777788, BLOCK.STONE, BLOCK.COAL);
   set(0x4488cc, BLOCK.WATER);
   set(0xff5500, BLOCK.LAVA);

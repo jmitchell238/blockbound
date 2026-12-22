@@ -579,7 +579,22 @@ function paintLavaGlow(c) {
   });
 }
 
+/** Soft bands of pressed sand. */
+function paintSandstone(c) {
+  const rng = seededRng(71);
+  fill(c, '#d3b56c');
+  for (let i = 0; i < PATCH * 4; i++) {
+    c.fillStyle = i % 2 ? 'rgba(160,120,62,0.28)' : 'rgba(244,222,160,0.35)';
+    c.fillRect(0, i * (P / 4) + rng() * 6, SIZE, 7 + rng() * 14);
+  }
+  for (let i = 0; i < 500; i++) {
+    c.fillStyle = rng() < 0.5 ? 'rgba(120,90,48,0.3)' : 'rgba(255,240,196,0.4)';
+    c.fillRect(rng() * SIZE, rng() * SIZE, 4, 4);
+  }
+}
+
 const PAINTERS = {
+  [BLOCK.SANDSTONE]: paintSandstone,
   [BLOCK.DIRT]: paintDirt,
   [BLOCK.STONE]: paintStone,
   [BLOCK.SAND]: paintSand,

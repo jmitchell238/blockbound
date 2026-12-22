@@ -191,8 +191,9 @@ SHAPE_MATS.forEach((m, i) => {
   block(BLOCK.SLOPE_WOOD_L + i, m.name + ' Slope', 'down', BLOCK.SLOPE_WOOD + i);
 });
 // Only a picture under a ceiling or bridge: never in anyone's way.
-decor(BLOCK.ARCH_STONE, 'Stone Arch', '#8e949e', 0.5, { shape: 'arch', mat: 1 });
-decor(BLOCK.ARCH_BRICK, 'Brick Arch', '#c06050', 0.5, { shape: 'arch', mat: 2 });
+for (const [id, name, mat] of [[BLOCK.ARCH_STONE, 'Stone Arch', 1], [BLOCK.ARCH_BRICK, 'Brick Arch', 2]]) {
+  BLOCK_META[id] = { name, solid: false, thin: true, shape: 'arch', mat, mine: 0.5, drops: id, color: SHAPE_MATS[mat].top };
+}
 BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a' };
 
 /** A slope placed facing left is the other block; the item stays the same. */

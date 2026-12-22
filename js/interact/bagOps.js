@@ -1,5 +1,5 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
-import { BLOCK, isDecor } from '../content/blocks.js';
+import { SHAPE_MATS, BLOCK, isDecor } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
 import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
@@ -184,6 +184,12 @@ const BLOCK_USES = {
   [BLOCK.PICTURE]: 'A picture for your wall',
   [BLOCK.RUG]: 'Covers the floor',
   [BLOCK.PILLAR]: 'Stack them into tall columns',
+  [BLOCK.SANDSTONE]: 'A warm building stone',
+  ...Object.fromEntries(SHAPE_MATS.flatMap((m, i) => [
+    [BLOCK.HALF_WOOD + i, 'Walk up onto it'], [BLOCK.SLOPE_WOOD + i, 'Faces the way you face'],
+  ])),
+  [BLOCK.ARCH_STONE]: 'A curve under a roof or bridge',
+  [BLOCK.ARCH_BRICK]: 'A curve under a roof or bridge',
   [BLOCK.VINE]: 'Hangs down. You can climb it',
   [BLOCK.WALL_LAMP]: 'A warm lamp for your wall',
   [BLOCK.CANDLE]: 'A little light for a table or shelf',

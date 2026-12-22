@@ -5,6 +5,7 @@
  * 100 = the hitbox height (m.h tiles), feet at the origin, facing +x, so they
  * stay the same size in the world at any zoom or screen density.
  */
+import { drawShape } from '../render/shapeArt.js';
 import { W, H } from '../core/constants.js';
 import { BLOCK, isDecor, BLOCK_META } from '../content/blocks.js';
 import { getSoftTex, getCubeTex } from '../textures/textures.js';
@@ -594,6 +595,9 @@ function dropIcon(ctx, id, cx, cy, s) {
     return;
   } else if (id === BLOCK.LANTERN) {
     drawLanternSprite(ctx, x, y, s, 'floor', 0);
+    return;
+  } else if (BLOCK_META[id] && BLOCK_META[id].shape) {
+    drawShape(ctx, id, x, y, s, s);
     return;
   } else if (FURNITURE_DROP.has(id) || isDecor(id)) {
     drawFurniturePiece(ctx, x, y, s, id, { light: 1 });

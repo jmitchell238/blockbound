@@ -393,5 +393,82 @@ console.log('animals, donkey, drops');
   ok(c.y < FLOOR && c.x > 10, `a thrown thing lands and stays up (${c.x.toFixed(2)},${c.y.toFixed(2)})`);
 }
 
+console.log('things, rooms and saves');
+{
+  const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
+  const { RECIPES } = await load('js/content/recipes.js');
+  const { recipeTabId } = await load('js/interact/stations.js');
+  const { creativeCatalog } = await load('js/core/difficulty.js');
+  const { creativeGroup } = await load('js/content/catalog.js');
+  const { itemInfo } = await load('js/interact/bagOps.js');
+  const { toolKindFor } = await load('js/interact/autoTool.js');
+  const H = await load('js/world/shelter.js');
+  const HOUSE = await load('js/world/house.js');
+  const D = await load('js/interact/decor.js');
+  const L = await load('js/interact/walls.js');
+  const G = await load('js/session/GameController.js');
+  const B = now.B;
+  const items = [110, 111, 112, 113, 114, 115, 116, 117, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK];
+  const made = items.map(id => RECIPES.filter(r => r.out[0] === id));
+  ok(made.every(l => l.length === 1 && l[0].out[1] === 2 && l[0].in.length === 1 && l[0].in[0][1] === 1
+    && l[0].in[0][0] === B.SHAPE_MATS[B.BLOCK_META[l[0].out[0]].mat].from), 'two shapes from one of its own block');
+  ok(made.every(l => recipeTabId(l[0]) === 'blocks' && creativeGroup(l[0].out[0]) === 'blocks'), 'in the Blocks group');
+  ok(items.every(id => creativeCatalog().includes(id)) && [118, 119, 120, 121].every(id => !creativeCatalog().includes(id)), 'Creative lists each once');
+  ok([...items, BLOCK.SANDSTONE].every(id => itemInfo({ id }).length > 5 && toolKindFor(id)), 'a line of info and a tool');
+  ok([118, 119, 120, 121].every(id => B.BLOCK_META[id].drops === id - 4), 'a left slope drops the same item');
+
+  const world = lane(() => {});
+  const p = stand(10);
+  p.facing = -1;
+  now.P.tryPlace(p, world, 8, FLOOR - 1, BLOCK.SLOPE_STONE);
+  p.facing = 1;
+  p.placeCooldown = 0;
+  now.P.tryPlace(p, world, 12, FLOOR - 1, BLOCK.SLOPE_STONE);
+  ok(now.W.getTile(world, 8, FLOOR - 1) === BLOCK.SLOPE_STONE_L && now.W.getTile(world, 12, FLOOR - 1) === BLOCK.SLOPE_STONE, 'a slope faces the way he does');
+  now.W.setTile(world, 14, FLOOR - 1, BLOCK.HALF_STONE);
+  p.placeCooldown = 0;
+  ok(!now.P.tryPlace(p, world, 14, FLOOR - 2, BLOCK.TORCH) && !D.decorSupported(world, BLOCK.TABLE, 14, FLOOR - 2), 'no torch or table stands on a half block');
+  ok(!D.decorSupported(world, BLOCK.ARCH_STONE, 20, FLOOR - 3), 'an arch needs something over it');
+  now.W.setTile(world, 20, FLOOR - 4, BLOCK.STONE);
+  ok(D.decorSupported(world, BLOCK.ARCH_STONE, 20, FLOOR - 3), 'and hangs under a ceiling');
+  now.W.setTile(world, 20, FLOOR - 1, BLOCK.ARCH_BRICK);
+  const walkBy = stand(18);
+  walk(world, walkBy, 1, 1.5);
+  ok(walkBy.x > 23 && walkBy.y === walkBy.y && Math.abs(walkBy.y - FLOOR) < 0.02, 'an arch never blocks');
+  ok(L.planWallTap(world, 14, FLOOR - 1, 'wall_stone') === null || L.planWallTap(world, 14, FLOOR - 1, 'wall_stone').action === 'place', 'a back wall goes behind a half block');
+  ok([110, 115, 120].every(id => H.isRoofSolidId(id) && !now.W.isLightTransparent(id)), 'half blocks and slopes roof out rain and light');
+  ok(!H.isRoofSolidId(BLOCK.ARCH_STONE) && now.W.isLightTransparent(BLOCK.ARCH_STONE), 'arches do not');
+
+  // A room with a sloped roof and a half block in its wall is still closed.
+  const house = lane(set => {
+    for (let x = 30; x <= 37; x++) set(x, 5, x < 34 ? BLOCK.SLOPE_WOOD : BLOCK.SLOPE_WOOD_L);
+    for (let u = 1; u <= 4; u++) { set(30, u, BLOCK.STONE); set(37, u, BLOCK.STONE); }
+    set(30, 1, BLOCK.HALF_STONE);
+  });
+  ok(HOUSE.checkHouse(house, 33, FLOOR - 2).closed, 'the house check counts them closed');
+  now.W.setTile(house, 33, FLOOR - 5, BLOCK.AIR);
+  ok(!HOUSE.checkHouse(house, 33, FLOOR - 2).closed, 'and still finds a real hole');
+
+  const saved = lane(set => { [110, 111, 112, 113, 114, 117, 118, 121, 122, 123, 124].forEach((id, i) => set(10 + i, 1, id)); });
+  const back = now.W.deserializeWorld(JSON.parse(JSON.stringify(now.W.serializeWorld(saved))));
+  ok([110, 111, 112, 113, 114, 117, 118, 121, 122, 123, 124].every((id, i) => now.W.getTile(back, 10 + i, FLOOR - 1) === id), 'saved and loaded');
+  const on = stand(10);
+  on.x = 10.5; on.y = FLOOR - 0.5;
+  G.sanitizePlayerInWorld(saved, on);
+  ok(on.y === FLOOR - 0.5, `loading on a half block leaves him there (${on.y})`);
+
+  const cost = (shapes) => {
+    const w = rough(now, 31, shapes);
+    const m = walker(now, w, 40);
+    const input = driver(5);
+    const t = performance.now();
+    for (let f = 0; f < 6000; f++) now.P.updatePlayer(m, w, input(), DT, 1);
+    return (performance.now() - t) / 6000;
+  };
+  const plain = cost(false);
+  const shaped = cost(true);
+  ok(shaped < 1, `a frame of walking costs ${shaped.toFixed(3)} ms among shapes, ${plain.toFixed(3)} without`);
+}
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

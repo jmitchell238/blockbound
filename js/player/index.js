@@ -852,7 +852,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
   // Don't place inside the player. Things he walks straight past are fine there.
   const rel = nearestTileX(p.x, placeTx);
   const box = playerAABB(p);
-  if (!(meta.decor && !meta.solid) && box.right > rel && box.left < rel + 1 && box.bottom > placeTy && box.top < placeTy + 1) return false;
+  if (!((meta.decor || meta.thin) && !meta.solid) && box.right > rel && box.left < rel + 1 && box.bottom > placeTy && box.top < placeTy + 1) return false;
 
   // Full blocks need a neighbor; attachables need support too (no floating mid-air torches)
   const skipSupport = meta && meta.platform;
