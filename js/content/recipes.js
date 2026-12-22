@@ -32,6 +32,8 @@ export const RECIPES = [
   { id: 'rug', name: 'Rug ×2', station: 'hand', in: [['wool', 1]], out: [BLOCK.RUG, 2] },
   { id: 'pillar', name: 'Pillar ×2', station: 'workbench', in: [[BLOCK.STONE, 2]], out: [BLOCK.PILLAR, 2] },
   { id: 'vine', name: 'Vine ×3', station: 'hand', in: [[BLOCK.LEAVES, 3]], out: [BLOCK.VINE, 3] },
+  { id: 'wall_lamp', name: 'Wall Lamp', station: 'hand', in: [[BLOCK.TORCH, 1], [BLOCK.PLANKS, 1]], out: [BLOCK.WALL_LAMP, 1] },
+  { id: 'candle', name: 'Candle ×2', station: 'hand', in: [[BLOCK.TORCH, 1], [BLOCK.CLAY, 1]], out: [BLOCK.CANDLE, 2] },
   ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_wool', name: c.name + ' Wool ×2', station: 'hand',
     in: [['wool', 1], [c.from, 1]], out: [BLOCK.RED_WOOL + i, 2] })),
   ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_tile', name: c.name + ' Tile ×4', station: 'hand',

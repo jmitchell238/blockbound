@@ -78,14 +78,37 @@ function chair(g) {
   bar(g, 0.34, 0.57, 0.42, 0.03, WOOD.light);
 }
 
-function shelf(g) {
+function wallLamp(g) {
+  box(g, 0.4, 0.16, 0.2, 0.68, 0.05, '#5a4634');
+  stem(g, [[0.5, 0.7], [0.5, 0.64]], '#8a6a42', 0.06);
+  disc(g, 0.5, 0.42, 0.25, 'rgba(255,200,90,0.35)', 0);
+  box(g, 0.34, 0.28, 0.32, 0.34, 0.09, '#ffd66e');
+  disc(g, 0.5, 0.47, 0.07, '#fff6cc', 0, 0.11);
+  box(g, 0.29, 0.2, 0.42, 0.1, 0.03, '#8a6a42');
+  box(g, 0.32, 0.6, 0.36, 0.08, 0.03, '#8a6a42');
+}
+
+function candle(g) {
+  disc(g, 0.5, 0.45, 0.17, 'rgba(255,200,90,0.35)', 0, 0.22);
+  box(g, 0.28, 0.91, 0.44, 0.08, 0.03, '#b8923a');
+  box(g, 0.41, 0.57, 0.18, 0.35, 0.03, '#f4ecd4');
+  bar(g, 0.44, 0.61, 0.04, 0.26, '#ffffff');
+  line(g, [[0.5, 0.57], [0.5, 0.52]], OUT, 0.025);
+  disc(g, 0.5, 0.43, 0.065, '#ffa030', 0.02, 0.11);
+  disc(g, 0.5, 0.46, 0.028, '#fff6cc', 0, 0.055);
+}
+
+/** A shelf holding a candle keeps the rest of its things off. */
+function shelf(g, bare) {
   // a jar, two books and a little pot on the plank
-  box(g, 0.14, 0.34, 0.2, 0.28, 0.07, '#8fc8e0');
-  bar(g, 0.18, 0.4, 0.04, 0.16, '#d8f0fa');
-  box(g, 0.43, 0.26, 0.1, 0.36, 0.02, '#c4544a');
-  box(g, 0.53, 0.31, 0.1, 0.31, 0.02, '#4f86c4');
-  disc(g, 0.77, 0.42, 0.11, LEAF[1]);
-  box(g, 0.69, 0.47, 0.17, 0.15, 0.03, '#c0704a');
+  if (!bare) {
+    box(g, 0.14, 0.34, 0.2, 0.28, 0.07, '#8fc8e0');
+    bar(g, 0.18, 0.4, 0.04, 0.16, '#d8f0fa');
+    box(g, 0.43, 0.26, 0.1, 0.36, 0.02, '#c4544a');
+    box(g, 0.53, 0.31, 0.1, 0.31, 0.02, '#4f86c4');
+    disc(g, 0.77, 0.42, 0.11, LEAF[1]);
+    box(g, 0.69, 0.47, 0.17, 0.15, 0.03, '#c0704a');
+  }
   for (const x of [0.12, 0.76]) {
     stem(g, [[x, 0.72], [x, 0.9], [x + 0.12, 0.72]], WOOD.shade, 0.045);
   }
@@ -251,6 +274,8 @@ export const DECOR_PAINTERS = {
   [BLOCK.RUG]: rug,
   [BLOCK.PILLAR]: pillar,
   [BLOCK.VINE]: vine,
+  [BLOCK.WALL_LAMP]: wallLamp,
+  [BLOCK.CANDLE]: candle,
 };
 COLORS.forEach((c, i) => {
   DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);
@@ -261,6 +286,7 @@ COLORS.forEach((c, i) => {
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
+  if (id === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;
   if (id === BLOCK.PILLAR) {
     return (getTile(world, x, y - 1) === id ? 1 : 0) | (getTile(world, x, y + 1) === id ? 2 : 0);
   }

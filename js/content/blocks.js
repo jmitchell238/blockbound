@@ -70,6 +70,9 @@ export const BLOCK = {
   BLUE_WOOL: 84, PURPLE_WOOL: 85, WHITE_WOOL: 86, BLACK_WOOL: 87,
   RED_TILE: 88, ORANGE_TILE: 89, YELLOW_TILE: 90, GREEN_TILE: 91,
   BLUE_TILE: 92, PURPLE_TILE: 93, WHITE_TILE: 94, BLACK_TILE: 95,
+
+  WALL_LAMP: 96,
+  CANDLE: 97,
 };
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
@@ -152,6 +155,8 @@ decor(BLOCK.BANNER, 'Banner', '#b8434a', 0.2, { mount: true });
 decor(BLOCK.PICTURE, 'Picture Frame', '#d8a83c', 0.2, { mount: true });
 decor(BLOCK.RUG, 'Rug', '#9c4f6a', 0.15);
 decor(BLOCK.VINE, 'Vine', '#4f9a3e', 0.15, { climb: true });
+decor(BLOCK.WALL_LAMP, 'Wall Lamp', '#ffbe55', 0.2, { mount: true, light: 13 });
+decor(BLOCK.CANDLE, 'Candle', '#f4e8c8', 0.1, { light: 10 });
 decor(BLOCK.PILLAR, 'Pillar', '#b9bfc9', 0.8, { solid: true, thin: false });
 COLORS.forEach((c, i) => {
   decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });
