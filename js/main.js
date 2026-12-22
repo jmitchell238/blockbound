@@ -137,7 +137,7 @@ function cycleGraphics() {
 function watchFrameRate(ms, now, s) {
   const ui = s && s.ui;
   if (getGraphics() !== 'auto' || !ui || s.paused || document.hidden
-      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen) {
+      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen) {
     governor.reset();
     judgeFrom = now + JUDGE_DELAY_MS;
     return;
@@ -286,7 +286,7 @@ function syncSignPanel() {
   const input = document.getElementById('signInput');
   if (!panel || !input) return;
   const edit = screenName === 'play' ? pendingSignEdit() : null;
-  const key = edit ? edit.x + ',' + edit.y : null;
+  const key = edit ? edit.x + ',' + edit.y + (edit.portal ? 'p' : '') : null;
   if (key === _signPanelOpenFor) return;
   _signPanelOpenFor = key;
   if (!edit) {
@@ -295,6 +295,12 @@ function syncSignPanel() {
     return;
   }
   input.value = edit.text || '';
+  // The same box names portals.
+  panel.querySelector('.menu-title').textContent = edit.portal ? 'Name this portal' : 'What does this sign say?';
+  input.maxLength = edit.portal ? edit.max : 48;
+  input.placeholder = edit.portal ? 'Home · Mine · Castle…' : 'Home · Danger · Bedroom…';
+  document.getElementById('btnSignSave').textContent = edit.portal ? 'Save name' : 'Write it';
+  document.getElementById('btnSignClear').classList.toggle('hidden', !!edit.portal);
   panel.classList.remove('hidden');
   // Focus after the panel is visible or iOS ignores it and no keyboard appears.
   setTimeout(() => { input.focus(); input.select(); }, 30);
@@ -839,7 +845,7 @@ function ensureListeners() {
     return s ? s.cam : { x: WORLD_W / 2, y: SURFACE_Y };
   });
 
-  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen));
+  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen));
 
   const blockWorldInput = () => {
     appInput.pointerDown = false;
@@ -910,7 +916,7 @@ function ensureListeners() {
  */
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
-  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen));
+  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) layer.classList.toggle('panel-open', open);
   const craftBtn = document.getElementById('btnCraft');
@@ -1315,6 +1321,8 @@ function wireUI() {
   document.getElementById('btnSignClear').addEventListener('click', () => closeSignPanel(''));
   document.getElementById('btnSignCancel').addEventListener('click', () => closeSignPanel(null));
   document.getElementById('signInput').addEventListener('keydown', (e) => {
+    // Typing must not reach the game keys, which also swallow w, a, s, d and space.
+    e.stopPropagation();
     if (e.key === 'Enter') closeSignPanel(e.target.value);
     else if (e.key === 'Escape') closeSignPanel(null);
   });

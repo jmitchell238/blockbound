@@ -3,7 +3,8 @@ import {
   COYOTE, JUMP_BUFFER, REACH, TILE,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } from '../content/blocks.js';
+import { placePortal } from '../interact/portals.js';
 import {
   getTile, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
@@ -658,7 +659,7 @@ export function resolveLanternMode(world, placeTx, placeTy, solidTx, solidTy) {
 /** Non-solid attachables: tap a solid face to place against it (torch, ladder, campfire). */
 export function isAttachableBlock(blockId) {
   const meta = BLOCK_META[blockId];
-  if (!meta || meta.solid) return false;
+  if (!meta || meta.solid || isPortal(blockId)) return false;
   // Signs mount like a torch does: tap the wall you want it on and it goes on
   // the face toward you, so "above the door" and "on this wall" both work.
   return !!(meta.light || meta.climb
@@ -676,6 +677,15 @@ export function tryPlace(p, world, tx, ty, blockId) {
   ty = Math.floor(ty);
   tx = Math.floor(tx);
   if (ty < SKY_LIMIT || ty >= MAGMA_Y) return false;
+
+  // A portal is six cells that walk through, with rules of its own.
+  if (blockId === BLOCK.PORTAL) {
+    if (Math.hypot(wrapDeltaX(p.x, tx + 0.5), (p.y - p.h * 0.5) - (ty + 0.5)) > REACH) return false;
+    const at = placePortal(world, tx, ty);
+    if (!at) return false;
+    p.placeCooldown = 0.12;
+    return { tx: at.x, ty: at.y };
+  }
 
   const meta = BLOCK_META[blockId];
   let placeTx = tx;

@@ -4,7 +4,7 @@
  */
 
 import { WORLD_H, SKY_LIMIT } from '../core/constants.js';
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPortal } from '../content/blocks.js';
 import { getTile, setTile, wrapX, flushLight } from './index.js';
 
 /**
@@ -136,6 +136,8 @@ export function placePrefab(world, prefab, tx, ty, opts) {
 
       // Check existing tile: bedrock cannot be overwritten
       const existingId = getTile(world, wx, wy);
+      // A build goes round a portal: overwriting one would destroy it.
+      if (isPortal(existingId)) continue;
       if (existingId === BLOCK.BEDROCK && blockId !== BLOCK.BEDROCK) {
         // Bedrock exists and we're trying to write something else; skip this tile
         // but continue — some tiles may still place.
@@ -170,7 +172,7 @@ export function placePrefab(world, prefab, tx, ty, opts) {
   // actually walk through — unless the prefab already drew the upper half.
   for (const p of placed.slice()) {
     if (p.id !== BLOCK.DOOR) continue;
-    if (getTile(world, p.x, p.y - 1) === BLOCK.DOOR_TOP) continue;
+    if (getTile(world, p.x, p.y - 1) === BLOCK.DOOR_TOP || isPortal(getTile(world, p.x, p.y - 1))) continue;
     // Record the previous tile first — an undo that misses this cell would
     // leave a door top floating with nothing under it.
     const wasAbove = getTile(world, p.x, p.y - 1);
@@ -221,6 +223,8 @@ export function undoPrefab(world, undoArray) {
   // Reverse order to undo stacked changes correctly
   for (let i = undoArray.length - 1; i >= 0; i--) {
     const { x, y, id } = undoArray[i];
+    // Portals put up since the build stay.
+    if (isPortal(getTile(world, x, y))) continue;
     setTile(world, x, y, id, { silent: false });
   }
   flushLight(world);

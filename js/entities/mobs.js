@@ -37,7 +37,8 @@ export function spawnDrop(ents, x, y, id, count) {
     vy: -2 - Math.random() * 1.5,
     id,
     count,
-    life: 60,
+    // A portal is too hard to come by to time out on the ground.
+    life: id === BLOCK.PORTAL ? 1e9 : 60,
     bob: Math.random() * Math.PI * 2,
   });
 }

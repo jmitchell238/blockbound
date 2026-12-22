@@ -6,7 +6,8 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS } from '../content/blocks.js';
+import { paintPortalFrame } from './portalArt.js';
 import { deviceScale } from './iconCache.js';
 
 const OUTLINE = '#3a2418';
@@ -275,6 +276,14 @@ const PAINTERS = {
   [BLOCK.SIGN]: paintSign,
   [BLOCK.LADDER]: paintLadder,
 };
+
+// Each cell of a portal shows its own slice of the 2 x 3 arch.
+for (let i = 0; i < PORTAL_CELLS; i++) {
+  PAINTERS[BLOCK.PORTAL + i] = (g) => {
+    g.translate(-(i % 2), Math.floor(i / 2) - 2);
+    paintPortalFrame(g);
+  };
+}
 
 export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
 

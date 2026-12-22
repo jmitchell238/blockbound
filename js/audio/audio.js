@@ -64,6 +64,10 @@ export function sfxDoor() {
   setTimeout(() => beep(100, 0.06, 'triangle', 0.03), 50);
 }
 
+export function sfxPortal() {
+  [220, 330, 440, 660].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'sine', 0.03), i * 90));
+}
+
 export function sfxSleep() {
   beep(320, 0.12, 'sine', 0.03);
   setTimeout(() => beep(240, 0.18, 'sine', 0.025), 100);

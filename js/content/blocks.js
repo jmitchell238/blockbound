@@ -40,6 +40,9 @@ export const BLOCK = {
   DOOR_TOP: 30,
   /** Writable label. Text lives in world meta, keyed by tile. */
   SIGN: 31,
+
+  // Portals (ids 40 up). The item and its bottom-left cell; see PORTAL_CELLS.
+  PORTAL: 40,
 };
 
 export const BLOCK_META = {
@@ -90,6 +93,22 @@ export const BLOCK_META = {
   /** Hangs from ceilings / platforms, or sits on the floor — brighter/farther than torch. */
   [BLOCK.LANTERN]:   { name: 'Lantern', solid: false, mine: 0.2, drops: BLOCK.LANTERN, color: '#ffc866', light: 14, hang: true },
 };
+
+/**
+ * A portal is 2 wide and 3 tall and its cells are PORTAL + 0..5, left to right,
+ * bottom row first. Never solid; only one of the six is ever carried.
+ */
+export const PORTAL_CELLS = 6;
+for (let i = 0; i < PORTAL_CELLS; i++) {
+  BLOCK_META[BLOCK.PORTAL + i] = {
+    name: 'Portal', solid: false, mine: 0.8, drops: null, color: '#8a6ae0',
+    light: 9, interact: 'portal',
+  };
+}
+
+export function isPortal(id) {
+  return id >= BLOCK.PORTAL && id < BLOCK.PORTAL + PORTAL_CELLS;
+}
 
 export const BIOME_NAMES = ['Forest', 'Desert', 'Snow', 'Plains'];
 

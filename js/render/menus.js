@@ -29,23 +29,23 @@ const BUTTONS = {
   off: ['#3a443f', '#333c38', '#1c231f'],
 };
 
-const font = (px, weight = 700) => `${weight} ${px}px system-ui`;
+export const font = (px, weight = 700) => `${weight} ${px}px system-ui`;
 
 /** Words at the current size; shrinks only as far as fitText allows. */
-function words(ctx, text, x, y, maxW, px, color = INK, align = 'left', weight = 700) {
+export function words(ctx, text, x, y, maxW, px, color = INK, align = 'left', weight = 700) {
   ctx.font = font(px, weight);
   ctx.fillStyle = color;
   ctx.textAlign = align;
   fitText(ctx, text, x, y, maxW);
 }
 
-function box(ctx, r, radius, fill) {
+export function box(ctx, r, radius, fill) {
   ctx.fillStyle = fill;
   roundRect(ctx, r.x, r.y, r.w, r.h, radius);
   ctx.fill();
 }
 
-function outline(ctx, r, radius, color, width = 2) {
+export function outline(ctx, r, radius, color, width = 2) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   roundRect(ctx, r.x + width / 2, r.y + width / 2, r.w - width, r.h - width, radius);
@@ -53,7 +53,7 @@ function outline(ctx, r, radius, color, width = 2) {
 }
 
 /** A chunky button with a lip, like the ones on the title screen. */
-function button(ctx, r, label, kind = 'slate', px = 13) {
+export function button(ctx, r, label, kind = 'slate', px = 13) {
   const [top, bottom, lip] = BUTTONS[kind];
   box(ctx, r, 9, lip);
   const face = { x: r.x, y: r.y, w: r.w, h: r.h - 3 };
@@ -68,7 +68,7 @@ function button(ctx, r, label, kind = 'slate', px = 13) {
 }
 
 /** A sunken square an item sits in. */
-function well(ctx, x, y, cell, fill = '#0a1a13', edge = null) {
+export function well(ctx, x, y, cell, fill = '#0a1a13', edge = null) {
   box(ctx, { x, y, w: cell, h: cell }, 7, '#030b07');
   box(ctx, { x: x + 2, y: y + 2, w: cell - 2, h: cell - 2 }, 6, '#3d6a52');
   box(ctx, { x: x + 2, y: y + 2, w: cell - 4, h: cell - 4 }, 5, fill);
@@ -100,19 +100,19 @@ export function drawInvSlot(ctx, x, y, cell, slot, selected) {
   if (slot.count > 1) countBadge(ctx, x, y, cell, slot.count);
 }
 
-function shade(ctx) {
+export function shade(ctx) {
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 0, W, H);
 }
 
-function windowBox(ctx, r) {
+export function windowBox(ctx, r) {
   box(ctx, { x: r.x, y: r.y + 4, w: r.w, h: r.h }, 16, 'rgba(0,0,0,0.45)');
   box(ctx, r, 16, '#12301f');
   outline(ctx, r, 16, '#081710', 3);
   outline(ctx, { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 }, 13, '#3f7a54', 1.5);
 }
 
-function closeButton(ctx, r, hits) {
+export function closeButton(ctx, r, hits) {
   button(ctx, r, '', 'slate');
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 3;
@@ -234,7 +234,7 @@ function groupChip(ctx, r, tab, on) {
   words(ctx, tab.label, cx, r.y + r.h - 6, r.w - 4, 11, '#fff', 'center', 800);
 }
 
-function arrow(ctx, r, dir, live) {
+export function arrow(ctx, r, dir, live) {
   button(ctx, r, '', live ? 'slate' : 'off');
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2 - 1;

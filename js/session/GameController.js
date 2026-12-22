@@ -37,7 +37,7 @@ import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/pa
 import { makeInput, pollInput } from '../input/input.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft,
+  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal,
 } from '../audio/audio.js';
 import { save, persistSession } from '../save/save.js';
 import { toast } from '../ui/toast.js';
@@ -52,6 +52,10 @@ import {
 } from '../systems/nav.js';
 import { placePrefab, undoPrefab } from '../world/prefab.js';
 import { fellTree } from '../world/felling.js';
+import {
+  isPortal, portalBase, listPortals, registerPortal, setPortalName, breakPortal,
+  portalProblem, placeHomePortal, arrivalSpot, PORTAL_NAME_MAX,
+} from '../interact/portals.js';
 import { getPrefab } from '../content/prefabs.js';
 
 /** Tile accessors handed to the liquid sim so it needs no world/index import. */
@@ -85,6 +89,10 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     craftScroll: 0,
     craftSelected: null, // recipe id
     chestOpen: null, // { x, y, slots }
+    portalOpen: null, // { x, y, scroll } of the portal being used
+    portalHit: [],
+    travel: null, // { t, dur, to: {x, y}, moved } while the swirl runs
+    reducedMotion: reducedMotion(),
     chestHit: [],
     bagOpen: false,
     creativeOpen: false,
@@ -190,6 +198,7 @@ export async function createSession(opts) {
     applyStarterKit(inv, difficultyId);
     if (!world.meta) world.meta = makeWorldMeta();
     seedKnown(world.meta, inv, false);
+    placeHomePortal(world, sp);
     ents = makeEntityState();
     seedCritters(ents, world);
   }
@@ -348,7 +357,7 @@ export function gameUpdate(dt) {
   if (input.pauseToggle) {
     input.pauseToggle = false;
     // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen) closeOpenPanel(ui);
+    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
   }
   if (s.paused) {
@@ -356,6 +365,13 @@ export function gameUpdate(dt) {
     // set and all fire at once the moment play resumes — press Esc, mash keys,
     // un-pause, and the character would suddenly do all of it.
     clearLatchedInput(input);
+    return;
+  }
+
+  // Travelling: nothing else happens until the swirl is over.
+  if (ui.travel) {
+    clearLatchedInput(input);
+    stepTravel(s, dt);
     return;
   }
 
@@ -400,6 +416,7 @@ export function gameUpdate(dt) {
   }
   input._flyPads = !!(player.canFly && player.flying && ui.showTouch);
 
+  if (ui.portalOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.portalOpen = null;
   if (input.craftToggle) {
     if (ui.chestOpen) ui.chestOpen = null;
     else if (ui.creativeOpen) ui.creativeOpen = false;
@@ -439,7 +456,8 @@ export function gameUpdate(dt) {
   // Use / interact (F)
   if (input.usePressed) {
     input.usePressed = false;
-    handleUse(s);
+    if (ui.portalOpen) ui.portalOpen = null;
+    else handleUse(s);
   }
 
   // Attack (X / J / Attack button)
@@ -463,7 +481,7 @@ export function gameUpdate(dt) {
   pollInput(input, ui.mode, cam);
   // Kids: run staged walk / dig / build queue
   let kidsNavResult = null;
-  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen) {
+  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen) {
     kidsNavResult = applyKidsNav(player, world, input, dt);
     if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
   }
@@ -510,7 +528,7 @@ export function gameUpdate(dt) {
     s._pendingFlyToast = true;
   }
 
-  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen) {
+  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen) {
     // Don't mine/place while menus are open (keep pointer flags for UI)
     input.mineTx = null;
     input.mineTy = null;
@@ -593,14 +611,14 @@ export function gameUpdate(dt) {
         if (placeId === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
         scheduleGravityNear(world, placed.tx, placed.ty, 6);
       } else {
-        toast(ui, 'Can’t build there');
+        toast(ui, (placeId === BLOCK.PORTAL && portalProblem(world, tx, ty)) || 'Can’t build there');
       }
     } else {
       toast(ui, 'Need more blocks');
     }
   }
   if (kidsNavResult && kidsNavResult.used) {
-    handleUse(s);
+    if (!openPortalAt(s, kidsNavResult.used.tx, kidsNavResult.used.ty)) handleUse(s);
   }
 
   if (player.mining && Math.random() < dt * 10) {
@@ -658,6 +676,11 @@ export function gameUpdate(dt) {
       if (result.mined.id === BLOCK.DOOR_TOP) {
         spawnDrop(ents, mx + 0.5, my + 0.5, BLOCK.DOOR, 1);
       }
+    }
+    // Any one cell takes the whole portal and hands back one.
+    if (isPortal(result.mined.id)) {
+      breakPortal(world, result.mined.tx, result.mined.ty, result.mined.id);
+      spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, BLOCK.PORTAL, 1);
     }
     if (result.mined.id === BLOCK.SIGN) {
       clearSignText(world.meta, result.mined.tx, result.mined.ty);
@@ -744,7 +767,8 @@ export function gameUpdate(dt) {
       if (mobAtTap && tapDist < 2.8) {
         doPlayerAttack(s);
       } else if (tileMeta && tileMeta.interact) {
-        const r = queueUse(input, ptx, pty);
+        const base = portalBase(world, ptx, pty);
+        const r = queueUse(input, ptx, base ? base.y : pty);
         toast(ui, r === 'cancel' ? 'Canceled use' : r === 'full' ? 'Too many jobs' : 'Will use that');
       } else if (slot && slot.id === 'boat') {
         handleUse(s);
@@ -758,6 +782,8 @@ export function gameUpdate(dt) {
         } else {
           setMoveTarget(input, ptx, pty);
         }
+      } else if (slot && slot.id === BLOCK.PORTAL && tid === BLOCK.AIR && portalProblem(world, ptx, pty)) {
+        toast(ui, portalProblem(world, ptx, pty));
       } else if (slot && isBlockItem(slot.id) && (tid === BLOCK.AIR || tid === BLOCK.WATER
           || isAttachableBlock(slot.id))) {
         // Stage a build (or cancel if same tile already staged)
@@ -820,7 +846,7 @@ export function gameUpdate(dt) {
     } else if (mobAtTap) {
       doPlayerAttack(s);
     } else if (canInteractTap) {
-      handleUse(s);
+      if (!openPortalAt(s, ptx, pty)) handleUse(s);
     } else if (slot && slot.id === 'boat') {
       handleUse(s);
     } else if (player.inBoat && (tid === BLOCK.AIR || tid === BLOCK.WATER || isSolid(world, ptx, pty))) {
@@ -833,6 +859,7 @@ export function gameUpdate(dt) {
       }
     } else if (slot && isBlockItem(slot.id)) {
       const placed = tryPlace(player, world, ptx, pty, slot.id);
+      if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
       if (placed) {
         if (!player.godMode) consumePlaced(inv, slot.id);
         sfxPlace();
@@ -931,6 +958,7 @@ export function gameUpdate(dt) {
       else if (hit.kind === 'furnace') label = 'Smelt';
       else if (hit.kind === 'campfire') label = 'Warm';
       else if (hit.kind === 'craft') label = 'Craft';
+      else if (hit.kind === 'portal') label = 'Travel';
       ui.touchAct = { kind: 'use', label };
     } else if (player.inBoat) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
@@ -961,6 +989,7 @@ export function gameUpdate(dt) {
         : hit.kind === 'furnace' ? 'F / Tap · Furnace'
         : hit.kind === 'campfire' ? 'F / Tap · Warm up'
         : hit.kind === 'craft' ? 'F / Tap · Craft'
+        : hit.kind === 'portal' ? 'F / Tap · Portal'
         : 'F / Tap · Use'));
   } else if (touch) {
     ui.prompt = ui.touchAct
@@ -1001,6 +1030,10 @@ export function handleUse(s) {
     const open = toggleDoor(world.meta, hit.x, hit.y);
     sfxDoor();
     toast(ui, open ? 'Door opened' : 'Door closed');
+    return;
+  }
+  if (hit && hit.kind === 'portal') {
+    openPortalAt(s, hit.x, hit.y);
     return;
   }
   if (hit && hit.kind === 'sign') {
@@ -1096,7 +1129,7 @@ function eatSelected(s) {
 /** Hotbar taps, wheel steps and middle-click picks. */
 function updateHotbar(s) {
   const { world, inv, input, ui } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen);
 
   if (input.hotbarTap >= 0) {
     // Tapping the food you already hold eats it; touch has no F key.
@@ -1123,7 +1156,8 @@ function updateHotbar(s) {
     const id = getTile(world, tx, ty);
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
-      pickToHotbar(inv, [id === BLOCK.DOOR_TOP ? BLOCK.DOOR : id, drops].filter(v => v != null));
+      const item = id === BLOCK.DOOR_TOP ? BLOCK.DOOR : isPortal(id) ? BLOCK.PORTAL : id;
+      pickToHotbar(inv, [item, drops].filter(v => v != null));
     }
   }
 }
@@ -1390,6 +1424,7 @@ function closeOpenPanel(ui) {
   else if (ui.bagOpen) ui.bagOpen = false;
   else if (ui.chestOpen) ui.chestOpen = null;
   else if (ui.craftOpen) ui.craftOpen = false;
+  else if (ui.portalOpen) ui.portalOpen = null;
   ui.invPick = null;
   ui.hoverTip = null;
   ui.hoverSlot = null;
@@ -1465,7 +1500,8 @@ export function gameMenuWheel(deltaY) {
   const dir = Math.sign(ui.wheelAcc);
   ui.wheelAcc = 0;
   ui.hoverTip = null;
-  if (ui.craftOpen) ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + dir);
+  if (ui.portalOpen) ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + dir);
+  else if (ui.craftOpen) ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + dir);
   else if (ui.creativeOpen) ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + dir);
 }
 
@@ -1497,6 +1533,107 @@ function craftPointer(s, x, y, phase) {
   }
   ui.craftPress = null;
   if (press && !press.dragged) gameClickCraft(x, y);
+  return true;
+}
+
+/** Open the portal window for the portal owning (x, y). False if none does. */
+function openPortalAt(s, x, y) {
+  const { world, ui } = s;
+  const base = portalBase(world, x, y);
+  if (!base) return false;
+  if (!listPortals(world).some(p => p.x === base.x && p.y === base.y)) registerPortal(world, base.x, base.y);
+  ui.craftOpen = false;
+  ui.bagOpen = false;
+  ui.creativeOpen = false;
+  ui.chestOpen = null;
+  ui.invPick = null;
+  ui.hoverTip = null;
+  ui.portalPress = null;
+  ui.toastT = 0; // "Will use that" has been done
+  ui.portalOpen = { x: base.x, y: base.y, scroll: 0 };
+  sfxDoor();
+  return true;
+}
+
+const TRAVEL_SEC = 0.8;
+const BLOCKED = 'That portal is blocked. Dig some room beside it';
+
+function reducedMotion() {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; }
+}
+
+function startTravel(s, x, y) {
+  const { world, player, ui, input } = s;
+  if (player.inBoat) { toast(ui, 'Get out of the boat first'); return; }
+  if (!arrivalSpot(world, x, y)) { toast(ui, BLOCKED); return; }
+  ui.portalOpen = null;
+  clearKidsQueue(input);
+  clearLatchedInput(input);
+  player.mining = null;
+  sfxPortal();
+  ui.travel = { t: 0, dur: TRAVEL_SEC, to: { x, y }, moved: false };
+  if (reducedMotion()) {
+    arrive(s, ui.travel.to);
+    ui.travel = null;
+  }
+}
+
+function stepTravel(s, dt) {
+  const trip = s.ui.travel;
+  trip.t += dt;
+  // Move under the cover of the swirl, when the screen is hidden.
+  if (!trip.moved && trip.t >= trip.dur / 2) {
+    trip.moved = true;
+    arrive(s, trip.to);
+  }
+  if (trip.t >= trip.dur) s.ui.travel = null;
+}
+
+function arrive(s, to) {
+  const { world, player, ui } = s;
+  const spot = arrivalSpot(world, to.x, to.y);
+  if (!spot) { toast(ui, BLOCKED); return; }
+  player.x = spot.x;
+  player.y = spot.y;
+  player.vx = 0;
+  player.vy = 0;
+  player.fallDist = 0;
+  player.fallVy = 0;
+  player.onGround = true;
+  player.flying = false;
+  player.mining = null;
+  // Face out, away from a wall right beside the arch.
+  const left = isSolid(world, to.x - 1, to.y);
+  const right = isSolid(world, to.x + 2, to.y);
+  player.facing = right && !left ? -1 : left && !right ? 1 : player.facing || 1;
+  // Light the place before the swirl lifts.
+  if (!world.lightDirtyCols) world.lightDirtyCols = new Set();
+  world.lightDirtyCols.add(wrapX(to.x));
+  world.dirtyLight = true;
+  flushLight(world);
+  snapCameraToPlayer(s);
+  const name = listPortals(world).find(p => p.x === to.x && p.y === to.y);
+  if (name) toast(ui, name.name);
+}
+
+/** Buttons in the portal window act on release over the one pressed. */
+function portalPointer(s, x, y, phase) {
+  const ui = s.ui;
+  const h = hitTest(ui.portalHit, x, y);
+  const key = h ? [h.kind, h.x0, h.y0, h.dir].join() : null;
+  if (phase === 'down') { ui.portalPress = key; return true; }
+  if (phase !== 'up') return true;
+  const pressed = ui.portalPress;
+  ui.portalPress = null;
+  if (!h || key !== pressed) return true;
+  if (h.kind === 'close') ui.portalOpen = null;
+  else if (h.kind === 'scroll') ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + h.dir);
+  else if (h.kind === 'go') startTravel(s, h.x0, h.y0);
+  else if (h.kind === 'rename') {
+    // The sign keyboard: a real text box, so a tablet raises its own.
+    const p = listPortals(s.world).find(q => q.x === h.x0 && q.y === h.y0);
+    if (p) ui.signEdit = { x: p.x, y: p.y, text: p.name, portal: true, max: PORTAL_NAME_MAX };
+  }
   return true;
 }
 
@@ -1579,7 +1716,7 @@ function menuPointer(x, y, phase, opts) {
   const s = session;
   const ui = s.ui;
   const inv = s.inv;
-  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen);
+  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen);
   if (!menuOpen) {
     ui.hoverTip = null;
     ui.invDrag = null;
@@ -1592,6 +1729,8 @@ function menuPointer(x, y, phase, opts) {
     closeOpenPanel(ui);
     return true;
   }
+
+  if (ui.portalOpen) return portalPointer(s, x, y, phase);
 
   if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase);
 
@@ -2091,9 +2230,14 @@ export function undoLastPrefab() {
  */
 export function commitSignText(text) {
   if (!session || !session.ui.signEdit) return;
-  const { x, y } = session.ui.signEdit;
+  const { x, y, portal } = session.ui.signEdit;
   session.ui.signEdit = null;
   if (text == null) return;
+  if (portal) {
+    const name = setPortalName(session.world, x, y, text);
+    if (name) toast(session.ui, 'Named ' + name);
+    return;
+  }
   const written = setSignText(session.world.meta, x, y, text);
   toast(session.ui, written ? 'Sign written' : 'Sign cleared');
 }
