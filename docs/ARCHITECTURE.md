@@ -1,4 +1,4 @@
-# Blockbound — Architecture
+# BlockBound — Architecture
 
 A 2D side-view mining and building sandbox inspired by *The Blockheads*, written
 as native ES modules with no build step, no bundler, and no runtime

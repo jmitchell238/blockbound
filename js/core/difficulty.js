@@ -1,5 +1,5 @@
 /**
- * Difficulty / game-mode profiles for Blockbound.
+ * Difficulty / game-mode profiles for BlockBound.
  *
  * Hunger times are wall-clock seconds to empty a full bar at the base drain rate
  * (movement nudges rate slightly around that target).

@@ -1,4 +1,4 @@
-# Blockbound — Roadmap
+# BlockBound — Roadmap
 
 Candidate work, grouped and roughly ordered by value against effort. Nothing
 here is committed; it is a menu, not a plan. Items marked **▲** are the ones I

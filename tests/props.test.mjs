@@ -15,7 +15,7 @@ import { WORLD_W } from '../js/core/worldSize.js';
 
 let failed = 0;
 const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
-console.log('Blockbound prop art tests\n');
+console.log('BlockBound prop art tests\n');
 
 /** Counts calls, and flags non-finite numbers and unbalanced save/restore. */
 function stubCtx() {

@@ -1,5 +1,5 @@
 /**
- * Blockbound composition root — DOM, rAF loop, Minecraft-style menu wiring.
+ * BlockBound composition root — DOM, rAF loop, Minecraft-style menu wiring.
  * Game rules live in session/systems; this file only bootstraps.
  */
 import {
@@ -63,7 +63,7 @@ function reportFatal(where, err) {
       document.body.appendChild(box);
     }
     const msg = (err && (err.stack || err.message)) || String(err);
-    box.textContent = 'Blockbound ' + GAME_VERSION_LABEL + ' — error in ' + where
+    box.textContent = 'BlockBound ' + GAME_VERSION_LABEL + ' — error in ' + where
       + (_fatalCount > 1 ? ' (+' + (_fatalCount - 1) + ' more)' : '')
       + '\n' + msg + '\n\n(tap to dismiss)';
   } catch (_) {}

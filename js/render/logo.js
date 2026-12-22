@@ -1,4 +1,4 @@
-/** The Blockbound logo, cut out of the game's own dirt, grass and stone. */
+/** The BlockBound logo, cut out of the game's own dirt, grass and stone. */
 import { BLOCK } from '../content/blocks.js';
 import { getPatch } from './tiles.js';
 
