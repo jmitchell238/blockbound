@@ -24,6 +24,8 @@ const C = await load('js/core/constants.js');
 const { BLOCK, BLOCK_META } = await load('js/content/blocks.js');
 const { TOOLS, FOOD, ITEM_NAMES } = await load('js/content/tools.js');
 const T = await load('js/world/treasure.js');
+// Every chest here should be treasure: a village's own chest is not (villages.test.mjs).
+(await load('js/world/villages.js')).villageSwitch.on = false;
 const M = await load('js/interact/meta.js');
 const H = await load('js/interact/hearts.js');
 const I = await load('js/inventory/inventory.js');

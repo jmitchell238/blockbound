@@ -1,5 +1,5 @@
-/** Village life while the player is near: finding it, its folk, lamps and pen animals. Pure. */
-import { wrapX, wrapDeltaX, markLightDirty, getTile, isSolid } from '../world/index.js';
+/** Village life while the player is near: finding it, its folk and pen animals. Pure. */
+import { wrapX, wrapDeltaX, getTile, isSolid } from '../world/index.js';
 import { BLOCK } from '../content/blocks.js';
 import { homeSpots, makeWalker } from './villagers.js';
 import { makeAnimal } from '../entities/animals.js';
@@ -49,8 +49,6 @@ export function tickVillages(world, player, walkers, ents, state) {
     }
     if (!here) {
       state[i] = { stocked: false };
-      // Lamps made with the world have not spread their light yet.
-      markLightDirty(world, v.cx, v.g);
       for (const f of v.folk) {
         const spots = homeSpots(world, f);
         walkers.push(makeWalker(f, spots[0] || [f.sx, f.sy + 1]));
