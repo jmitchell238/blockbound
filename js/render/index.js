@@ -1930,8 +1930,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
       // The selected slot is drawn last: it is larger and overlaps its neighbours.
       const order = hud.slots.filter(r => r.i !== inv.selected).concat(hud.slots[inv.selected] || []);
       for (const r of order) {
-        drawHotbarSlot(g, r, inv.hotbar[r.i], {
-          selected: r.i === inv.selected, pop: fx.pop, number: numbers[r.i],
+        const i = r.i;
+        drawHotbarSlot(g, r, inv.hotbar[i], {
+          selected: i === inv.selected, pop: fx.pop, number: numbers[i],
         }, drawItemIcon);
       }
     });
@@ -1968,7 +1969,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     const jr = kids ? 50 : 46;
     const flying = !!player.flying;
     drawCached(ctx, 'jump', jx - jr - 4, jy - jr - 4, jr * 2 + 8, jr * 2 + 8, flying,
-      (g) => drawJumpPad(g, jx, jy, jr, flying));
+      (g) => drawJumpPad(g, jx, jy, jr, flying, flying ? 'UP' : 'JUMP'));
     // Next frame's minimap frame is stroked with whatever width is left here.
     ctx.lineWidth = 3.5;
 
@@ -2058,7 +2059,7 @@ function drawStick(ctx, dx, dy) {
   ctx.restore();
 }
 
-function drawJumpPad(ctx, jx, jy, jr, flying) {
+function drawJumpPad(ctx, jx, jy, jr, flying, label) {
   ctx.fillStyle = flying ? 'rgba(20, 50, 90, 0.78)' : 'rgba(20, 50, 32, 0.72)';
   ctx.beginPath();
   ctx.arc(jx, jy, jr, 0, Math.PI * 2);
@@ -2086,7 +2087,7 @@ function drawJumpPad(ctx, jx, jy, jr, flying) {
   ctx.fillText('▲', jx, jy - 10);
   ctx.font = '800 13px system-ui';
   ctx.fillStyle = flying ? '#9fd4ff' : '#7dffa0';
-  ctx.fillText(flying ? 'UP' : 'JUMP', jx, jy + 14);
+  ctx.fillText(label, jx, jy + 14);
   ctx.textBaseline = 'alphabetic';
 }
 
