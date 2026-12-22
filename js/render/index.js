@@ -3,7 +3,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
-import { isWalkThrough, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { isBed, isWalkThrough, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -1659,7 +1659,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
   } else if (id === BLOCK.FENCE) {
     const joins = world ? (fenceJoins(world, wx - 1, ty) ? 1 : 0) | (fenceJoins(world, wx + 1, ty) ? 2 : 0) : 3;
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
-  } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || id === BLOCK.BED || id === BLOCK.CHEST
+  } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || isBed(id) || id === BLOCK.CHEST
       || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile

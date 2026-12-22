@@ -166,6 +166,8 @@ const BLOCK_USES = {
   [BLOCK.FURNACE]: 'Melts ore, sand and clay',
   [BLOCK.CHEST]: 'Keeps your things safe',
   [BLOCK.BED]: 'Sleep until morning',
+  [BLOCK.SOFT_BED]: 'Sleep and wake with more food',
+  [BLOCK.GOLD_BED]: 'Sleep early, wake full of food',
   [BLOCK.CAMPFIRE]: 'Sit by it to warm up',
   [BLOCK.TORCH]: 'Lights up the dark',
   [BLOCK.LANTERN]: 'A bright, far light',

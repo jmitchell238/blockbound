@@ -13,8 +13,8 @@ export const RARITY = [
 
 const LEVELS = [
   [BLOCK.IRON, BLOCK.LANTERN, 'iron_ingot', 'iron_pick', 'iron_axe', 'iron_shovel', 'iron_sword',
-    'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'stew', 'soup'],
-  [BLOCK.GOLD, 'gold_ingot', 'gold_pick', 'gold_helmet', 'gold_chestplate', 'gold_leggings', 'gold_boots', 'pie'],
+    'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'stew', 'soup', BLOCK.SOFT_BED],
+  [BLOCK.GOLD, 'gold_ingot', 'gold_pick', 'gold_helmet', 'gold_chestplate', 'gold_leggings', 'gold_boots', 'pie', BLOCK.GOLD_BED],
   [BLOCK.PORTAL, BLOCK.HEART_CRYSTAL, 'heart_crystal'],
 ];
 

@@ -25,6 +25,8 @@ export const RECIPES = [
   { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.FENCE, 4] },
   { id: 'campfire', name: 'Campfire', station: 'hand', in: [['stick', 4], [BLOCK.COAL, 1]], out: [BLOCK.CAMPFIRE, 1] },
   { id: 'bed', name: 'Bed', station: 'workbench', in: [[BLOCK.PLANKS, 3], [BLOCK.LEAVES, 3]], out: [BLOCK.BED, 1] },
+  { id: 'soft_bed', name: 'Soft Bed', station: 'workbench', in: [['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.SOFT_BED, 1] },
+  { id: 'gold_bed', name: 'Gold Bed', station: 'workbench', in: [['gold_ingot', 2], ['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.GOLD_BED, 1] },
   { id: 'furnace', name: 'Furnace', station: 'workbench', in: [[BLOCK.STONE, 8]], out: [BLOCK.FURNACE, 1] },
   // Gold first: finding the first ingot is what reveals it.
   { id: 'portal', name: 'Portal', station: 'workbench', in: [['gold_ingot', 2], [BLOCK.STONE, 8], [BLOCK.GLASS, 2]], out: [BLOCK.PORTAL, 1] },

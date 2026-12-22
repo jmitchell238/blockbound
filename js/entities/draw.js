@@ -579,7 +579,7 @@ export function drawCreature(ctx, m, sx, sy, ts) {
 // ─── Dropped items ──────────────────────────────────────────────────────────
 
 const FURNITURE_DROP = new Set([
-  BLOCK.DOOR, BLOCK.BED, BLOCK.CHEST, BLOCK.FURNACE, BLOCK.WORKBENCH,
+  BLOCK.DOOR, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.CHEST, BLOCK.FURNACE, BLOCK.WORKBENCH,
   BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.LADDER, BLOCK.FENCE,
 ]);
 

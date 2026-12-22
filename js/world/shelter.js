@@ -2,7 +2,7 @@
  * Pure cave / outdoor shelter helpers — no canvas dependency.
  * Used by the renderer and by tests.
  */
-import { BLOCK, BLOCK_META, isPortal, isCrop } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -106,7 +106,7 @@ export function normalizeWallId(id) {
   if (id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.WOOD) return null;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.LADDER) return null;
   if (id === BLOCK.CAMPFIRE || id === BLOCK.GLASS || id === BLOCK.PLATFORM) return null;
-  if (id === BLOCK.DOOR || id === BLOCK.BED || id === BLOCK.CHEST) return null;
+  if (id === BLOCK.DOOR || isBed(id) || id === BLOCK.CHEST) return null;
   if (id === BLOCK.WORKBENCH || id === BLOCK.FURNACE) return null;
   // Terrain / built solids that read as cave walls
   if (id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND

@@ -7,7 +7,7 @@ import { TOOLS, isTool } from '../content/tools.js';
 import { refillSlot, countItem } from '../inventory/inventory.js';
 
 const PICK = [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA];
-const AXE = [BLOCK.WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.WORKBENCH];
+const AXE = [BLOCK.WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.WORKBENCH];
 const SHOVEL = [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY];
 
 /** 'pick', 'axe', 'shovel', or null when no tool is worth wearing out on it. */

@@ -8,7 +8,7 @@ import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } f
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
-import { isFence } from '../content/blocks.js';
+import { isFence, isBed } from '../content/blocks.js';
 import { placePortal } from '../interact/portals.js';
 import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
@@ -808,6 +808,11 @@ export function tryPlace(p, world, tx, ty, blockId) {
   return out;
 }
 
+/** Two clear tiles to stand in, with his feet at `y`. */
+function roomToWake(world, x, y) {
+  return [y - 1, y - 2].every(cy => !blocksWay(world, x, cy) && getTile(world, x, cy) !== BLOCK.LAVA);
+}
+
 export function findSpawn(world, player) {
   if (player && player.spawnX != null && player.spawnY != null) {
     const sx = wrapX(player.spawnX);
@@ -816,12 +821,15 @@ export function findSpawn(world, player) {
     let ok = false;
     for (let dy = -2; dy <= 2 && !ok; dy++) {
       for (let dx = -2; dx <= 2; dx++) {
-        if (getTile(world, sx + dx, sy + dy) === BLOCK.BED) ok = true;
+        if (isBed(getTile(world, sx + dx, sy + dy))) ok = true;
       }
     }
     if (ok) {
-      while (sy < WORLD_H - 1 && bodySolid(world, sx, sy)) sy++;
-      return { x: sx, y: sy, atBed: true };
+      // Built over or flooded with lava: wake just beside it, else at the world spawn.
+      for (const dx of [0, -1, 1, -2, 2]) {
+        const x = wrapX(sx + dx);
+        if (roomToWake(world, x, sy)) return { x, y: sy, atBed: true };
+      }
     }
   }
   // No valid bed found; fall back to world-centre spawn

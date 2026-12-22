@@ -137,6 +137,8 @@ export function serializeMeta(meta) {
     portals: Object.assign({}, meta.portals || {}),
     crops: packCrops(meta.crops),
     clock: Math.round(meta.clock || 0),
+    // Only a new world still waiting for its first dusk has this.
+    duskHint: meta.duskHint ? 1 : undefined,
     known: meta.known ? Object.assign({}, meta.known) : undefined,
     fresh: Object.assign({}, meta.fresh || {}),
   };
@@ -156,6 +158,7 @@ export function deserializeMeta(data) {
   if (data.portals) meta.portals = Object.assign(Object.create(null), data.portals);
   if (data.crops) meta.crops = Object.assign(Object.create(null), data.crops);
   meta.clock = data.clock || 0;
+  if (data.duskHint) meta.duskHint = 1;
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;
