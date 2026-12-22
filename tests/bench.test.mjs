@@ -1,6 +1,6 @@
 /** Bench levels: upgrades only add. Old recipes, paying, moving benches, lamp posts, the trampoline, fireworks. */
 import path from 'path';
-import { execSync } from 'child_process';
+import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,11 +66,8 @@ const total = (inv, boxes, id) => I.countItem(inv, id) + Cr.chestCount(boxes, id
 const near = (world, bench) => { W.setTile(world, 101, FLOOR - 1, bench); return { x: 100.5, y: FLOOR, h: 1.55 }; };
 
 // ── recipes ────────────────────────────────────────────────────────────────
-const OLD = await (async () => {
-  const src = execSync('git show 540dac7:js/content/recipes.js', { cwd: root }).toString()
-    .replace(/from '\.\/([a-z]+)\.js'/g, (_, n) => `from '${pathToFileURL(path.join(root, 'js/content', n + '.js')).href}'`);
-  return (await import('data:text/javascript,' + encodeURIComponent(src))).RECIPES;
-})();
+// Every recipe as it was in 1.9.116, kept as a file: GitHub's checkout has no history to look in.
+const OLD = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/recipes-1.9.116.json'), 'utf8'));
 
 await section('Nothing that existed is locked or dearer', () => {
   const now = new Map(RECIPES.map(r => [r.id, r]));
