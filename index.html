@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.104" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.105" />
   <script>
     (function () {
-      var BUILD = '1.9.104';
+      var BUILD = '1.9.105';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -181,7 +181,7 @@
           <button id="btnForceUpdate" class="secondary" type="button">↻ Fix / update game</button>
           <p class="size-hint">Stuck on an old version, or menus not working? Tap Fix / update game.</p>
           <p class="size-hint">Rotate your phone or resize the window for landscape / portrait.</p>
-          <button id="btnOptionsBack" class="ghost" type="button">← Back</button>
+          <button id="btnOptionsBack" class="secondary" type="button">← Back</button>
         </div>
         <p id="versionOptions" class="ver"></p>
       </div>
@@ -251,6 +251,10 @@
     <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><span class="lbl">Use</span><kbd class="key"></kbd></button>
   </div>
 
-  <script type="module" src="js/main.js?v=1.9.104"></script>
+  <!-- Creative search: a real input laid over the box the canvas draws, so touch gets a keyboard. -->
+  <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
+         aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
+
+  <script type="module" src="js/main.js?v=1.9.105"></script>
 </body>
 </html>

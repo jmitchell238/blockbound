@@ -11,7 +11,8 @@ import { itemName, isBlockItem } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
-import { hudEffects, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
+import { rarityOf } from '../content/rarity.js';
+import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
   wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
@@ -1842,13 +1843,13 @@ export function fitText(ctx, text, x, y, maxW) {
 }
 
 /** Message box centred on `cx` that is always as wide as its words. */
-export function drawPill(ctx, text, cx, y, h, maxW, fill) {
+export function drawPill(ctx, text, cx, y, h, maxW, fill, ink = '#f2fff7') {
   const pad = 14;
   const w = Math.min(maxW, ctx.measureText(text).width + pad * 2);
   ctx.fillStyle = fill;
   roundRect(ctx, cx - w / 2, y, w, h, h * 0.36);
   ctx.fill();
-  ctx.fillStyle = '#f2fff7';
+  ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   fitText(ctx, text, cx, y + h / 2 + 0.5, w - pad * 2);
@@ -1956,7 +1957,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     ctx.globalAlpha = fx.nameAlpha;
     ctx.font = '700 11.5px system-ui';
     const spot = hotbarNameSpot(W, H, HOTBAR_SIZE, inv.selected, widthOf(fx.name));
-    drawPill(ctx, fx.name, spot.cx, spot.y, NAME_H, W - 16, '#060e0a');
+    const { color, mark } = rarityOf(fx.id);
+    drawPill(ctx, fx.name, spot.cx, spot.y, NAME_H, W - 16, '#060e0a', color);
+    if (mark) drawRarity(ctx, fx.id, spot.cx - Math.min(W - 16, widthOf(fx.name)) / 2 + 8, spot.y + NAME_H / 2);
     ctx.globalAlpha = 1;
   }
 

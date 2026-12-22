@@ -113,14 +113,13 @@ input, textarea {
   overflow-y: auto;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: 20px 16px 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  /* The same panel as the Backpack and Craft window (windowBox). */
+  background: #12301f;
+  border: 3px solid #081710;
+  border-radius: 16px;
+  padding: 18px 14px 14px;
+  box-shadow: inset 0 0 0 1.5px #3f7a54, 0 4px 0 rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
   text-align: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
@@ -191,6 +190,7 @@ button {
   transition: transform 0.08s ease, filter 0.12s ease;
 }
 button:active { transform: scale(0.98); }
+.menu-card button { min-height: 44px; }
 button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -493,19 +493,20 @@ button.ghost.danger {
 }
 
 .world-card-edit {
-  margin: 6px 10px 10px;
+  margin: 6px 10px 12px;
   width: auto;
+  min-height: 44px;
   padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 0.78rem;
+  border: 2px solid #14221c;
+  border-radius: 11px;
+  font-size: 0.9rem;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  color: #e8fff0;
+  background: linear-gradient(180deg, #55677c 0%, #40506a 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 3px 0 #232d42;
+  color: #f6fbff;
 }
-.world-card-edit:hover {
-  background: rgba(125, 255, 160, 0.14);
-  border-color: rgba(125, 255, 160, 0.35);
+@media (hover: hover) {
+  .world-card-edit:hover { filter: brightness(1.09); }
 }
 
 /* Create card (first tile, like Minecraft) */
@@ -823,6 +824,8 @@ body.landscape .world-grid {
      half rows and hid the rest. */
   max-height: none;
 }
+/* A flatter picture, so a whole card with its Edit button shows on a phone. */
+@media (max-height: 500px) { body.landscape .world-card-thumb { aspect-ratio: 3 / 1; } }
 body.landscape .edit-card {
   width: min(420px, 92%);
 }
@@ -1072,7 +1075,7 @@ body.landscape .title-screen .how {
 button.key-btn {
   width: auto;
   min-width: 92px;
-  min-height: 36px;
+  min-height: 44px;
   margin: 0;
   padding: 4px 10px;
   border-radius: 9px;
@@ -1083,3 +1086,28 @@ button.key-btn {
 button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
 .keys-foot { display: flex; gap: 8px; }
 .keys-foot button { margin-top: 10px; }
+
+/* Over the canvas and the play buttons; main.js places it. */
+.block-search {
+  position: fixed;
+  z-index: 220;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 2px solid #3f7a54;
+  border-radius: 9px;
+  background: #0a1a13;
+  color: #f2fff7;
+  /* 16px or more, or iPad zooms the page on focus. */
+  font: 600 16px system-ui, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.block-search:focus {
+  outline: none;
+  border-color: #8be05c;
+}
+
+.block-search.hidden {
+  display: none;
+}

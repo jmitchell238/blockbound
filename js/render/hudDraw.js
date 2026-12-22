@@ -4,6 +4,7 @@
  */
 import { TOOLS } from '../content/tools.js';
 import { itemName } from '../content/items.js';
+import { rarityOf } from '../content/rarity.js';
 import { PIPS } from './hudLayout.js';
 import { deviceScale } from './iconCache.js';
 
@@ -34,6 +35,7 @@ export function hudEffects(inv, player, now) {
   return {
     pop: age < POP_MS ? Math.sin(Math.PI * age / POP_MS) : 0,
     name: slot && age < NAME_MS ? itemName(slot.id) : '',
+    id: slot ? slot.id : null,
     nameAlpha: Math.max(0, Math.min(1, (NAME_MS - age) / 300)),
     flash: now - fx.hurtT < FLASH_MS && Math.floor((now - fx.hurtT) / 100) % 2 === 0,
   };
@@ -117,6 +119,7 @@ export function drawHotbarSlot(ctx, r, slot, { selected, pop, number }, drawIcon
   if (slot) {
     const pad = 5;
     drawIcon(ctx, x + pad, y + pad, s - pad * 2, slot.id);
+    drawRarity(ctx, slot.id, x + 8, y + s - 14);
     const left = wearLeft(slot);
     if (left != null) {
       ctx.fillStyle = '#07110c';
@@ -128,6 +131,23 @@ export function drawHotbarSlot(ctx, r, slot, { selected, pop, number }, drawIcon
   }
   if (number != null) shadowText(ctx, String(number), x + 4, y + 12, '700 11px system-ui', 'left');
   if (slot && slot.fav) drawStar(ctx, x + s - 9, y + 9);
+}
+
+/** The corner mark for anything better than common, centred on (cx, cy). */
+export function drawRarity(ctx, id, cx, cy, r = 4.5) {
+  const { mark, color } = rarityOf(id);
+  if (!mark) return;
+  const pts = mark === 'triangle' ? [[0, -1], [1, 0.8], [-1, 0.8]]
+    : mark === 'diamond' ? [[0, -1.2], [1.1, 0], [0, 1.2], [-1.1, 0]]
+      : [[-1.2, -0.9], [-0.5, -0.1], [0, -1.2], [0.5, -0.1], [1.2, -0.9], [1, 0.9], [-1, 0.9]];
+  ctx.beginPath();
+  for (const [x, y] of pts) ctx.lineTo(cx + x * r, cy + y * r);
+  ctx.closePath();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#04100a';
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 /** The mark on a favourite slot. */

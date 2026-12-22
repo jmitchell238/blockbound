@@ -11,6 +11,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
+import { windowBox, button, words } from '../render/menus.js';
 import { BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
@@ -112,6 +113,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     creativeOpen: false,
     creativeHit: [],
     creativeScroll: 0,
+    creativeTab: 'all',
+    creativeQuery: '',
     invPick: null, // { from: 'hotbar'|'bag'|'chest', i, id, n: part of the stack }
     autoHeld: null, // the tool Auto tool is digging with
     /** Drag ghost: { from, i, id, count, durability, x, y, active } */
@@ -1479,16 +1482,16 @@ export function gameRender(ctx) {
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 28px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('Paused', W / 2, H / 2);
-    ctx.font = '600 14px system-ui';
-    ctx.fillStyle = '#9ec5b0';
+    // The same panel and button as the game windows. A tap anywhere resumes,
+    // so the button needs no hit box of its own.
+    const panel = { x: W / 2 - 160, y: H / 2 - 74, w: 320, h: 148 };
+    windowBox(ctx, panel);
+    words(ctx, 'Paused', W / 2, panel.y + 38, panel.w - 24, 26, '#f2fff7', 'center', 800);
+    button(ctx, { x: panel.x + 40, y: panel.y + 54, w: panel.w - 80, h: 48 }, 'Keep playing', 'green', 18);
     // Name something the player can actually do. Children on an iPad have no
     // Esc key, and the old line offered nothing else.
-    ctx.fillText(s.ui.showTouch ? 'Tap anywhere to keep playing'
-                                : 'Click or press Esc to keep playing', W / 2, H / 2 + 28);
+    words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
+      W / 2, panel.y + 128, panel.w - 24, 13, '#c4e6d2', 'center', 600);
   }
 }
 
@@ -1963,7 +1966,7 @@ function craftPointer(s, x, y, phase) {
       ui.hoverTip = null;
     } else if (h && h.kind === 'select') {
       const r = craftView(s.inv, s.world, s.player, ui, ui.creative).all.find(row => row.recipe.id === h.id);
-      setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { text: r.recipe.name, x, y, at: h });
+      setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { id: r.recipe.out[0], text: r.recipe.name, x, y, at: h });
     } else {
       ui.hoverTip = null;
     }
@@ -2192,12 +2195,12 @@ function menuPointer(x, y, phase, opts) {
         const arr = getInvArray(s, h.from);
         slot = arr && arr[h.i];
       }
-      setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
+      setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { id: slot.id, text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
     } else if (ui.invPick && !(h && h.kind === 'half')) {
       const arr = getInvArray(s, ui.invPick.from);
       const slot = arr && arr[ui.invPick.i];
       const held = slot && { ...slot, count: Math.min(ui.invPick.n || slot.count, slot.count) };
-      setHoverTip(ui, held && 'held' + held.id + held.count, held && { text: slotLabel(held) + ' (click to place)', x, y });
+      setHoverTip(ui, held && 'held' + held.id + held.count, held && { id: held.id, text: slotLabel(held) + ' (click to place)', x, y });
     } else {
       setHoverTip(ui, null, null);
     }
@@ -2417,6 +2420,12 @@ function menuPointer(x, y, phase, opts) {
     }
     if (h.kind === 'half') {
       halvePick(s);
+      return true;
+    }
+    if (h.kind === 'ctab') {
+      ui.creativeTab = h.tab;
+      ui.creativeQuery = '';
+      ui.creativeScroll = 0;
       return true;
     }
     if (h.kind === 'scroll') {
