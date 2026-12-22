@@ -127,6 +127,18 @@ export function spawnHostile(ents, x, feetY, kind) {
   ents.hostiles.push(makeMob(k, x, feetY));
 }
 
+/** A used tool keeps its wear. Returns how many did not fit. */
+function addWorn(inv, d) {
+  for (const arr of [inv.hotbar, inv.bag]) {
+    const i = arr.indexOf(null);
+    if (i >= 0) {
+      arr[i] = { id: d.id, count: 1, durability: d.durability };
+      return 0;
+    }
+  }
+  return d.count;
+}
+
 export function updateDrops(ents, world, player, inv, dt) {
   const picked = [];
   for (let i = ents.drops.length - 1; i >= 0; i--) {
@@ -137,9 +149,12 @@ export function updateDrops(ents, world, player, inv, dt) {
     // An empty boat floats; everything else sinks.
     const top = d.id === 'boat' ? waterTop(world, d.x, d.y) : null;
     if (top != null) d.vy = Math.max(-4, Math.min(3, (top + 0.1 - d.y) * 8));
+    // A thrown thing stops at a wall instead of popping up on top of it.
+    if (d.thrown && isSolid(world, Math.floor(d.x + d.vx * dt), Math.floor(d.y + 0.15))) d.vx = 0;
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     d.vx *= 0.96;
+    if (d.wait > 0) d.wait -= dt;
 
     const ty = Math.floor(d.y + 0.15);
     const tx = Math.floor(d.x);
@@ -150,8 +165,8 @@ export function updateDrops(ents, world, player, inv, dt) {
     }
 
     const dist = Math.hypot(wrapDeltaX(player.x, d.x), (player.y - player.h * 0.5) - d.y);
-    if (dist < 1.4) {
-      const left = addItem(inv, d.id, d.count);
+    if (dist < 1.4 && !(d.wait > 0)) {
+      const left = d.durability != null ? addWorn(inv, d) : addItem(inv, d.id, d.count);
       if (left < d.count) {
         picked.push({ id: d.id, n: d.count - left });
         if (left <= 0) ents.drops.splice(i, 1);
@@ -455,7 +470,7 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
 
 export function serializeEntities(ents) {
   return {
-    drops: ents.drops.map(d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life })),
+    drops: ents.drops.map(d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life, durability: d.durability })),
     critters: ents.critters.map(c => ({
       x: c.x, y: c.y, vx: c.vx, kind: c.kind || 'rabbit', hp: c.hp, facing: c.facing,
     })),
@@ -472,7 +487,7 @@ export function deserializeEntities(data) {
     for (const d of data.drops) {
       ents.drops.push({
         x: d.x, y: d.y, vx: 0, vy: 0, id: d.id, count: d.count || 1,
-        life: d.life != null ? d.life : 30, bob: 0,
+        life: d.life != null ? d.life : 30, bob: 0, durability: d.durability,
       });
     }
   }

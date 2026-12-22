@@ -13,6 +13,7 @@ import { serializeInv } from '../inventory/inventory.js';
 import { serializeEntities } from '../entities/state.js';
 import { parseSeed, formatSeedDisplay, randomSeed } from '../core/seed.js';
 import { getDifficulty } from '../core/difficulty.js';
+import { keyMap, changedKeys } from '../input/keys.js';
 
 function defaultLibrary() {
   return {
@@ -28,6 +29,8 @@ function defaultLibrary() {
     autoJump: true,
     /** 'auto' | 'sharp' | 'fast' canvas resolution */
     graphics: 'auto',
+    /** Keyboard keys changed in Options > Controls: action id -> key. */
+    keys: {},
     /** Cheats master switch (defaults OFF). Individual cheats default ON. */
     cheatsEnabled: false,
     /** Per-cheat state: { 'daytime': true, 'heal': true, 'build': true, ... } */
@@ -322,6 +325,16 @@ export function setGraphics(mode) {
   library.graphics = GRAPHICS_MODES.includes(mode) ? mode : 'auto';
   writeLibrary();
   return library.graphics;
+}
+
+/** action id -> key, defaults filled in. */
+export function getKeys() {
+  return keyMap(library.keys);
+}
+
+export function setKeys(map) {
+  library.keys = changedKeys(map);
+  writeLibrary();
 }
 
 /** Play-screen toggles that Options can turn off. */

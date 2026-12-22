@@ -88,9 +88,58 @@ export const JUMP = { right: 70, up: 160 };
 export const DOWN_PAD = { right: 168, up: 160, r: 36 };
 
 /**
- * What HUD text must stay out of while the touch pads show: the pads (circles),
- * and in portrait the ☰ ⚒ 🎒 row of DOM buttons that sits above the stick.
+ * How the screen buttons are sized: stage scale (screen pixels per unit) and the
+ * device's safe-area insets in stage units. Set by ui/playChrome.js.
  */
+export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0 };
+
+/**
+ * Where each DOM screen button goes, in stage units. `cheats` is how many cheat
+ * buttons show; Undo takes the place after the last of them.
+ */
+export function chromeLayout(W, H, { cheats = 0 } = {}) {
+  const { scale, left, top, right, bottom } = CHROME;
+  // About 50 units, and never under 44 screen pixels; the same for the gap and 8.
+  const s = Math.max(50, 44 / scale);
+  const g = Math.max(8, 8 / scale);
+  const box = (x, y, size = s) => ({ x, y, w: size, h: size });
+  const landscape = W > H;
+  const menu = box(g + left, 4 + top);
+  let bag, craft, blocks, fly;
+  if (landscape) {
+    // Beside the hotbar: backpack and craft on the right, creative on the left.
+    const y = H - s - 8 - bottom;
+    const tray = hudLayout(W, H, 8).tray;
+    bag = box(tray.x + tray.w + g, y);
+    craft = box(bag.x + s + g, y);
+    blocks = box(g + left, y);
+    fly = box(blocks.x + s + g, y);
+  } else {
+    // The hotbar fills the width, so they sit just above the stick.
+    const y = H - STICK.up - STICK.r - g - s;
+    bag = box(g + left, y);
+    craft = box(bag.x + s + g, y);
+    blocks = box(g + left, y - g - s);
+    fly = box(blocks.x + s + g, y - g - s);
+  }
+  // The action button sits over JUMP.
+  const a = s + 18;
+  const act = box(W - a - 12 - right, H - JUMP.up - 50 - g - a, a);
+  // A row beside the minimap, or under the toast on a tall screen.
+  const edge = W - right - (landscape ? 112 : g);
+  const rowY = (landscape ? 4 : 146) + top;
+  const row = [];
+  for (let i = 0; i <= cheats; i++) row.push(box(edge - (i + 1) * s - i * g, rowY));
+  return { size: s, gap: g, menu, bag, craft, blocks, fly, act, cheats: row.slice(0, cheats), undo: row[cheats] };
+}
+
+/** What HUD text must stay out of among the screen buttons at the bottom. */
+export function chromeObstacles(W, H, { creative } = {}) {
+  const c = chromeLayout(W, H);
+  return creative ? [c.bag, c.craft, c.act, c.blocks, c.fly] : [c.bag, c.craft, c.act];
+}
+
+/** What HUD text must stay out of while the touch pads show: the pads (circles) and the buttons. */
 export function padObstacles(W, H, { kids, flying, creative } = {}) {
   const hit = attackPad(flying);
   const list = [
@@ -99,16 +148,17 @@ export function padObstacles(W, H, { kids, flying, creative } = {}) {
     { x: W - hit.right, y: H - hit.up, r: hit.r },
   ];
   if (flying) list.push({ x: W - DOWN_PAD.right, y: H - DOWN_PAD.up, r: DOWN_PAD.r });
-  if (H > W) {
-    list.push({ x: 0, y: H - STICK.up - STICK.r - 62, w: creative ? 310 : 188, h: 54 });
-  }
-  return list;
+  return list.concat(chromeObstacles(W, H, { creative }));
 }
 
-/** Middle and top of the item's name, right under its slot and inside the screen. */
+/** Middle and top of the item's name, under its slot, clear of the screen buttons beside the tray. */
 export function hotbarNameSpot(W, H, hotbarSize, i, w) {
-  const s = hudLayout(W, H, hotbarSize).slots[i];
-  return { cx: Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, s.x + s.w / 2)), y: H - NAME_H - 1 };
+  const { slots, tray } = hudLayout(W, H, hotbarSize);
+  const s = slots[i];
+  const lo = Math.max(4, tray.x) + w / 2;
+  const hi = Math.min(W - 4, tray.x + tray.w) - w / 2;
+  const cx = lo > hi ? W / 2 : Math.max(lo, Math.min(hi, s.x + s.w / 2));
+  return { cx, y: H - NAME_H - 1 };
 }
 
 /** Highest-needed `y` at or above `y` where a w x h box centred on `cx` misses every circle and rect. */

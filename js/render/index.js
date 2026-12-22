@@ -7,7 +7,7 @@ import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
 import {
-  hudLayout, hudTextSpots, padObstacles, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
+  hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
 import { hudEffects, drawTray, drawHotbarSlot, drawPips } from './hudDraw.js';
 import {
@@ -336,7 +336,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   // HUD + menus always last — isolated so a world-draw glitch cannot hide Craft/Bag
   try {
-    drawHUD(ctx, player, inv, world, cam, ui, sky);
+    if (!ui.hideHud) drawHUD(ctx, player, inv, world, cam, ui, sky);
   } catch (err) {
     console.warn('[blockbound] HUD', err);
   }
@@ -358,7 +358,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       ctx.fillStyle = '#7dffa0';
       ctx.font = '700 18px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('Menu glitch — tap ☰ Menu', W / 2, H / 2);
+      ctx.fillText('Menu glitch — tap Menu', W / 2, H / 2);
     } catch (_) {}
   }
 }
@@ -1736,7 +1736,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     ctx.font = '600 11px system-ui';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('x' + wrapX(Math.floor(player.x)) + ' y' + Math.floor(player.y), 12, 22);
+    // Under the Menu button.
+    const m = chromeLayout(W, H).menu;
+    ctx.fillText('x' + wrapX(Math.floor(player.x)) + ' y' + Math.floor(player.y), m.x + 2, m.y + m.h + 16);
   }
 
   // Minimap — top right
@@ -1745,7 +1747,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // Interact prompt, above the hearts and clear of the touch pads.
   const obstacles = ui.showTouch ? padObstacles(W, H, {
     kids: ui.controlMode === 'kids', flying: !!player.flying, creative: isCreative,
-  }) : [];
+  }) : chromeObstacles(W, H, { creative: isCreative });
   const widthOf = (text) => Math.min(W - 16, ctx.measureText(text).width + 28);
   ctx.font = '600 12px system-ui';
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
@@ -1763,7 +1765,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   for (const r of order) {
     const i = r.i;
     drawHotbarSlot(ctx, r, inv.hotbar[i], {
-      selected: i === inv.selected, pop: fx.pop, number: ui.keyHints ? i + 1 : null,
+      selected: i === inv.selected, pop: fx.pop, number: ui.keyHints ? (ui.slotKeys ? ui.slotKeys[i] : i + 1) : null,
     }, drawItemIcon);
   }
   if (fx.name) {

@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.096';
+const CACHE = 'blockbound-1.9.097';
 
 const ASSETS = [
   './',
@@ -60,6 +60,7 @@ const ASSETS = [
   './js/render/hero/draw.js',
   './js/world/liquid.js',
   './js/input/input.js',
+  './js/input/keys.js',
   './js/audio/audio.js',
   './js/save/save.js',
   './js/session/index.js',
@@ -70,6 +71,8 @@ const ASSETS = [
   './js/systems/weather.js',
   './js/systems/autosave.js',
   './js/ui/toast.js',
+  './js/ui/playChrome.js',
+  './js/ui/controlsPage.js',
   './js/compat/api.js',
   './js/compat/entities_bridge.js',
   './manifest.webmanifest',

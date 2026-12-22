@@ -17,12 +17,12 @@ import {
   makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
   syncEquippedTool, toolPowerFor, deserializeInv,
   moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon, getHeldTool,
-  countItem, consumePlaced, wearSelectedTool, pickToHotbar,
+  countItem, consumePlaced, wearSelectedTool, pickToHotbar, takeSelected,
 } from '../inventory/inventory.js';
 import {
   makeWorldMeta, getChest, removeChest, nearInteract, isDoorOpen, toggleDoor,
   getSignText, setSignText, clearSignText,
-  tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
+  tryEat, tryEatBest, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
   unlockMilestone, stationHint,
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
@@ -39,7 +39,8 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft,
 } from '../audio/audio.js';
-import { save, persistSession } from '../save/save.js';
+import { save, persistSession, setPlayToggle } from '../save/save.js';
+import { keyLabel } from '../input/keys.js';
 import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
 import { updateCamera } from '../systems/camera.js';
@@ -316,9 +317,9 @@ export async function enterPlay(continueSave, extra) {
       // where their build used to be, and needs to know before they build more.
       toast(session.ui, '⚠ Saved world could not be read — a copy was kept');
     } else if (mode === 'kids') {
-      toast(session.ui, 'Kids · tap walk · dig · build · ☰ is always bottom-left');
+      toast(session.ui, 'Kids · tap walk · dig · build · Menu is top left');
     } else if (session.ui.creative) {
-      toast(session.ui, 'Creative · ✈ flying · dig / place by tapping');
+      toast(session.ui, 'Creative · flying · dig / place by tapping');
     }
   }
   return session;
@@ -393,28 +394,24 @@ export function gameUpdate(dt) {
   if (!player.canFly) player.flying = false;
   else if (player.flying == null) player.flying = false;
   // Tell the player fly is available — but let them start on the ground, so
-  // tap-to-walk walks. ✈ opts in.
+  // tap-to-walk walks. Fly opts in.
   if (player.canFly && !s._flyInited) {
     s._flyInited = true;
-    toast(ui, '✈ button to fly · tap the ground to walk');
+    toast(ui, 'Fly button to fly · tap the ground to walk');
   }
   input._flyPads = !!(player.canFly && player.flying && ui.showTouch);
 
+  // Each window key opens its own tab, and closes it when pressed again.
   if (input.craftToggle) {
     if (ui.chestOpen) ui.chestOpen = null;
-    else if (ui.creativeOpen) ui.creativeOpen = false;
-    else if (ui.bagOpen) ui.bagOpen = false;
-    else {
-      ui.craftOpen = !ui.craftOpen;
-      if (ui.craftOpen) resetCraft(ui);
-    }
+    else if (ui.craftOpen) ui.craftOpen = false;
+    else switchMenuTab(s, 'craft');
     input.craftToggle = false;
   }
   if (input.bagToggle) {
-    ui.bagOpen = !ui.bagOpen;
-    ui.craftOpen = false;
-    ui.chestOpen = null;
-    ui.creativeOpen = false;
+    if (ui.chestOpen) ui.chestOpen = null;
+    else if (ui.bagOpen) ui.bagOpen = false;
+    else switchMenuTab(s, 'bag');
     ui.invPick = null;
     input.bagToggle = false;
   }
@@ -435,6 +432,7 @@ export function gameUpdate(dt) {
   }
   menuNumberKey(s);
   updateHotbar(s);
+  keyActions(s);
 
   // Use / interact (F)
   if (input.usePressed) {
@@ -548,13 +546,14 @@ export function gameUpdate(dt) {
     s._pendingFlyToast = false;
     if (player.canFly && wasFlying !== !!player.flying) {
       toast(ui, player.flying
-        ? '✈ Flying · UP & DOWN pads · tap ✈ to walk'
-        : 'Walking · tap ✈ Fly to fly again');
+        ? 'Flying · UP & DOWN pads · tap Fly to walk'
+        : 'Walking · tap Fly to fly again');
       try {
         const flyBtn = document.getElementById('btnFly');
         if (flyBtn) {
           flyBtn.classList.toggle('is-on', !!player.flying);
-          flyBtn.textContent = player.flying ? '✈ Flying' : '✈ Fly';
+          const word = flyBtn.querySelector('.lbl');
+          if (word) word.textContent = player.flying ? 'Flying' : 'Fly';
         }
       } catch (_) {}
     }
@@ -1083,14 +1082,61 @@ export function handleUse(s) {
 }
 
 function eatSelected(s) {
-  const { world, player, inv, ui, stats } = s;
-  const ate = tryEat(inv, player);
-  if (!ate) return;
+  const ate = tryEat(s.inv, s.player);
+  if (ate) announceMeal(s, ate);
+}
+
+function announceMeal(s, ate) {
+  const { world, ui, stats } = s;
   if (ate.ok) {
     sfxPickup();
     toast(ui, 'Ate ' + ate.food.name);
     unlockMilestone(world.meta, stats, ui, 'fed');
   } else toast(ui, ate.reason);
+}
+
+/** Eat, drop, sort, map and hide-the-screen keys. */
+function keyActions(s) {
+  const { inv, input, ui, player } = s;
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen);
+  if (input.eatPressed && !menu) {
+    const ate = tryEatBest(inv, player);
+    if (!ate) toast(ui, 'No food in your backpack');
+    else announceMeal(s, ate);
+  }
+  if ((input.dropOne || input.dropStack) && !menu) dropSelected(s, input.dropStack);
+  if (input.sortPressed && ui.bagOpen) {
+    sortSlots(inv.bag);
+    ui.invPick = null;
+    ui.invDrag = null;
+    sfxPlace();
+    toast(ui, 'Backpack sorted');
+  }
+  if (input.minimapToggle) toast(ui, setPlayToggle('showMinimap') ? 'Map on' : 'Map off');
+  if (input.hudToggle) ui.hideHud = !ui.hideHud;
+  input.eatPressed = input.dropOne = input.dropStack = false;
+  input.sortPressed = input.minimapToggle = input.hudToggle = false;
+}
+
+/** Seconds before he can pick a thrown thing up again. */
+const DROP_WAIT = 2;
+
+/** Throw from the selected slot, in front of him. */
+function dropSelected(s, all) {
+  const { inv, ents, player } = s;
+  const out = takeSelected(inv, all);
+  if (!out) return;
+  spawnDrop(ents, player.x, player.y - 1.2, out.id, out.count);
+  const d = ents.drops[ents.drops.length - 1];
+  const facing = player.facing < 0 ? -1 : 1;
+  Object.assign(d, {
+    x: player.x, vx: facing * 9, vy: -3, thrown: true, wait: DROP_WAIT,
+    // Tools and the boat are one of a kind: they never time out.
+    life: isTool(out.id) || out.id === 'boat' ? BOAT_DROP_LIFE : 300,
+  });
+  if (out.durability != null) d.durability = out.durability;
+  syncEquippedTool(inv);
+  sfxPlace();
 }
 
 /** Hotbar taps, wheel steps and middle-click picks. */
@@ -1145,7 +1191,13 @@ export function gameRender(ctx) {
   // pads, the next finger tap brings them back.
   const lastPtr = s.input && s.input.lastPointerType;
   s.ui.showTouch = canTouch && lastPtr !== 'mouse';
-  if (s.input) s.input._touchUI = s.ui.showTouch;
+  // Only a keyboard can bring the screen back, so a finger does too.
+  if (s.ui.hideHud && lastPtr === 'touch') s.ui.hideHud = false;
+  if (s.input) {
+    s.input._touchUI = s.ui.showTouch;
+    s.input._hudHidden = !!s.ui.hideHud;
+    s.ui.slotKeys = s.inv.hotbar.map((_, i) => keyLabel(s.input.bindings['slot' + (i + 1)]));
+  }
   // Number labels on the hotbar only where there are number keys to press.
   s.ui.keyHints = lastPtr === 'mouse' || (!lastPtr && !canTouch);
   s.ui.frozen = !!s.paused;
@@ -1373,6 +1425,12 @@ function clearLatchedInput(input) {
   input.usePressed = false;
   input.attackPressed = false;
   input.jumpPressed = false;
+  input.eatPressed = false;
+  input.dropOne = false;
+  input.dropStack = false;
+  input.sortPressed = false;
+  input.minimapToggle = false;
+  input.hudToggle = false;
   input.jump = false;
   input.hotbarTap = -1;
   input.hotbarPress = false;

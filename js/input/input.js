@@ -1,6 +1,7 @@
 import { W, H, TILE } from '../core/constants.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
 import { hudLayout, hotbarSlotAt, STICK, attackPad } from '../render/hudLayout.js';
+import { keyMap, keysFor, actionFor, eventKey } from './keys.js';
 
 /**
  * Controls:
@@ -56,6 +57,17 @@ export function makeInput() {
     sprint: false,
     /** Creative mode: open block picker */
     creativeToggle: false,
+    eatPressed: false,
+    /** Drop one from the selected slot, or the whole stack. */
+    dropOne: false,
+    dropStack: false,
+    sortPressed: false,
+    minimapToggle: false,
+    hudToggle: false,
+    /** Mirror of ui.hideHud: hidden hotbar slots must not take clicks. */
+    _hudHidden: false,
+    /** action id -> key (Options > Controls) */
+    bindings: keyMap(),
     /** Creative: toggle fly mode */
     flyToggle: false,
     /** Touch: hold fly up / down pads */
@@ -133,39 +145,62 @@ export function handleWheel(input, e) {
   }
 }
 
-export function bindInput(input, canvas, getCam) {
-  const onKey = (e, down) => {
-    const k = e.key.toLowerCase();
-    input.keys[k] = down;
-    // Typing means a real keyboard is present — hide the touch pads.
-    if (down) input.lastPointerType = 'mouse';
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd'].includes(k)) {
+/** Is any key for this action down? */
+export function held(input, action) {
+  return keysFor(input.bindings, action).some(k => !!input.keys[k]);
+}
+
+/** Keys that fire once on press, and the flag each sets. */
+const PRESS = {
+  craft: 'craftToggle', use: 'usePressed', pause: 'pauseToggle', backpack: 'bagToggle',
+  creative: 'creativeToggle', fly: 'flyToggle', jump: 'jumpPressed', eat: 'eatPressed',
+  sort: 'sortPressed', minimap: 'minimapToggle', hud: 'hudToggle',
+};
+
+function typing(el) {
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''));
+}
+
+/** One key press or release. `playing` is false in menus and text panels. */
+export function handleKey(input, e, down, playing = true) {
+  const k = eventKey(e);
+  if (!down) {
+    input.keys[k] = false;
+    return;
+  }
+  if (!playing || typing(e.target)) return;
+  const action = actionFor(input.bindings, k);
+  // Ctrl / Cmd / Alt belong to the browser, except Ctrl with the drop key.
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    if (action === 'drop' && e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
+      input.lastPointerType = 'mouse';
+      input.dropStack = true;
     }
-    if (down) {
-      // Ctrl / Cmd with - or = is the browser's own zoom.
-      if (!e.ctrlKey && !e.metaKey) {
-        if (k === '-' || k === '_') input.zoomDelta -= 1;
-        if (k === '=' || k === '+') input.zoomDelta += 1;
-      }
-      if (k === 'c' || k === 'e') input.craftToggle = true;
-      if (k === 'f' || k === 'enter') input.usePressed = true;
-      if (k === 'escape' || k === 'p') input.pauseToggle = true;
-      if (k === 'i' || k === 'b') input.bagToggle = true;
-      if (k === 'x' || k === 'j' || k === 'control') input.attackPressed = true;
-      if (k === 'g' || k === 'v') input.creativeToggle = true; // creative inventory
-      if (k === 'z') input.flyToggle = true; // Z toggles creative fly
-      if (k >= '1' && k <= '8') input.hotbarTap = parseInt(k, 10) - 1;
-      if (k === ' ') input.jumpPressed = true;
-      // Q no longer toggles mode — optional attack
-      if (k === 'q') {
-        e.preventDefault();
-        input.attackPressed = true;
-      }
-    }
-  };
-  window.addEventListener('keydown', e => onKey(e, true));
-  window.addEventListener('keyup', e => onKey(e, false));
+    return;
+  }
+  // Typing means a real keyboard is present — hide the touch pads.
+  input.lastPointerType = 'mouse';
+  input.keys[k] = true;
+  if (!action) return;
+  e.preventDefault();
+  if (action === 'zoomIn') input.zoomDelta += 1;
+  else if (action === 'zoomOut') input.zoomDelta -= 1;
+  else if (action === 'attack') input.attackPressed = true;
+  else if (action === 'drop') input.dropOne = true;
+  // Holding a key down must not flick a window open and shut.
+  else if (e.repeat) return;
+  else if (PRESS[action]) input[PRESS[action]] = true;
+  else if (action.startsWith('slot')) input.hotbarTap = Number(action.slice(4)) - 1;
+}
+
+export function bindInput(input, canvas, getCam, { playing = () => true } = {}) {
+  window.addEventListener('keydown', e => handleKey(input, e, true, playing()));
+  window.addEventListener('keyup', e => handleKey(input, e, false));
+  // A key let go while the window is away never says so.
+  window.addEventListener('blur', () => { input.keys = Object.create(null); });
+  // Fingers and mice on the screen buttons count too, for the key letters.
+  window.addEventListener('pointerdown', e => { input.lastPointerType = e.pointerType || 'mouse'; }, true);
   canvas.addEventListener('wheel', e => {
     handleWheel(input, e);
     e.preventDefault();
@@ -317,7 +352,7 @@ export function bindInput(input, canvas, getCam) {
 export function padAt(input, p) {
   // Pads that aren't drawn must not be hit-testable, or a mouse click on the
   // lower-right world would silently jump instead of digging.
-  const padsOn = input._touchUI !== false && input.lastPointerType !== 'mouse';
+  const padsOn = !input._hudHidden && input._touchUI !== false && input.lastPointerType !== 'mouse';
   // Kids tap the world to walk and dig, so there the stick claims only its own
   // circle; Classic keeps the whole corner.
   const inStick = padsOn && (input.controlMode === 'kids'
@@ -331,7 +366,7 @@ export function padAt(input, p) {
     && p.y > H - 220 && p.y < H - 100;
   const hit = attackPad(input._flyPads);
   const inAttack = padsOn && Math.hypot(p.x - (W - hit.right), p.y - (H - hit.up)) < hit.r + 4;
-  const inHotbar = p.y > H - 70;
+  const inHotbar = !input._hudHidden && p.y > H - 70;
   // Stick + jump only — HTML chrome buttons are separate DOM and don't need a canvas dead-zone.
   // (A wide dead-zone here blocked mining/placing on the lower world.)
   return inHotbar ? 'hotbar' : inAttack ? 'attack' : inJump ? 'jump' : inFlyDown ? 'down' : inStick ? 'stick' : null;
@@ -509,11 +544,11 @@ export function handlePointer(input, p, phase, getCam) {
       input._touchJump = false;
       input._touchFlyUp = false;
       // Only clear jump if Space isn't still held — pollInput will re-apply keys
-      if (!input.keys[' ']) input.jump = false;
+      if (!held(input, 'jump')) input.jump = false;
     }
     if (input._touchFlyDown && input._flyDownId === p.id) {
       input._touchFlyDown = false;
-      if (!input.keys['s'] && !input.keys['arrowdown']) input.down = false;
+      if (!held(input, 'down')) input.down = false;
     }
   }
 }
@@ -560,15 +595,13 @@ export function updateHoldMine(input) {
 }
 
 export function pollInput(input, mode, cam) {
-  const k = input.keys;
-  input.left = !!(k['a'] || k['arrowleft']);
-  input.right = !!(k['d'] || k['arrowright']);
-  input.up = !!(k['w'] || k['arrowup']);
-  input.down = !!(k['s'] || k['arrowdown'] || input._touchFlyDown);
-  // Space held OR on-screen JUMP held — never latch from previous frame
+  input.left = held(input, 'left');
+  input.right = held(input, 'right');
+  input.up = held(input, 'up');
+  input.down = !!(held(input, 'down') || input._touchFlyDown);
+  // Jump key held OR on-screen JUMP held — never latch from previous frame
   // (old bug: jump = space || jump → infinite bunny-hop after one press)
-  input.jump = !!(k[' '] || input._touchJump || input._touchFlyUp);
-  // Sprint: left/right Shift
-  input.sprint = !!(k['shift'] || k['shifts'] || k['shiftleft'] || k['shiftright']);
+  input.jump = !!(held(input, 'jump') || input._touchJump || input._touchFlyUp);
+  input.sprint = held(input, 'sprint');
   updateHoldMine(input);
 }

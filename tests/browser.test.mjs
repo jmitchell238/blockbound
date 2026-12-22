@@ -7,13 +7,17 @@
  */
 import fs from 'fs';
 import http from 'http';
+import { AsyncLocalStorage } from 'async_hooks';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { computeBacking, MAX_PIXELS } from '../js/render/scale.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
-const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
+// Scenarios run side by side, so each keeps its own lines until it is done.
+const lines = new AsyncLocalStorage();
+const say = (text) => { const own = lines.getStore(); if (own) own.push(text); else console.log(text); };
+const ok = (c, m) => { say((c ? '  ✓ ' : '  ✗ ') + m); if (!c) failed++; };
 
 let chromium;
 try {
@@ -52,9 +56,9 @@ try {
 }
 
 const watchdog = setTimeout(() => {
-  console.error('  ✗ browser test ran past 55 s');
+  console.error('  ✗ browser test ran past 100 s');
   process.exit(1);
-}, 55000);
+}, 100000);
 
 async function open(options) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
@@ -141,12 +145,17 @@ async function backingMatchesDisplay(page, label) {
   ok(m.w * m.h <= MAX_PIXELS, `${label}: canvas stays under the pixel cap`);
 }
 
-async function scenario(name, fn) {
-  console.log('\n' + name);
-  try { await fn(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]}`); }
+const started = [];
+const scenario = (name, fn) => started.push([name, fn]);
+async function runScenario([name, fn]) {
+  const own = [];
+  await lines.run(own, async () => {
+    try { await fn(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]}`); }
+  });
+  console.log(['', name, ...own].join('\n'));
 }
 
-await scenario('Desktop: keyboard and mouse', async () => {
+scenario('Desktop: keyboard and mouse', async () => {
   const { context, page, errors } = await open({ viewport: { width: 1280, height: 720 } });
   const press = (sel) => page.click(sel);
   try {
@@ -214,7 +223,7 @@ await scenario('Desktop: keyboard and mouse', async () => {
   }
 });
 
-await scenario('iPad: kids-mode tap to walk', async () => {
+scenario('iPad: kids-mode tap to walk', async () => {
   const { context, page, errors } = await open({
     viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
   });
@@ -362,7 +371,7 @@ const textSpills = (page) => page.evaluate(async () => {
   return [...new Set(bad)];
 });
 
-await scenario('Title screen', async () => {
+scenario('Title screen', async () => {
   for (const [label, width, height] of [
     ['desktop', 1920, 1080], ['iPad', 1180, 820], ['iPad upright', 820, 1180], ['phone', 390, 844], ['phone sideways', 844, 390],
   ]) {
@@ -420,7 +429,7 @@ await scenario('Title screen', async () => {
   }
 });
 
-await scenario('Text stays in its boxes', async () => {
+scenario('Text stays in its boxes', async () => {
   for (const [label, options] of [
     ['desktop', { viewport: { width: 1920, height: 1080 } }],
     ['iPad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
@@ -437,7 +446,11 @@ await scenario('Text stays in its boxes', async () => {
   }
 });
 
+// Two at a time: more than that and slow frames upset the play-throughs.
+const lane = async () => { while (started.length) await runScenario(started.shift()); };
+await Promise.all([lane(), lane()]);
 clearTimeout(watchdog);
+
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} failed` : '\nAll browser tests passed');
