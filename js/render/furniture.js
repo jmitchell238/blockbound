@@ -137,7 +137,10 @@ function paintBed(g) {
   box(g, 0.39, 0.52, 0.11, 0.26, 0.04, '#fbe3e8', 0.025);
 }
 
-function paintChest(g) {
+/** A treasure chest nobody has opened has gold bands and a glint. */
+function paintChest(g, treasure) {
+  const band = treasure ? '#f2b422' : IRON.base;
+  const stud = treasure ? '#fff1a8' : IRON.light;
   const body = '#bd8748';
   box(g, 0.08, 0.5, 0.84, 0.46, 0.06, body);
   shape(g, (c) => { c.moveTo(0.08, 0.54); c.lineTo(0.08, 0.45); c.bezierCurveTo(0.1, 0.18, 0.9, 0.18, 0.92, 0.45); c.lineTo(0.92, 0.54); c.closePath(); }, WOOD.light);
@@ -146,15 +149,32 @@ function paintChest(g) {
   seg(g, 0.13, 0.91, 0.87, 0.91, WOOD.shade, 0.05);
   // iron bands
   for (const x of [0.18, 0.73]) {
-    shape(g, (c) => { c.moveTo(x, 0.96); c.lineTo(x, 0.31); c.quadraticCurveTo(x + 0.045, 0.27, x + 0.09, 0.265); c.lineTo(x + 0.09, 0.96); c.closePath(); }, IRON.base, 0.025);
-    dot(g, x + 0.045, 0.62, 0.018, IRON.light, 0);
-    dot(g, x + 0.045, 0.85, 0.018, IRON.light, 0);
+    shape(g, (c) => { c.moveTo(x, 0.96); c.lineTo(x, 0.31); c.quadraticCurveTo(x + 0.045, 0.27, x + 0.09, 0.265); c.lineTo(x + 0.09, 0.96); c.closePath(); }, band, 0.025);
+    dot(g, x + 0.045, 0.62, 0.018, stud, 0);
+    dot(g, x + 0.045, 0.85, 0.018, stud, 0);
   }
-  box(g, 0.07, 0.49, 0.86, 0.075, 0.03, IRON.base, 0.025);
+  box(g, 0.07, 0.49, 0.86, 0.075, 0.03, band, 0.025);
   box(g, 0.42, 0.48, 0.16, 0.2, 0.04, '#ffcb2e', 0.03);
   dot(g, 0.5, 0.565, 0.028, OUTLINE, 0);
   seg(g, 0.5, 0.57, 0.5, 0.625, OUTLINE, 0.028);
   seg(g, 0.445, 0.51, 0.445, 0.63, '#fff4b0', 0.02);
+  if (!treasure) return;
+  seg(g, 0.33, 0.24, 0.33, 0.42, '#fffbe0', 0.035);
+  seg(g, 0.24, 0.33, 0.42, 0.33, '#fffbe0', 0.035);
+}
+
+function paintHeartCrystal(g) {
+  const gem = (x, top, half, fill, lit) => {
+    shape(g, (c) => { c.moveTo(x, 0.96); c.lineTo(x - half, 0.72); c.lineTo(x - half * 0.75, top + 0.12); c.lineTo(x, top); c.lineTo(x + half * 0.75, top + 0.12); c.lineTo(x + half, 0.72); c.closePath(); }, fill);
+    seg(g, x - half * 0.4, top + 0.17, x - half * 0.45, 0.66, lit, 0.04);
+  };
+  gem(0.25, 0.5, 0.15, '#e0407f', '#ff9cc4');
+  gem(0.76, 0.56, 0.14, '#e0407f', '#ff9cc4');
+  gem(0.5, 0.18, 0.22, '#ff5c9a', '#ffd0e4');
+}
+
+function crystalGlow(g, t) {
+  glow(g, 0.5, 0.58, 1.15, '255,92,154', 0.24 + 0.08 * Math.sin(t * 2.2));
 }
 
 function paintFurnace(g) {
@@ -270,6 +290,7 @@ const PAINTERS = {
   [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
   [BLOCK.BED]: paintBed,
   [BLOCK.CHEST]: paintChest,
+  [BLOCK.HEART_CRYSTAL]: paintHeartCrystal,
   [BLOCK.FURNACE]: paintFurnace,
   [BLOCK.WORKBENCH]: paintWorkbench,
   [BLOCK.PLATFORM]: paintPlatform,
@@ -380,6 +401,7 @@ function furnaceFlames(ctx, t) {
 const FLAMES = {
   [BLOCK.CAMPFIRE]: campfireFlames,
   [BLOCK.FURNACE]: furnaceFlames,
+  [BLOCK.HEART_CRYSTAL]: crystalGlow,
 };
 
 // ─── Cache ──────────────────────────────────────────────────────────────────
@@ -422,6 +444,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
   const open = isCrop(id) ? o.stage | 0
+    : id === BLOCK.CHEST ? !!o.treasure
     : (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
   const c = cachedPiece(id, open, px, bucket);

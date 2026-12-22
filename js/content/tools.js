@@ -61,6 +61,7 @@ export const ITEM_NAMES = {
   iron_ingot: 'Iron Ingot',
   gold_ingot: 'Gold Ingot',
   copper_ingot: 'Copper Ingot',
+  heart_crystal: 'Heart Crystal',
   boat: 'Boat',
   bucket: 'Bucket',
   bucket_water: 'Water Bucket',

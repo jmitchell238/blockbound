@@ -7,7 +7,7 @@ import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '.
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
-import { itemName, isBlockItem } from '../content/items.js';
+import { itemName, isBlockItem, tileKey } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
@@ -1658,7 +1658,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     drawLanternSprite(ctx, sx, sy, ts, mode, wx * 5 + (ty || 0));
   } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || id === BLOCK.BED || id === BLOCK.CHEST
       || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
-      || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || isPortal(id)) {
+      || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
     const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
@@ -1669,8 +1669,11 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       ctx.rect(sx, sy, ts, ts * 0.64);
       ctx.clip();
     }
+    const treasure = id === BLOCK.CHEST && !!(world && world.meta && world.meta.treasure
+      && world.meta.treasure[tileKey(wx, ty)]);
     drawFurniturePiece(ctx, sx, sy, ts, id, {
-      light: shade, doorOpen,
+      // A crystal gives its own light, so it never fades into the dark.
+      light: id === BLOCK.HEART_CRYSTAL ? Math.max(0.9, shade) : shade, doorOpen, treasure,
       doorShape: id === BLOCK.DOOR && world && getTile(world, wx, ty - 1) !== BLOCK.DOOR_TOP ? 'short' : null,
       seed: wx * 3 + (ty || 0), now: performance.now(),
     });
@@ -1870,18 +1873,22 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // Creative has no survival bars, and needs no badge saying so: the ✈ Fly
   // button only exists in creative, which already tells you where you are.
   if (!isCreative) {
-    const { hp, hunger, energy } = hud.bars;
+    const { hp, hp2, hunger, energy } = hud.bars;
+    const total = Math.round(player.maxHp / 10);
+    const top = total > 10 ? hp2 : hp;
     const health = player.hp / player.maxHp;
     const food = player.hunger != null ? player.hunger / player.maxHunger : 1;
     const pips = (g) => {
-      drawPips(g, hp, health, 'heart', { flash: fx.flash, shake: health <= 0.3, now });
+      const opts = { flash: fx.flash, shake: health <= 0.3, now, total };
+      drawPips(g, hp, health, 'heart', opts);
+      if (total > 10) drawPips(g, hp2, health, 'heart', { ...opts, row: 1 });
       drawPips(g, hunger, food, 'food');
     };
     // Shaking hearts move every frame; still ones are one picture.
     if (health <= 0.3) pips(ctx);
     else {
-      drawCached(ctx, 'pips', hp.x - 2, hp.y - 2, hunger.x + hunger.w - hp.x + 4, hp.h + 4,
-        pipUnits(health) + ',' + pipUnits(food) + ',' + fx.flash, pips);
+      drawCached(ctx, 'pips', hp.x - 2, top.y - 2, hunger.x + hunger.w - hp.x + 4, hp.y + hp.h - top.y + 4,
+        total + ',' + pipUnits(health, total) + ',' + pipUnits(food) + ',' + fx.flash, pips);
     }
     // Only with armour on, in the gap between the hearts and the drumsticks.
     const shields = shieldCount(inv.worn);
@@ -1927,7 +1934,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   const widthOf = (text) => Math.min(W - 16, ctx.measureText(text).width + 28);
   ctx.font = '600 12px system-ui';
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
-  const spots = hudTextSpots(W, H, HOTBAR_SIZE, { creative: isCreative, obstacles, promptW });
+  const spots = hudTextSpots(W, H, HOTBAR_SIZE, {
+    creative: isCreative, obstacles, promptW, hearts: Math.round(player.maxHp / 10),
+  });
   if (ui.prompt) {
     const { promptY, promptW: most } = spots;
     drawCached(ctx, 'prompt', W / 2 - most / 2 - 2, promptY - 2, most + 4, PROMPT_H + 4, ui.prompt, (g) => {
@@ -2144,6 +2153,7 @@ const MINI_COLORS = (() => {
   set(0xddbb66, BLOCK.SAND);
   set(0xeeeeff, BLOCK.SNOW);
   set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
+  set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
   set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING);
   return c;
@@ -2158,11 +2168,16 @@ const MINI_REFRESH_MS = 200;
  * blink in and out as he moved, because which rows got skipped kept changing.
  */
 export function minimapPixels(world, x0, y0, w, h, data) {
+  const treasure = world.meta && world.meta.treasure;
   for (let j = 0, o = 0; j < h; j++) {
     const ty = y0 + j;
     for (let i = 0; i < w; i++, o += 4) {
       const id = ty < 0 || ty >= WORLD_H ? BLOCK.AIR : getTile(world, x0 + i, ty);
-      if (id === BLOCK.AIR) { data[o + 3] = 0; continue; }
+      // Unopened treasure is left off, so the map does not give it away.
+      if (id === BLOCK.AIR || (id === BLOCK.CHEST && treasure && treasure[tileKey(x0 + i, ty)])) {
+        data[o + 3] = 0;
+        continue;
+      }
       const hex = MINI_COLORS[id] ?? 0x444455;
       data[o] = hex >> 16;
       data[o + 1] = (hex >> 8) & 255;

@@ -141,6 +141,7 @@ export function creativeCatalog() {
     BLOCK.AIR,
     BLOCK.LAVA,
     BLOCK.BEDROCK,
+    BLOCK.HEART_CRYSTAL, // the item is listed instead
     BLOCK.WATER, // use bucket instead
     // The upper half of a door is written by the lower half, never carried.
     // Handing it out on its own gives you half a door that cannot be opened.
@@ -161,7 +162,7 @@ export function creativeCatalog() {
   for (const id of Object.keys(FOOD)) out.push(id);
   const extras = [
     'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
-    'boat', 'bucket', 'bucket_water',
+    'boat', 'bucket', 'bucket_water', 'heart_crystal',
     ...SEED_ITEMS, 'wheat', 'pumpkin',
     ...WALL_ITEMS,
   ];

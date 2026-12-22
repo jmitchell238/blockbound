@@ -26,6 +26,7 @@ export const BLOCK = {
   DOOR: 22,
   BED: 23,
   CHEST: 24,
+  HEART_CRYSTAL: 60,
   FURNACE: 25,
   PLATFORM: 26,
   CAMPFIRE: 27,
@@ -92,6 +93,7 @@ export const BLOCK_META = {
   // could open but not pass.
   [BLOCK.BED]:       { name: 'Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.BED, color: '#c45a6a', top: '#e87890', interact: 'bed' },
   [BLOCK.CHEST]:     { name: 'Chest', solid: true, walkThrough: true, mine: 0.5, drops: BLOCK.CHEST, color: '#b8863a', top: '#d4a04a', interact: 'chest' },
+  [BLOCK.HEART_CRYSTAL]: { name: 'Heart Crystal', solid: false, mine: 0.6, drops: 'heart_crystal', color: '#ff5c9a', light: 11 },
   [BLOCK.FURNACE]:   { name: 'Furnace', solid: true, walkThrough: true, mine: 0.7, drops: BLOCK.FURNACE, color: '#5a5a62', top: '#6e6e78', interact: 'furnace', light: 4 },
   [BLOCK.PLATFORM]:  { name: 'Platform', solid: true, mine: 0.25, drops: BLOCK.PLATFORM, color: '#c4a060', top: '#d4b070', platform: true },
   [BLOCK.CAMPFIRE]:  { name: 'Campfire', solid: false, mine: 0.3, drops: BLOCK.CAMPFIRE, color: '#8b4513', light: 10, interact: 'campfire' },

@@ -178,6 +178,7 @@ const BLOCK_USES = {
   [BLOCK.IRON]: 'Melt it in a Furnace',
   [BLOCK.GOLD]: 'Melt it in a Furnace',
   [BLOCK.COPPER]: 'Melt it in a Furnace',
+  heart_crystal: 'Use it for one more heart',
   stick: 'Used to make tools',
   iron_ingot: 'Used to make tools',
   gold_ingot: 'Used to make tools',

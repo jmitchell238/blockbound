@@ -35,7 +35,8 @@ export function seedKnown(meta, inv, deep = true) {
       if (r.out[0] === id) for (const [need] of r.in) learn(need);
     }
   };
-  eachSlot([inv.hotbar, inv.bag, inv.worn, ...Object.values(meta.chests || {})], learn);
+  eachSlot([inv.hotbar, inv.bag, inv.worn, ...Object.entries(meta.chests || {})
+    .filter(([k]) => !(meta.treasure && meta.treasure[k])).map(([, v]) => v)], learn);
   meta.known = known;
   meta.fresh = Object.create(null);
   return known;

@@ -1,0 +1,52 @@
+/** What is inside a treasure chest. Deeper chests hold better things. Pure. */
+import { BLOCK } from './blocks.js';
+import { TOOLS } from './tools.js';
+import { SEED_ITEMS } from './crops.js';
+
+/** Depth below the surface where the better tables start. */
+export const DEEP = [24, 48];
+
+// [id, least, most]
+const BASIC = [
+  [BLOCK.TORCH, 4, 10], [BLOCK.LADDER, 4, 8], [BLOCK.COAL, 3, 8], ['apple', 2, 4], ['bread', 1, 3],
+  ['carrot', 2, 5], ...SEED_ITEMS.map(s => [s, 2, 4]),
+];
+const BETTER = [
+  [BLOCK.TORCH, 6, 14], ['copper_ingot', 2, 6], ['iron_ingot', 1, 4], ['bread', 2, 4], ['stew', 1, 2],
+  ['copper_helmet', 1, 1], ['copper_boots', 1, 1], ['copper_chestplate', 1, 1], ['stone_pick', 1, 1],
+];
+const BEST = [
+  [BLOCK.TORCH, 8, 16], ['iron_ingot', 3, 8], ['copper_ingot', 4, 9], ['stew', 2, 3], ['pie', 1, 2],
+  ['iron_helmet', 1, 1], ['iron_boots', 1, 1], ['iron_leggings', 1, 1], ['iron_pick', 1, 1], ['iron_sword', 1, 1],
+];
+export const GOLD_CHANCE = [0, 0.05, 0.18];
+
+export const LOOT = [BASIC, BETTER, BEST];
+
+const tierOf = (depth) => (depth >= DEEP[1] ? 2 : depth >= DEEP[0] ? 1 : 0);
+
+/** A chest's 16 slots, filled from `rng`. Never empty. */
+export function rollLoot(rng, depth) {
+  const tier = tierOf(depth);
+  const slots = Array.from({ length: 16 }, () => null);
+  const picks = [];
+  const pool = LOOT[tier].slice();
+  // The first thing always comes from this depth's table; the rest may be plainer.
+  const take = (from) => {
+    if (!from.length) return;
+    const [id, lo, hi] = from.splice(Math.floor(rng() * from.length), 1)[0];
+    if (!picks.some(p => p.id === id)) picks.push({ id, count: lo + Math.floor(rng() * (hi - lo + 1)) });
+  };
+  const basic = BASIC.slice();
+  take(pool);
+  const more = 2 + Math.floor(rng() * 3);
+  for (let i = 0; i < more; i++) take(rng() < 0.5 ? pool : basic);
+  if (rng() < GOLD_CHANCE[tier]) picks.push({ id: 'gold_ingot', count: 1 + Math.floor(rng() * 2) });
+  for (const p of picks) {
+    if (TOOLS[p.id]) p.durability = TOOLS[p.id].durability;
+    let at = Math.floor(rng() * 16);
+    while (slots[at]) at = (at + 1) % 16;
+    slots[at] = p;
+  }
+  return slots;
+}

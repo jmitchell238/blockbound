@@ -15,7 +15,7 @@ const LEVELS = [
   [BLOCK.IRON, BLOCK.LANTERN, 'iron_ingot', 'iron_pick', 'iron_axe', 'iron_shovel', 'iron_sword',
     'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'stew', 'soup'],
   [BLOCK.GOLD, 'gold_ingot', 'gold_pick', 'gold_helmet', 'gold_chestplate', 'gold_leggings', 'gold_boots', 'pie'],
-  [BLOCK.PORTAL],
+  [BLOCK.PORTAL, BLOCK.HEART_CRYSTAL, 'heart_crystal'],
 ];
 
 const BY_ID = new Map(LEVELS.flatMap((ids, i) => ids.map(id => [id, RARITY[i + 1]])));
