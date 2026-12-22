@@ -116,6 +116,7 @@ await section('Double jump', () => {
   settle(w, p);
   top = 40;
   r = run(w, p, 120, script([0]), () => { top = Math.min(top, p.y); });
+  ok(r.hurt === 0 && p.onGround, 'two jumps on flat ground do not hurt');
   ok(twice > (40 - top) + 1, `higher with two (${twice.toFixed(1)} vs ${(40 - top).toFixed(1)})`);
   r = run(w, p, 150, script([0, 20]));
   ok(r.puffs === 1 && p.onGround, 'back again after landing');

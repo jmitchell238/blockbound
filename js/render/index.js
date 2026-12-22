@@ -309,8 +309,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try {
     // Digging with Auto tool, he is seen holding the tool that is doing the work.
     const hand = ui && ui.autoHeld ? { hotbar: [ui.autoHeld], selected: 0 } : inv;
-    drawRope(ctx, player, cam, ts);
     drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
+    drawRope(ctx, player, cam, ts);
   } catch (err) {
     // Absolute last-resort player so the world never looks empty
     try {
@@ -1804,7 +1804,7 @@ function drawRope(ctx, p, cam, ts) {
   const g = p.grapple;
   if (!g) return;
   const x0 = (p.x - cam.x) * ts + W / 2;
-  const y0 = (p.y - p.h * 0.6 - cam.y) * ts + H / 2;
+  const y0 = (p.y - p.h * 0.55 - cam.y) * ts + H / 2;
   const x1 = (p.x + wrapDeltaX(p.x, g.hx) - cam.x) * ts + W / 2;
   const y1 = (g.hy - cam.y) * ts + H / 2;
   const a = Math.atan2(y1 - y0, x1 - x0);

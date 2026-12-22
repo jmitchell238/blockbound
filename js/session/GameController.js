@@ -1091,7 +1091,7 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
       ui.touchAct = { kind: 'use', label: 'Sail' };
-    } else if (slot && slot.id === 'grapple_hook' && !player.grapple && hookTarget(world, player, input.up)) {
+    } else if (slot && slot.id === 'grapple_hook' && hookTarget(world, player, input.up)) {
       ui.touchAct = { kind: 'use', label: 'Hook' };
     } else if (slot && slot.id === 'heart_crystal') {
       ui.touchAct = { kind: 'use', label: 'Use' };

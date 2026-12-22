@@ -217,7 +217,10 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     }
     if (how === 'jump') { p.vy = JUMP_VEL / TILE; p.jumpWas = true; }
   }
-  if (p.onGround || p.flying || p.ride || p.inBoat || p.swimming || wantClimb || roped) p.airJumped = false;
+  if (p.onGround || p.flying || p.ride || p.inBoat || p.swimming || wantClimb || roped) {
+    p.airJumped = false;
+    p.airY = null;
+  }
 
   if (roped) {
     p.vx = 0;
@@ -274,6 +277,8 @@ export function updatePlayer(p, world, input, dt, toolPower) {
         && p.worn && p.worn[3] && p.worn[3].id === 'cloud_boots') {
       p.vy = JUMP_VEL / TILE;
       p.airJumped = true;
+      // Only what he drops below this spot counts, or two jumps on flat grass would hurt.
+      p.airY = p.y;
       p.jumpBuf = 0;
       p.fallDist = 0;
       p.fallVy = 0;
@@ -298,7 +303,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // Move Y — track peak fall speed and distance for damage
   if (!p.flying && p.vy > 0) {
     if (p.vy > p.fallVy) p.fallVy = p.vy;
-    p.fallDist = (p.fallDist || 0) + p.vy * dt;
+    p.fallDist = p.airY != null ? Math.max(0, p.y + p.vy * dt - p.airY) : (p.fallDist || 0) + p.vy * dt;
   }
   p.y += p.vy * dt;
   const wasGround = p.onGround;

@@ -83,8 +83,11 @@ export function planGrapple(world, p, tx, ty) {
   // On top first (up a cliff), then his side of it, under it, the far side.
   const spots = [
     [mid, ty - 0.001],
+    // Beside it he hangs a little low, so the rope shows; higher if there is no room.
+    [beside(side), ty + 1.6],
     [beside(side), ty + 0.999],
     under,
+    [beside(-side), ty + 1.6],
     [beside(-side), ty + 0.999],
   ];
   for (let i = 0; i < spots.length; i++) {
