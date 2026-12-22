@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.094';
+const CACHE = 'blockbound-1.9.095';
 
 const ASSETS = [
   './',
@@ -31,6 +31,9 @@ const ASSETS = [
   './js/interact/use.js',
   './js/interact/stations.js',
   './js/interact/milestones.js',
+  './js/interact/unlocks.js',
+  './js/interact/crafting.js',
+  './js/interact/bagOps.js',
   './js/entities/index.js',
   './js/entities/state.js',
   './js/entities/mobs.js',
@@ -39,6 +42,8 @@ const ASSETS = [
   './js/particles/particles.js',
   './js/render/index.js',
   './js/render/chestLayout.js',
+  './js/render/menuLayout.js',
+  './js/render/menus.js',
   './js/render/hudLayout.js',
   './js/render/hudDraw.js',
   './js/render/titleScene.js',

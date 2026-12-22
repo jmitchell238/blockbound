@@ -25,7 +25,7 @@ import {
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
-  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameClickCraft, gameUiPointer,
+  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes,
   cheatSetDaytime, TIME_PHASES, nearestTimePhase, cheatHealFeed, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
@@ -820,12 +820,7 @@ function ensureListeners() {
     }
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    if (s.ui.craftOpen && !s.ui.bagOpen && !s.ui.creativeOpen && !s.ui.chestOpen) {
-      // Craft menu still uses click-up path
-      gameClickCraft(p.x, p.y);
-    } else {
-      gameUiPointer(p.x, p.y, 'down');
-    }
+    gameUiPointer(p.x, p.y, 'down', { shift: e.shiftKey });
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
@@ -836,12 +831,10 @@ function ensureListeners() {
     const s = getSession();
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    if (s.ui.bagOpen || s.ui.creativeOpen || s.ui.chestOpen) {
-      gameUiPointer(p.x, p.y, 'move');
-      e.preventDefault();
-      e.stopPropagation();
-      blockWorldInput();
-    }
+    gameUiPointer(p.x, p.y, 'move');
+    e.preventDefault();
+    e.stopPropagation();
+    blockWorldInput();
   }, true);
 
   cv.addEventListener('pointerup', e => {
@@ -849,15 +842,19 @@ function ensureListeners() {
     const s = getSession();
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    if (s.ui.craftOpen && !s.ui.bagOpen && !s.ui.creativeOpen && !s.ui.chestOpen) {
-      // already handled on down for craft
-    } else {
-      gameUiPointer(p.x, p.y, 'up');
-    }
+    gameUiPointer(p.x, p.y, 'up');
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
   }, true);
+
+  // Ahead of the game's own wheel handling, so an open menu scrolls instead.
+  window.addEventListener('wheel', e => {
+    if (screenName !== 'play' || e.target !== cv || !menuOpen(getSession())) return;
+    gameMenuWheel(e.deltaY);
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true, passive: false });
 }
 
 /**
@@ -872,6 +869,8 @@ function syncChromeForPanels(session) {
   const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen));
   const layer = document.getElementById('playChrome');
   if (layer) layer.classList.toggle('panel-open', open);
+  const craftBtn = document.getElementById('btnCraft');
+  if (craftBtn) craftBtn.classList.toggle('has-new', hasNewRecipes());
 }
 
 function syncCreativeChrome(session) {
@@ -1354,7 +1353,9 @@ function wireUI() {
     if (s.ui.craftOpen) {
       s.ui.craftTab = 'all';
       s.ui.craftScroll = 0;
-      uiToast(s, 'Craft open — tap a recipe, then CRAFT');
+      s.ui.craftSelected = null;
+      s.ui.craftBack = [];
+      uiToast(s, 'Craft open — tap a picture, then CRAFT');
     } else {
       uiToast(s, 'Craft closed');
     }

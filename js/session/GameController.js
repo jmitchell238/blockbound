@@ -15,7 +15,7 @@ import {
 } from '../player/index.js';
 import {
   makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
-  syncEquippedTool, toolPowerFor, canCraft, craft, deserializeInv,
+  syncEquippedTool, toolPowerFor, deserializeInv,
   moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon, getHeldTool,
   countItem, consumePlaced, wearSelectedTool, pickToHotbar,
 } from '../inventory/inventory.js';
@@ -23,9 +23,12 @@ import {
   makeWorldMeta, getChest, removeChest, nearInteract, isDoorOpen, toggleDoor,
   getSignText, setSignText, clearSignText,
   tryEat, trySleep, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
-  unlockMilestone, recipesInTab, stationAvailable, missingMaterials, stationHint,
+  unlockMilestone, stationHint,
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
+import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests } from '../interact/crafting.js';
+import { seedKnown, learnFromInventory, unlockMessage } from '../interact/unlocks.js';
+import { sortSlots, quickMove, putMatching, takeAll, swapSlots, itemInfo } from '../interact/bagOps.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
   updateHostiles, tryMeleeAttack, spawnDrop,
@@ -70,6 +73,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
   // pickaxe while inv.tool was still 'hand': HUD read "Tool: Hands" and mining
   // ran at bare-hand power until the player happened to tap a slot.
   syncEquippedTool(inv);
+  // What is already owned is old news, not a discovery.
+  if (!world.meta.known) seedKnown(world.meta, inv);
   // Single InputState (DIP): app may inject the bound input; no dual-buffer sync.
   const input = sharedInput || makeInput();
   const ui = {
@@ -183,6 +188,8 @@ export async function createSession(opts) {
     player = makePlayer(sp.x, sp.y);
     inv = makeInventory();
     applyStarterKit(inv, difficultyId);
+    if (!world.meta) world.meta = makeWorldMeta();
+    seedKnown(world.meta, inv, false);
     ents = makeEntityState();
     seedCritters(ents, world);
   }
@@ -352,6 +359,12 @@ export function gameUpdate(dt) {
     return;
   }
 
+  s.unlockT = (s.unlockT || 0) - dt;
+  if (s.unlockT <= 0) {
+    s.unlockT = 0.25;
+    announceUnlocks(s);
+  }
+
   // Zoom — wheel (delta) or iPad pinch (absolute)
   if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
     ui.zoom = Math.max(0.55, Math.min(2.0, input.zoomAbsolute));
@@ -393,15 +406,7 @@ export function gameUpdate(dt) {
     else if (ui.bagOpen) ui.bagOpen = false;
     else {
       ui.craftOpen = !ui.craftOpen;
-      if (ui.craftOpen) {
-        ui.craftScroll = 0;
-        ui.craftTab = ui.craftTab || 'all';
-        const rows = typeof recipesInTab === 'function'
-          ? recipesInTab(ui.craftTab, world, player.x, player.y)
-          : [];
-        const ready = rows.find(row => row.stationOk && canCraft(inv, row.recipe));
-        ui.craftSelected = ready ? ready.recipe.id : (rows[0] && rows[0].recipe.id) || null;
-      }
+      if (ui.craftOpen) resetCraft(ui);
     }
     input.craftToggle = false;
   }
@@ -428,6 +433,7 @@ export function gameUpdate(dt) {
     // Legacy no-op (mine/place is tap vs hold now)
     input.modeToggle = false;
   }
+  menuNumberKey(s);
   updateHotbar(s);
 
   // Use / interact (F)
@@ -1037,7 +1043,7 @@ export function handleUse(s) {
     ui.bagOpen = null;
     ui.bagOpen = false;
     ui.craftOpen = true;
-    ui.craftScroll = 0;
+    resetCraft(ui);
     if (hit.kind === 'furnace') {
       ui.craftTab = 'smelt';
       toast(ui, 'Furnace — smelt ores into ingots');
@@ -1046,11 +1052,6 @@ export function handleUse(s) {
       ui.craftTab = 'all';
       toast(ui, 'Workbench — all recipes');
     }
-    const rows = typeof recipesInTab === 'function'
-      ? recipesInTab(ui.craftTab, world, player.x, player.y)
-      : [];
-    const ready = rows.find(row => row.stationOk && canCraft(inv, row.recipe));
-    ui.craftSelected = ready ? ready.recipe.id : (rows[0] && rows[0].recipe.id) || null;
     return;
   }
 
@@ -1391,7 +1392,152 @@ function closeOpenPanel(ui) {
   else if (ui.craftOpen) ui.craftOpen = false;
   ui.invPick = null;
   ui.hoverTip = null;
+  ui.hoverSlot = null;
+  ui.craftPress = null;
   ui.invDrag = null;
+}
+
+/** A newly opened Craft tab starts at the top with the first thing that can be made. */
+function resetCraft(ui) {
+  ui.craftScroll = 0;
+  ui.craftSelected = null;
+  ui.craftCountFor = null;
+  ui.craftBack = [];
+  ui.craftPress = null;
+}
+
+function announceUnlocks(s) {
+  const meta = s.world.meta;
+  if (!meta) return;
+  const found = learnFromInventory(meta, s.inv);
+  if (s.ui.creative) {
+    meta.fresh = Object.create(null);
+    return;
+  }
+  if (found.length) toast(s.ui, unlockMessage(found));
+  if (s.ui.craftOpen && meta.fresh) {
+    for (const id in meta.fresh) meta.fresh[id] = 2;
+  }
+}
+
+/** True while some recipe has been unlocked and the Craft menu not yet opened. */
+export function hasNewRecipes() {
+  const fresh = session && session.world.meta && session.world.meta.fresh;
+  return !!fresh && Object.values(fresh).includes(1);
+}
+
+/** 1-8 over (or holding) a slot swaps it with that hotbar slot. */
+function menuNumberKey(s) {
+  const ui = s.ui;
+  const n = s.input.hotbarTap;
+  if (n < 0 || !(ui.bagOpen || ui.chestOpen || ui.creativeOpen)) return;
+  const at = ui.invPick || ui.hoverSlot;
+  const arr = at && getInvArray(s, at.from);
+  if (!arr || (at.from === 'hotbar' && at.i === n) || (!arr[at.i] && !s.inv.hotbar[n])) return;
+  swapSlots(arr, at.i, s.inv.hotbar, n);
+  s.input.hotbarTap = -1;
+  ui.invPick = null;
+  ui.invDrag = null;
+  ui.hoverTip = null;
+  syncEquippedTool(s.inv);
+  sfxPickup();
+}
+
+function switchMenuTab(s, tab) {
+  const ui = s.ui;
+  ui.bagOpen = tab === 'bag';
+  ui.craftOpen = tab === 'craft';
+  ui.creativeOpen = tab === 'creative';
+  ui.chestOpen = null;
+  ui.invPick = null;
+  ui.invDrag = null;
+  ui.hoverTip = null;
+  ui.hoverSlot = null;
+  if (tab === 'craft') resetCraft(ui);
+}
+
+/** Scroll whichever menu list is open; trackpads add up small steps. */
+export function gameMenuWheel(deltaY) {
+  if (!session) return;
+  const ui = session.ui;
+  ui.wheelAcc = (ui.wheelAcc || 0) + Math.max(-50, Math.min(50, deltaY));
+  if (Math.abs(ui.wheelAcc) < 50) return;
+  const dir = Math.sign(ui.wheelAcc);
+  ui.wheelAcc = 0;
+  ui.hoverTip = null;
+  if (ui.craftOpen) ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + dir);
+  else if (ui.creativeOpen) ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + dir);
+}
+
+/** The Craft tab: drag the grid to scroll, anything else acts on release. */
+function craftPointer(s, x, y, phase) {
+  const ui = s.ui;
+  const h = hitTest(ui.craftHit, x, y);
+  if (phase === 'down') {
+    const a = ui.craftArea;
+    ui.craftPress = {
+      x, y, scroll: ui.craftScroll || 0, dragged: false,
+      onGrid: !!a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h,
+    };
+    return true;
+  }
+  const press = ui.craftPress;
+  if (phase === 'move') {
+    if (press && press.onGrid && (press.dragged || Math.abs(y - press.y) > 10)) {
+      press.dragged = true;
+      ui.craftScroll = Math.max(0, press.scroll + Math.round((press.y - y) / ui.craftArea.step));
+      ui.hoverTip = null;
+    } else if (h && h.kind === 'select') {
+      const r = craftView(s.inv, s.world, s.player, ui, ui.creative).all.find(row => row.recipe.id === h.id);
+      ui.hoverTip = r ? { text: r.recipe.name, x, y } : null;
+    } else {
+      ui.hoverTip = null;
+    }
+    return true;
+  }
+  ui.craftPress = null;
+  if (press && !press.dragged) gameClickCraft(x, y);
+  return true;
+}
+
+function chooseRecipe(s, id) {
+  const ui = s.ui;
+  ui.craftSelected = id;
+  ui.craftCountFor = null;
+  if (s.world.meta.fresh) delete s.world.meta.fresh[id];
+}
+
+/** Choose a recipe from a hint or an ingredient and bring its tile into view. */
+function jumpToRecipe(s, id) {
+  const ui = s.ui;
+  ui.craftTab = 'all';
+  ui.craftCanOnly = false;
+  chooseRecipe(s, id);
+  const view = craftView(s.inv, s.world, s.player, ui, ui.creative);
+  const n = view.list.findIndex(row => row.recipe.id === id);
+  // Six across on every screen (see craftLayout).
+  if (n >= 0) ui.craftScroll = Math.max(0, Math.floor(n / 6) - 1);
+}
+
+function doCraft(s, recipe, count) {
+  const { ui, inv, world, player } = s;
+  const chests = nearbyChests(world, player.x, player.y);
+  const miss = missingFor(inv, chests, recipe, count);
+  if (miss.length) {
+    const m = miss[0];
+    toast(ui, 'Need ' + (m.need - m.have) + ' more ' + itemName(m.id));
+    return;
+  }
+  if (!craftBatches(inv, chests, recipe, count)) {
+    // Materials were checked above, so the only refusal left is no room.
+    toast(ui, 'Your bag is full!');
+    return;
+  }
+  sfxCraft();
+  toast(ui, '✓ Made ' + recipe.name + (count > 1 ? ' (' + count + ' times)' : '') + '!');
+  syncEquippedTool(inv);
+  unlockMilestone(world.meta, s.stats, ui, 'first_craft');
+  if (isTool(recipe.out[0])) unlockMilestone(world.meta, s.stats, ui, 'first_tool');
 }
 
 /** True when the point is outside the panel currently drawn. */
@@ -1405,7 +1551,7 @@ function outsidePanel(ui, x, y) {
  * Unified pointer handler for open inventory / creative / chest / craft menus.
  * phase: 'down' | 'move' | 'up'
  */
-export function gameUiPointer(x, y, phase) {
+export function gameUiPointer(x, y, phase, opts) {
   if (!session) return false;
   const s = session;
   const ui = s.ui;
@@ -1424,21 +1570,23 @@ export function gameUiPointer(x, y, phase) {
     return true;
   }
 
+  if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase);
+
   const hits = activeMenuHits(ui);
   const h = hitTest(hits, x, y);
 
   // ——— MOVE: tooltips + drag follow ———
   if (phase === 'move') {
     // Tooltip
+    ui.hoverSlot = h && h.kind === 'slot' ? { from: h.from, i: h.i } : null;
     if (h && (h.kind === 'slot' || h.kind === 'give')) {
-      let text = '';
-      if (h.kind === 'give') text = slotLabel(h.id);
+      let slot = null;
+      if (h.kind === 'give') slot = { id: h.id, count: 1 };
       else {
         const arr = getInvArray(s, h.from);
-        const slot = arr && arr[h.i];
-        text = slot ? slotLabel(slot) : '';
+        slot = arr && arr[h.i];
       }
-      ui.hoverTip = text ? { text, x, y } : null;
+      ui.hoverTip = slot ? { text: slotLabel(slot), sub: itemInfo(slot), x, y } : null;
     } else if (ui.invPick) {
       const arr = getInvArray(s, ui.invPick.from);
       const slot = arr && arr[ui.invPick.i];
@@ -1462,6 +1610,18 @@ export function gameUiPointer(x, y, phase) {
 
   // ——— DOWN: begin potential drag / click ———
   if (phase === 'down') {
+    if (h && h.kind === 'slot' && opts && opts.shift) {
+      const chest = ui.chestOpen && ui.chestOpen.slots;
+      if (quickMove(inv, chest, h.from, h.i)) {
+        sfxPickup();
+        syncEquippedTool(inv);
+      }
+      ui.invPick = null;
+      ui.invDrag = null;
+      ui.invClickLast = null;
+      ui.shiftClicked = true;
+      return true;
+    }
     if (h && h.kind === 'slot') {
       const arr = getInvArray(s, h.from);
       const slot = arr && arr[h.i];
@@ -1504,6 +1664,10 @@ export function gameUiPointer(x, y, phase) {
 
   // ——— UP: complete click, drag-drop, double-click ———
   if (phase === 'up') {
+    if (ui.shiftClicked) {
+      ui.shiftClicked = false;
+      return true;
+    }
     const drag = ui.invDrag;
     const wasDragging = !!(drag && drag.active);
     ui.invDrag = null;
@@ -1587,6 +1751,27 @@ export function gameUiPointer(x, y, phase) {
       ui.hoverTip = null;
       return true;
     }
+    if (h.kind === 'wtab') {
+      switchMenuTab(s, h.tab);
+      return true;
+    }
+    if (h.kind === 'sort' || h.kind === 'match' || h.kind === 'takeall') {
+      const chest = ui.chestOpen && ui.chestOpen.slots;
+      if (h.kind === 'sort') {
+        sortSlots(inv.bag);
+        sfxPlace();
+        toast(ui, 'Backpack sorted');
+      } else if (chest) {
+        const moved = h.kind === 'match' ? putMatching(inv, chest) : takeAll(inv, chest);
+        if (moved) sfxPickup();
+        toast(ui, h.kind === 'match'
+          ? (moved ? 'Put ' + moved + ' in the chest' : 'Nothing to add')
+          : (moved ? 'Took ' + moved : chest.some(Boolean) ? 'Your bag is full!' : 'The chest is empty'));
+      }
+      ui.invPick = null;
+      syncEquippedTool(inv);
+      return true;
+    }
     if (h.kind === 'scroll') {
       ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + h.dir);
       return true;
@@ -1637,10 +1822,6 @@ export function gameUiPointer(x, y, phase) {
       return true;
     }
 
-    // Craft panel passthrough for remaining kinds
-    if (ui.craftOpen) {
-      return gameClickCraft(x, y);
-    }
     return true;
   }
 
@@ -1665,65 +1846,54 @@ export function gameClickCraft(x, y) {
   }
 
   const hits = ui.craftHit || [];
-  // Process later hits first? No — check each, first match wins. Prefer specific actions.
-  // Sort by kind priority: craft > tab > scroll > select > close
-  const order = { craft: 0, tab: 1, scroll: 2, select: 3, close: 4 };
-  const sorted = hits.slice().sort((a, b) => (order[a.kind] != null ? order[a.kind] : 9) - (order[b.kind] != null ? order[b.kind] : 9));
-
-  for (const h of sorted) {
-    if (x < h.x || x > h.x + h.w || y < h.y || y > h.y + h.h) continue;
-
-    if (h.kind === 'close') {
-      ui.craftOpen = false;
-      return true;
-    }
-    if (h.kind === 'tab') {
-      ui.craftTab = h.tab;
-      ui.craftScroll = 0;
-      ui.craftSelected = null;
-      const rows = recipesInTab(ui.craftTab, session.world, session.player.x, session.player.y);
-      const ready = rows.find(row => row.stationOk && canCraft(inv, row.recipe));
-      ui.craftSelected = ready ? ready.recipe.id : (rows[0] && rows[0].recipe.id) || null;
-      return true;
-    }
-    if (h.kind === 'scroll') {
-      ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + h.dir);
-      return true;
-    }
-    if (h.kind === 'select') {
-      ui.craftSelected = h.recipe.id;
-      return true;
-    }
-    if (h.kind === 'craft') {
-      const recipe = h.recipe;
-      if (!h.stationOk) {
-        toast(ui, stationHint(recipe.station) || 'Need a station');
-        return true;
-      }
-      if (!canCraft(inv, recipe)) {
-        const miss = missingMaterials(inv, recipe);
-        if (miss.length) {
-          const m = miss[0];
-          toast(ui, 'Need ' + (m.need - m.have) + ' more ' + itemName(m.id));
-        } else {
-          toast(ui, 'Need more materials');
-        }
-        return true;
-      }
-      if (craft(inv, recipe)) {
-        sfxCraft();
-        toast(ui, '✓ Made ' + recipe.name + '!');
-        syncEquippedTool(inv);
-        unlockMilestone(session.world.meta, session.stats, ui, 'first_craft');
-        if (isTool(recipe.out[0])) unlockMilestone(session.world.meta, session.stats, ui, 'first_tool');
-      } else {
-        // Materials were checked above, so the only refusal left is no room.
-        toast(ui, 'Your bag is full!');
-      }
-      return true;
+  // Later hits are drawn on top.
+  const h = hitTest(hits, x, y);
+  if (!h) return true; // swallow clicks while open
+  const s = session;
+  if (h.kind === 'close') {
+    ui.craftOpen = false;
+  } else if (h.kind === 'wtab') {
+    if (h.tab !== 'craft') switchMenuTab(s, h.tab);
+  } else if (h.kind === 'tab') {
+    ui.craftTab = h.tab;
+    ui.craftScroll = 0;
+    ui.craftSelected = null;
+    ui.craftBack = [];
+  } else if (h.kind === 'canOnly') {
+    ui.craftCanOnly = !ui.craftCanOnly;
+    ui.craftScroll = 0;
+  } else if (h.kind === 'scroll') {
+    ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + h.dir);
+  } else if (h.kind === 'select') {
+    ui.craftBack = [];
+    chooseRecipe(s, h.id);
+  } else if (h.kind === 'next') {
+    ui.craftBack = [];
+    jumpToRecipe(s, h.id);
+  } else if (h.kind === 'ingredient') {
+    const from = craftView(inv, s.world, s.player, ui, ui.creative).selected;
+    if (from) (ui.craftBack || (ui.craftBack = [])).push(from.recipe.id);
+    jumpToRecipe(s, h.id);
+  } else if (h.kind === 'back') {
+    const id = ui.craftBack && ui.craftBack.pop();
+    if (id) jumpToRecipe(s, id);
+  } else if (h.kind === 'minus' || h.kind === 'plus' || h.kind === 'max') {
+    const view = craftView(inv, s.world, s.player, ui, ui.creative);
+    if (!view.selected) return true;
+    const recipe = view.selected.recipe;
+    const most = Math.max(1, materialBatches(inv, view.chests, recipe));
+    let n = view.count + (h.kind === 'plus' ? 1 : -1);
+    if (h.kind === 'max') n = maxBatches(inv, view.chests, recipe);
+    ui.craftCountFor = recipe.id;
+    ui.craftCount = Math.max(1, Math.min(most, n));
+  } else if (h.kind === 'craft') {
+    if (!h.stationOk) {
+      toast(ui, stationHint(h.recipe.station) || 'Need a station');
+    } else {
+      doCraft(s, h.recipe, ui.craftCountFor === h.recipe.id ? ui.craftCount : 1);
     }
   }
-  return true; // swallow clicks while open
+  return true;
 }
 
 /** True if a hostile is close enough that a swing should connect. */
