@@ -11,6 +11,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
+import { windowBox, button, words } from '../render/menus.js';
 import { BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
@@ -1481,16 +1482,16 @@ export function gameRender(ctx) {
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 28px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('Paused', W / 2, H / 2);
-    ctx.font = '600 14px system-ui';
-    ctx.fillStyle = '#9ec5b0';
+    // The same panel and button as the game windows. A tap anywhere resumes,
+    // so the button needs no hit box of its own.
+    const panel = { x: W / 2 - 160, y: H / 2 - 74, w: 320, h: 148 };
+    windowBox(ctx, panel);
+    words(ctx, 'Paused', W / 2, panel.y + 38, panel.w - 24, 26, '#f2fff7', 'center', 800);
+    button(ctx, { x: panel.x + 40, y: panel.y + 54, w: panel.w - 80, h: 48 }, 'Keep playing', 'green', 18);
     // Name something the player can actually do. Children on an iPad have no
     // Esc key, and the old line offered nothing else.
-    ctx.fillText(s.ui.showTouch ? 'Tap anywhere to keep playing'
-                                : 'Click or press Esc to keep playing', W / 2, H / 2 + 28);
+    words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
+      W / 2, panel.y + 128, panel.w - 24, 13, '#c4e6d2', 'center', 600);
   }
 }
 

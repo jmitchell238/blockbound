@@ -1,4 +1,6 @@
 /** Creative search and group tabs, rarity marks, and the typing box in a browser. */
+import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -64,6 +66,64 @@ await section('Creative window layout', () => {
     ok(rects.every((r, i) => rects.slice(i + 1).every(o => apart(r, o))), `${W}x${H} nothing overlaps`);
     ok(L.rows >= 2 && L.chips.every(r => r.w >= 60 && r.h >= 34) && L.search.w >= 200,
       `${W}x${H} ${L.rows} rows, big targets`);
+  }
+});
+
+await section('In a browser: typing, Esc, and button sizes', async () => {
+  let chromium;
+  try { ({ chromium } = await import('playwright-core')); } catch { console.log('  (skipped: no playwright-core)'); return; }
+  const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' };
+  const server = http.createServer((req, res) => {
+    const name = decodeURIComponent(req.url.split('?')[0]);
+    const file = path.join(root, name === '/' ? 'index.html' : name);
+    fs.readFile(file, (err, data) => {
+      res.writeHead(err ? 404 : 200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+      res.end(err ? '' : data);
+    });
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const small = () => page.evaluate(() => [...document.querySelectorAll('.menu-screen:not(.hidden) .menu-card button')]
+      .filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.className));
+    await page.click('#btnOptions');
+    ok((await small()).length === 0, 'Options buttons are 44px');
+    await page.click('#btnKeys');
+    ok((await small()).length === 0, 'Controls buttons are 44px');
+    await page.click('#btnKeysBack');
+    await page.click('#btnOptionsBack');
+    await page.click('#btnSingleplayer');
+    await page.click('.create-label');
+    await page.click('[data-difficulty="creative"], [data-diff="creative"], .mode-chip:has-text("Creative")');
+    await page.click('#btnCreatePlay');
+    await page.waitForSelector('#btnCreative:not(.hidden)');
+    await page.click('#btnCreative');
+    await page.click('#blockSearch');
+    await page.keyboard.type('wall e');
+    const state = () => page.evaluate(async () => {
+      const s = (await import('/js/session/GameController.js')).getSession();
+      return { creative: s.ui.creativeOpen, bag: s.ui.bagOpen, query: s.ui.creativeQuery,
+        focus: document.activeElement.id };
+    });
+    let now = await state();
+    ok(now.query === 'wall e' && now.creative && !now.bag, 'typing fills the box and opens nothing else');
+    await page.keyboard.press('Escape');
+    now = await state();
+    ok(now.creative && now.focus !== 'blockSearch', 'first Esc leaves the box');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#blockSearch', { state: 'hidden' });
+    ok(!(await state()).creative, 'second Esc closes the window');
+    await page.click('#btnMenu');
+    ok((await small()).length === 0, 'world list buttons are 44px');
+    ok(errors.length === 0, 'no page errors ' + errors.join('; '));
+  } finally {
+    if (browser) await browser.close();
+    server.close();
   }
 });
 
