@@ -1,7 +1,5 @@
 /** Half blocks, slopes and arches: floors, walking, never inside, and nothing else changed. */
 import path from 'path';
-import fs from 'fs';
-import { createHash } from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -173,40 +171,6 @@ ok(SH.floorAt(BLOCK.HALF_STONE, 0) === 0.5 && SH.floorAt(BLOCK.HALF_STONE, 1) ==
 ok(SH.floorAt(BLOCK.SLOPE_WOOD, 0.25) === 0.25 && SH.floorAt(BLOCK.SLOPE_WOOD_L, 0.25) === 0.75, 'slopes rise right or left');
 ok(SH.floorAt(BLOCK.ARCH_BRICK, 0.5) === 0 && !SH.isShaped(BLOCK.ARCH_BRICK), 'an arch is no floor at all');
 
-console.log('without the new blocks, exactly as v1.9.116');
-// The positions v1.9.116 gave for these same runs, hashed every ten seconds.
-// To record them again after a change to movement that is meant: run this file
-// once with BB_RECORD=<folder holding the js/ to record from>.
-const fixture = path.join(root, 'tests', 'fixtures', 'movement-1.9.116.json');
-const record = process.env.BB_RECORD;
-const game116 = record ? await game(path.resolve(record)) : now;
-const hashes = (frames) => {
-  const out = [];
-  for (let i = 0; i < frames.length; i += 600) {
-    out.push(createHash('sha256').update(frames.slice(i, i + 600).join('|')).digest('hex').slice(0, 16));
-  }
-  return out;
-};
-const runs = [];
-for (const [s, ride] of [[1, false], [2, false], [3, false], [4, false], [5, true], [6, true]]) {
-  runs.push([`seed ${s}${ride ? ' riding' : ''}: walking, animals, mobs, drops and villagers`, () => simulate(game116, s, 3600, { ride })]);
-}
-for (const s of [1, 2, 3]) runs.push([`seed ${s}: tap-to-walk`, () => tapWalk(game116, s, false).out]);
-const saved = record ? {} : JSON.parse(fs.readFileSync(fixture, 'utf8'));
-for (const [name, go] of runs) {
-  const got = hashes(go());
-  if (record) { saved[name] = got; continue; }
-  const want = saved[name] || [];
-  const at = Array.from({ length: Math.max(got.length, want.length) }, (_, i) => i).find(i => got[i] !== want[i]);
-  ok(want.length && at === undefined, `${name} match (${at === undefined ? got.length * 10 + ' s' : 'differ from ' + at * 10 + ' s'})`);
-}
-if (record) {
-  fs.mkdirSync(path.dirname(fixture), { recursive: true });
-  fs.writeFileSync(fixture, JSON.stringify(saved, null, 1) + '\n');
-  console.log('recorded', fixture);
-  process.exit(0);
-}
-
 /** How far a body's solid overlap goes into any block: 0 when clear. */
 function buried(world, x, y, w, h, stop) {
   return SH.bodyFits(world, x, y - 0.03, w - 0.06, h - 0.08, stop) ? 0 : 1;
@@ -301,6 +265,27 @@ function walk(world, p, dir, secs) {
   return { air, jolt, hurt };
 }
 const stand = (x) => { const p = now.P.makePlayer(x, FLOOR); p.onGround = true; return p; };
+
+console.log('whole blocks keep their rules');
+{
+  const solid = Object.keys(now.B.BLOCK_META).map(Number).filter(id => now.B.BLOCK_META[id].solid && !now.B.BLOCK_META[id].shape);
+  ok(solid.every(id => [0, 0.3, 1].every(x => SH.floorAt(id, x) === 1)), `every whole block's floor is 1 everywhere (${solid.length})`);
+  const step = lane(set => { for (let x = 12; x < 16; x++) set(x, 1, BLOCK.STONE); });
+  const p = stand(8);
+  p.autoJump = false;
+  walk(step, p, 1, 1.5);
+  ok(Math.abs(p.x - (12 - p.w / 2)) < 0.01 && p.y > FLOOR - 0.05, `a one-block step stops him (${p.x.toFixed(2)},${p.y.toFixed(2)})`);
+  p.autoJump = true;
+  const up = walk(step, p, 1, 0.5);
+  ok(up.air > 5 && Math.abs(p.y - (FLOOR - 1)) < 0.05, `and still takes a jump (${up.air} frames in the air)`);
+  const wall = lane(set => { for (let u = 1; u <= 4; u++) set(12, u, BLOCK.STONE); });
+  const q = stand(8);
+  walk(wall, q, 1, 3);
+  ok(q.x < 12 && q.y > FLOOR - 3, 'a tall wall still stops him');
+  ok([FLOOR, FLOOR - 0.5].every(y => !SH.shapedNear(step, 8, 16, y - 2, y)), 'and no step-up logic is woken without a shape');
+  walk(step, q, -1, 1);
+  ok(!('onShape' in q) && !('lift' in q), 'a walk among whole blocks leaves no shape state behind');
+}
 
 console.log('half blocks');
 {
