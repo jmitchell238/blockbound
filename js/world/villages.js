@@ -383,8 +383,8 @@ function build(world, p, sv, rng, site, layout, name, used) {
     }
   });
   sign(p, x0 + 1, g, name);
-  lampPost(p, x0 + 2, g);
-  lampPost(p, x0 + built - 3, g);
+  lampPost(p, x0 + 3, g);
+  lampPost(p, x0 + built - 4, g);
   sign(p, x0 + built - 2, g, name);
 
   const chestHome = pickOf(rng, homes);
