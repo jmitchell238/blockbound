@@ -175,6 +175,7 @@ const BLOCK_USES = {
   [BLOCK.LADDER]: 'Climb up and down',
   [BLOCK.PLATFORM]: 'Stand on it, jump up through it',
   [BLOCK.SIGN]: 'Write words on it',
+  [BLOCK.HOUSE_SIGN]: 'Put it in a room, then tap it',
   [BLOCK.TABLE]: 'Walk past it or stand on it',
   [BLOCK.CHAIR]: 'A seat for your table',
   [BLOCK.SHELF]: 'Hangs on a wall',

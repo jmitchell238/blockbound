@@ -276,6 +276,7 @@ export const DECOR_PAINTERS = {
   [BLOCK.VINE]: vine,
   [BLOCK.WALL_LAMP]: wallLamp,
   [BLOCK.CANDLE]: candle,
+  [BLOCK.HOUSE_SIGN]: houseSign,
 };
 COLORS.forEach((c, i) => {
   DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);
@@ -283,6 +284,22 @@ COLORS.forEach((c, i) => {
 });
 
 /** What about its neighbors changes a piece's picture. */
+// A board with a little house on it.
+function houseSign(g) {
+  box(g, 0.08, 0.14, 0.84, 0.72, 0.1, WOOD.base);
+  box(g, 0.15, 0.21, 0.7, 0.58, 0.06, '#f4e8c8', 0.02);
+  g.beginPath();
+  g.moveTo(0.23, 0.48); g.lineTo(0.5, 0.26); g.lineTo(0.77, 0.48);
+  g.closePath();
+  g.fillStyle = '#d9453a';
+  g.fill();
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.035;
+  g.stroke();
+  box(g, 0.3, 0.47, 0.4, 0.26, 0.02, '#7fbfe8', 0.03);
+  bar(g, 0.45, 0.55, 0.11, 0.18, '#6e4520');
+}
+
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;

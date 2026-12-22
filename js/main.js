@@ -143,7 +143,7 @@ function cycleGraphics() {
 function watchFrameRate(ms, now, s) {
   const ui = s && s.ui;
   if (getGraphics() !== 'auto' || !ui || s.paused || document.hidden
-      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen) {
+      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) {
     governor.reset();
     judgeFrom = now + JUDGE_DELAY_MS;
     return;
@@ -883,7 +883,7 @@ function ensureListeners() {
     e.stopImmediatePropagation();
   }, true);
 
-  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen
+  const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen || s.ui.folkOpen
     || s.ui.awardsOpen));
 
   const blockWorldInput = () => {
@@ -1003,7 +1003,7 @@ function syncBlockSearch(ui) {
  */
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
-  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.awardsOpen || ui.travel));
+  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);

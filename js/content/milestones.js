@@ -31,6 +31,8 @@ export const ACHIEVEMENTS = [
   ['back_wall', 'Four walls!', 'You built with back walls.', 'wall_wood'],
   ['gold_bed', 'Sleeping like a king!', 'You slept in a Gold Bed.', BLOCK.GOLD_BED],
   ['magma_return', 'There and back!', 'You saw the magma and came home.', BLOCK.MAGMA],
+  ['first_villager', 'A new neighbor!', 'A villager moved into your house.', BLOCK.HOUSE_SIGN],
+  ['all_villagers', 'A whole village!', 'All four villagers have moved in.', BLOCK.HOUSE_SIGN],
 ].map(([id, name, line, icon]) => ({ id, name, line, icon }));
 
 export const MILESTONES = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a.name]));

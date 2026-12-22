@@ -1,3 +1,4 @@
+import { packVillagers } from './villagers.js';
 import { tileKey } from '../content/items.js';
 
 export function makeWorldMeta() {
@@ -145,6 +146,7 @@ export function serializeMeta(meta) {
     guide: meta.guide ? { ...meta.guide, done: [...meta.guide.done] } : undefined,
     beenDeep: meta.beenDeep ? 1 : undefined,
     known: meta.known ? Object.assign({}, meta.known) : undefined,
+    villagers: packVillagers(meta.villagers),
     fresh: Object.assign({}, meta.fresh || {}),
   };
 }
@@ -167,6 +169,8 @@ export function deserializeMeta(data) {
   if (data.duskHint) meta.duskHint = 1;
   if (data.guide) meta.guide = { ...data.guide, done: [...(data.guide.done || [])] };
   if (data.beenDeep) meta.beenDeep = 1;
+  const villagers = packVillagers(data.villagers);
+  if (villagers) meta.villagers = villagers;
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;

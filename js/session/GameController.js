@@ -7,7 +7,7 @@ import {
   advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
 } from '../interact/farming.js';
 import {
-  DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT,
+  DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT, TILE,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
@@ -66,6 +66,12 @@ import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.j
 import { keyLabel } from '../input/keys.js';
 import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
+import {
+  noteSign, forgetSign, notePlaced, noteCooked, moveIn, syncWalkers, stepWalker, tendHouses, checkResident,
+  residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning,
+} from '../interact/villagers.js';
+import { villagerOf } from '../content/villagers.js';
+import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
 import { updateCamera } from '../systems/camera.js';
 import { updateWeather } from '../systems/weather.js';
@@ -159,6 +165,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     pendingPrefab: null, // prefab id waiting for placement
     signEdit: null, // { x, y, text } while the sign keyboard is open
     lastPrefabUndo: null, // undo array for last prefab placement
+    folkOpen: null, // the House Sign list or a villager's chat
+    folkHit: [],
   };
   const stats = {
     blocksMined: save.blocksMined | 0,
@@ -177,6 +185,7 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
   }
   return {
     world, player, inv, input, ui, cam, timeOfDay, stats, seed, ents,
+    folk: [], folkTend: {},
     difficultyId: diff.id,
     worldName: (save && save.worldName) || 'World',
     seedString: (save && save.seedString) || String(seed >>> 0),
@@ -402,7 +411,7 @@ export function gameUpdate(dt) {
   if (input.pauseToggle) {
     input.pauseToggle = false;
     // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen) closeOpenPanel(ui);
+    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
   }
   if (s.paused) {
@@ -468,6 +477,7 @@ export function gameUpdate(dt) {
   input._flyPads = !!(player.canFly && player.flying && ui.showTouch);
 
   if (ui.portalOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.portalOpen = null;
+  if (ui.folkOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.folkOpen = null;
   // Each window key opens its own tab, and closes it when pressed again.
   if (input.craftToggle) {
     if (ui.chestOpen) ui.chestOpen = null;
@@ -505,6 +515,7 @@ export function gameUpdate(dt) {
   if (input.usePressed) {
     input.usePressed = false;
     if (ui.portalOpen) ui.portalOpen = null;
+    else if (ui.folkOpen) ui.folkOpen = null;
     else handleUse(s);
   }
 
@@ -578,7 +589,7 @@ export function gameUpdate(dt) {
     s._pendingFlyToast = true;
   }
 
-  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen) {
+  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) {
     player.grapple = null;
     // Don't mine/place while menus are open (keep pointer flags for UI)
     input.mineTx = null;
@@ -678,6 +689,7 @@ export function gameUpdate(dt) {
           unlockMilestone(world.meta, stats, ui, 'first_lantern');
         }
         if (placeId === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
+        notePlaced(world.meta, placeId, placed.tx, placed.ty);
         if (isBed(placeId)) unlockMilestone(world.meta, stats, ui, 'first_bed');
         if (placeId === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
         if (placeId === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
@@ -693,7 +705,7 @@ export function gameUpdate(dt) {
   if (kidsNavResult && kidsNavResult.used) {
     const { tx, ty } = kidsNavResult.used;
     if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
-    else if (!openPortalAt(s, tx, ty)) handleUse(s, true);
+    else if (!openPortalAt(s, tx, ty) && !openHouseAt(s, tx, ty)) handleUse(s, true);
   }
 
   if (player.mining && Math.random() < dt * 10) {
@@ -757,6 +769,7 @@ export function gameUpdate(dt) {
       breakPortal(world, result.mined.tx, result.mined.ty, result.mined.id);
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, BLOCK.PORTAL, 1);
     }
+    if (result.mined.id === BLOCK.HOUSE_SIGN) forgetSign(world.meta, result.mined.tx, result.mined.ty);
     if (result.mined.id === BLOCK.SIGN) {
       clearSignText(world.meta, result.mined.tx, result.mined.ty);
     }
@@ -860,7 +873,9 @@ export function gameUpdate(dt) {
     const kids = ui.controlMode === 'kids';
     const animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty, inv, world.meta.clock);
 
-    if (animal && animalTap(s, animal)) {
+    if (!(mobAtTap && mobAtTap.hostile) && folkTap(s, ptx, pty)) {
+      // Handled: a chat, or he is on his way over.
+    } else if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
     } else if (!mobAtTap && !player.inBoat && potTap(s, ptx, pty, slot)) {
       // Handled: a plant went into a pot, or came out.
@@ -961,7 +976,7 @@ export function gameUpdate(dt) {
     } else if (mobAtTap || (animal && !animal.tame)) {
       doPlayerAttack(s);
     } else if (canInteractTap) {
-      if (!openPortalAt(s, ptx, pty)) handleUse(s, true);
+      if (!openPortalAt(s, ptx, pty) && !openHouseAt(s, ptx, pty)) handleUse(s, true);
     } else if (slot && slot.id === 'boat') {
       handleUse(s, true);
     } else if (player.inBoat && (tid === BLOCK.AIR || tid === BLOCK.WATER || isSolid(world, ptx, pty))) {
@@ -979,6 +994,7 @@ export function gameUpdate(dt) {
         if (!player.godMode) consumePlaced(inv, slot.id);
         sfxPlace();
         const m = BLOCK_META[slot.id];
+        notePlaced(world.meta, slot.id, placed.tx, placed.ty);
         const bx = placed.tx;
         const by = placed.ty;
         spawnBurst(s.particles, bx + 0.5, by + 0.5, (m && m.color) || '#fff', 5);
@@ -1032,6 +1048,7 @@ export function gameUpdate(dt) {
   updateCritters(ents, world, dt);
   updateAnimals(ents, world, player, inv, dt, s.timeOfDay);
   goToAnimal(s);
+  tickFolk(s, dt);
 
   // Hostiles (skipped / harmless in creative)
   const hostHits = updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
@@ -1070,9 +1087,12 @@ export function gameUpdate(dt) {
 
   // Context button for pure touch: Use / Eat / Hit / Boat
   ui.touchAct = null;
+  const chat = talkTarget(s, hit);
   if (touch || kids) {
     if (player.ride) {
       ui.touchAct = { kind: 'use', label: 'Get off' };
+    } else if (chat) {
+      ui.touchAct = { kind: 'use', label: 'Talk' };
     } else if (hit) {
       let label = 'Use';
       if (hit.kind === 'door') label = isDoorOpen(world.meta, hit.x, hit.y) ? 'Close' : 'Open';
@@ -1082,6 +1102,7 @@ export function gameUpdate(dt) {
       else if (hit.kind === 'campfire') label = 'Warm';
       else if (hit.kind === 'craft') label = 'Craft';
       else if (hit.kind === 'portal') label = 'Travel';
+      else if (hit.kind === 'house') label = 'Check';
       ui.touchAct = { kind: 'use', label };
     } else if (ripeNear(world, player)) {
       ui.touchAct = { kind: 'use', label: 'Pick' };
@@ -1113,6 +1134,8 @@ export function gameUpdate(dt) {
         : null);
   } else if (player.ride) {
     ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
+  } else if (chat) {
+    ui.prompt = touch ? 'Tap Talk' : 'F / Tap · Talk';
   } else if (hit) {
     ui.prompt = touch
       ? ('Tap ' + (ui.touchAct ? ui.touchAct.label : 'Use') + ' or tap the block')
@@ -1123,6 +1146,7 @@ export function gameUpdate(dt) {
         : hit.kind === 'campfire' ? 'F / Tap · Warm up'
         : hit.kind === 'craft' ? 'F / Tap · Craft'
         : hit.kind === 'portal' ? 'F / Tap · Portal'
+        : hit.kind === 'house' ? 'F / Tap · Check the house'
         : 'F / Tap · Use'));
   } else if (!touch && animalPrompt(s)) {
     ui.prompt = 'F / Tap · ' + animalPrompt(s);
@@ -1316,6 +1340,15 @@ export function handleUse(s, tapped) {
   // Prefer eat if food selected and no interact
   const hit = nearInteract(world, world.meta, player.x, player.y);
 
+  const chat = !tapped && talkTarget(s, hit);
+  if (chat) {
+    openTalk(s, chat);
+    return;
+  }
+  if (hit && hit.kind === 'house') {
+    openHouseAt(s, hit.x, hit.y);
+    return;
+  }
   if (hit && hit.kind === 'door') {
     const open = toggleDoor(world.meta, hit.x, hit.y);
     sfxDoor();
@@ -1560,7 +1593,7 @@ function animalPrompt(s) {
 /** Eat, drop, sort, map and hide-the-screen keys. */
 function keyActions(s) {
   const { inv, input, ui, player } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
   if (input.eatPressed && !menu) {
     const ate = tryEatBest(inv, player);
     if (!ate) toast(ui, 'No food in your backpack');
@@ -1682,7 +1715,7 @@ function wallTap(s, tx, ty, slot) {
 /** Hotbar taps, wheel steps and middle-click picks. */
 function updateHotbar(s) {
   const { world, inv, input, ui } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
 
   if (input.hotbarTap >= 0) {
     // Tapping the food you already hold eats it; touch has no F key.
@@ -1747,6 +1780,7 @@ export function gameRender(ctx) {
   s.ui.frozen = !!s.paused;
   if (!s.ui.bagOpen) s.ui.lookOpen = false;
   s.ui.look = s.player.look;
+  s.ui.folk = s.folk;
   renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -2137,6 +2171,7 @@ function closeOpenPanel(ui) {
   else if (ui.chestOpen) ui.chestOpen = null;
   else if (ui.craftOpen) ui.craftOpen = false;
   else if (ui.portalOpen) ui.portalOpen = null;
+  else if (ui.folkOpen) ui.folkOpen = null;
   ui.awardsOpen = false;
   ui.invPick = null;
   ui.hoverTip = null;
@@ -2254,6 +2289,116 @@ function craftPointer(s, x, y, phase) {
   }
   ui.craftPress = null;
   if (press && !press.dragged) gameClickCraft(x, y);
+  return true;
+}
+
+// ---------------------------------------------------------------- villagers
+
+/** Moving in, moving out and strolling. */
+function tickFolk(s, dt) {
+  const { world, player, ui, cam, stats, folk } = s;
+  const meta = world.meta;
+  const morning = isMorning(s.timeOfDay);
+  // Only as morning breaks, so at most one newcomer a day.
+  if (morning && s._morning === false) {
+    const come = moveIn(world);
+    if (come) {
+      toast(ui, 'Good morning! ' + residentName(come.kind) + ' has moved in.');
+      unlockMilestone(meta, stats, ui, 'first_villager');
+      if (residents(meta).length >= 4) unlockMilestone(meta, stats, ui, 'all_villagers');
+    }
+  }
+  s._morning = morning;
+  const news = tendHouses(world, s.folkTend, dt);
+  if (news) toast(ui, news.text);
+  syncWalkers(world, folk);
+  const ts = TILE * (cam.zoom || 1);
+  const night = isNight(s.timeOfDay);
+  for (const v of folk) {
+    // Nobody walks off in the middle of a chat.
+    if (ui.folkOpen && ui.folkOpen.resident === v.resident) continue;
+    stepWalker(world, v, dt, { night, player, seen: onScreen(cam, ts, v) });
+  }
+  walkToTalk(s);
+}
+
+/** The villager F or the big button would talk to, unless something else is closer. */
+function talkTarget(s, hit) {
+  if (s.player.ride || s.player.inBoat) return null;
+  const near = walkerNear(s.folk, s.player.x, s.player.y);
+  if (!near) return null;
+  if (hit && Math.hypot(wrapDeltaX(s.player.x, hit.x + 0.5), (s.player.y - 0.8) - (hit.y + 0.5)) + 0.3 < near.dist) return null;
+  return near.walker;
+}
+
+function openTalk(s, walker) {
+  const ui = s.ui;
+  checkResident(s.world, walker.resident);
+  if (!residents(s.world.meta).includes(walker.resident)) return;
+  walker.facing = wrapDeltaX(walker.x, s.player.x) < 0 ? -1 : 1;
+  s._said = (s._said | 0) + 1;
+  ui.folkPress = null;
+  ui.folkHit = [];
+  ui.folkOpen = { type: 'talk', kind: walker.kind, resident: walker.resident, line: s._said };
+}
+
+function openHouseAt(s, x, y) {
+  if (getTile(s.world, x, y) !== BLOCK.HOUSE_SIGN) return false;
+  noteSign(s.world.meta, wrapX(x), y);
+  s.ui.folkPress = null;
+  s.ui.folkHit = [];
+  s.ui.folkOpen = { type: 'house', x: wrapX(x), y, report: null, at: 0 };
+  return true;
+}
+
+/** A tap on a villager: talk when close, otherwise walk over first. */
+function folkTap(s, tx, ty) {
+  const v = walkerAtTile(s.folk, tx, ty);
+  if (!v || s.player.ride || s.player.inBoat) return false;
+  if (Math.hypot(wrapDeltaX(s.player.x, v.x), s.player.y - v.y) <= 3) {
+    clearKidsQueue(s.input);
+    openTalk(s, v);
+  } else if (s.ui.controlMode === 'kids') {
+    clearKidsQueue(s.input);
+    setMoveTarget(s.input, Math.floor(v.x), v.y - 1);
+    s.talkGoal = { v, order: s.input.kidsQueue[0] };
+  } else toast(s.ui, 'Walk closer to talk');
+  return true;
+}
+
+function walkToTalk(s) {
+  const goal = s.talkGoal;
+  if (!goal) return;
+  const going = (s.input.kidsQueue || []).includes(goal.order);
+  if (!s.folk.includes(goal.v)) s.talkGoal = null;
+  else if (Math.hypot(wrapDeltaX(s.player.x, goal.v.x), s.player.y - goal.v.y) <= 2) {
+    s.talkGoal = null;
+    if (going) clearKidsQueue(s.input);
+    openTalk(s, goal.v);
+  } else if (!going) s.talkGoal = null;
+}
+
+/** Buttons in these windows act on release over the one pressed. */
+function folkPointer(s, x, y, phase) {
+  const ui = s.ui;
+  const h = hitTest(ui.folkHit, x, y);
+  const key = h ? h.kind + h.i : null;
+  if (phase === 'down') { ui.folkPress = key; return true; }
+  if (phase !== 'up') return true;
+  const pressed = ui.folkPress;
+  ui.folkPress = null;
+  if (!h || key !== pressed) return true;
+  if (h.kind === 'close') ui.folkOpen = null;
+  else if (h.kind === 'trade') {
+    const trade = villagerOf(ui.folkOpen.kind).trades[h.i];
+    const why = doTrade(s.inv, trade, itemName);
+    if (why) toast(ui, why);
+    else {
+      sfxCraft();
+      toast(ui, 'You got ' + trade.get[1] + ' ' + itemName(trade.get[0]) + '!');
+      syncEquippedTool(s.inv);
+    }
+  }
   return true;
 }
 
@@ -2384,7 +2529,7 @@ export function openAwards() {
   if (!session) return;
   closeOpenPanel(session.ui);
   session.ui.creativeOpen = session.ui.craftOpen = session.ui.bagOpen = false;
-  session.ui.chestOpen = session.ui.portalOpen = null;
+  session.ui.chestOpen = session.ui.portalOpen = session.ui.folkOpen = null;
   session.ui.awardsOpen = true;
   session.ui.awardsScroll = 0;
   session.ui.awardsPress = null;
@@ -2421,7 +2566,7 @@ function watchProgress(s, dt) {
   // A banner waits its turn: never over a message.
   if (!ui.awardShown && ui.awards.length) ui.awardShown = { id: ui.awards.shift(), t: 3 };
   ui.bannerOff = !!(ui.toastT > 0 || ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
-    || ui.portalOpen || ui.awardsOpen);
+    || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
   if (ui.awardShown && !ui.bannerOff) {
     ui.awardShown.t -= dt;
     if (ui.awardShown.t <= 0) ui.awardShown = null;
@@ -2531,6 +2676,7 @@ function doCraft(s, recipe, count) {
     return;
   }
   sfxCraft();
+  noteCooked(world.meta, recipe);
   toast(ui, '✓ Made ' + recipe.name + (count > 1 ? ' (' + count + ' times)' : '') + '!');
   syncEquippedTool(inv);
   unlockMilestone(world.meta, s.stats, ui, 'first_craft');
@@ -2576,7 +2722,7 @@ function menuPointer(x, y, phase, opts) {
   const s = session;
   const ui = s.ui;
   const inv = s.inv;
-  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen);
+  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
   if (!menuOpen) {
     ui.hoverTip = null;
     ui.invDrag = null;
@@ -2598,6 +2744,7 @@ function menuPointer(x, y, phase, opts) {
 
   if (ui.awardsOpen) return awardsPointer(s, x, y, phase);
   if (ui.portalOpen) return portalPointer(s, x, y, phase);
+  if (ui.folkOpen) return folkPointer(s, x, y, phase);
 
   if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase);
 
