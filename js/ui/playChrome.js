@@ -79,9 +79,13 @@ export function placeChrome(canvas) {
 /** Which key each button answers to. */
 const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'creative', btnFly: 'fly' };
 
+/** Found once: this runs every frame. */
+const badges = new Map();
+
 export function syncKeyBadges(bindings, touchActKind) {
   const set = (id, text) => {
-    const kbd = document.querySelector('#' + id + ' .key');
+    let kbd = badges.get(id);
+    if (!kbd || !kbd.isConnected) badges.set(id, kbd = document.querySelector('#' + id + ' .key'));
     if (kbd && kbd.textContent !== text) kbd.textContent = text;
   };
   for (const [id, action] of Object.entries(BUTTON_ACTIONS)) set(id, keyLabel(bindings[action]));

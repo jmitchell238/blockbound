@@ -39,6 +39,43 @@ export function hudEffects(inv, player, now) {
   };
 }
 
+const _layers = new Map();
+
+/**
+ * Draw a piece of the HUD from a canvas of its own, painted again only when
+ * `key` changes. The canvas sits on whole device pixels, so the copy is exact.
+ * (x, y, w, h) must hold everything `paint(g)` draws.
+ */
+export function drawCached(ctx, name, x, y, w, h, key, paint) {
+  const m = ctx.getTransform ? ctx.getTransform() : null;
+  if (!m || m.b || m.c || m.e || m.f || !(m.a > 0) || !(m.d > 0) || typeof document === 'undefined') {
+    paint(ctx);
+    return;
+  }
+  const x0 = Math.floor(x * m.a);
+  const y0 = Math.floor(y * m.d);
+  const pw = Math.max(1, Math.ceil((x + w) * m.a) - x0);
+  const ph = Math.max(1, Math.ceil((y + h) * m.d) - y0);
+  const full = key + '|' + x0 + ',' + y0 + ',' + pw + ',' + ph + ',' + m.a + ',' + m.d;
+  let layer = _layers.get(name);
+  if (!layer) {
+    const cv = document.createElement('canvas');
+    layer = { cv, g: cv.getContext('2d'), key: '' };
+    _layers.set(name, layer);
+  }
+  if (layer.key !== full) {
+    const { cv, g } = layer;
+    cv.width = pw; // also clears, and forgets the last paint's state
+    cv.height = ph;
+    g.setTransform(m.a, 0, 0, m.d, -x0, -y0);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    paint(g);
+    layer.key = full;
+  }
+  ctx.drawImage(layer.cv, x0 / m.a, y0 / m.d, pw / m.a, ph / m.d);
+}
+
 /** Fraction of a tool left, or null when there is no wear to show. */
 export function wearLeft(slot) {
   const tool = slot && TOOLS[slot.id];

@@ -412,6 +412,25 @@ const REACH = {
 };
 
 /**
+ * Device rows [from, to) of a strip `full` rows deep that hold anything but
+ * sky above or the flat colour below: the ridge, what stands on it, and the
+ * snow caps and bushes that reach down from it. Empty rows cost as much canvas
+ * memory as painted ones.
+ */
+export function stripBand(kind, off, period, amp, width, standing, above, full) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let x = -70; x <= width + 70; x++) {
+    const r = ridge(kind, mod(off + x, period), period, amp);
+    if (r < lo) lo = r;
+    if (r > hi) hi = r;
+  }
+  const from = Math.max(0, Math.floor((above + lo - standing - 6) * SY));
+  const to = Math.min(full, Math.ceil((above + hi + 34) * SY));
+  return [from, Math.max(from + 1, to)];
+}
+
+/**
  * Scenery is painted to a strip and slid along. Filling these huge outlines
  * live every frame cost a quarter of the frame rate on a laptop GPU.
  */
@@ -430,21 +449,24 @@ function drawScenery(ctx, bi, depth, camX, baseY, color, dark) {
   let st = strips.get(slot);
   if (!st) {
     const cv = document.createElement('canvas');
-    st = { cv, c: cv.getContext('2d'), key: '', off: 0, used: 0 };
+    st = { cv, c: cv.getContext('2d'), key: '', off: 0, used: 0, from: 0 };
     strips.set(slot, st);
   }
   st.used = performance.now();
   if (st.key !== key || Math.abs(off - st.off) > STRIP_PAD) {
     const w = W + STRIP_PAD * 2;
     st.cv.width = Math.ceil(w * SX);
-    st.cv.height = Math.round((above + below) * SY);
-    st.c.setTransform(SX, 0, 0, SY, 0, 0);
-    paintScenery(st.c, layer, depth, mod(off - STRIP_PAD, period), period, above, w, above + below + 10, tint, dark);
+    const start = mod(off - STRIP_PAD, period);
+    const [from, to] = stripBand(layer.k, start, period, d.amp, w, standing, above, Math.round((above + below) * SY));
+    st.from = from;
+    st.cv.height = to - from;
+    st.c.setTransform(SX, 0, 0, SY, 0, -from);
+    paintScenery(st.c, layer, depth, start, period, above, w, above + below + 10, tint, dark);
     st.key = key;
     st.off = off;
   }
   // Whole device pixels, so the strip and the ground below it meet exactly.
-  const y = Math.round((baseY - above) * SY) / SY;
+  const y = (Math.round((baseY - above) * SY) + st.from) / SY;
   const h = st.cv.height / SY;
   ctx.drawImage(st.cv, st.off - off - STRIP_PAD, y, st.cv.width / SX, h);
   if (y + h < H) {
