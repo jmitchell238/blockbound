@@ -464,7 +464,7 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
 
   if (hits > 0 && inv && !fist && !player.godMode) {
     const slot = selectedSlot(inv);
-    if (slot && isTool(slot.id) && TOOLS[slot.id] && TOOLS[slot.id].durability < Infinity) {
+    if (slot && isTool(slot.id) && !TOOLS[slot.id].armour && TOOLS[slot.id].durability < Infinity) {
       slot.durability = (slot.durability != null ? slot.durability : TOOLS[slot.id].durability) - 1;
       if (slot.durability <= 0) {
         inv.hotbar[inv.selected] = null;

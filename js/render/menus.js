@@ -5,7 +5,9 @@
  */
 import { W, H } from '../core/constants.js';
 import { BLOCK } from '../content/blocks.js';
-import { TOOLS, isTool } from '../content/tools.js';
+import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
+import { SWATCHES, HAT_NAMES } from '../interact/look.js';
+import { heroGear } from './hero/gear.js';
 import { itemName } from '../content/items.js';
 import { creativeCatalog } from '../core/difficulty.js';
 import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem } from '../inventory/inventory.js';
@@ -13,7 +15,7 @@ import { craftView, recipeFor, chestCount, materialBatches, canFit } from '../in
 import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
-import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
+import { menuFrame, craftLayout, bagLayout, creativeLayout, lookLayout } from './menuLayout.js';
 import { NAME_MS, drawStar } from './hudDraw.js';
 import { drawItemIcon, roundRect, fitText, drawPill, heldItem } from './index.js';
 import { drawHero } from './hero/draw.js';
@@ -94,7 +96,7 @@ function wearBar(ctx, x, y, cell, slot) {
 }
 
 /** A slightly different floor for each place things are kept. */
-const TINT = { hotbar: '#10243a', bag: '#0a1a13', chest: '#2b1d0c' };
+const TINT = { hotbar: '#10243a', bag: '#0a1a13', chest: '#2b1d0c', worn: '#1b2436' };
 
 export function drawInvSlot(ctx, x, y, cell, slot, selected, fill = TINT.bag) {
   well(ctx, x, y, cell, selected ? '#23502f' : fill, selected ? GREEN : null);
@@ -162,11 +164,13 @@ function slots(ctx, ui, list, arr, from, hits) {
 function lookedAt(ui, inv) {
   const at = ui.invPick || ui.hoverSlot;
   if (!at) return null;
-  const arr = at.from === 'hotbar' ? inv.hotbar : at.from === 'bag' ? inv.bag : ui.chestOpen && ui.chestOpen.slots;
+  const arr = at.from === 'hotbar' ? inv.hotbar : at.from === 'bag' ? inv.bag
+    : at.from === 'worn' ? inv.worn : ui.chestOpen && ui.chestOpen.slots;
   return (arr && arr[at.i]) || null;
 }
 
 export function drawBagPanel(ctx, inv, ui) {
+  if (ui.lookOpen) return drawLookPanel(ctx, inv, ui);
   const L = bagLayout(W, H, inv.bag.length, HOTBAR_SIZE);
   ui.bagHit = [];
   frame(ctx, ui, L, 'bag', ui.bagHit);
@@ -185,7 +189,17 @@ export function drawBagPanel(ctx, inv, ui) {
   slots(ctx, ui, L.bagSlots, inv.bag, 'bag', ui.bagHit);
 
   const slot = lookedAt(ui, inv);
-  if (L.hero) heroBox(ctx, L.hero, slot || inv.hotbar[inv.selected]);
+  slots(ctx, ui, L.wornSlots, inv.worn, 'worn', ui.bagHit);
+  // An empty slot shows the shape of what goes in it.
+  for (const r of L.wornSlots) {
+    if (inv.worn[r.i]) continue;
+    ctx.globalAlpha = 0.28;
+    drawItemIcon(ctx, r.x + 6, r.y + 6, r.w - 12, 'iron_' + ARMOUR_PIECES[r.i]);
+    ctx.globalAlpha = 1;
+  }
+  heroBox(ctx, L.hero, inv, ui);
+  button(ctx, L.look, 'Look', 'green', 14);
+  ui.bagHit.push({ kind: 'look', ...L.look });
 
   const info = L.info;
   box(ctx, info, 8, '#0a1a13');
@@ -225,20 +239,50 @@ function heldCount(ui, inv) {
 /** Someone to stand in the window: still, facing right. */
 const MODEL = { x: 0, y: 0, vx: 0, vy: 0, w: 0.6, h: 1.55, facing: 1, onGround: true };
 
-function heroBox(ctx, r, slot) {
+function heroBox(ctx, r, inv, ui) {
   box(ctx, r, 8, '#173a28');
   outline(ctx, r, 8, '#3f7a54', 1.5);
-  const h = Math.min(r.h - 22, 80);
+  // His height, held so a hat still fits above his head.
+  const h = Math.min(r.h - 16, r.w * 1.15);
   ctx.save();
   roundRect(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 7);
   ctx.clip();
   drawHero(ctx, MODEL, {
-    x: r.x + r.w / 2 - 6,
-    y: r.y + r.h - (r.h - h) / 2,
+    x: r.x + r.w / 2 - 4,
+    y: r.y + r.h - Math.max(4, (r.h - h) / 2 - 4),
     h,
-    item: slot ? heldItem({ hotbar: [slot], selected: 0 }, h) : null,
+    item: heldItem(inv, h),
+    gear: heroGear(ui.look, inv.worn),
   });
   ctx.restore();
+}
+
+/** Clothes for looks: colours, a hat, and whether armour is shown. */
+function drawLookPanel(ctx, inv, ui) {
+  const L = lookLayout(W, H);
+  const look = ui.look || {};
+  ui.bagHit = [];
+  frame(ctx, ui, L, 'bag', ui.bagHit);
+  for (const row of L.rows) {
+    words(ctx, row.label, row.text.x, row.text.y, row.text.w, 12, SOFT);
+    for (const s of row.swatches) {
+      const on = (look[row.key] || 0) === s.v;
+      box(ctx, s, 9, '#030b07');
+      box(ctx, { x: s.x + 3, y: s.y + 3, w: s.w - 6, h: s.h - 6 }, 7, SWATCHES[row.key][s.v]);
+      if (on) outline(ctx, s, 9, '#fff', 3);
+      ui.bagHit.push({ kind: 'swatch', key: row.key, v: s.v, x: s.x, y: s.y, w: s.w, h: s.h });
+    }
+  }
+  for (const r of L.hats) {
+    button(ctx, r, HAT_NAMES[r.v], (look.hat || 0) === r.v ? 'green' : 'slate', 12);
+    ui.bagHit.push({ kind: 'swatch', key: 'hat', v: r.v, x: r.x, y: r.y, w: r.w, h: r.h });
+  }
+  words(ctx, 'Hat', L.hatText.x, L.hatText.y, L.hatText.w, 12, SOFT);
+  heroBox(ctx, L.hero, inv, ui);
+  button(ctx, L.armour, look.hideArmour ? 'Show armor: no' : 'Show armor: yes', look.hideArmour ? 'slate' : 'green');
+  ui.bagHit.push({ kind: 'swatch', key: 'hideArmour', v: !look.hideArmour, ...L.armour });
+  button(ctx, L.done, 'Done', 'green', 15);
+  ui.bagHit.push({ kind: 'lookDone', ...L.done });
 }
 
 export function drawChestPanel(ctx, inv, ui) {

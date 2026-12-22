@@ -4,10 +4,11 @@
  */
 import { animate } from './animator.js';
 import { HEAD_R, armCoversEyes, clamp, coversEyes } from './pose.js';
+import { tone } from './gear.js';
 
 const OUT = '#3a2418';
 const LINE = 0.0175;                // outline: heavy enough to read at 48 px
-const C = {
+const BASE = {
   skin: '#f8c9a1', skinLo: '#e5a57d', skinFar: '#d99c74', skinFarLo: '#c08260',
   shirt: '#ea6340', shirtHi: '#f7875c', shirtLo: '#cb4a30', shirtFar: '#b9452d', shirtFarLo: '#96331f',
   jean: '#4373b8', jeanLo: '#38639f', jeanFar: '#33589a', jeanFarLo: '#2b4b83',
@@ -15,6 +16,9 @@ const C = {
   boot: '#8a5530', bootLo: '#663c21', bootFar: '#69401f', bootFarLo: '#4d2d16', sole: '#4a2d1b',
   hair: '#80462a', hairLo: '#5d301c', hairHi: '#ae6a3c', hairShine: '#cc8a52',
 };
+// What he has on for this draw; paintHero swaps them and puts them back.
+let C = BASE;
+let GEAR = null;
 const TAU = Math.PI * 2;
 let PATHS = null;                   // head shapes, built on first draw
 
@@ -142,6 +146,7 @@ function drawBoot(ctx, leg, far, lx) {
     ctx.quadraticCurveTo(0.068, -0.004, 0.08, 0.008);
     ctx.stroke();
   }
+  if (GEAR && GEAR.boots) bootPlate(ctx, far);
   ctx.restore();
 }
 
@@ -166,6 +171,7 @@ function drawLeg(ctx, leg, far, lx, hip) {
   q.quadraticCurveTo(-0.062, 0.004, -0.052, -0.022);
   paint(ctx, q, far ? C.cuffFar : C.cuff, LINE * 0.8);
   ctx.restore();
+  if (GEAR && GEAR.legs) legPlate(ctx, at, far);
 }
 
 function drawTorso(ctx, J, lx) {
@@ -224,6 +230,7 @@ function drawTorso(ctx, J, lx) {
   ctx.moveTo(-0.035, -0.256);
   ctx.quadraticCurveTo(0.025, -0.215, 0.07, -0.252);
   ctx.stroke();
+  if (GEAR && GEAR.chest) chestPlate(ctx, lx);
   ctx.restore();
 }
 
@@ -246,6 +253,7 @@ function drawSleeve(ctx, arm, far, lx) {
   ctx.moveTo(wx + nx * 0.028, wy + ny * 0.028);
   ctx.lineTo(wx - nx * 0.028, wy - ny * 0.028);
   ctx.stroke();
+  if (GEAR && GEAR.chest) shoulderPlate(ctx, s, e, far);
 }
 
 /** Where the palm sits: just past the wrist. */
@@ -702,7 +710,7 @@ function spriteScale(ctx) {
 
 function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
   if (ppu) {
-    const key = name + lx + ':' + ppu;
+    const key = name + lx + ':' + ppu + (GEAR ? GEAR.spriteKey : '');
     let img = SPRITES.get(key);
     if (img) {
       SPRITES.delete(key);          // re-insert: the map's order is the age
@@ -751,7 +759,9 @@ function drawHead(ctx, J, lx, cache) {
   tuft.quadraticCurveTo(-0.14 * R + hx * 1.5, -1.7 * R + hy * 1.9, 0.38 * R + hx * 1.9, -1.6 * R + hy * 1.9);
   tuft.quadraticCurveTo(0.14 * R + hx * 1.3, -1.5 * R + hy * 1.4, 0.26 * R + bx, -1.2 * R + by);
   tuft.closePath();
-  paint(ctx, tuft, C.hair);
+  // A hat or helmet holds the tuft down; a crown sits round it.
+  const covered = GEAR && (GEAR.helmet || (GEAR.hat && GEAR.hat !== 'crown'));
+  if (!covered) paint(ctx, tuft, C.hair);
   layer(ctx, 'back', paintHairBack, P, lx, ppu, bx, by);
   layer(ctx, 'face', paintFaceBase, P, lx, ppu, 0, 0);
 
@@ -779,7 +789,176 @@ function drawHead(ctx, J, lx, cache) {
 
   drawMouth(ctx, face);
   layer(ctx, 'bangs', paintBangs, P, lx, ppu, hx * 0.5, hy * 0.5);
+  if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
+  else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
   ctx.restore();
+}
+
+// ------------------------------------------------------------- armour, hats
+
+function bootPlate(ctx, far) {
+  const m = GEAR.boots;
+  const cuff = new Path2D();
+  cuff.moveTo(-0.056, -0.05);
+  cuff.quadraticCurveTo(0, -0.066, 0.05, -0.046);
+  cuff.lineTo(0.044, -0.018);
+  cuff.quadraticCurveTo(0, -0.036, -0.05, -0.02);
+  cuff.closePath();
+  paint(ctx, cuff, far ? m.shade : m.base, LINE * 0.7);
+  const toe = new Path2D();
+  toe.moveTo(0.048, -0.012);
+  toe.quadraticCurveTo(0.1, -0.008, 0.102, 0.024);
+  toe.lineTo(0.05, 0.024);
+  toe.closePath();
+  paint(ctx, toe, far ? m.shade : m.light, LINE * 0.6);
+}
+
+/** A knee guard and a band across the thigh. */
+function legPlate(ctx, at, far) {
+  const m = GEAR.legs;
+  const k = at(0.48);
+  const p = new Path2D();
+  ell(p, k.x + 0.012, k.y, 0.042, 0.05);
+  paint(ctx, p, far ? m.shade : m.base, LINE * 0.7);
+  const t = at(0.2), u = at(0.26);
+  const d = Math.hypot(u.x - t.x, u.y - t.y) || 1;
+  const nx = -(u.y - t.y) / d * 0.055, ny = (u.x - t.x) / d * 0.055;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = m.deep;
+  ctx.lineWidth = 0.018;
+  ctx.beginPath();
+  ctx.moveTo(t.x + nx, t.y + ny);
+  ctx.lineTo(t.x - nx, t.y - ny);
+  ctx.stroke();
+  if (far) return;
+  ctx.fillStyle = m.light;
+  ctx.beginPath();
+  ctx.arc(k.x + 0.012, k.y - 0.012, 0.014, 0, TAU);
+  ctx.fill();
+}
+
+/** Drawn inside the torso's own frame, over the shirt. */
+function chestPlate(ctx, lx) {
+  const m = GEAR.chest;
+  const p = new Path2D();
+  p.moveTo(-0.098, -0.052);
+  p.bezierCurveTo(-0.114, -0.12, -0.118, -0.19, -0.082, -0.23);
+  p.quadraticCurveTo(-0.055, -0.245, -0.035, -0.25);
+  p.quadraticCurveTo(0.022, -0.205, 0.068, -0.246);
+  p.lineTo(0.092, -0.224);
+  p.bezierCurveTo(0.122, -0.172, 0.1, -0.1, 0.104, -0.052);
+  p.quadraticCurveTo(0.005, -0.014, -0.098, -0.052);
+  p.closePath();
+  paint(ctx, p, m.base);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = m.shade;
+  ctx.lineWidth = 0.022;
+  ctx.beginPath();
+  ctx.moveTo(-0.085, -0.075);
+  ctx.quadraticCurveTo(0.005, -0.042, 0.092, -0.075);
+  ctx.moveTo(0.012, -0.2);
+  ctx.lineTo(0.008, -0.075);
+  ctx.stroke();
+  ctx.strokeStyle = m.light;
+  ctx.lineWidth = 0.022;
+  ctx.beginPath();
+  ctx.moveTo(-0.075 * lx + 0.004, -0.13);
+  ctx.quadraticCurveTo(-0.078 * lx + 0.004, -0.2, -0.042 * lx + 0.004, -0.222);
+  ctx.stroke();
+}
+
+function shoulderPlate(ctx, s, e, far) {
+  const m = GEAR.chest;
+  const a = Math.atan2(e.y - s.y, e.x - s.x);
+  const p = new Path2D();
+  ell(p, s.x + Math.cos(a) * 0.028, s.y + Math.sin(a) * 0.028, 0.064, 0.052, a);
+  paint(ctx, p, far ? m.shade : m.base, LINE * 0.8);
+  if (far) return;
+  ctx.fillStyle = m.light;
+  ctx.beginPath();
+  ctx.arc(s.x + Math.cos(a) * 0.02 - 0.012, s.y + Math.sin(a) * 0.02 - 0.016, 0.013, 0, TAU);
+  ctx.fill();
+}
+
+/** A path in head units. */
+function headShape(build) {
+  const p = new Path2D();
+  build(
+    (x, y) => p.moveTo(x * R, y * R),
+    (a, b, x, y) => p.quadraticCurveTo(a * R, b * R, x * R, y * R),
+    (a, b, c, d, x, y) => p.bezierCurveTo(a * R, b * R, c * R, d * R, x * R, y * R),
+  );
+  p.closePath();
+  return p;
+}
+
+function headLine(ctx, color, width, build) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  build((x, y) => ctx.moveTo(x * R, y * R), (a, b, x, y) => ctx.quadraticCurveTo(a * R, b * R, x * R, y * R));
+  ctx.stroke();
+}
+
+/** Over the hair and down the back of the head; the face stays clear. */
+function drawHelmet(ctx, m) {
+  paint(ctx, headShape((M, Q, B) => {
+    M(-1.36, 0.28);
+    B(-1.68, -1.1, -0.9, -1.64, 0, -1.62);
+    B(0.9, -1.64, 1.38, -1.12, 1.26, -0.42);
+    Q(0.4, -0.62, -0.5, -0.4);
+    Q(-0.66, -0.1, -0.68, 0.3);
+    Q(-1.0, 0.44, -1.36, 0.28);
+  }), m.base);
+  headLine(ctx, m.shade, 0.026, (M, Q) => {
+    M(1.18, -0.53); Q(0.4, -0.76, -0.56, -0.52); Q(-0.8, -0.2, -0.82, 0.26);
+  });
+  headLine(ctx, m.deep, 0.024, (M, Q) => { M(-0.12, -1.55); Q(0.3, -1.2, 0.3, -0.68); });
+  headLine(ctx, m.light, 0.03, (M, Q) => { M(-1.05, -0.62); Q(-0.9, -1.24, -0.36, -1.36); });
+}
+
+function drawHat(ctx, hat, colour) {
+  if (hat === 'crown') {
+    paint(ctx, headShape((M, Q) => {
+      M(-0.72, -1.02); Q(0.1, -1.24, 0.92, -0.98);
+      for (const [x, y] of [[1.06, -1.74], [0.56, -1.36], [0.16, -1.92], [-0.24, -1.4], [-0.82, -1.78]]) Q(x, y, x, y);
+    }), '#ffcb2e');
+    ctx.fillStyle = '#d9453a';
+    ctx.beginPath();
+    ctx.arc(0.18 * R, -1.3 * R, 0.11 * R, 0, TAU);
+    ctx.fill();
+    return;
+  }
+  const straw = hat === 'straw';
+  const top = hat === 'beanie' ? -1.84 : -1.66;
+  const edge = hat === 'beanie' ? -0.4 : -0.55;
+  const fill = straw ? '#e8c266' : colour;
+  paint(ctx, headShape((M, Q, B) => {
+    M(-1.3, edge + 0.3);
+    B(-1.6, -1.15, -0.85, top, 0, top);
+    B(0.9, top, 1.36, -1.12, 1.24, edge);
+    Q(0.1, edge - 0.28, -1.3, edge + 0.3);
+  }), fill);
+  if (hat === 'beanie') {
+    headLine(ctx, tone(colour, -0.3), 0.04, (M, Q) => { M(-1.24, -0.2); Q(0, -0.92, 1.2, -0.56); });
+    const bob = new Path2D();
+    ell(bob, -0.05 * R, -1.86 * R, 0.24 * R, 0.24 * R);
+    paint(ctx, bob, tone(colour, 0.35), LINE * 0.7);
+  } else if (straw) {
+    const brim = new Path2D();
+    ell(brim, -0.02 * R, -0.72 * R, 1.84 * R, 0.27 * R, -0.06);
+    paint(ctx, brim, fill);
+    headLine(ctx, colour, 0.042, (M, Q) => { M(-1.18, -0.86); Q(0, -1.14, 1.16, -0.98); });
+  } else {
+    paint(ctx, headShape((M, Q) => {
+      M(0.7, -0.72); Q(1.5, -0.86, 1.88, -0.42); Q(1.4, -0.38, 0.9, -0.5);
+    }), tone(colour, -0.2), LINE * 0.8);
+    ctx.fillStyle = tone(colour, 0.35);
+    ctx.beginPath();
+    ctx.arc(0, (top + 0.04) * R, 0.1 * R, 0, TAU);
+    ctx.fill();
+  }
 }
 
 // ---------------------------------------------------------------------- boat
@@ -844,7 +1023,9 @@ function drawHull(ctx, lx) {
 // --------------------------------------------------------------------- entry
 
 /** Paint solved joints at unit height, feet at the origin, facing +x. */
-export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, cache = true } = {}) {
+export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, cache = true, gear = null } = {}) {
+  GEAR = gear;
+  C = gear ? (gear.palette || (gear.palette = { ...BASE, ...gear.colours })) : BASE;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   if (boat) drawOar(ctx, J.far.hand, 0.14, -0.27, true);
@@ -878,7 +1059,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
  *   units (about h * 0.36); kind is 'tool', 'weapon', 'block' or 'item'.
  * @param {boolean} [opts.climbing] optional, if the caller knows better
  */
-export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item = null, climbing = false } = {}) {
+export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item = null, climbing = false, gear = null } = {}) {
   const J = animate(player, dt, { aim, holding: !!item, itemKind: item && item.kind, climbing });
   const face = player.facing < 0 ? -1 : 1;
   ctx.save();
@@ -895,7 +1076,7 @@ export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item =
 
   ctx.scale(face, 1);
   if (J.squash !== 1) ctx.scale(1 / Math.sqrt(J.squash), J.squash);
-  paintHero(ctx, J, { lx: face, item, h, boat: !!player.inBoat });
+  paintHero(ctx, J, { lx: face, item, h, boat: !!player.inBoat, gear });
   ctx.restore();
   return J;
 }

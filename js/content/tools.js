@@ -72,6 +72,29 @@ export const ITEM_NAMES = {
   wall_dirt: 'Dirt Wall',
 };
 
+/** Worn pieces live in TOOLS too: no stacking, a wear bar, never put away, like tools. */
+export const ARMOUR_PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
+const ARMOUR_METALS = {
+  copper: { name: 'Copper', shields: [1, 2, 1, 1], durability: 80 },
+  iron: { name: 'Iron', shields: [2, 3, 2, 2], durability: 200 },
+  gold: { name: 'Gold', shields: [2, 4, 3, 2], durability: 120 },
+};
+for (const [metal, m] of Object.entries(ARMOUR_METALS)) {
+  ARMOUR_PIECES.forEach((piece, slot) => {
+    const id = metal + '_' + piece;
+    const name = m.name + ' ' + piece[0].toUpperCase() + piece.slice(1);
+    TOOLS[id] = {
+      id, name, power: 1, durability: m.durability, damage: TOOLS.hand.damage, reach: TOOLS.hand.reach,
+      armour: { slot, shields: m.shields[slot], metal },
+    };
+    ITEM_NAMES[id] = name;
+  });
+}
+
+export function isArmour(id) {
+  return !!(TOOLS[id] && TOOLS[id].armour);
+}
+
 export function isWeapon(id) {
   return !!(TOOLS[id] && TOOLS[id].weapon);
 }

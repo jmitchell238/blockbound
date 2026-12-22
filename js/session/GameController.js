@@ -1,3 +1,6 @@
+import { isArmour } from '../content/tools.js';
+import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
+import { cleanLook, setLook } from '../interact/look.js';
 import { bodySolid } from '../world/trees.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
@@ -190,6 +193,7 @@ export async function createSession(opts) {
       player.hp = save.player.hp != null ? save.player.hp : 100;
       player.energy = save.player.energy != null ? save.player.energy : 100;
       player.hunger = save.player.hunger != null ? save.player.hunger : 100;
+      player.look = cleanLook(save.player.look);
       player.spawnX = save.player.spawnX != null ? save.player.spawnX : null;
       player.spawnY = save.player.spawnY != null ? save.player.spawnY : null;
       player.inBoat = !!save.player.inBoat;
@@ -421,6 +425,7 @@ export function gameUpdate(dt) {
   // Magma burn scales with the same dial that scales mob damage: Creative 0,
   // Easy 0.35, Normal 1, Hard 1.55. No new tuning knob to keep in sync.
   player.hazardMul = diff.creative ? 0 : diff.mobDamageMul;
+  player.worn = inv.worn;
   if (!player.canFly) player.flying = false;
   else if (player.flying == null) player.flying = false;
   // Tell the player fly is available — but let them start on the ground, so
@@ -759,7 +764,7 @@ export function gameUpdate(dt) {
 
   if (result.hurt) {
     sfxHurt();
-    if (result.fall) toast(ui, 'Ouch — fall damage!');
+    if (result.fall) toast(ui, wearArmour(inv) || 'Ouch — fall damage!');
   }
 
   // TAP place (short press) — HOLD digs via mineTx
@@ -870,6 +875,8 @@ export function gameUpdate(dt) {
         } else if (r === 'full') {
           toast(ui, 'Too many jobs');
         }
+      } else if (slot && isArmour(slot.id) && tapDist < 1.5) {
+        wearHeld(s);
       } else if (slot && isFood(slot.id) && tapDist < 1.5) {
         const ate = tryEat(inv, player);
         if (ate && ate.ok) {
@@ -927,6 +934,8 @@ export function gameUpdate(dt) {
         if (slot.id === BLOCK.CHEST) getChest(world.meta, bx, by);
         scheduleGravityNear(world, bx, by, 6);
       }
+    } else if (slot && isArmour(slot.id) && !isHostileNearPlayer(ents, player, 2.8)) {
+      wearHeld(s);
     } else if (slot && isFood(slot.id) && tid !== BLOCK.AIR && tid !== BLOCK.WATER) {
       // ignore
     } else if (slot && isFood(slot.id)) {
@@ -964,14 +973,14 @@ export function gameUpdate(dt) {
   });
   for (const hh of hostHits) {
     if (player.godMode) break;
-    player.hp -= hh.dmg;
+    player.hp -= cutDamage(inv.worn, hh.dmg);
     player.invuln = 0.7;
     sfxHurt();
     const label = hh.kind === 'zombie' ? 'Zombie hit!'
       : hh.kind === 'skeleton' ? 'Skeleton hit!'
       : hh.kind === 'wolf' ? 'Wolf bite!'
       : 'Hit!';
-    toast(ui, label);
+    toast(ui, wearArmour(inv) || label);
   }
 
   updateWeather(s, dt);
@@ -1278,6 +1287,7 @@ export function handleUse(s) {
     }
   }
 
+  if (wearHeld(s)) return;
   eatSelected(s);
 }
 
@@ -1316,6 +1326,19 @@ function keyActions(s) {
   if (input.hudToggle) ui.hideHud = !ui.hideHud;
   input.eatPressed = input.dropOne = input.dropStack = false;
   input.sortPressed = input.minimapToggle = input.hudToggle = false;
+}
+
+/** Put on the armour in hand. False when the hand holds something else. */
+function wearHeld(s) {
+  const { inv, ui } = s;
+  const held = selectedSlot(inv);
+  if (!held || !isArmour(held.id)) return false;
+  const name = itemName(held.id);
+  putOn(inv, inv.hotbar, inv.selected);
+  syncEquippedTool(inv);
+  sfxPickup();
+  toast(ui, 'Wearing ' + name);
+  return true;
 }
 
 /** Seconds before he can pick a thrown thing up again. */
@@ -1450,6 +1473,8 @@ export function gameRender(ctx) {
   // Number labels on the hotbar only where there are number keys to press.
   s.ui.keyHints = lastPtr === 'mouse' || (!lastPtr && !canTouch);
   s.ui.frozen = !!s.paused;
+  if (!s.ui.bagOpen) s.ui.lookOpen = false;
+  s.ui.look = s.player.look;
   renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -1470,6 +1495,7 @@ export function gameRender(ctx) {
 export function getInvArray(s, from) {
   if (from === 'hotbar') return s.inv.hotbar;
   if (from === 'bag') return s.inv.bag;
+  if (from === 'worn') return s.inv.worn;
   if (from === 'chest' && s.ui.chestOpen) return s.ui.chestOpen.slots;
   return null;
 }
@@ -1602,6 +1628,11 @@ function placeSome(s, fromArr, arr, i, n) {
   const ui = s.ui;
   const pick = ui.invPick;
   const held = Math.min(pick.n || fromArr[pick.i].count, fromArr[pick.i].count);
+  const wrong = wrongPiece(s.inv, fromArr, pick.i, arr, i);
+  if (wrong) {
+    toast(ui, wrong);
+    return;
+  }
   const moved = moveSome(fromArr, pick.i, arr, i, n);
   if (!moved) {
     toast(ui, 'Pick an empty slot for those');
@@ -1667,6 +1698,17 @@ export function handleInvDoubleClick(s, from, i) {
   if (!arr || !arr[i]) return false;
   const inv = s.inv;
   const ui = s.ui;
+
+  // A piece of armour goes on, or comes off.
+  if (from === 'worn' || (!ui.chestOpen && (from === 'hotbar' || from === 'bag') && isArmour(arr[i].id))) {
+    const moved = from === 'worn' ? takeOff(inv, i) : putOn(inv, arr, i);
+    if (moved) {
+      sfxPickup();
+      syncEquippedTool(inv);
+    } else toast(ui, 'Backpack full');
+    ui.invPick = null;
+    return true;
+  }
 
   // Creative catalog double-click is handled separately (give)
   if (from === 'hotbar') {
@@ -1742,6 +1784,11 @@ export function handleInvSlotClick(s, from, i, opts) {
     return;
   }
 
+  const wrong = wrongPiece(s.inv, fromArr, ui.invPick.i, arr, i);
+  if (wrong) {
+    toast(ui, wrong);
+    return;
+  }
   if (moveOrSwap(fromArr, ui.invPick.i, arr, i)) {
     sfxPickup();
     ui.invPick = null;
@@ -1854,6 +1901,11 @@ function menuNumberKey(s) {
   const at = ui.invPick || ui.hoverSlot;
   const arr = at && getInvArray(s, at.from);
   if (!arr || (at.from === 'hotbar' && at.i === n) || (!arr[at.i] && !s.inv.hotbar[n])) return;
+  const wrong = wrongPiece(s.inv, arr, at.i, s.inv.hotbar, n);
+  if (wrong) {
+    toast(s.ui, wrong);
+    return;
+  }
   swapSlots(arr, at.i, s.inv.hotbar, n);
   s.input.hotbarTap = -1;
   ui.invPick = null;
@@ -1866,6 +1918,7 @@ function menuNumberKey(s) {
 function switchMenuTab(s, tab) {
   const ui = s.ui;
   ui.bagOpen = tab === 'bag';
+  ui.lookOpen = false;
   ui.craftOpen = tab === 'craft';
   ui.creativeOpen = tab === 'creative';
   ui.chestOpen = null;
@@ -2269,6 +2322,12 @@ function menuPointer(x, y, phase, opts) {
           const toArr = getInvArray(s, h.from);
           if (fromArr && toArr && fromArr[drag.i]) {
             const same = fromArr === toArr && drag.i === h.i;
+            const wrong = !same && wrongPiece(inv, fromArr, drag.i, toArr, h.i);
+            if (wrong) {
+              toast(ui, wrong);
+              ui.invPick = null;
+              return true;
+            }
             const part = drag.n && drag.n < fromArr[drag.i].count;
             if (same ? false : part ? moveSome(fromArr, drag.i, toArr, h.i, drag.n) : moveOrSwap(fromArr, drag.i, toArr, h.i)) {
               sfxPickup();
@@ -2339,6 +2398,15 @@ function menuPointer(x, y, phase, opts) {
       }
       ui.invPick = null;
       syncEquippedTool(inv);
+      return true;
+    }
+    if (h.kind === 'look' || h.kind === 'lookDone') {
+      ui.lookOpen = h.kind === 'look';
+      ui.invPick = null;
+      return true;
+    }
+    if (h.kind === 'swatch') {
+      s.player.look = setLook(s.player.look, h.key, h.v);
       return true;
     }
     if (h.kind === 'put') {

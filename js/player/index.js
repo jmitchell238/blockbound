@@ -1,3 +1,4 @@
+import { cutDamage } from '../interact/wear.js';
 import {
   WORLD_H, SKY_LIMIT, MAGMA_Y, GRAVITY, MOVE_SPEED, JUMP_VEL, MAX_FALL,
   COYOTE, JUMP_BUFFER, REACH, TILE,
@@ -275,7 +276,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     if (!p.godMode && dist > safeDist && p.invuln <= 0) {
       const dmg = Math.floor((dist - safeDist) * 5);
       if (dmg > 0) {
-        p.hp -= Math.min(40, dmg); // cap single hits
+        p.hp -= cutDamage(p.worn, Math.min(40, dmg)); // cap single hits
         p.invuln = 0.55;
         result.hurt = dmg;
         result.fall = true;

@@ -9,6 +9,7 @@ export function makeInventory() {
   return {
     hotbar: Array.from({ length: HOTBAR_SIZE }, () => null),
     bag: Array.from({ length: BAG_SIZE }, () => null),
+    worn: [null, null, null, null],   // hat, top, trousers, boots
     selected: 0,
     tool: 'hand',
     toolDurability: Infinity,
@@ -232,12 +233,15 @@ export function takeFromBag(inv, bagIndex) {
 }
 
 export function serializeInv(inv) {
-  return {
+  const out = {
     hotbar: inv.hotbar.map(copySlot),
     bag: inv.bag.map(copySlot),
     selected: inv.selected,
     tool: inv.tool,
   };
+  // Only when something is worn, so older saves are written back unchanged.
+  if (inv.worn && inv.worn.some(Boolean)) out.worn = inv.worn.map(copySlot);
+  return out;
 }
 
 export function deserializeInv(data) {
@@ -255,6 +259,7 @@ export function deserializeInv(data) {
       inv.bag[i] = copySlot(s);
     }
   }
+  if (data.worn) for (let i = 0; i < inv.worn.length; i++) inv.worn[i] = copySlot(data.worn[i]);
   inv.selected = data.selected | 0;
   inv.tool = data.tool || 'hand';
   return inv;
@@ -310,7 +315,7 @@ export function consumePlaced(inv, id) {
 /** One use of the selected tool: 'broke', 'replaced' (broke, spare moved in) or null. */
 export function wearSelectedTool(inv) {
   const s = selectedSlot(inv);
-  if (!s || !isTool(s.id)) return null;
+  if (!s || !isTool(s.id) || TOOLS[s.id].armour) return null;
   s.durability = (s.durability != null ? s.durability : TOOLS[s.id].durability) - 1;
   if (s.durability > 0) return null;
   inv.hotbar[inv.selected] = null;
