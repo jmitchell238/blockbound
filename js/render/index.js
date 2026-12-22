@@ -1803,7 +1803,7 @@ let _heroAt = 0;
 function drawRope(ctx, p, cam, ts) {
   const g = p.grapple;
   if (!g) return;
-  const x0 = (p.x - cam.x) * ts + W / 2;
+  const x0 = (p.x + p.facing * 0.18 - cam.x) * ts + W / 2;
   const y0 = (p.y - p.h * 0.55 - cam.y) * ts + H / 2;
   const x1 = (p.x + wrapDeltaX(p.x, g.hx) - cam.x) * ts + W / 2;
   const y1 = (g.hy - cam.y) * ts + H / 2;
@@ -1866,7 +1866,7 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
     h,
     dt,
     aim: aim ? aim.ang : null,
-    item: p.inBoat ? null : heldItem(inv, h),
+    item: p.inBoat || p.grapple ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
     // Drawn between his two legs, in the same spot as a loose one.
     mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y - cam.y) * ts + H / 2, ts) : null,

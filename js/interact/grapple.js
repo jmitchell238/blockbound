@@ -84,10 +84,10 @@ export function planGrapple(world, p, tx, ty) {
   const spots = [
     [mid, ty - 0.001],
     // Beside it he hangs a little low, so the rope shows; higher if there is no room.
-    [beside(side), ty + 1.6],
+    [beside(side), ty + 2.1],
     [beside(side), ty + 0.999],
     under,
-    [beside(-side), ty + 1.6],
+    [beside(-side), ty + 2.1],
     [beside(-side), ty + 0.999],
   ];
   for (let i = 0; i < spots.length; i++) {
@@ -102,7 +102,10 @@ export function planGrapple(world, p, tx, ty) {
     const path = routes.find(r => sweepClear(world, p, r));
     if (!path) continue;
     if (Math.hypot(sx - p.x, sy - p.y) < 0.4) return no('You are already there');
-    return { ok: true, path, hx: wrapX(Math.floor(rope.x)) + (rope.x - Math.floor(rope.x)), hy: rope.y, tx: wrapX(tx), ty };
+    // Hanging beside it, the claws bite the top corner, or the rope would hide in his hands.
+    const flank = Math.abs(sx - mid) > 0.5;
+    const hx = flank ? mid + Math.sign(sx - mid) * 0.5 : rope.x;
+    return { ok: true, path, hx: wrapX(Math.floor(hx)) + (hx - Math.floor(hx)), hy: flank ? ty + 0.05 : rope.y, tx: wrapX(tx), ty };
   }
   return no('No room to get there');
 }
