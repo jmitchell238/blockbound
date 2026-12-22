@@ -476,6 +476,20 @@ await section('Boats float', async () => {
   ok(drift(BLOCK.STONE, TOP + 0.5) > BED - 1, 'a stone still sinks');
 });
 
+await section('Walls behind furniture', async () => {
+  const W = await load('js/world/index.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const { inferCaveWallId } = await load('js/world/shelter.js');
+  const w = W.generateWorld(3);
+  for (let x = 95; x < 106; x++) for (let y = 45; y < 56; y++) W.setTile(w, x, y, BLOCK.AIR);
+  for (let x = 97; x < 104; x++) W.setTile(w, x, 52, BLOCK.PLANKS);
+  W.setTile(w, 99, 51, BLOCK.DOOR);
+  W.setTile(w, 99, 50, BLOCK.DOOR_TOP);
+  W.setTile(w, 101, 51, BLOCK.CHEST);
+  const found = [[100, 50], [100, 51], [102, 51]].map(([x, y]) => inferCaveWallId(w, x, y));
+  ok(!found.some(id => [BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST].includes(id)), `never made of door or chest (${found})`);
+});
+
 await section('Minimap', async () => {
   const W = await load('js/world/index.js');
   const { BLOCK } = await load('js/content/blocks.js');

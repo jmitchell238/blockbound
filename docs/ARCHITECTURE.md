@@ -246,7 +246,8 @@ height so the character can never settle behind the hotbar.
 The hero is posed live every frame rather than played from a sprite sheet.
 `art/hero/hero-sheet.png` is an export of him (`scripts/export-hero-sheet.mjs`),
 and `art/hero/preview.html` and `art/props/preview.html` show the art on its own.
-The old PNGs under `assets/tiles`, `assets/items` and `assets/player` are unused.
+No picture files are loaded during play. `titleScene.js` draws the place behind
+the menus with the same renderer, and `logo.js` cuts the logo from block art.
 
 Three things to know:
 

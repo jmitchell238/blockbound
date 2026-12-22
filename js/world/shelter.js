@@ -114,6 +114,8 @@ export function normalizeWallId(id) {
     return id;
   }
   const m = BLOCK_META[id];
+  // Furniture stands in front of the wall; it is not what the wall is made of.
+  if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || (m && m.walkThrough)) return null;
   if (m && m.solid && m.color) return id;
   return null;
 }

@@ -22,9 +22,6 @@ const req = [
   'js/save/save.js', 'js/session/GameController.js', 'js/compat/api.js',
   'manifest.webmanifest', 'sw.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'apple-touch-icon.png', 'art/cover.jpg',
-  'assets/player/hero.png', 'assets/bg/clouds.png',
-  'assets/tiles/grass.png', 'assets/tiles/dirt.png', 'assets/tiles/stone.png',
-  'assets/tiles/lava.png', 'assets/tiles/wood.png', 'assets/tiles/atlas.png',
 ];
 for (const f of req) ok(fs.existsSync(path.join(root, f)), `exists ${f}`);
 
@@ -1298,18 +1295,11 @@ console.log('\nMagma');
 // ————— How to Play —————
 {
   console.log('\nHow to Play');
-  const css = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8');
   const htm = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const panel = htm.slice(htm.indexOf('id="howPanel"'), htm.indexOf('</ol>', htm.indexOf('id="howPanel"')));
   const items = panel.match(/<li>/g) || [];
 
-  // The panel was a 200px window onto 447px of text, so item 4 was cut
-  // mid-word and nothing showed there was more. Landscape has spare width, so
-  // the fix spends width rather than height.
-  ok(/:has\(\.how:not\(\.hidden\)\)/.test(css), 'landscape reflows the card while How-to is open');
-  ok(/\.how ol \{[^}]*columns: 2/.test(css), 'the landscape list runs in two columns');
-  ok(/break-inside: avoid/.test(css), 'an instruction never splits across a column break');
-  ok(/column-span: all/.test(css), 'the footer line spans both columns');
+  // Its size and scrolling are checked in a real browser: browser.test.mjs.
 
   // Features shipped in 1.9.056–1.9.063 that the instructions never mentioned.
   const say = (re, what) => ok(re.test(panel), `How to Play explains ${what}`);

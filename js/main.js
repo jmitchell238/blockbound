@@ -15,6 +15,8 @@ import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
 import { STICK } from './render/hudLayout.js';
+import { drawTitleScene } from './render/titleScene.js';
+import { drawLogo, LOGO_ASPECT } from './render/logo.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
@@ -27,7 +29,6 @@ import {
   cheatSetDaytime, TIME_PHASES, nearestTimePhase, cheatHealFeed, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
-import { skyColors, drawParallax, drawBlock } from './render/index.js';
 
 const cv = document.getElementById('cv');
 let ctx = null;
@@ -125,6 +126,10 @@ function resizeCanvas() {
   const cssH = Math.max(1, Math.floor(H * scale));
   cv.style.width = cssW + 'px';
   cv.style.height = cssH + 'px';
+  // Menus size themselves from this, so they grow with the picture behind them.
+  document.body.style.setProperty('--u', scale + 'px');
+  document.body.style.setProperty('--card-zoom', Math.max(1, scale / 1.7).toFixed(3));
+  drawTitleLogo(scale);
   // The ☰ ⚒ 🎒 buttons are sized in screen pixels, the thumbstick in stage units.
   // Portrait stacks the buttons above the stick; landscape keeps them below it,
   // so on a short phone the stick moves up instead.
@@ -1155,20 +1160,31 @@ function frameBody(now) {
 }
 
 function drawMenuBackdrop(ctx, now) {
-  const sky = skyColors(0.3 + Math.sin(now / 8000) * 0.05);
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, sky.top);
-  g.addColorStop(0.5, sky.mid);
-  g.addColorStop(1, sky.bot);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  drawParallax(ctx, now / 1000, sky.day);
-  const n = ORIENTATION === 'landscape' ? 22 : 14;
-  for (let i = 0; i < n; i++) {
-    const x = (i * 32 + (now / 50) * 0.2) % (W + 40) - 20;
-    const y = H * (ORIENTATION === 'landscape' ? 0.72 : 0.62) + Math.sin(i + now / 900) * 8;
-    drawBlock(ctx, x, y, 28, [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.WOOD][i % 4], 1, i, 0);
+  try {
+    drawTitleScene(ctx, now);
+  } catch (err) {
+    // Never let the picture take the menu down with it.
+    if (!drawMenuBackdrop.failed) console.warn('[blockbound] title scene', err);
+    drawMenuBackdrop.failed = true;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#4d6fb0');
+    g.addColorStop(1, '#f0b48a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
   }
+}
+
+/** Repaint the logo at real pixel size. `scale` is screen pixels per stage unit. */
+function drawTitleLogo(scale) {
+  const c = document.getElementById('logoCanvas');
+  if (!c) return;
+  const cssW = Math.round((ORIENTATION === 'landscape' ? 232 : Math.min(300, H * 0.43)) * scale);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  c.width = Math.round(cssW * dpr);
+  c.height = Math.round(cssW * LOGO_ASPECT * dpr);
+  c.style.width = cssW + 'px';
+  const g = c.getContext('2d');
+  if (g) drawLogo(g, c.width);
 }
 
 function wireUI() {
@@ -1219,7 +1235,9 @@ function wireUI() {
   }
 
   document.getElementById('btnHow').addEventListener('click', () => {
-    document.getElementById('howPanel').classList.toggle('hidden');
+    const shut = document.getElementById('howPanel').classList.toggle('hidden');
+    document.getElementById('screenTitle').classList.toggle('how-open', !shut);
+    document.getElementById('btnHow').textContent = shut ? 'How to Play' : 'Close Help';
   });
   document.getElementById('btnOptions').addEventListener('click', showOptions);
   document.getElementById('btnOptionsBack').addEventListener('click', showTitle);

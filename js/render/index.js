@@ -322,6 +322,9 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     if (!isShelteredAir(world, px, py)) drawVignette(ctx, (0.55 - sky.day) * 0.75);
   }
 
+  // The title screen wants the world and nothing on top of it.
+  if (ui && ui.bare) return;
+
   // HUD + menus always last — isolated so a world-draw glitch cannot hide Craft/Bag
   try {
     drawHUD(ctx, player, inv, world, cam, ui, sky);

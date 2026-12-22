@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.090" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.091" />
   <script>
     (function () {
-      var BUILD = '1.9.090';
+      var BUILD = '1.9.091';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -34,41 +34,40 @@
     <canvas id="cv" width="390" height="700"></canvas>
     <div id="versionTag"></div>
 
-    <!-- TITLE (Minecraft-style splash) -->
-    <div class="screen menu-screen" data-screen="title" id="screenTitle">
-      <div class="menu-card title-card">
-        <img class="logo-icon" src="icons/icon-192.png" alt="" width="72" height="72" />
-        <h1><span class="c1">Block</span><span class="c2">bound</span></h1>
-        <p class="tagline splash-line" id="splashLine">Mine · build · walk the world around</p>
-
-        <div class="menu-stack">
-          <button id="btnSingleplayer" class="primary" type="button">Singleplayer</button>
-          <button id="btnHow" class="secondary" type="button">How to Play</button>
-          <button id="btnOptions" class="secondary" type="button">Options</button>
-          <button id="btnHub" class="ghost" type="button">← Arcade Hub</button>
-        </div>
-
-        <div id="howPanel" class="how hidden">
-          <ol>
-            <li><b>iPad / Kids mode</b> (on by default for touch): use the <b>stick</b> or <b>tap where to walk</b>, <b>tap blocks to dig</b>, pick a block then <b>tap to build</b>. Big colored button appears to <b>Open / Eat / Hit</b> — no keyboard ever needed. Drag to look around. <b>Pinch with two fingers</b> to zoom in/out.</li>
-            <li><b>Classic</b> (Options): stick + JUMP. Hold to dig, tap to place. Same big action button on tablets.</li>
-            <li>Open <b>Craft</b> (⚒ / C). Pick a recipe, then press <b>CRAFT</b>. Place a <b>Workbench</b> for tools. <b>Furnace</b> smelts ores.</li>
-            <li>In caves, place <b>ladders</b> on any open air (the back wall counts). Stack ladders to climb.</li>
-            <li>Walk at a <b>one-block step</b> and you hop up on your own — no jump needed. Turn <b>Auto-jump</b> off in Options if you'd rather jump yourself.</li>
-            <li>In <b>water</b> you swim: hold <b>JUMP / up</b> to rise, and let go to sink.</li>
-            <li>Deep down, a hard <b>Magma</b> crust caps the molten <b>Lava</b>. Mine the crust and you fall in — you'll sink and burn, so swim straight back out. Pour <b>water</b> on lava to freeze it into <b>stone</b>, mine that, and work your way down to <b>bedrock</b>.</li>
-            <li>Worlds <b>loop left/right</b>; the <b>sky</b> is the ceiling.</li>
-            <li><b>Singleplayer</b> opens your world list — name worlds, pick a <b>seed</b>, difficulty, and size.</li>
-            <li>Same <b>seed + size</b> regenerates the same terrain. Share seeds with friends.</li>
-            <li>Rotate your device for <b>portrait or landscape</b> play.</li>
-            <li><b>Options</b> turns the <b>coordinates</b>, the <b>minimap</b> and <b>auto-jump</b> on or off, and switches between Kids and Classic controls.</li>
-            <li><b>Difficulty</b>: Creative / Easy / Normal / Hard. Creative: ✦ Blocks (G) for every item, plus <b>✈ Fly</b> (JUMP=up, DOWN=down, double-tap JUMP or ✈ to toggle).</li>
-          </ol>
-          <p class="inspired">Inspired by <i>The Blockheads</i> &amp; Minecraft menus — not affiliated.</p>
-        </div>
-
-        <p id="versionMenu" class="ver"></p>
+    <!-- TITLE -->
+    <div class="screen menu-screen title-screen" data-screen="title" id="screenTitle">
+      <div class="title-head">
+        <h1 aria-label="Blockbound"><canvas id="logoCanvas"></canvas></h1>
+        <p class="splash-line" id="splashLine">Mine · build · walk the world around</p>
       </div>
+
+      <nav class="title-menu">
+        <button id="btnSingleplayer" class="primary" type="button">Play</button>
+        <button id="btnHow" class="secondary" type="button">How to Play</button>
+        <button id="btnOptions" class="secondary" type="button">Options</button>
+        <button id="btnHub" class="ghost" type="button">← Arcade Hub</button>
+      </nav>
+
+      <div id="howPanel" class="how hidden">
+        <ol>
+          <li><b>iPad / Kids mode</b> (on by default for touch): use the <b>stick</b> or <b>tap where to walk</b>, <b>tap blocks to dig</b>, pick a block then <b>tap to build</b>. Press <b>HIT</b> to attack. A big colored button appears to <b>Open / Eat</b> — no keyboard ever needed. Drag to look around. <b>Pinch with two fingers</b> to zoom in/out.</li>
+          <li><b>Classic</b> (Options): stick + JUMP. Hold to dig, tap to place. Same big action button on tablets.</li>
+          <li>Open <b>Craft</b> (⚒ / C). Pick a recipe, then press <b>CRAFT</b>. Place a <b>Workbench</b> for tools. <b>Furnace</b> smelts ores.</li>
+          <li>In caves, place <b>ladders</b> on any open air (the back wall counts). Stack ladders to climb.</li>
+          <li>Walk at a <b>one-block step</b> and you hop up on your own — no jump needed. Turn <b>Auto-jump</b> off in Options if you'd rather jump yourself.</li>
+          <li>In <b>water</b> you swim: hold <b>JUMP / up</b> to rise, and let go to sink.</li>
+          <li>Deep down, a hard <b>Magma</b> crust caps the molten <b>Lava</b>. Mine the crust and you fall in — you'll sink and burn, so swim straight back out. Pour <b>water</b> on lava to freeze it into <b>stone</b>, mine that, and work your way down to <b>bedrock</b>.</li>
+          <li>Worlds <b>loop left/right</b>; the <b>sky</b> is the ceiling.</li>
+          <li><b>Play</b> opens your world list — name worlds, pick a <b>seed</b>, difficulty, and size.</li>
+          <li>Same <b>seed + size</b> regenerates the same terrain. Share seeds with friends.</li>
+          <li>Rotate your device for <b>portrait or landscape</b> play.</li>
+          <li><b>Options</b> turns the <b>coordinates</b>, the <b>minimap</b> and <b>auto-jump</b> on or off, and switches between Kids and Classic controls.</li>
+          <li><b>Difficulty</b>: Creative / Easy / Normal / Hard. Creative: ✦ Blocks (G) for every item, plus <b>✈ Fly</b> (JUMP=up, DOWN=down, double-tap JUMP or ✈ to toggle).</li>
+        </ol>
+        <p class="inspired">Inspired by <i>The Blockheads</i> &amp; Minecraft menus — not affiliated.</p>
+      </div>
+
+      <p id="versionMenu" class="ver"></p>
     </div>
 
     <!-- WORLD SELECT (Minecraft-style card grid) -->
@@ -121,6 +120,7 @@
       <div class="menu-card create-card">
         <h2 class="menu-title">Create New World</h2>
 
+        <div class="create-col">
         <label class="field-label" for="inputWorldName">World name</label>
         <input id="inputWorldName" class="field-input" type="text" maxlength="40" placeholder="New World" autocomplete="off" spellcheck="false" />
 
@@ -130,7 +130,9 @@
           <button id="btnRandomSeed" class="chip-btn" type="button" title="Random seed">🎲</button>
         </div>
         <p class="size-hint" id="seedHint">Same seed + size = same terrain</p>
+        </div>
 
+        <div class="create-col">
         <p class="mode-label">Difficulty</p>
         <div class="mode-row mode-row-4" id="diffRow" role="group" aria-label="Difficulty"></div>
         <p class="size-hint" id="diffHint">Normal · classic survival</p>
@@ -138,6 +140,7 @@
         <p class="mode-label">World size (circumference)</p>
         <div class="mode-row" id="sizeRow" role="group" aria-label="World size"></div>
         <p class="size-hint" id="sizeHint">Standard · ~12 min to walk around</p>
+        </div>
 
         <div id="genOverlay" class="gen-overlay hidden">
           <p>Generating world…</p>
@@ -225,6 +228,6 @@
     <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action">Use</button>
   </div>
 
-  <script type="module" src="js/main.js?v=1.9.090"></script>
+  <script type="module" src="js/main.js?v=1.9.091"></script>
 </body>
 </html>

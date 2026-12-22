@@ -86,8 +86,11 @@ input, textarea {
 /* True center of the stage (portrait + landscape) */
 .menu-screen {
   display: grid;
+  /* One full-width column: cards size themselves as a share of it, and an
+     auto column would shrink to fit them instead (a 230px Options card). */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  place-content: center;
+  align-content: center;
   padding: 16px 14px;
   background: linear-gradient(180deg, rgba(10, 30, 40, 0.55), rgba(10, 20, 16, 0.72));
   box-sizing: border-box;
@@ -97,7 +100,9 @@ input, textarea {
   pointer-events: auto;
 }
 
+/* The stage is scaled up on a big monitor; without this its cards stay phone-sized. */
 .menu-card {
+  zoom: var(--card-zoom, 1);
   width: min(340px, 100%);
   max-width: 100%;
   max-height: calc(100% - 8px);
@@ -133,38 +138,16 @@ input, textarea {
   background: transparent;
 }
 
-/* Title menu: no scrollbar in the default state — only scroll when How-to is open */
-.title-card {
-  overflow-y: hidden;
-}
-.title-card:has(.how:not(.hidden)) {
-  overflow-y: auto;
-}
-
 .worlds-card,
 .create-card {
   width: min(360px, 100%);
 }
 
-.title-card,
+
 .options-card {
   width: min(360px, 100%);
 }
 
-.logo-icon {
-  border-radius: 18px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  margin-bottom: 6px;
-}
-
-h1 {
-  margin: 4px 0;
-  font-size: 1.65rem;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-h1 .c1 { color: var(--grass); }
-h1 .c2 { color: var(--sky); }
 
 .menu-title {
   margin: 0 0 4px;
@@ -175,13 +158,6 @@ h1 .c2 { color: var(--sky); }
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 0.85rem;
-}
-
-.tagline, .splash-line {
-  margin: 0 0 14px;
-  color: var(--muted);
-  font-size: 0.92rem;
-  min-height: 1.2em;
 }
 
 .menu-stack {
@@ -221,16 +197,33 @@ button:disabled {
   transform: none;
 }
 
+/* Chunky buttons with a lip, like something you could press. */
+button.primary,
+button.secondary {
+  border: 2px solid #14221c;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
 button.primary {
-  background: linear-gradient(180deg, #7dffa0, #3dbf6a);
-  color: #0a1f12;
-  box-shadow: 0 4px 16px rgba(125, 255, 160, 0.25);
+  background: linear-gradient(180deg, #8be05c 0%, #5dbb3f 55%, #4ca636 100%);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(16, 50, 14, 0.75);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 #2b6a24, 0 8px 16px rgba(0, 0, 0, 0.35);
 }
 button.secondary {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #55677c 0%, #40506a 100%);
+  color: #f6fbff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #232d42, 0 8px 14px rgba(0, 0, 0, 0.28);
 }
+button.primary:active:not(:disabled),
+button.secondary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 #1c2b22;
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled),
+  button.secondary:hover:not(:disabled) { filter: brightness(1.09); }
+}
+button:focus-visible { outline: 3px solid #ffe28a; outline-offset: 3px; }
 button.ghost {
   background: transparent;
   color: var(--muted);
@@ -830,11 +823,8 @@ body.landscape .undo-build-btn {
 /* ——— Landscape / wide stage ——— */
 body.landscape .menu-screen {
   padding: 12px 20px;
-  place-items: center;
-  place-content: center;
 }
-/* Title / options: wide panel that still fits the short landscape stage (H≈400) */
-body.landscape .title-card,
+/* Options: wide panel that still fits the short landscape stage (H≈400) */
 body.landscape .options-card {
   width: min(520px, 56vw, 94%);
   max-width: 560px;
@@ -843,76 +833,10 @@ body.landscape .options-card {
   align-self: center;
   padding: 14px 28px 12px;
 }
-body.landscape .title-card .menu-stack,
 body.landscape .options-card .menu-stack {
   max-width: 360px;
   margin-left: auto;
   margin-right: auto;
-}
-body.landscape .title-card h1 {
-  font-size: 1.55rem;
-  margin: 2px 0;
-}
-body.landscape .title-card .logo-icon {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 2px;
-}
-body.landscape .title-card .tagline,
-body.landscape .title-card .splash-line {
-  margin: 0 0 8px;
-  font-size: 0.86rem;
-  min-height: 0;
-  line-height: 1.25;
-}
-body.landscape .title-card button {
-  margin-top: 6px;
-  padding: 10px 14px;
-  font-size: 0.94rem;
-}
-body.landscape .title-card button.ghost {
-  margin-top: 4px;
-  padding: 6px 10px;
-}
-body.landscape .title-card .ver {
-  margin-top: 8px;
-}
-body.landscape .title-card .how {
-  text-align: left;
-  max-width: 100%;
-  margin-top: 8px;
-  padding: 8px 10px;
-  font-size: 0.8rem;
-  max-height: min(200px, 42vh);
-  overflow-y: auto;
-}
-
-/* Landscape How-to used to be a 200px keyhole onto 447px of text: it cut item
-   4 mid-word and, with no scrollbar drawn, gave no hint the rest was there —
-   so the page simply looked like it ended at four instructions. Landscape has
-   plenty of unused width either side of a 520px card, so spend that instead of
-   height: widen the card while How-to is open and set the list in two columns.
-   The menu buttons stay capped at 360px above, so widening does not stretch
-   them. */
-body.landscape .title-card:has(.how:not(.hidden)) {
-  width: min(880px, 92vw, 96%);
-  max-width: 900px;
-}
-body.landscape .title-card:has(.how:not(.hidden)) .how {
-  max-height: min(420px, 58vh);
-}
-body.landscape .title-card:has(.how:not(.hidden)) .how ol {
-  columns: 2;
-  column-gap: 26px;
-}
-/* An instruction split across a column break is the same unreadable half-item
-   the clipping produced. */
-body.landscape .how li {
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-body.landscape .how .inspired {
-  column-span: all;
 }
 body.landscape .worlds-card,
 body.landscape .mc-worlds-panel {
@@ -1004,27 +928,8 @@ body.landscape .touch-act-btn {
   body.landscape .menu-card {
     padding: 10px 16px 10px;
   }
-  body.landscape .title-card,
   body.landscape .options-card {
     padding: 10px 24px 8px;
-  }
-  body.landscape h1 { font-size: 1.35rem; }
-  body.landscape .logo-icon { width: 48px; height: 48px; }
-  body.landscape .title-card button {
-    margin-top: 5px;
-    padding: 9px 12px;
-  }
-  /* Phone landscape is only ~390px tall, and the logo plus tagline plus four
-     buttons leave the How-to a sliver at the bottom edge — the same half-item
-     clipping the two-column layout fixes everywhere else. While How-to is
-     open the decoration is the cheapest thing to drop. */
-  body.landscape .title-card:has(.how:not(.hidden)) .logo-icon,
-  body.landscape .title-card:has(.how:not(.hidden)) .tagline,
-  body.landscape .title-card:has(.how:not(.hidden)) h1 {
-    display: none;
-  }
-  body.landscape .title-card:has(.how:not(.hidden)) .how {
-    max-height: 62vh;
   }
 }
 
@@ -1127,4 +1032,89 @@ body.landscape .touch-act-btn {
   font-size: 0.75rem;
   font-weight: 500;
   word-break: break-word;
+}
+
+/* ——— Title screen ———
+   Sized in --u (screen pixels per stage unit, set by resizeCanvas) so the menu
+   keeps its place in the picture on a phone, an iPad or a big monitor. */
+.title-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+  justify-items: center;
+  padding: calc(var(--u) * 24) calc(var(--u) * 20) calc(var(--u) * 26);
+  background: linear-gradient(180deg, rgba(20, 14, 44, 0.3), rgba(20, 14, 44, 0) 34%, rgba(10, 8, 24, 0) 60%, rgba(10, 8, 24, 0.6));
+}
+.title-head { text-align: center; }
+.title-head h1 { margin: 0; line-height: 0; }
+#logoCanvas { display: inline-block; max-width: 100%; }
+.splash-line {
+  margin: calc(var(--u) * 8) 0 0;
+  color: #fff;
+  font-size: calc(var(--u) * 14);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(24, 12, 40, 0.9), 0 0 10px rgba(24, 12, 40, 0.6);
+}
+.title-menu {
+  align-self: end;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 12) calc(var(--u) * 10);
+  width: min(100%, calc(var(--u) * 300));
+  z-index: 2;
+}
+.title-menu button {
+  margin: 0;
+  min-height: max(44px, calc(var(--u) * 44));
+  padding: 0 calc(var(--u) * 8);
+  border-radius: calc(var(--u) * 11);
+  font-size: max(14px, calc(var(--u) * 15));
+}
+.title-menu .primary {
+  grid-column: 1 / -1;
+  min-height: calc(var(--u) * 58);
+  font-size: calc(var(--u) * 24);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.title-menu .ghost {
+  grid-column: 1 / -1;
+  min-height: max(36px, calc(var(--u) * 30));
+  color: #fff;
+  font-size: max(13px, calc(var(--u) * 13));
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* The corner tag already shows the version here. */
+.title-screen .ver { display: none; }
+.title-screen .how {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 206);
+  margin: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(16, 24, 36, 0.94);
+  font-size: max(14px, calc(var(--u) * 12));
+  padding: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 34);
+  /* Fade the last lines so it is plain there is more below. */
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u) * 34), rgba(0, 0, 0, 0.25));
+  mask-image: linear-gradient(#000 calc(100% - var(--u) * 34), rgba(0, 0, 0, 0.25));
+}
+.title-screen .how li { margin-bottom: 0.5em; }
+
+body.landscape .title-screen {
+  justify-items: start;
+  padding: calc(var(--u) * 30) calc(var(--u) * 34) calc(var(--u) * 20);
+  background: linear-gradient(90deg, rgba(16, 12, 40, 0.62), rgba(16, 12, 40, 0.28) 34%, rgba(16, 12, 40, 0) 52%);
+}
+body.landscape .title-menu { width: calc(var(--u) * 232); gap: calc(var(--u) * 10); }
+body.landscape .title-menu button { min-height: max(38px, calc(var(--u) * 34)); font-size: max(13px, calc(var(--u) * 13)); }
+body.landscape .title-menu .primary { min-height: calc(var(--u) * 48); font-size: calc(var(--u) * 21); }
+body.landscape .title-menu .ghost { min-height: calc(var(--u) * 24); }
+body.landscape .splash-line { width: calc(var(--u) * 232); font-size: calc(var(--u) * 12.5); }
+body.landscape .title-screen .how {
+  inset: calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 24) calc(var(--u) * 286);
 }

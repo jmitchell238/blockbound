@@ -362,6 +362,64 @@ const textSpills = (page) => page.evaluate(async () => {
   return [...new Set(bad)];
 });
 
+await scenario('Title screen', async () => {
+  for (const [label, width, height] of [
+    ['desktop', 1920, 1080], ['iPad', 1180, 820], ['iPad upright', 820, 1180], ['phone', 390, 844], ['phone sideways', 844, 390],
+  ]) {
+    const { context, page, errors } = await open({ viewport: { width, height } });
+    try {
+      const r = await page.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect();
+        const stage = box('cv');
+        const parts = ['logoCanvas', 'splashLine', 'btnSingleplayer', 'btnHow', 'btnOptions', 'btnHub'];
+        const inside = parts.every((id) => {
+          const b = box(id);
+          return b.width > 0 && b.left >= stage.left && b.right <= stage.right && b.top >= stage.top && b.bottom <= stage.bottom;
+        });
+        const cut = parts.slice(2).filter((id) => {
+          const e = document.getElementById(id);
+          return e.scrollWidth > e.clientWidth + 1;
+        });
+        const logo = document.getElementById('logoCanvas');
+        const d = logo.getContext('2d').getImageData(0, 0, logo.width, logo.height).data;
+        let inked = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 200) inked++;
+        return { inside, cut, clear: box('splashLine').bottom <= box('btnSingleplayer').top, ink: +(inked / (d.length / 4)).toFixed(2) };
+      });
+      ok(r.inside && r.clear && !r.cut.length && r.ink > 0.4 && errors.length === 0,
+        `${label}: logo and buttons fit without touching (${JSON.stringify(r)}${errors.join('|')})`);
+      if (label === 'desktop') {
+        // Called directly: if the scene broke, the menu would quietly fall back to plain sky.
+        ok(await page.evaluate(async () => {
+          const { drawTitleScene } = await import('/js/render/titleScene.js');
+          drawTitleScene(document.createElement('canvas').getContext('2d'), 0);
+          return true;
+        }), 'the scene behind the menu draws');
+      }
+      // Help was once a 200px window onto 447px of text that looked complete.
+      await page.click('#btnHow');
+      const how = await page.evaluate(() => {
+        const el = document.getElementById('howPanel');
+        const b = el.getBoundingClientRect();
+        const stage = document.getElementById('cv').getBoundingClientRect();
+        el.scrollTop = el.scrollHeight;
+        const last = el.querySelector('.inspired').getBoundingClientRect();
+        const play = document.getElementById('btnSingleplayer').getBoundingClientRect();
+        return {
+          tall: +(b.height / stage.height).toFixed(2),
+          end: last.bottom <= b.bottom && last.top >= b.top,
+          clear: b.bottom <= play.top || b.left >= play.right,
+        };
+      });
+      ok(how.tall > 0.55 && how.end && how.clear, `${label}: help is roomy, scrolls to its last line, and leaves the buttons free (${JSON.stringify(how)})`);
+      await page.click('#btnHow');
+      ok(!await page.isVisible('#howPanel'), `${label}: help closes again`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 await scenario('Text stays in its boxes', async () => {
   for (const [label, options] of [
     ['desktop', { viewport: { width: 1920, height: 1080 } }],
