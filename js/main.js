@@ -15,7 +15,8 @@ import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
-import { STICK } from './render/hudLayout.js';
+import { placeChrome, faceButton, setWord, syncKeyBadges, ICONS } from './ui/playChrome.js';
+import { makeControlsPage } from './ui/controlsPage.js';
 import { drawTitleScene } from './render/titleScene.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
 import {
@@ -23,7 +24,7 @@ import {
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
   formatSeedDisplay, persistSession, setControlMode, getControlMode, preferKidsOnTouch,
   getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, getCheat, setCheat, isCheatActive,
-  getGraphics, setGraphics, GRAPHICS_MODES,
+  getGraphics, setGraphics, GRAPHICS_MODES, getKeys,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
@@ -172,19 +173,13 @@ function resizeCanvas() {
   document.body.style.setProperty('--u', scale + 'px');
   document.body.style.setProperty('--card-zoom', Math.max(1, scale / 1.7).toFixed(3));
   drawTitleLogo(scale);
-  // The ☰ ⚒ 🎒 buttons are sized in screen pixels, the thumbstick in stage units.
-  // Portrait stacks the buttons above the stick; landscape keeps them below it,
-  // so on a short phone the stick moves up instead.
-  const landscape = ORIENTATION === 'landscape';
-  STICK.up = landscape ? Math.max(160, Math.ceil(137 / scale) + STICK.r + 6) : 160;
-  document.body.style.setProperty('--above-stick',
-    Math.ceil((STICK.up + STICK.r + 8) * scale + (vh - cssH) / 2) + 'px');
   // Keep stage box in sync so absolute menu screens cover the full canvas and center correctly
   const stage = document.getElementById('stage');
   if (stage) {
     stage.style.width = cssW + 'px';
     stage.style.height = cssH + 'px';
   }
+  placeChrome(cv);
   // Backing store in real device pixels; game code keeps drawing in W × H.
   const back = computeBacking(cssW, cssH, Math.min(window.devicePixelRatio || 1, dprCap()));
   backingDpr = back.dpr;
@@ -260,7 +255,7 @@ function syncTouchActButton(session) {
   }
   const act = session.ui.touchAct;
   btn.classList.remove('hidden', 'act-use', 'act-eat', 'act-hit', 'act-boat');
-  btn.textContent = act.label || 'Use';
+  setWord(btn, act.label || 'Use');
   if (act.kind === 'eat') btn.classList.add('act-eat');
   else if (act.kind === 'attack') btn.classList.add('act-hit');
   else if (act.label === 'Sail' || act.label === 'Leave') btn.classList.add('act-boat');
@@ -825,6 +820,12 @@ function showOptions() {
   setScreen('options');
 }
 
+let controlsPage = null;
+function showControls() {
+  controlsPage.open();
+  setScreen('keys');
+}
+
 function showCheats() {
   updateCheatsMasterUi();
   renderCheatsMenu();
@@ -834,10 +835,21 @@ function showCheats() {
 function ensureListeners() {
   if (listenersReady) return;
   listenersReady = true;
+  appInput.bindings = getKeys();
   bindInput(appInput, cv, () => {
     const s = getSession();
     return s ? s.cam : { x: WORLD_W / 2, y: SURFACE_Y };
-  });
+  }, { playing: () => screenName === 'play' && !textPanelOpen() });
+
+  // Esc shuts the builds list too.
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || screenName !== 'play') return;
+    const panel = document.getElementById('prefabsPanel');
+    if (!panel || panel.classList.contains('hidden')) return;
+    closePrefabsPanel();
+    cancelPrefabPlacement();
+    e.stopImmediatePropagation();
+  }, true);
 
   const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen));
 
@@ -901,6 +913,11 @@ function ensureListeners() {
   }, { capture: true, passive: false });
 }
 
+/** A panel with its own typing or buttons is up, so game keys wait. */
+function textPanelOpen() {
+  return ['signPanel', 'prefabsPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
+}
+
 /**
  * Canvas-drawn panels (craft / bag / creative / chest) live inside #cv at
  * z-index 1, while the chrome row sits at 210 — so an open panel had five
@@ -912,7 +929,12 @@ function syncChromeForPanels(session) {
   const ui = session && session.ui;
   const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen));
   const layer = document.getElementById('playChrome');
-  if (layer) layer.classList.toggle('panel-open', open);
+  if (layer) {
+    layer.classList.toggle('panel-open', open);
+    layer.classList.toggle('hud-hidden', !!(ui && ui.hideHud));
+  }
+  document.body.classList.toggle('has-keys', !!(ui && ui.keyHints));
+  syncKeyBadges(appInput.bindings, ui && ui.touchAct && ui.touchAct.kind);
   const craftBtn = document.getElementById('btnCraft');
   if (craftBtn) craftBtn.classList.toggle('has-new', hasNewRecipes());
 }
@@ -928,7 +950,7 @@ function syncCreativeChrome(session) {
     flyBtn.classList.toggle('hidden', !show);
     const flying = !!(session && session.player && session.player.flying);
     flyBtn.classList.toggle('is-on', flying);
-    flyBtn.textContent = flying ? '✈ Flying' : '✈ Fly';
+    setWord(flyBtn, flying ? 'Flying' : 'Fly');
     flyBtn.title = flying ? 'Fly ON — tap to walk' : 'Fly OFF — tap to fly (creative)';
   }
 }
@@ -948,10 +970,10 @@ function syncCheatChrome(session) {
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'icon-btn play-chrome cheat-icon';
+    btn.className = 'icon-btn play-chrome chrome-btn cheat-icon';
     btn.id = 'cheatBtn' + cheat.id;
-    btn.textContent = cheat.icon;
     btn.title = cheat.name;
+    btn.addEventListener('mousedown', e => e.preventDefault());
 
     // Wire up the cheat action based on the id
     if (cheat.id === 'daytime') {
@@ -959,17 +981,19 @@ function syncCheatChrome(session) {
       // child can see that tapping again moves on rather than repeating.
       const s = getSession();
       const now = s ? TIME_PHASES[nearestTimePhase(s.timeOfDay)] : null;
-      if (now) btn.textContent = now.icon;
+      if (now) showPhase(btn, now);
       btn.addEventListener('click', () => {
         const phase = cheatSetDaytime();
         if (phase) {
-          btn.textContent = phase.icon;
+          showPhase(btn, phase);
           btn.title = phase.name;
         }
       });
     } else if (cheat.id === 'heal') {
+      faceButton(btn, ICONS.heart, 'Heal');
       btn.addEventListener('click', () => cheatHealFeed());
     } else if (cheat.id === 'build') {
+      faceButton(btn, ICONS.house, 'Build');
       btn.addEventListener('click', () => {
         const panel = document.getElementById('prefabsPanel');
         if (panel) {
@@ -981,6 +1005,12 @@ function syncCheatChrome(session) {
 
     container.appendChild(btn);
   });
+  placeChrome(cv);
+}
+
+/** The clock button shows the time it last set. */
+function showPhase(btn, phase) {
+  faceButton(btn, phase.id === 'night' ? ICONS.moon : ICONS.sun, phase.name);
 }
 
 function resetInput() {
@@ -1190,9 +1220,9 @@ function frameBody(now) {
           ctx.fillText('Drawing glitch', W / 2, H / 2 - 12);
           ctx.font = '600 14px system-ui';
           ctx.fillStyle = '#e8fff0';
-          ctx.fillText('Tap ☰ Menu (bottom-left), then Fix/update', W / 2, H / 2 + 16);
+          ctx.fillText('Tap Menu (top left), then Fix/update', W / 2, H / 2 + 16);
           if (s && s.ui) {
-            s.ui.toast = 'Render glitch — ☰ Menu → Fix / update game';
+            s.ui.toast = 'Render glitch — Menu → Fix / update game';
             s.ui.toastT = 4;
           }
         } catch (_) {}
@@ -1289,6 +1319,17 @@ function wireUI() {
   document.getElementById('btnGraphics').addEventListener('click', cycleGraphics);
   document.getElementById('btnOptionsBack').addEventListener('click', showTitle);
 
+  controlsPage = makeControlsPage({
+    list: document.getElementById('keyList'),
+    message: document.getElementById('keyMessage'),
+    isOpen: () => screenName === 'keys',
+    onChange: (map) => { appInput.bindings = map; },
+    onBack: showOptions,
+  });
+  document.getElementById('btnKeys').addEventListener('click', showControls);
+  document.getElementById('btnKeysReset').addEventListener('click', () => controlsPage.reset());
+  document.getElementById('btnKeysBack').addEventListener('click', showOptions);
+
   document.getElementById('btnCheats').addEventListener('click', showCheats);
   document.getElementById('btnCheatsBack').addEventListener('click', showOptions);
 
@@ -1368,6 +1409,8 @@ function wireUI() {
     };
     el.addEventListener('pointerup', fire, { passive: false });
     el.addEventListener('click', fire);
+    // A focused button would answer Space and Enter meant for the game.
+    el.addEventListener('mousedown', e => e.preventDefault());
   }
 
   function uiToast(s, msg) {

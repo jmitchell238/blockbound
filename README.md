@@ -12,21 +12,26 @@ Not affiliated with Majic Jungle Software, Noodlecake or The Blockheads.
 
 ## Controls
 
-| Action | Desktop | Touch |
-|--------|---------|-------|
-| Move | WASD / arrows | Left stick area |
-| Jump | Space | Jump button |
+| Action | Keyboard and mouse | Touch |
+|--------|--------------------|-------|
+| Move | A / D or arrows (W / S to climb and swim) | Left stick |
+| Jump, run | Space, Shift | Jump button |
 | Mine | Hold click on a block | Hold on a block |
 | Place | Click an empty tile (or a wall face, for torches) | Short tap |
-| Use (door, chest, bed, eat) | F | ✋ |
-| Attack | X / J | ⚔ |
-| Craft | C / E | ⚒ |
-| Inventory | I | 🎒 |
-| Zoom | Ctrl + wheel, or - / = | Pinch |
-| Pause | Esc / P | — |
+| Use (door, chest, bed, boat) | F or Enter | Action button |
+| Hit | X or J | HIT |
+| Eat the best food | H | Tap the food you are holding |
+| Drop one, drop the stack | Q, Ctrl + Q | — |
+| Backpack | E, I, Tab or B | Bag |
+| Craft | C | Craft |
+| Sort the backpack | R | Sort |
+| Close a window, pause | Esc (or P) | ✕, Menu |
+| Map on / off, hide everything | M, F1 | Options |
 | Hotbar | 1–8 or wheel; middle-click picks a block | Tap a slot or slide along |
-| Creative inventory | G / V | — |
-| Fly (creative) | Z | — |
+| Zoom | Ctrl + wheel, or - / = | Pinch |
+| Creative blocks, fly | G (or V), Z | Blocks, Fly |
+
+Keys can be changed in Options > Keyboard Controls. The buttons show their key letter while a keyboard or mouse is in use.
 
 The Controls button in the menu switches touch controls between Stick and Kids. In Kids mode you tap to walk, tap blocks to queue digging, and pick a block then tap to queue building. Your character walks over and does each job.
 

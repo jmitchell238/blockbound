@@ -865,13 +865,17 @@ console.log('\nBottom HUD layout');
   ok(!/const slot = 4\d;/.test(inpHud), 'input.js keeps no private hotbar slot size');
   ok(sw.includes('hudLayout.js'), 'SW caches hudLayout.js');
 
-  // Buttons move to the right of the tray in landscape only.
-  const css = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8');
-  ok(/body\.landscape \.bag-btn\s*\{[^}]*right:/.test(css),
-    'inventory button is right-aligned in landscape');
-  ok(/body\.landscape \.fly-btn\s*\{[^}]*right:/.test(css),
-    'fly button is right-aligned in landscape');
-  ok(/body:not\(\.landscape\)[^{]*\.bag-btn/.test(css),
+  // Screen buttons are placed from chromeLayout: the backpack beside the
+  // hotbar in landscape, and clear of the tray everywhere (controls.test.mjs
+  // measures them in Chrome).
+  const HL = await import(pathToFileURL(path.join(root, 'js/render/hudLayout.js')).href);
+  const wide = HL.chromeLayout(844, 400);
+  const wideTray = HL.hudLayout(844, 400, 8).tray;
+  ok(wide.bag.x >= wideTray.x + wideTray.w, 'inventory button is right of the tray in landscape');
+  ok(wide.fly.x + wide.fly.w <= wideTray.x, 'fly button keeps off the tray in landscape');
+  const tall = HL.chromeLayout(390, 600);
+  const tallTop = HL.hudLayout(390, 600, 8).bars.hp.y;
+  ok([tall.bag, tall.craft, tall.blocks, tall.fly].every(r => r.y + r.h <= tallTop),
     'portrait chrome is lifted clear of the full-width tray');
 }
 

@@ -336,3 +336,16 @@ export function pickToHotbar(inv, ids) {
   return false;
 }
 
+
+/** Take one (or the whole stack) out of the selected slot: { id, count, durability } or null. */
+export function takeSelected(inv, all) {
+  const s = selectedSlot(inv);
+  if (!s) return null;
+  const count = all ? s.count : 1;
+  const out = { id: s.id, count, durability: s.durability };
+  s.count -= count;
+  if (s.count <= 0) inv.hotbar[inv.selected] = null;
+  // A thrown tool must stop doing its work.
+  if (isTool(out.id) && inv.tool === out.id && !countItem(inv, out.id)) inv.tool = 'hand';
+  return out;
+}

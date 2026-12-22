@@ -646,108 +646,106 @@ button.ghost.danger {
   /* keep none on the layer; buttons set auto */
 }
 
-/* Play chrome buttons — large hit targets for little fingers */
+/*
+ * Play chrome buttons. js/ui/playChrome.js places and sizes each one from the
+ * stage layout and sets --btn to the button size in screen pixels.
+ */
 .icon-btn {
   position: fixed;
   z-index: 210;
-  width: auto;
-  min-width: 52px;
-  min-height: 52px;
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(10, 24, 18, 0.94);
+  border-radius: calc(var(--btn) * 0.22);
   color: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  font-size: 1rem;
   font-weight: 800;
   pointer-events: auto;
-  line-height: normal;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  top: auto;
+  line-height: 1.1;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
   cursor: pointer;
   -webkit-tap-highlight-color: rgba(125, 255, 160, 0.35);
 }
-.icon-btn:not(.hidden) { display: block; }
+.chrome-btn:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 3px;
+}
+.chrome-btn {
+  --top: #55677c;
+  --bottom: #40506a;
+  --lip: #232d42;
+  background: linear-gradient(180deg, var(--top), var(--bottom));
+  border: 2px solid #14221c;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 4px 0 var(--lip), 0 7px 12px rgba(0, 0, 0, 0.35);
+  font-size: max(11px, calc(var(--btn) * 0.21));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.chrome-btn:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 var(--lip);
+}
+.chrome-btn svg {
+  width: 52%;
+  height: 52%;
+  pointer-events: none;
+}
+.chrome-btn .lbl { white-space: nowrap; }
 
-/* Bottom row above home indicator */
-#btnMenu {
-  left: max(10px, env(safe-area-inset-left, 0px));
-  bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
+/* The key letter, only while a keyboard or mouse is in use. */
+.play-chrome .key {
+  display: none;
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid #14221c;
+  border-radius: 5px;
+  background: #f4fff6;
+  color: #10261a;
+  font: 800 max(11px, calc(var(--btn, 50px) * 0.18)) / 1.3 system-ui, sans-serif;
+  text-shadow: none;
+  pointer-events: none;
 }
-.craft-btn {
-  left: max(68px, calc(env(safe-area-inset-left, 0px) + 58px));
-  bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
-}
+body.has-keys .play-chrome .key:not(:empty) { display: block; }
+
+.craft-btn { --top: #6fc04c; --bottom: #46932f; --lip: #24561c; }
+.bag-btn { --top: #a8794a; --bottom: #80582f; --lip: #48301a; }
 .craft-btn.has-new::after {
   content: '';
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -5px;
+  right: -5px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
   background: #ffcf3f;
   border: 2px solid #3a2800;
 }
-.bag-btn {
-  left: max(126px, calc(env(safe-area-inset-left, 0px) + 116px));
-  bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
-  font-size: 1.1rem;
-  padding: 10px 12px;
-}
-.creative-btn {
-  left: max(184px, calc(env(safe-area-inset-left, 0px) + 174px));
-  bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
-  font-size: 1.05rem;
-  padding: 10px 12px;
-  background: rgba(40, 90, 55, 0.95);
-  color: #7dffa0;
-  border-color: rgba(125, 255, 160, 0.5);
-}
-.fly-btn {
-  left: max(242px, calc(env(safe-area-inset-left, 0px) + 232px));
-  bottom: max(88px, calc(env(safe-area-inset-bottom, 0px) + 78px));
-  font-size: 0.9rem;
-  padding: 10px 12px;
-  background: rgba(30, 70, 120, 0.95);
-  color: #9fd4ff;
-  border-color: rgba(120, 190, 255, 0.55);
-}
+.creative-btn { --top: #3f8a5a; --bottom: #2a6340; --lip: #173a26; }
+.fly-btn { --top: #3f7fc0; --bottom: #2a5c92; --lip: #17395e; }
 .fly-btn.is-on {
-  background: rgba(40, 110, 180, 0.95);
-  color: #e8f6ff;
-  box-shadow: 0 0 0 2px rgba(120, 200, 255, 0.45);
+  --top: #6ab4f0;
+  --bottom: #3f86c4;
+  box-shadow: 0 0 0 3px rgba(150, 215, 255, 0.8), 0 4px 0 var(--lip);
 }
-.mode-btn {
-  left: 194px;
-  bottom: max(72px, calc(env(safe-area-inset-bottom, 0px) + 68px));
-  font-size: 0.78rem;
-  padding: 8px 9px;
-}
+/* Instant builds can be taken back while the mistake is still in view. */
+.undo-build-btn { --top: #9a5a22; --bottom: #6e3c12; --lip: #3f2208; }
 
 /* Big iPad action (Use / Eat / Hit) — no keyboard needed */
 .touch-act-btn {
   position: fixed;
   z-index: 210;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: max(220px, calc(env(safe-area-inset-bottom, 0px) + 200px));
-  /* Menu buttons are full-width blocks; this one is a round pad. Without an
-     explicit width the bare `button` rule wins and stretches it into an
-     ellipse across the whole screen. Same guard `.icon-btn` uses. */
-  width: auto;
-  min-width: 92px;
-  min-height: 92px;
+  /* Menu buttons are full-width blocks; this one is a round pad. */
   margin: 0;
-  padding: 14px 16px;
+  padding: 4px;
   border-radius: 50%;
   background: rgba(125, 255, 160, 0.95);
   color: #0a1f12;
   border: 3px solid rgba(255, 255, 255, 0.9);
-  font-size: 1.05rem;
+  font-size: max(14px, calc(var(--btn) * 0.3));
   font-weight: 800;
   line-height: 1.15;
   pointer-events: auto;
@@ -772,34 +770,14 @@ button.ghost.danger {
   background: rgba(80, 160, 220, 0.95);
   color: #041820;
 }
-body.landscape .touch-act-btn {
-  bottom: max(160px, calc(env(safe-area-inset-bottom, 0px) + 148px));
-  min-width: 76px;
-  min-height: 76px;
-  font-size: 0.95rem;
-}
+.play-chrome-layer.hud-hidden .play-chrome { display: none !important; }
 
-/* ——— Cheat icons ——— */
-#cheatsChrome {
+/* Read by playChrome.js to keep the buttons clear of notches. */
+#safeProbe {
   position: fixed;
-  z-index: 205;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: max(320px, calc(env(safe-area-inset-bottom, 0px) + 300px));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: auto;
-}
-
-.cheat-icon {
-  position: relative;
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 1.2rem;
-}
-
-body.landscape #cheatsChrome {
-  bottom: max(260px, calc(env(safe-area-inset-bottom, 0px) + 240px));
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
 /* The sign keyboard: a real text field, so the device raises its own keyboard. */
@@ -810,26 +788,6 @@ body.landscape #cheatsChrome {
   margin-top: 6px;
   font-size: 1.05rem;
   text-align: center;
-}
-
-/*
- * Undo for instant builds. Sits directly under the cheat icons on the right and
- * only exists while there is a build to take back — a misplaced castle is 1200
- * tiles of damage, and the moment you want to undo it is the moment you are
- * looking at it, not after reopening the builds menu.
- */
-.undo-build-btn {
-  right: max(16px, env(safe-area-inset-right, 0px));
-  left: auto;
-  bottom: max(268px, calc(env(safe-area-inset-bottom, 0px) + 248px));
-  font-size: 0.85rem;
-  padding: 10px 12px;
-  background: rgba(96, 52, 16, 0.95);
-  color: #ffd9a0;
-  border-color: rgba(255, 190, 110, 0.55);
-}
-body.landscape .undo-build-btn {
-  bottom: max(208px, calc(env(safe-area-inset-bottom, 0px) + 188px));
 }
 
 /* ——— Landscape / wide stage ——— */
@@ -891,49 +849,6 @@ body.landscape .create-card .gen-overlay {
 }
 body.landscape .mode-row-4 {
   grid-template-columns: 1fr 1fr;
-}
-
-/* Landscape play chrome: slightly tighter bottom inset */
-body.landscape #btnMenu,
-body.landscape .craft-btn,
-body.landscape .bag-btn,
-body.landscape .creative-btn,
-body.landscape .fly-btn {
-  bottom: max(72px, calc(env(safe-area-inset-bottom, 0px) + 64px));
-}
-
-/* Inventory / creative / fly move to the right of the hotbar, the side a
-   player already reaches for. The hotbar tray is centred and never wider than
-   ~80% of the canvas in landscape, so this band is free. Menu and Craft stay
-   left. In portrait the tray is nearly full width, so they stay left there and
-   only rise clear of it (below). */
-body.landscape .bag-btn {
-  left: auto;
-  right: max(10px, env(safe-area-inset-right, 0px));
-}
-body.landscape .fly-btn {
-  left: auto;
-  right: max(72px, calc(env(safe-area-inset-right, 0px) + 62px));
-}
-body.landscape .creative-btn {
-  left: auto;
-  right: max(158px, calc(env(safe-area-inset-right, 0px) + 148px));
-}
-
-/* Portrait: the hotbar spans almost the whole width and the status bars sit
-   just above it, so the chrome row has to clear both instead of landing on
-   the tray the way it did through v1.9.054. */
-body:not(.landscape) #btnMenu,
-body:not(.landscape) .craft-btn,
-body:not(.landscape) .bag-btn,
-body:not(.landscape) .creative-btn,
-body:not(.landscape) .fly-btn {
-  bottom: max(200px, calc(env(safe-area-inset-bottom, 0px) + 190px), var(--above-stick, 0px));
-}
-body.landscape .touch-act-btn {
-  bottom: max(150px, calc(env(safe-area-inset-bottom, 0px) + 130px));
-  min-width: 80px;
-  min-height: 80px;
 }
 
 @media (orientation: landscape) and (max-height: 480px) {
@@ -1130,3 +1045,41 @@ body.landscape .splash-line { width: calc(var(--u) * 232); font-size: calc(var(-
 body.landscape .title-screen .how {
   inset: calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 24) calc(var(--u) * 286);
 }
+
+/* ——— Options > Controls ——— */
+.keys-card { display: flex; flex-direction: column; }
+.keys-card > * { flex-shrink: 0; }
+#keyMessage { text-align: center; min-height: 2.6em; margin: 2px 0 4px; font-weight: 700; color: var(--text); }
+.keys-card #keyList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px 3px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.key-row small { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+button.key-btn {
+  width: auto;
+  min-width: 92px;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 2px solid #14221c;
+  background: linear-gradient(180deg, #55677c, #40506a);
+  color: #fff;
+}
+button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
+.keys-foot { display: flex; gap: 8px; }
+.keys-foot button { margin-top: 10px; }

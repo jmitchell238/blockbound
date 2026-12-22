@@ -57,11 +57,24 @@ export function nearInteract(world, meta, px, py) {
 export function tryEat(inv, player) {
   const s = selectedSlot(inv);
   if (!s || !isFood(s.id)) return null;
-  const food = FOOD[s.id];
+  return eat(inv, player, s.id);
+}
+
+/** Eat the most filling food carried, wherever it is. Null when there is none. */
+export function tryEatBest(inv, player) {
+  let best = null;
+  for (const s of inv.hotbar.concat(inv.bag)) {
+    if (s && isFood(s.id) && (!best || FOOD[s.id].hunger > FOOD[best].hunger)) best = s.id;
+  }
+  return best && eat(inv, player, best);
+}
+
+function eat(inv, player, id) {
+  const food = FOOD[id];
   if (player.hunger >= player.maxHunger - 0.5 && player.hp >= player.maxHp) {
     return { ok: false, reason: 'Already full' };
   }
-  removeItem(inv, s.id, 1);
+  removeItem(inv, id, 1);
   player.hunger = Math.min(player.maxHunger, player.hunger + food.hunger);
   player.hp = Math.min(player.maxHp, player.hp + (food.heal || 0));
   player.energy = Math.min(player.maxEnergy, player.energy + food.hunger * 0.35);
