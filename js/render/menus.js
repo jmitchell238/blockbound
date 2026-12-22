@@ -393,8 +393,8 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     const r = { x: L.next.x + L.next.w - 116, y: L.next.y, w: 116, h: L.next.h };
     const ready = !missingFor(inv, view.chests, view.upgrade).length;
     button(ctx, r, 'Upgrade', ready ? 'green' : 'slate', 15);
-    // In front of the hint, which covers the same strip.
-    hits.unshift({ kind: 'upgrade', id: view.upgrade.id, ...r });
+    // Pushed after the hint, so it wins where they overlap.
+    hits.push({ kind: 'upgrade', id: view.upgrade.id, ...r });
   }
 
   view.tabs.forEach((t, i) => {

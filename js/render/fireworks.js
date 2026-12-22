@@ -1,7 +1,7 @@
 /** Fireworks: purely for looks. Each burst is worked out from its age, so there is nothing to keep per spark. */
 import { getTile, isSolid, wrapDeltaX } from '../world/index.js';
 import { isPlatform } from '../content/blocks.js';
-import { SKY_LIMIT } from '../core/constants.js';
+import { SKY_LIMIT, W, H } from '../core/constants.js';
 
 export const MAX_FIREWORKS = 3;
 const RISE = 0.9;
@@ -23,7 +23,7 @@ export function launchFirework(list, x, y, rand = Math.random) {
   if (list.length >= MAX_FIREWORKS) return false;
   const c = Math.floor(rand() * COLORS.length);
   list.push({
-    x: x + (rand() - 0.5) * 2, y0: y - 1.5, high: 5 + rand() * 2, t: 0,
+    x: x + (rand() - 0.5) * 2, y0: y - 1.5, high: 3.5 + rand() * 1.5, t: 0,
     color: COLORS[c], second: COLORS[(c + 2) % COLORS.length],
   });
   return true;
@@ -46,10 +46,10 @@ export function drawFireworks(ctx, cam, ts, list) {
   ctx.save();
   ctx.lineCap = 'round';
   for (const f of list) {
-    const sx = wrapDeltaX(cam.x, f.x) * ts;
+    const sx = wrapDeltaX(cam.x, f.x) * ts + W / 2;
     const rise = Math.min(1, f.t / RISE);
     const top = f.y0 - f.high * (1 - (1 - rise) * (1 - rise));
-    const sy = (top - cam.y) * ts;
+    const sy = (top - cam.y) * ts + H / 2;
     if (f.t < RISE) {
       line(ctx, sx, sy, sx, sy + ts * 0.7, '#ffb347', ts * 0.16);
       dot(ctx, sx, sy, ts * 0.14, f.color);
