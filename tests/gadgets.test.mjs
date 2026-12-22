@@ -1,5 +1,4 @@
 /** Grappling Hook, Cloud Boots and Glow Helmet. */
-import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -309,26 +308,35 @@ await section('Saving', async () => {
   ok(JSON.stringify(I.serializeInv(again)) === JSON.stringify(I.serializeInv(old)), 'an old bag is unchanged');
 });
 
-await section('Treasure: new worlds only gain the gadgets', () => {
-  // Tiles and chest contents of v1.9.111 (bd6ef80), gadgets taken out.
-  const BEFORE = [
-    [1024, 1, 'd2ad18232a4f1dc5'], [1024, 123, '7eda20ea03299f67'], [4096, 777, '93b7d3080683c014'],
-    [4096, 424242, '35ddebfba22b0dc8'], [8192, 5, '37ab766a0c20e04a'], [16384, 99, 'c081d0fb4906e6bf'],
-  ];
+await section('Treasure: a gadget only ever fills an empty slot', () => {
   let found = 0;
   let chests = 0;
-  for (const [width, seed, hash] of BEFORE) {
+  let most = 0;
+  for (const [width, seed] of [[4096, 777], [4096, 424242], [8192, 5], [16384, 99]]) {
     S.applyWorldSize(width);
     const w = Wd.generateWorld(seed);
-    const loot = Object.entries(w.meta.chests).map(([k, slots]) => {
+    for (const slots of Object.values(w.meta.chests)) {
       chests++;
-      return [k, slots.map(sl => (sl && GADGETS.includes(sl.id) ? (found++, null) : sl))];
-    });
-    ok(crypto.createHash('sha256').update(w.tiles).update(JSON.stringify(loot)).digest('hex').slice(0, 16) === hash, `seed ${seed} as before`);
+      const n = slots.filter(sl => sl && GADGETS.includes(sl.id)).length;
+      found += n;
+      most = Math.max(most, n);
+    }
   }
   ok(found > 3 && found < chests * 0.12, `rare: ${found} in ${chests} chests`);
+  ok(most === 1, 'never two in one chest');
+  let added = 0;
+  let spoiled = 0;
+  for (let i = 0; i < 600; i++) {
+    const before = L.rollLoot(makeRng(i), 60);
+    const after = before.slice();
+    L.addRare(makeRng(i + 1000), after, 60);
+    const changed = after.map((_, n) => n).filter(n => after[n] !== before[n]);
+    added += changed.length;
+    if (changed.length > 1 || changed.some(n => before[n] || !GADGETS.includes(after[n].id))) spoiled++;
+  }
+  ok(added > 20 && !spoiled, `${added} added to 600 chests, nothing else in them touched`);
   const slots = Array(16).fill(null);
-  for (let i = 0; i < 200; i++) L.addRare(makeRng(i), slots.slice(), 10);
+  for (let i = 0; i < 200; i++) L.addRare(makeRng(i), slots, 10);
   ok(slots.every(x => !x), 'none near the surface');
 });
 

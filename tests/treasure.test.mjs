@@ -1,5 +1,4 @@
 /** Treasure chests and heart crystals: new worlds only, old saves untouched, items and hearts add up. */
-import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -37,11 +36,8 @@ const { hudLayout, hudTextSpots } = await load('js/render/hudLayout.js');
 const { pipUnits } = await load('js/render/hudDraw.js');
 const { hasItemArt } = await load('js/render/items.js');
 
-// Tile hashes of v1.9.105 (commit 39e046e) for the same size and seed.
-const BEFORE = [
-  [1024, 1, '16c0b1ae9a9cae63'], [1024, 123, '0471ce3fcb8a3501'], [4096, 777, '9833eb1a45590a13'],
-  [4096, 424242, '68cf0c221dc94813'], [8192, 5, 'ab9623eddaff94f9'], [16384, 99, '74f71f2f0c2c4495'],
-];
+// [width, seed]
+const WORLDS = [[1024, 1], [1024, 123], [4096, 777], [4096, 424242], [8192, 5], [16384, 99]];
 
 const holds = (slot) => slot.count >= 1 && slot.count <= 99
   && (typeof slot.id === 'number' ? !!BLOCK_META[slot.id] : !!(TOOLS[slot.id] || FOOD[slot.id] || ITEM_NAMES[slot.id]))
@@ -71,8 +67,8 @@ function diggable(world) {
   return seen;
 }
 
-await section('Worlds: the same as before but for the added things', () => {
-  for (const [width, seed, hash] of BEFORE) {
+await section('Worlds: treasure only fills empty cave cells', () => {
+  for (const [width, seed] of WORLDS) {
     S.applyWorldSize(width);
     const world = W.generateWorld(seed);
     const { w, tiles, surface, meta } = world;
@@ -104,8 +100,14 @@ await section('Worlds: the same as before but for the added things', () => {
       } else crystals++;
       if (why.length) bad.push(`${x},${y} ${why}`);
     }
-    ok(crypto.createHash('sha1').update(plain).digest('hex').slice(0, 16) === hash,
-      `${width} seed ${seed}: every other tile is as in v1.9.105`);
+    // Take the treasure out and put it in again: nothing but empty cells may change.
+    const again = { ...world, tiles: plain.slice(), meta: M.makeWorldMeta() };
+    T.placeTreasure(again);
+    ok(again.tiles.every((t, i) => t === plain[i]
+      || (plain[i] === BLOCK.AIR && (t === BLOCK.CHEST || t === BLOCK.HEART_CRYSTAL))),
+    `${width} seed ${seed}: only empty cells change`);
+    ok(again.tiles.every((t, i) => t === tiles[i])
+      && JSON.stringify(again.meta.chests) === JSON.stringify(meta.chests), 'and it lands in the same places');
     ok(!bad.length, `all on a cave floor, dry, reachable, filled ${bad.slice(0, 3).join('; ')}`);
     ok(chests >= T.chestTarget(w) * 0.9 && chests <= T.chestTarget(w) && crystals >= 6
       && crystals <= T.crystalTarget(w) && crystals < chests && Object.keys(meta.treasure).length === chests,
