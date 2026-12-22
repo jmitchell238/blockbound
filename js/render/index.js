@@ -1272,6 +1272,8 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
     const sxf = fx - 0.5;
     const sx0 = Math.floor(sxf);
     const surf = surfaceAt(sx0) + (surfaceAt(sx0 + 1) - surfaceAt(sx0)) * (sxf - sx0);
+    let roomY = -1;
+    let roomHere = 0;
     for (let j = 0; j < bh; j++) {
       const t = j * bw + i;
       const fy = oty + (j + 0.5) / RES;
@@ -1297,7 +1299,11 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       // Daylight reaches a few tiles into the ground and then lets go.
       sun[t] = smooth01(1 - (fy - surf - 2) / 7);
       // A house, not a cave: at night only its own lamps light it.
-      room[t] = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
+      if (tileY !== roomY) {
+        roomY = tileY;
+        roomHere = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
+      }
+      room[t] = roomHere;
     }
   }
 
@@ -1389,11 +1395,13 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
   const night = 1 - day;
   const glow = !!player && Number.isFinite(player.x) && Number.isFinite(player.y);
   const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32), glow && hasLamp(player), _kids].join();
-  if (rebuilt || emitters.length || L.lamps || L.moved !== moved) {
+  // Flames and his own glow need no more than thirty repaints a second.
+  if (rebuilt || ((emitters.length || L.lamps || L.moved !== moved) && !(now - L.at < 30))) {
+    L.at = now;
     L.moved = moved;
     L.lamps = emitters.length > 0;
-    lightFlames(L, emitters, now);
     L.night = night;
+    lightFlames(L, emitters, now);
     paintLight(L, otx, oty, day, night, glow ? player : null);
   }
 
@@ -1468,7 +1476,7 @@ function paintLight(L, otx, oty, day, night, player) {
         // Never pure-black caves: kids think the game crashed.
         lvl = Math.max(lvl, 1.8);
         const s = smooth01(Math.min(15, lvl) / 15);
-        v = (0.27 + 0.36 * Math.pow(s, 1.05)) * (0.95 + 0.05 * fl) / 0.72;
+        v = (0.27 + 0.36 * s * (0.95 + 0.05 * s)) * (0.95 + 0.05 * fl) / 0.72;
         // Cool in the dim, warm near a flame.
         r = 0.9 + 0.1 * s;
         g = 0.94;
@@ -1485,17 +1493,14 @@ function paintLight(L, otx, oty, day, night, player) {
         g = 0.96 - 0.02 * dim - 0.1 * night * sun;
         b = 0.9 + 0.12 * dim + 0.2 * night * sun + 0.07 * sun * day;
       }
-      // The colored lamps, and his own small light or the helmet's cool one.
+      // Colored lamps, and at night indoors or with the helmet, his own light.
       let glow = field.strength[t];
-      let cr = field.r[t];
-      let cg = field.g[t];
-      let cb = field.b[t];
+      const home = night > 0 && room[t] ? night : 0;
       let mine = 0;
-      if (player) {
+      if (player && (lamp || home)) {
         const dy = chest - fy;
         mine = own.power * falloff(dx * dx + dy * dy, own.reach);
       }
-      const home = room[t] ? night : 0;
       if (home) {
         const all = 1 - (1 - glow) * (1 - mine);
         v += (nightShade(all, _kids) * (0.96 + 0.04 * fl) - v) * home;
@@ -1504,32 +1509,41 @@ function paintLight(L, otx, oty, day, night, player) {
         g += (0.88 + 0.08 * lit - g) * home;
         b += (1.12 - 0.22 * lit - b) * home;
       }
+      const k = Math.max(20, Math.min(255, v * 255));
+      // Stored as a dark glaze: how much to dim, plus a hint of the light's hue.
+      const hi = Math.max(r, g, b);
+      const lo = Math.min(r, g, b);
+      const shade = 255 - Math.min(255, k * hi);
+      const hint = 90 / hi;
+      if (glow <= 0 && mine <= 0) {
+        data[p] = (r - lo) * hint;
+        data[p + 1] = (g - lo) * hint;
+        data[p + 2] = (b - lo) * hint;
+        data[p + 3] = shade;
+        continue;
+      }
+      let cr = field.r[t];
+      let cg = field.g[t];
+      let cb = field.b[t];
       // The helmet tints cool wherever it is the brighter light.
-      if (mine > 0 && (lamp || home)) {
+      if (mine > 0) {
         const m = mine / (glow + mine);
         cr += (own.rgb[0] - cr) * m;
         cg += (own.rgb[1] - cg) * m;
         cb += (own.rgb[2] - cb) * m;
         glow = Math.max(glow, mine * (lamp ? 0.8 : 0.5));
       }
-      let tint = 0;
-      if (glow > 0) {
-        tint = glow * (room[t] ? 0.05 + 0.15 * night
-          : what === L_CAVE ? 0.11
-            : what === L_INSIDE ? 0.04 + 0.05 * night : 0.11 * night);
-      }
-      const k = Math.max(20, Math.min(255, v * 255));
-      // Stored as a dark glaze: how much to dim, plus a hint of the light's hue.
-      const hi = Math.max(r, g, b);
-      const lo = Math.min(r, g, b);
-      const shade = 255 - Math.min(255, k * hi);
+      const tint = glow * (room[t] ? 0.05 + 0.15 * night
+        : what === L_CAVE ? 0.11
+          : what === L_INSIDE ? 0.04 + 0.05 * night : 0.11 * night);
       // The lamp's color goes over the glaze, both kept in one pixel.
       const alpha = shade + (255 - shade) * tint;
-      const under = alpha > 0 ? shade * (1 - tint) / alpha : 0;
-      const over = alpha > 0 ? 255 * tint / alpha : 0;
-      data[p] = 90 * (r - lo) / hi * under + cr * over;
-      data[p + 1] = 90 * (g - lo) / hi * under + cg * over;
-      data[p + 2] = 90 * (b - lo) / hi * under + cb * over;
+      const inv = alpha > 0 ? 1 / alpha : 0;
+      const under = shade * (1 - tint) * hint * inv;
+      const over = 255 * tint * inv;
+      data[p] = (r - lo) * under + cr * over;
+      data[p + 1] = (g - lo) * under + cg * over;
+      data[p + 2] = (b - lo) * under + cb * over;
       data[p + 3] = alpha;
     }
   }
