@@ -18,9 +18,10 @@ export const CREATIVE_TABS = [
 ];
 
 const HOME = [BLOCK.WORKBENCH, BLOCK.FURNACE, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.DOOR, BLOCK.TORCH,
-  BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.HOUSE_SIGN, BLOCK.PORTAL, BLOCK.FENCE];
+  BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.HOUSE_SIGN, BLOCK.PORTAL, BLOCK.FENCE,
+  BLOCK.BENCH2, BLOCK.BENCH3, BLOCK.LAMP_POST, BLOCK.TRAMPOLINE];
 const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin', 'wool', 'egg'];
-const GEAR = ['boat', 'bucket', 'bucket_water', 'heart_crystal'];
+const GEAR = ['boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework'];
 
 export function creativeGroup(id) {
   if (WALL_ITEMS.includes(id)) return 'walls';

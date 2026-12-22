@@ -163,6 +163,15 @@ export function swapSlots(a, i, b, j) {
 
 const BLOCK_USES = {
   [BLOCK.WORKBENCH]: 'Lets you make tools',
+  [BLOCK.BENCH2]: 'Makes more kinds of things',
+  [BLOCK.BENCH3]: 'Makes the very best things',
+  [BLOCK.RED_GLASS]: 'A window with color',
+  [BLOCK.YELLOW_GLASS]: 'A window with color',
+  [BLOCK.GREEN_GLASS]: 'A window with color',
+  [BLOCK.BLUE_GLASS]: 'A window with color',
+  [BLOCK.LAMP_POST]: 'A tall light for your street',
+  [BLOCK.TRAMPOLINE]: 'Jump on it to bounce high',
+  firework: 'Use it outside and look up',
   [BLOCK.FURNACE]: 'Melts ore, sand and clay',
   [BLOCK.CHEST]: 'Keeps your things safe',
   [BLOCK.BED]: 'Sleep until morning',
@@ -210,6 +219,7 @@ const BLOCK_USES = {
 const TOOL_USES = {
   wood_pick: 'Digs stone', stone_pick: 'Digs stone and iron',
   iron_pick: 'Digs stone, iron and gold', gold_pick: 'Digs very fast',
+  gold_axe: 'Chops very fast', gold_shovel: 'Digs dirt very fast', gold_sword: 'A very strong sword',
   fishing_rod: 'Tap water to fish',
 };
 

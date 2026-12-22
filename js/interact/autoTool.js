@@ -2,14 +2,15 @@
  * Auto tool: which carried tool digs a block. Nothing is moved and the chosen
  * hotbar slot never changes; the tool is used (and worn) where it lies. Pure.
  */
-import { BLOCK, COLORS } from '../content/blocks.js';
+import { BLOCK, COLORS, BENCHES } from '../content/blocks.js';
 import { TOOLS, isTool } from '../content/tools.js';
 import { refillSlot, countItem } from '../inventory/inventory.js';
 
 const PICK = [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA,
   BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i)];
-const AXE = [BLOCK.WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.WORKBENCH,
-  BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER];
+const AXE = [BLOCK.WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
+  BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
+  BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP];
 const SHOVEL = [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY];
 
 /** 'pick', 'axe', 'shovel', or null when no tool is worth wearing out on it. */

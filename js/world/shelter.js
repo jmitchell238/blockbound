@@ -2,7 +2,7 @@
  * Pure cave / outdoor shelter helpers — no canvas dependency.
  * Used by the renderer and by tests.
  */
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -14,7 +14,7 @@ export function isRoofSolidId(id) {
   if (id == null || id === BLOCK.AIR) return false;
   if (id === BLOCK.LEAVES || id === BLOCK.WOOD || id === BLOCK.LADDER) return false;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.WATER) return false;
-  if (id === BLOCK.GLASS || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
+  if (isGlass(id) || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
   const m = BLOCK_META[id];
   return !!(m && m.solid && !m.thin);
 }
@@ -25,7 +25,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || id === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || id === BLOCK.GLASS || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id);
+    || isGlass(id) || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id);
 }
 
 /**
@@ -52,7 +52,7 @@ export function hasRoofAbove(world, wx, fromY) {
  * castle wall.
  */
 function isEscapeOpen(id) {
-  return isCaveOpenTile(id) && id !== BLOCK.GLASS && id !== BLOCK.PILLAR;
+  return isCaveOpenTile(id) && !isGlass(id) && id !== BLOCK.PILLAR;
 }
 
 /**
@@ -105,9 +105,9 @@ export function normalizeWallId(id) {
   if (id === BLOCK.LAVA || id === BLOCK.MAGMA || id === BLOCK.BEDROCK) return BLOCK.STONE;
   if (id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.WOOD) return null;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.LADDER) return null;
-  if (id === BLOCK.CAMPFIRE || id === BLOCK.GLASS || id === BLOCK.PLATFORM) return null;
+  if (id === BLOCK.CAMPFIRE || isGlass(id) || id === BLOCK.PLATFORM) return null;
   if (id === BLOCK.DOOR || isBed(id) || id === BLOCK.CHEST) return null;
-  if (id === BLOCK.WORKBENCH || id === BLOCK.FURNACE) return null;
+  if (isBench(id) || id === BLOCK.FURNACE) return null;
   // Terrain / built solids that read as cave walls
   if (id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON

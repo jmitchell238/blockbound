@@ -12,7 +12,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
@@ -39,7 +39,8 @@ import {
   unlockMilestone, stationHint,
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
-import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests } from '../interact/crafting.js';
+import { outdoors, launchFirework, updateFireworks } from '../render/fireworks.js';
+import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests, benchUpgrade, upgradeBench } from '../interact/crafting.js';
 import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
 import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
 import { watchAwards, grantOwned } from '../interact/milestones.js';
@@ -60,7 +61,7 @@ import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/pa
 import { makeInput, pollInput } from '../input/input.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash,
+  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang,
 } from '../audio/audio.js';
 import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.js';
 import { keyLabel } from '../input/keys.js';
@@ -419,6 +420,9 @@ export function gameUpdate(dt) {
     else s.paused = !s.paused;
   }
   if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
+  // None over an open window.
+  if (ui.travel || menuOpen(ui)) ui.fireworks = null;
+  else if (!s.paused && ui.fireworks && updateFireworks(ui.fireworks, dt)) sfxBang();
   if (s.paused) {
     // Every one-shot handler below this return would otherwise keep its flag
     // set and all fire at once the moment play resumes — press Esc, mash keys,
@@ -769,6 +773,14 @@ export function gameUpdate(dt) {
         spawnDrop(ents, mx + 0.5, my + 0.5, BLOCK.DOOR, 1);
       }
     }
+    if (isLampPost(result.mined.id)) {
+      const top = result.mined.id === BLOCK.LAMP_TOP;
+      const otherY = result.mined.ty + (top ? 1 : -1);
+      if (getTile(world, result.mined.tx, otherY) === (top ? BLOCK.LAMP_POST : BLOCK.LAMP_TOP)) {
+        setTile(world, result.mined.tx, otherY, BLOCK.AIR);
+      }
+      if (top) spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, BLOCK.LAMP_POST, 1);
+    }
     // Any one cell takes the whole portal and hands back one.
     if (isPortal(result.mined.id)) {
       breakPortal(world, result.mined.tx, result.mined.ty, result.mined.id);
@@ -826,6 +838,7 @@ export function gameUpdate(dt) {
     }
   }
 
+  if (result.bounce) sfxBounce();
   if (result.puff) {
     spawnBurst(s.particles, player.x, player.y, '#ffffff', 9);
     sfxJump();
@@ -967,6 +980,8 @@ export function gameUpdate(dt) {
         wearHeld(s);
       } else if (slot && slot.id === 'heart_crystal' && tapDist < 1.5) {
         useHeldCrystal(s);
+      } else if (slot && slot.id === 'firework' && tapDist < 1.5) {
+        useFirework(s);
       } else if (slot && isFood(slot.id) && tapDist < 1.5) {
         const ate = tryEat(inv, player);
         if (ate && ate.ok) {
@@ -1029,6 +1044,8 @@ export function gameUpdate(dt) {
       wearHeld(s);
     } else if (slot && slot.id === 'heart_crystal' && !isHostileNearPlayer(ents, player, 2.8)) {
       useHeldCrystal(s);
+    } else if (slot && slot.id === 'firework' && !isHostileNearPlayer(ents, player, 2.8)) {
+      useFirework(s);
     } else if (slot && isFood(slot.id) && tid !== BLOCK.AIR && tid !== BLOCK.WATER) {
       // ignore
     } else if (slot && isFood(slot.id)) {
@@ -1134,6 +1151,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Hook' };
     } else if (slot && slot.id === 'heart_crystal') {
       ui.touchAct = { kind: 'use', label: 'Use' };
+    } else if (slot && slot.id === 'firework') {
+      ui.touchAct = { kind: 'use', label: 'Launch' };
     } else if (slot && isFood(slot.id)) {
       ui.touchAct = { kind: 'eat', label: 'Eat' };
     } else if (hostileNear && !ui.showTouch) { // touch has its own HIT button
@@ -1518,7 +1537,8 @@ export function handleUse(s, tapped) {
     } else {
       // Full workbench: show everything, start on tools
       ui.craftTab = 'all';
-      toast(ui, 'Workbench — all recipes');
+      ui.benchAt = { x: hit.x, y: hit.y };
+      toast(ui, itemName(hit.id) + ' — all recipes');
     }
     return;
   }
@@ -1570,7 +1590,7 @@ export function handleUse(s, tapped) {
     return;
   }
 
-  if (wearHeld(s) || useHeldCrystal(s)) return;
+  if (wearHeld(s) || useHeldCrystal(s) || useFirework(s)) return;
   eatSelected(s);
 }
 
@@ -1853,7 +1873,7 @@ function updateHotbar(s) {
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
       const item = isCrop(id) ? CROPS[id].seed
-        : id === BLOCK.DOOR_TOP ? BLOCK.DOOR : isPortal(id) ? BLOCK.PORTAL : id;
+        : id === BLOCK.DOOR_TOP ? BLOCK.DOOR : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
       pickToHotbar(inv, [item, drops].filter(v => v != null));
     } else if (!menu && getWall(world, tx, ty)) {
       pickToHotbar(inv, [WALL_TYPES[getWall(world, tx, ty)].item]);
@@ -2297,6 +2317,7 @@ function resetCraft(ui) {
   ui.craftCountFor = null;
   ui.craftBack = [];
   ui.craftPress = null;
+  ui.benchAt = null;
 }
 
 function announceUnlocks(s) {
@@ -2689,7 +2710,7 @@ function benchNear(world, player) {
   const px = Math.floor(player.x);
   const py = Math.floor(player.y);
   for (let y = py - 5; y <= py + 4; y++) {
-    for (let x = px - 8; x <= px + 8; x++) if (getTile(world, wrapX(x), y) === BLOCK.WORKBENCH) return true;
+    for (let x = px - 8; x <= px + 8; x++) if (isBench(getTile(world, wrapX(x), y))) return true;
   }
   return false;
 }
@@ -2704,7 +2725,7 @@ function guideFor(s, dt) {
     got: progress(meta.known),
     milestones: meta.milestones,
     walked: (stats.distanceWalked || 0) - (guide.from || 0),
-    benchNear: !guide.done.includes('bench') && !!(meta.known && meta.known[BLOCK.WORKBENCH]) && benchNear(world, player),
+    benchNear: !guide.done.includes('bench') && !!(meta.known && progress(meta.known).bench) && benchNear(world, player),
     safeAtNight: !!ui.wasNight && isShelteredAir(world, wrapX(Math.floor(player.x)), Math.floor(player.y - 1)),
   });
   if (cheer) s.guideCheer = { title: '\u2713 ' + cap(cheer), t: DONE_SECS };
@@ -2720,7 +2741,7 @@ function guideFor(s, dt) {
     toast(ui, 'You finished the tour. Have fun!');
     return null;
   }
-  const slot = inv.hotbar.findIndex(t => t && t.id === BLOCK.WORKBENCH);
+  const slot = inv.hotbar.findIndex(t => t && isBench(t.id));
   const recipe = stepRecipe(step.id, meta.known);
   return {
     title: cap(step.title),
@@ -2791,6 +2812,42 @@ function doCraft(s, recipe, count) {
   syncEquippedTool(inv);
   unlockMilestone(world.meta, s.stats, ui, 'first_craft');
   if (isTool(recipe.out[0])) unlockMilestone(world.meta, s.stats, ui, 'first_tool');
+}
+
+/** Make the bench in reach one level better. */
+function doUpgrade(s) {
+  const { ui, inv, world, player } = s;
+  const up = benchUpgrade(world, player, ui.benchAt);
+  if (!up) return;
+  const chests = nearbyChests(world, player.x, player.y);
+  const miss = missingFor(inv, chests, up)[0];
+  if (miss) {
+    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id));
+    return;
+  }
+  if (!upgradeBench(inv, chests, world, up)) return;
+  sfxCraft();
+  ui.craftSelected = null;
+  ui.benchAt = { x: up.x, y: up.y };
+  spawnBurst(s.particles, up.x + 0.5, up.y + 0.5, '#ffd85a', 12);
+  toast(ui, '✓ Now a ' + up.name + '!');
+  syncEquippedTool(inv);
+  if (up.out[0] === BLOCK.BENCH3) unlockMilestone(world.meta, s.stats, ui, 'bench_three');
+}
+
+/** Use the firework in hand, if he holds one. */
+function useFirework(s) {
+  const { world, player, inv, ui, stats } = s;
+  const slot = selectedSlot(inv);
+  if (!slot || slot.id !== 'firework') return false;
+  const list = ui.fireworks || (ui.fireworks = []);
+  if (!outdoors(world, player)) toast(ui, 'Go outside to set it off');
+  else if (launchFirework(list, player.x + player.facing, player.y)) {
+    if (!player.godMode) consumePlaced(inv, slot.id);
+    sfxWhistle();
+    unlockMilestone(world.meta, stats, ui, 'first_firework');
+  } else toast(ui, 'Wait for one to finish');
+  return true;
 }
 
 /** True when the point is outside the panel currently drawn. */
@@ -3200,6 +3257,11 @@ export function gameClickCraft(x, y) {
   } else if (h.kind === 'select') {
     ui.craftBack = [];
     chooseRecipe(s, h.id);
+  } else if (h.kind === 'upgrade') {
+    ui.craftBack = [];
+    ui.craftSelected = h.id;
+  } else if (h.kind === 'doUpgrade') {
+    doUpgrade(s);
   } else if (h.kind === 'next') {
     ui.craftBack = [];
     jumpToRecipe(s, h.id);

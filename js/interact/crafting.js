@@ -1,9 +1,10 @@
 /** Crafting from the player's pockets plus nearby chests, and the recipe list behind the menu. Pure. */
-import { BLOCK } from '../content/blocks.js';
-import { RECIPES } from '../content/recipes.js';
+import { BLOCK, BENCHES, benchLevel } from '../content/blocks.js';
+import { RECIPES, BENCH_UPGRADES } from '../content/recipes.js';
 import { TOOLS, isTool } from '../content/tools.js';
-import { getTile, wrapDeltaX } from '../world/index.js';
+import { getTile, setTile, wrapDeltaX, wrapX } from '../world/index.js';
 import { addItem, removeItem, countItem } from '../inventory/inventory.js';
+import { nearBlock } from './use.js';
 import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
 import { recipeUnlocked, unlockedRecipes } from './unlocks.js';
 
@@ -51,9 +52,8 @@ export function materialBatches(inv, chests, recipe) {
 
 const copy = (arr) => arr.map(s => (s ? { ...s } : null));
 
-/** One batch on a scratch copy; false when materials or room run out. */
-function applyBatch(inv, chests, recipe) {
-  if (missingFor(inv, chests, recipe).length) return false;
+/** Use up one batch's materials, pockets first. */
+function takeMaterials(inv, chests, recipe) {
   for (const [id, n] of recipe.in) {
     const own = Math.min(n, countItem(inv, id));
     if (own) removeItem(inv, id, own);
@@ -69,6 +69,12 @@ function applyBatch(inv, chests, recipe) {
       }
     }
   }
+}
+
+/** One batch on a scratch copy; false when materials or room run out. */
+function applyBatch(inv, chests, recipe) {
+  if (missingFor(inv, chests, recipe).length) return false;
+  takeMaterials(inv, chests, recipe);
   const [outId, outN] = recipe.out;
   return addItem(inv, outId, isTool(outId) ? 1 : outN) === 0;
 }
@@ -119,6 +125,32 @@ export function craftBatches(inv, chests, recipe, batches = 1) {
 }
 
 /**
+ * The bench within reach that can be made better, as the upgrade's "recipe"
+ * with its place. `at` is the bench he tapped; otherwise the best one wins.
+ */
+export function benchUpgrade(world, player, at) {
+  const near = (x, y) => Math.abs(wrapDeltaX(Math.floor(player.x) + 0.5, x + 0.5)) <= 3
+    && Math.abs(y - Math.floor(player.y)) <= 3;
+  if (at && near(at.x, at.y)) {
+    const up = BENCH_UPGRADES.find(u => u.from === getTile(world, at.x, at.y));
+    if (up) return { ...up, x: wrapX(at.x), y: at.y };
+  }
+  for (let level = BENCHES.length - 2; level >= 0; level--) {
+    const spot = nearBlock(world, player.x, player.y, BENCHES[level], 3);
+    if (spot) return { ...BENCH_UPGRADES[level], x: spot.x, y: spot.y };
+  }
+  return null;
+}
+
+/** Pay and change the bench where it stands, or do nothing at all. */
+export function upgradeBench(inv, chests, world, up) {
+  if (getTile(world, up.x, up.y) !== up.from || missingFor(inv, chests, up).length) return false;
+  takeMaterials(inv, chests, up);
+  setTile(world, up.x, up.y, up.out[0]);
+  return true;
+}
+
+/**
  * Everything the Craft tab shows. Reads only, so drawing and clicking see the
  * same list.
  */
@@ -129,6 +161,8 @@ export function craftView(inv, world, player, ui, creative) {
   const at = {
     hand: true,
     workbench: stationAvailable(world, player.x, player.y, 'workbench'),
+    bench2: stationAvailable(world, player.x, player.y, 'bench2'),
+    bench3: stationAvailable(world, player.x, player.y, 'bench3'),
     furnace: stationAvailable(world, player.x, player.y, 'furnace'),
     cook: stationAvailable(world, player.x, player.y, 'cook'),
   };
@@ -147,11 +181,13 @@ export function craftView(inv, world, player, ui, creative) {
   const inTab = all.filter(r => tab === 'all' || recipeTabId(r.recipe) === tab);
   const list = inTab.filter(r => r.can).concat(ui.craftCanOnly ? [] : inTab.filter(r => !r.can));
   // A recipe reached by a jump stays chosen even if a filter hides its tile.
-  const selected = list.find(r => r.recipe.id === ui.craftSelected)
+  const upgrade = benchUpgrade(world, player, ui.benchAt);
+  const selected = (upgrade && upgrade.id === ui.craftSelected && row(upgrade))
+    || list.find(r => r.recipe.id === ui.craftSelected)
     || all.find(r => r.recipe.id === ui.craftSelected)
     || list[0] || null;
   const count = selected && ui.craftCountFor === selected.recipe.id ? Math.max(1, ui.craftCount | 0) : 1;
-  return { all, tabs, tab, list, selected, count, chests };
+  return { all, tabs, tab, list, selected, count, chests, upgrade };
 }
 
 /** The unlocked recipe that makes `id`, if any. */

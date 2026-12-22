@@ -146,6 +146,7 @@ export function creativeCatalog() {
     // The upper half of a door is written by the lower half, never carried.
     // Handing it out on its own gives you half a door that cannot be opened.
     BLOCK.DOOR_TOP,
+    BLOCK.LAMP_TOP, // written by the Lamp Post
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
   ]);
@@ -162,7 +163,7 @@ export function creativeCatalog() {
   for (const id of Object.keys(FOOD)) out.push(id);
   const extras = [
     'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
-    'boat', 'bucket', 'bucket_water', 'heart_crystal',
+    'boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework',
     ...SEED_ITEMS, 'wheat', 'pumpkin', 'wool', 'egg',
     ...WALL_ITEMS,
   ];

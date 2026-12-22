@@ -445,6 +445,14 @@ for (const tier of Object.keys(TIERS)) {
 }
 for (const id of Object.keys(METALS)) PAINT[id] = (g) => paintIngot(g, METALS[id]);
 PAINT.stick = paintStick;
+PAINT.firework = (g) => {
+  capsule(g, 0.24, 0.9, 0.5, 0.56, 0.06, '#a9713f');
+  shape(g, (c) => { c.moveTo(0.34, 0.5); c.lineTo(0.62, 0.22); c.lineTo(0.78, 0.38); c.lineTo(0.5, 0.66); c.closePath(); }, '#e8453c');
+  stroke(g, (c) => { c.moveTo(0.48, 0.38); c.lineTo(0.64, 0.54); }, '#ffd23f', 0.07);
+  shape(g, (c) => { c.moveTo(0.62, 0.22); c.lineTo(0.86, 0.14); c.lineTo(0.78, 0.38); c.closePath(); }, '#5cc8ff');
+  sparkle(g, 0.22, 0.24, 0.13);
+  sparkle(g, 0.8, 0.72, 0.09);
+};
 PAINT.heart_crystal = paintHeartCrystal;
 PAINT.apple = paintApple;
 PAINT.bread = paintBread;

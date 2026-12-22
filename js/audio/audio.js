@@ -77,3 +77,18 @@ export function sfxSleep() {
   beep(320, 0.12, 'sine', 0.03);
   setTimeout(() => beep(240, 0.18, 'sine', 0.025), 100);
 }
+
+export function sfxBounce() {
+  beep(220, 0.1, 'sine', 0.05);
+  beep(440, 0.14, 'sine', 0.04);
+}
+
+export function sfxWhistle() {
+  beep(700, 0.18, 'triangle', 0.025);
+  beep(1100, 0.22, 'triangle', 0.02);
+}
+
+export function sfxBang() {
+  beep(90, 0.3, 'sawtooth', 0.05);
+  beep(640, 0.12, 'square', 0.02);
+}

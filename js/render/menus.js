@@ -13,7 +13,8 @@ import { CREATIVE_TABS, filterCatalog } from '../content/catalog.js';
 import { rarityOf } from '../content/rarity.js';
 import { creativeCatalog } from '../core/difficulty.js';
 import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem } from '../inventory/inventory.js';
-import { craftView, recipeFor, chestCount, materialBatches, canFit } from '../interact/crafting.js';
+import { craftView, recipeFor, chestCount, materialBatches, canFit, missingFor } from '../interact/crafting.js';
+import { STATION_NAMES } from '../interact/stations.js';
 import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
@@ -380,13 +381,20 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
   if (hint) {
     box(ctx, L.next, 8, '#3a3413');
     outline(ctx, L.next, 8, '#b99c3a', 1.5);
-    words(ctx, hint.text, L.next.x + 10, L.next.y + 22, L.next.w - 20, 13, '#ffe9a3');
+    words(ctx, hint.text, L.next.x + 10, L.next.y + 22, L.next.w - (view.upgrade ? 134 : 20), 13, '#ffe9a3');
     if (hint.recipe && view.all.some(r => r.recipe.id === hint.recipe)) {
       hits.push({ kind: 'next', id: hint.recipe, ...L.next });
     }
   } else {
     words(ctx, ui.creative ? 'Creative: every recipe is open' : 'You have made it all. Build something!',
-      L.next.x + 4, L.next.y + 22, L.next.w - 8, 13, SOFT);
+      L.next.x + 4, L.next.y + 22, L.next.w - (view.upgrade ? 128 : 8), 13, SOFT);
+  }
+  if (view.upgrade) {
+    const r = { x: L.next.x + L.next.w - 116, y: L.next.y, w: 116, h: L.next.h };
+    const ready = !missingFor(inv, view.chests, view.upgrade).length;
+    button(ctx, r, 'Upgrade', ready ? 'green' : 'slate', 15);
+    // Pushed after the hint, so it wins where they overlap.
+    hits.push({ kind: 'upgrade', id: view.upgrade.id, ...r });
   }
 
   view.tabs.forEach((t, i) => {
@@ -455,7 +463,7 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
   drawItemIcon(ctx, p.x + 6, p.y + 6, p.w - 12, outId);
   drawRarity(ctx, outId, p.x + 8, p.y + p.h - 9);
   words(ctx, shortName(recipe), p.x + p.w + 10, p.y + 21, nameW, 16, rarityOf(outId).color);
-  words(ctx, 'Makes ' + outN * count, p.x + p.w + 10, p.y + 41, nameW, 12, SOFT, 'left', 600);
+  words(ctx, recipe.from ? 'Makes your bench better' : 'Makes ' + outN * count, p.x + p.w + 10, p.y + 41, nameW, 12, SOFT, 'left', 600);
   if (back) {
     button(ctx, L.back, '', 'slate');
     const cx = L.back.x + L.back.w / 2;
@@ -493,12 +501,16 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
     }
   });
 
-  const need = { workbench: 'Workbench', furnace: 'Furnace', cook: 'Campfire or Furnace' }[recipe.station] || '';
+  const need = STATION_NAMES[recipe.station] || '';
   const stationLine = !need ? 'Make it anywhere'
     : stationOk ? need + ' is close by' : 'Needs a ' + need + ' close by';
   words(ctx, stationLine, d.x + d.w / 2, L.stationY, d.w - 12, 12, stationOk ? SOFT : RED, 'center');
   if (usesChest) words(ctx, 'using nearby chests', d.x + d.w / 2, L.chestNoteY, d.w - 12, 11, GOLD, 'center', 600);
 
+  if (recipe.from) {
+    upgradeButton(ctx, hits, L.craft, inv, chests, recipe);
+    return;
+  }
   const most = materialBatches(inv, chests, recipe);
   button(ctx, L.minus, '−', count > 1 ? 'slate' : 'off', 20);
   button(ctx, L.plus, '+', count < most ? 'slate' : 'off', 20);
@@ -520,6 +532,18 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
     button(ctx, r, count > 1 ? 'CRAFT ×' + count : 'CRAFT', 'green', 18);
   }
   hits.push({ kind: 'craft', recipe, stationOk, ...r });
+}
+
+function upgradeButton(ctx, hits, r, inv, chests, up) {
+  const miss = missingFor(inv, chests, up)[0];
+  if (miss) {
+    button(ctx, r, '', 'off');
+    words(ctx, "Can't upgrade yet", r.x + r.w / 2, r.y + 17, r.w - 10, 11, '#b9c6be', 'center', 600);
+    words(ctx, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id), r.x + r.w / 2, r.y + 33, r.w - 10, 13, '#fff', 'center', 800);
+  } else {
+    button(ctx, r, 'UPGRADE', 'green', 18);
+  }
+  hits.push({ kind: 'doUpgrade', ...r });
 }
 
 /** Creative: the block catalogue above your own pockets. */
