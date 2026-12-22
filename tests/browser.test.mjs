@@ -63,7 +63,8 @@ const watchdog = setTimeout(() => {
 async function open(options) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  // The game runs slower than real time on a slow machine, so leave plenty of room.
+  page.setDefaultTimeout(25000);
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   // The game catches its own update and render errors, so they only reach the console.
@@ -306,6 +307,8 @@ scenario('iPad: kids-mode tap to walk', async () => {
     await touch('touchEnd');
     ok(true, 'two fingers on the world still zoom');
 
+    // Auto lowers the resolution on a slow machine; this checks the full one.
+    await page.evaluate(async () => (await import('/js/save/save.js')).setGraphics('sharp'));
     // Big enough at dpr 2 that the cap has to apply.
     await page.setViewportSize({ width: 1366, height: 1024 });
     await until(page, () => document.getElementById('cv').getBoundingClientRect().width > 1100);

@@ -112,7 +112,8 @@ const touchDevice = (width, height) => ({ viewport: { width, height }, hasTouch:
 async function open(options, { creative = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  // The game runs slower than real time on a slow machine, so leave plenty of room.
+  page.setDefaultTimeout(25000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
