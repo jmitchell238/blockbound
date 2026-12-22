@@ -17,6 +17,8 @@ const ARRIVE_GO = 0.5;
 const ARRIVE_ACT = Math.min(REACH - 0.35, 3.4);
 /** Clear stuck orders after this long (seconds). */
 const STUCK_SEC = 3.2;
+/** Clear orders that are moving but getting no nearer after this long. */
+const NO_PROGRESS_SEC = 6;
 /** Max staged orders so a 4-year-old can't infinite-queue. */
 const MAX_QUEUE = 24;
 
@@ -278,9 +280,19 @@ export function applyKidsNav(player, world, input, dt) {
   }
   input._navLastX = player.x;
   input._navLastY = player.y;
-  if ((input._navStuckT || 0) > STUCK_SEC) {
+  // Bouncing or pacing counts as moving, so also ask whether it is helping.
+  const left = distToAction(player, action);
+  if (input._navFor !== action.id || left < input._navBest - 0.1 || (action.kind !== 'go' && inActRange(player, action))) {
+    input._navFor = action.id;
+    input._navBest = left;
+    input._navIdleT = 0;
+  } else {
+    input._navIdleT += dt;
+  }
+  if ((input._navStuckT || 0) > STUCK_SEC || input._navIdleT > NO_PROGRESS_SEC) {
     q.shift();
     input._navStuckT = 0;
+    input._navFor = null;
     out.toast = 'Couldn’t reach — try another spot';
     syncMoveTargetFromQueue(input);
     if (input._kidsMining) {
@@ -388,6 +400,17 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
   if (onLadder && Math.abs(dy) > 0.25) {
     if (dy < -0.15) input.up = true;
     else if (dy > 0.15) input.down = true;
+  }
+  // Stepping off beside a floor. Being roughly level with the target is not
+  // enough: feet even slightly below the floor's edge are walled off by it, and
+  // letting go there drops him, so he bobbed under the edge forever. Climb
+  // until his feet clear it.
+  if (onLadder && !input.down && Math.abs(dx) > 0.18) {
+    const side = Math.floor(player.x) + Math.sign(dx);
+    const row = Math.floor(player.y + 0.08);
+    if (isSolid(world, side, row) && !isSolid(world, side, row - 1) && !isSolid(world, side, row - 2)) {
+      input.up = true;
+    }
   }
 
   const dir = Math.abs(dx) > 0.12 ? Math.sign(dx) : (player.facing || 1);

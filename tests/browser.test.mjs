@@ -247,6 +247,78 @@ await scenario('iPad: kids-mode tap to walk', async () => {
   }
 });
 
+/**
+ * Draw every panel and message and measure each string against the box it is in:
+ * the canvas edge for all of them, and the panel or pill where there is one.
+ */
+const textSpills = (page) => page.evaluate(async () => {
+  const [R, { W, H }] = await Promise.all([
+    import('/js/render/index.js'), import('/js/core/constants.js'),
+  ]);
+  const { s } = window.__t;
+  const ctx = document.getElementById('cv').getContext('2d');
+  const P = CanvasRenderingContext2D.prototype;
+  const realText = P.fillText;
+  const bad = [];
+  let box = null;
+  let where = '';
+  P.fillText = function (t, x, y, ...rest) {
+    const w = this.measureText(t).width;
+    const l = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x;
+    const b = box || { x: 0, y: 0, w: W, h: H };
+    if (l < b.x - 0.5 || l + w > b.x + b.w + 0.5 || y < b.y || y > b.y + b.h) bad.push(`${where}: "${t}"`);
+    return realText.call(this, t, x, y, ...rest);
+  };
+  try {
+    for (const t of [
+      'Tap Chest button · or tap the world', '1 job · big button = use/eat · drag to look',
+      'A very long message that could never fit in one line on any phone, however the words are arranged',
+    ]) {
+      where = 'pill';
+      ctx.save();
+      ctx.font = '700 14px system-ui';
+      const max = Math.min(300, W - 16);
+      box = { x: W / 2 - max / 2, y: 100, w: max, h: 26 };
+      R.drawPill(ctx, t, W / 2, 100, 26, max, '#000');
+      ctx.restore();
+    }
+    box = null;
+    for (const [name, on, off] of [
+      ['bag', { bagOpen: true }, { bagOpen: false }],
+      ['craft', { craftOpen: true }, { craftOpen: false }],
+      ['creative', { creativeOpen: true }, { creativeOpen: false }],
+      ['chest', { chestOpen: { x: 0, y: 0, slots: Array(16).fill(null) } }, { chestOpen: null }],
+    ]) {
+      where = name;
+      Object.assign(s.ui, on);
+      s.ui.prompt = 'Tap Chest button · or tap the world';
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise(r => requestAnimationFrame(r));
+      Object.assign(s.ui, off);
+    }
+  } finally {
+    P.fillText = realText;
+  }
+  return [...new Set(bad)];
+});
+
+await scenario('Text stays in its boxes', async () => {
+  for (const [label, options] of [
+    ['desktop', { viewport: { width: 1920, height: 1080 } }],
+    ['iPad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
+    ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }],
+  ]) {
+    const { context, page } = await open(options);
+    try {
+      await createWorld(page, (sel) => page.click(sel));
+      const bad = await textSpills(page);
+      ok(bad.length === 0, `${label}: every line fits (${bad.slice(0, 4).join(' | ') || 'none spill'})`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 clearTimeout(watchdog);
 await browser.close();
 server.close();

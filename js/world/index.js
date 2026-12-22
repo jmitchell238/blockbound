@@ -581,6 +581,7 @@ export async function generateWorldAsync(seed, onProgress) {
 
 export function ensureSpawn(world, sx) {
   const surface = world.surface[wrapX(sx)];
+  clearSpawnTrees(world, sx);
   for (let y = 0; y <= surface; y++) {
     if (getTile(world, sx, y) !== BLOCK.WATER) {
       world.tiles[idx(sx, y)] = BLOCK.AIR;
@@ -590,6 +591,36 @@ export function ensureSpawn(world, sx) {
     world.tiles[idx(sx + dx, surface + 1)] = BLOCK.GRASS;
     world.tiles[idx(sx + dx, surface)] = BLOCK.AIR;
     if (surface - 1 > SKY_LIMIT) world.tiles[idx(sx + dx, surface - 1)] = BLOCK.AIR;
+  }
+}
+
+/**
+ * Remove whole trees rooted where the player starts. Clearing only the bottom
+ * of a trunk left the rest of the tree hanging in the air.
+ */
+function clearSpawnTrees(world, sx) {
+  const trunkIn = (x) => {
+    const base = world.surface[wrapX(x)] + 2;
+    for (let y = 0; y < base; y++) if (getTile(world, x, y) === BLOCK.WOOD) return true;
+    return false;
+  };
+  const doomed = [];
+  const kept = [];
+  for (let dx = -8; dx <= 8; dx++) {
+    if (trunkIn(sx + dx)) (Math.abs(dx) <= 2 ? doomed : kept).push(dx);
+  }
+  for (const t of doomed) {
+    for (let dx = t - 4; dx <= t + 4; dx++) {
+      // Leaves shared with a tree that stays belong to whichever trunk is nearer.
+      const mine = !kept.some(k => Math.abs(k - dx) < Math.abs(t - dx));
+      const base = world.surface[wrapX(sx + dx)] + 2;
+      for (let y = 0; y < base; y++) {
+        const id = getTile(world, sx + dx, y);
+        if ((id === BLOCK.WOOD && dx === t) || (id === BLOCK.LEAVES && mine)) {
+          world.tiles[idx(sx + dx, y)] = BLOCK.AIR;
+        }
+      }
+    }
   }
 }
 

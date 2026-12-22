@@ -330,5 +330,92 @@ await section('Service worker precache list', () => {
   ok(missing.length === 0, `every imported js file is precached (missing: ${missing.join(', ') || 'none'})`);
 });
 
+// A shaft with a ladder up the middle, cut through a stone floor.
+async function ladderRoom() {
+  const W = await load('js/world/index.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const P = await load('js/player/index.js');
+  const Nav = await load('js/systems/nav.js');
+  const world = W.generateWorld(4);
+  const [L, F] = [300, 60]; // ladder column, floor row
+  for (let x = L - 9; x <= L + 9; x++) {
+    for (let y = F - 9; y <= F + 9; y++) world.tiles[W.idx(x, y)] = BLOCK.AIR;
+    world.tiles[W.idx(x, F)] = BLOCK.STONE;
+    world.tiles[W.idx(x, F + 9)] = BLOCK.STONE;
+  }
+  for (let y = F - 6; y < F + 9; y++) world.tiles[W.idx(L, y)] = BLOCK.LADDER;
+  const walk = (from, to, seconds) => {
+    const p = P.makePlayer(L, F);
+    Object.assign(p, { x: from.x, y: from.y, vx: 0, vy: 0, godMode: true });
+    const input = { stickX: 0, stickY: 0 };
+    Nav.setMoveTarget(input, to.tx, to.ty);
+    let toast = '';
+    let t = 0;
+    for (; t < seconds && input.kidsQueue.length; t += 1 / 60) {
+      Object.assign(input, { left: false, right: false, up: false, down: false, jump: false });
+      toast = Nav.applyKidsNav(p, world, input, 1 / 60).toast || toast;
+      P.updatePlayer(p, world, input, 1 / 60, 1);
+    }
+    return { p, t, toast, done: !input.kidsQueue.length && !toast };
+  };
+  return { world, L, F, walk, W, BLOCK };
+}
+
+await section('Tap-to-walk on ladders', async () => {
+  const { L, F, walk, world, W, BLOCK } = await ladderRoom();
+  for (const [name, dir] of [['right', 1], ['left', -1]]) {
+    for (const low of [0, 0.2, 0.45, 0.9, 3]) {
+      const r = walk({ x: L + 0.5, y: F + low }, { tx: L + dir * 3, ty: F - 1 }, 6);
+      ok(r.done, `steps off a ladder to the ${name} from ${low} below the floor (${r.t.toFixed(1)}s, x ${(r.p.x - L).toFixed(1)}, feet ${(r.p.y - F).toFixed(2)})`);
+    }
+  }
+  const down = walk({ x: L + 0.5, y: F - 0.2 }, { tx: L + 3, ty: F + 8 }, 8);
+  ok(down.done, `still climbs down a ladder to a lower room (${down.t.toFixed(1)}s)`);
+  const across = walk({ x: L - 3.5, y: F }, { tx: L + 3, ty: F - 1 }, 8);
+  ok(across.done, `walks across a floor with a ladder hole in it (${across.t.toFixed(1)}s)`);
+
+  // Walled in: no way there, so he must give up, bouncing or not.
+  for (let y = F - 9; y <= F - 1; y++) world.tiles[W.idx(L + 1, y)] = BLOCK.STONE;
+  const stuck = walk({ x: L + 0.5, y: F + 0.4 }, { tx: L + 5, ty: F - 1 }, 20);
+  ok(stuck.toast !== '' && stuck.t < 12, `gives up on a place he cannot reach (${stuck.t.toFixed(1)}s)`);
+});
+
+await section('Trees at the starting spot', async () => {
+  const W = await load('js/world/index.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const Size = await load('js/core/worldSize.js');
+  Size.applyWorldSize(1024);
+  let floating = 0;
+  let seeds = 0;
+  for (let seed = 1; seed <= 60; seed++, seeds++) {
+    const w = W.generateWorld(seed);
+    const sx = Math.floor(Size.WORLD_W / 2);
+    for (let x = sx - 8; x <= sx + 8; x++) {
+      for (let y = 3; y < w.surface[x]; y++) {
+        if (W.getTile(w, x, y) === BLOCK.WOOD && W.getTile(w, x, y + 1) === BLOCK.AIR) floating++;
+      }
+    }
+  }
+  ok(floating === 0, `no tree hangs in the air where you start (${floating} in ${seeds} worlds)`);
+});
+
+await section('Minimap', async () => {
+  const W = await load('js/world/index.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const { minimapPixels } = await load('js/render/index.js');
+  const w = W.generateWorld(3);
+  const x0 = 100;
+  for (let y = 4; y < 44; y++) for (let x = x0; x < x0 + 81; x++) W.setTile(w, x, y, BLOCK.AIR);
+  const floors = [10, 13, 16, 21, 26, 31];
+  for (const y of floors) for (let x = x0; x < x0 + 81; x++) W.setTile(w, x, y, BLOCK.STONE);
+  // Every one-tile floor must be there wherever the map's top edge falls.
+  let missing = 0;
+  for (let y0 = 0; y0 < 10; y0++) {
+    const px = minimapPixels(w, x0, y0, 81, 49, new Uint8ClampedArray(81 * 49 * 4));
+    for (const y of floors) if (!px[((y - y0) * 81 + 40) * 4 + 3]) missing++;
+  }
+  ok(missing === 0, `no floor drops off the minimap as he moves (${missing} missing)`);
+});
+
 console.log(failed ? `\n${failed} failed` : '\nAll fix tests passed');
 process.exit(failed ? 1 : 0);

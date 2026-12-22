@@ -1448,6 +1448,44 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/**
+ * fillText that never runs past `maxW`: the type shrinks to fit, and only if it
+ * would be too small to read is the end trimmed. Returns the width drawn.
+ */
+export function fitText(ctx, text, x, y, maxW) {
+  const font = ctx.font;
+  const size = parseFloat(/([\d.]+)px/.exec(font)[1]);
+  const least = Math.min(size, 9);
+  let px = size;
+  let w = ctx.measureText(text).width;
+  while (w > maxW && px > least) {
+    px = Math.max(least, px - 0.5);
+    ctx.font = font.replace(/[\d.]+px/, px + 'px');
+    w = ctx.measureText(text).width;
+  }
+  while (w > maxW && text.length > 2) {
+    text = text.replace(/.…?$/u, '…');
+    w = ctx.measureText(text).width;
+  }
+  ctx.fillText(text, x, y);
+  ctx.font = font;
+  return w;
+}
+
+/** Message box centred on `cx` that is always as wide as its words. */
+export function drawPill(ctx, text, cx, y, h, maxW, fill) {
+  const pad = 14;
+  const w = Math.min(maxW, ctx.measureText(text).width + pad * 2);
+  ctx.fillStyle = fill;
+  roundRect(ctx, cx - w / 2, y, w, h, h * 0.36);
+  ctx.fill();
+  ctx.fillStyle = '#f2fff7';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  fitText(ctx, text, cx, y + h / 2 + 0.5, w - pad * 2);
+  ctx.textBaseline = 'alphabetic';
+}
+
 export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   const diff = getDifficulty(ui.difficultyId);
   const isCreative = !!(ui.creative || diff.creative);
@@ -1494,13 +1532,8 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
   // Interact prompt
   if (ui.prompt) {
-    ctx.fillStyle = 'rgba(6,14,10,0.65)';
-    roundRect(ctx, W / 2 - 90, H - 118, 180, 26, 10);
-    ctx.fill();
-    ctx.fillStyle = '#e8fff0';
     ctx.font = '600 12px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(ui.prompt, W / 2, H - 100);
+    drawPill(ctx, ui.prompt, W / 2, H - 118, 26, W - 16, 'rgba(6,14,10,0.65)');
   }
 
   // Hotbar with textured icons
@@ -1618,13 +1651,10 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
   if (ui.toast && ui.toastT > 0) {
     ctx.globalAlpha = Math.min(1, ui.toastT * 2);
-    ctx.fillStyle = 'rgba(6,14,10,0.72)';
-    roundRect(ctx, W / 2 - 130, 56, 260, 34, 12);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
     ctx.font = '600 13px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(ui.toast, W / 2, 78);
+    // Beside the minimap when there is room, under it on a tall screen.
+    const wide = W > H;
+    drawPill(ctx, ui.toast, W / 2, wide ? 56 : 104, 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
     ctx.globalAlpha = 1;
   }
 }
@@ -1671,6 +1701,46 @@ export function drawItemIcon(ctx, x, y, s, id) {
   }
 }
 
+/** Tiles the minimap shows across and down. */
+const MINI_X = 80;
+const MINI_Y = 48;
+const MINI_COLORS = (() => {
+  const c = {};
+  const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
+  set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES);
+  set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
+  set(0x777788, BLOCK.STONE, BLOCK.COAL);
+  set(0x4488cc, BLOCK.WATER);
+  set(0xff5500, BLOCK.LAVA);
+  set(0xaa3333, BLOCK.MAGMA);
+  set(0xddbb66, BLOCK.SAND);
+  set(0xeeeeff, BLOCK.SNOW);
+  set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
+  return c;
+})();
+let _mini = null;
+
+/**
+ * Fill `data` (RGBA, one pixel per tile) with the tiles from (x0, y0).
+ * Every tile gets its own pixel: sampling every second one made whole floors
+ * blink in and out as he moved, because which rows got skipped kept changing.
+ */
+export function minimapPixels(world, x0, y0, w, h, data) {
+  for (let j = 0, o = 0; j < h; j++) {
+    const ty = y0 + j;
+    for (let i = 0; i < w; i++, o += 4) {
+      const id = ty < 0 || ty >= WORLD_H ? BLOCK.AIR : getTile(world, x0 + i, ty);
+      if (id === BLOCK.AIR) { data[o + 3] = 0; continue; }
+      const hex = MINI_COLORS[id] ?? 0x444455;
+      data[o] = hex >> 16;
+      data[o + 1] = (hex >> 8) & 255;
+      data[o + 2] = hex & 255;
+      data[o + 3] = 255;
+    }
+  }
+  return data;
+}
+
 export function drawMinimap(ctx, world, player, cam) {
   const mw = 88;
   const mh = 56;
@@ -1682,34 +1752,33 @@ export function drawMinimap(ctx, world, player, cam) {
   roundRect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 8);
   ctx.fill();
 
-  const spanX = 80; // tiles shown
-  const spanY = 48;
-  const pxPer = mw / spanX;
-  const pyPer = mh / spanY;
-  const originX = player.x - spanX / 2;
-  const originY = player.y - spanY / 2;
-
-  for (let sy = 0; sy < mh; sy += 2) {
-    for (let sx = 0; sx < mw; sx += 2) {
-      const tx = Math.floor(originX + sx / pxPer);
-      const ty = Math.floor(originY + sy / pyPer);
-      if (ty < 0 || ty >= WORLD_H) continue;
-      const id = getTile(world, tx, ty);
-      if (id === BLOCK.AIR) continue;
-      let col = '#445';
-      if (id === BLOCK.GRASS || id === BLOCK.LEAVES) col = '#4a8';
-      else if (id === BLOCK.DIRT || id === BLOCK.WOOD || id === BLOCK.PLANKS) col = '#864';
-      else if (id === BLOCK.STONE || id === BLOCK.COAL) col = '#778';
-      else if (id === BLOCK.WATER) col = '#48c';
-      else if (id === BLOCK.LAVA) col = '#f50';
-      else if (id === BLOCK.MAGMA) col = '#a33';
-      else if (id === BLOCK.SAND) col = '#db6';
-      else if (id === BLOCK.SNOW) col = '#eef';
-      else if (id === BLOCK.IRON || id === BLOCK.GOLD || id === BLOCK.COPPER) col = '#fc5';
-      ctx.fillStyle = col;
-      ctx.fillRect(mx + sx, my + sy, 2, 2);
-    }
+  // One spare tile each way, so the picture can slide by part of a tile.
+  const w = MINI_X + 1;
+  const h = MINI_Y + 1;
+  if (!_mini) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const mctx = canvas.getContext('2d');
+    _mini = { canvas, mctx, img: mctx.createImageData(w, h) };
   }
+  const originX = player.x - MINI_X / 2;
+  const originY = player.y - MINI_Y / 2;
+  const x0 = Math.floor(originX);
+  const y0 = Math.floor(originY);
+  minimapPixels(world, x0, y0, w, h, _mini.img.data);
+  _mini.mctx.putImageData(_mini.img, 0, 0);
+
+  const px = mw / MINI_X;
+  const py = mh / MINI_Y;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(mx, my, mw, mh);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(_mini.canvas, mx - (originX - x0) * px, my - (originY - y0) * py, w * px, h * py);
+  ctx.restore();
+
   // Player blip
   ctx.fillStyle = '#fff';
   ctx.fillRect(mx + mw / 2 - 2, my + mh / 2 - 2, 4, 4);
@@ -1778,7 +1847,7 @@ export function drawChestPanel(ctx, inv, ui) {
   ctx.fillStyle = '#9ec5b0';
   ctx.font = '12px system-ui';
   ctx.textAlign = 'left';
-  ctx.fillText('Tap an item, then tap where to put it', labels.headerHint.x, labels.headerHint.y);
+  fitText(ctx, 'Tap an item, then tap where to put it', labels.headerHint.x, labels.headerHint.y, pw - 32);
 
   const slots = ui.chestOpen.slots;
 
@@ -1824,7 +1893,7 @@ export function drawChestPanel(ctx, inv, ui) {
   ctx.fillStyle = '#8899aa';
   ctx.font = '11px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText(ui.invPick ? 'Tap a slot to move there · tap again to cancel' : 'Tap item to pick up · ✕ to close', labels.footer.x, labels.footer.y);
+  fitText(ctx, ui.invPick ? 'Tap a slot to move there · tap again to cancel' : 'Tap item to pick up · ✕ to close', labels.footer.x, labels.footer.y, pw - 32);
 }
 
 /**
@@ -1897,7 +1966,7 @@ export function drawCreativePanel(ctx, inv, ui) {
   ctx.fillStyle = '#9ec5b0';
   ctx.font = '10px system-ui';
   ctx.textAlign = 'left';
-  ctx.fillText('Hover for names · drag · dbl-click moves · drop here to delete', px + 16, py + 42);
+  fitText(ctx, 'Hover for names · drag · dbl-click moves · drop here to delete', px + 16, py + 42, closeX - px - 24);
 
   // ——— Zone rectangles (no overlap) ———
   const bodyTop = py + headerH;
@@ -1975,10 +2044,12 @@ export function drawCreativePanel(ctx, inv, ui) {
   // Count items, not grid rows: this said "Blocks 1–5 / 6" with 40 on screen.
   const firstItem = scroll * catCols + 1;
   const lastItem = Math.min(catalog.length, (scroll + rowsVisible) * catCols);
-  ctx.fillText(
+  fitText(
+    ctx,
     'Blocks ' + firstItem + '–' + lastItem + ' of ' + catalog.length,
     catX + 128,
-    scrY + 17
+    scrY + 17,
+    catW - 128
   );
 
   // Clip catalog so it never paints over inventory
@@ -2012,7 +2083,7 @@ export function drawCreativePanel(ctx, inv, ui) {
   ctx.fillStyle = '#7dffa0';
   ctx.font = '700 12px system-ui';
   ctx.textAlign = 'left';
-  ctx.fillText('Your inventory', invX, invY + 14);
+  fitText(ctx, 'Your inventory', invX, invY + 14, invW);
 
   // Hotbar — center within inv zone if wide enough
   const hotbarW = HOTBAR_SIZE * (cell + 4) - 4;
@@ -2034,7 +2105,7 @@ export function drawCreativePanel(ctx, inv, ui) {
   // drawInvSlot leaves textAlign='right' from the stack counts; without this
   // the label right-aligns at invX and bleeds back across the block catalog.
   ctx.textAlign = 'left';
-  ctx.fillText('Backpack ' + used + '/' + BAG_SIZE, invX, hy + cell + 16);
+  fitText(ctx, 'Backpack ' + used + '/' + BAG_SIZE, invX, hy + cell + 16, invW);
 
   const by = hy + cell + 22;
   const bagCell = cell;
@@ -2061,7 +2132,7 @@ export function drawCreativePanel(ctx, inv, ui) {
   const tip = ui.invPick
     ? 'Click a slot to place · click catalog / empty to delete'
     : 'Click catalog to take · drag items · dbl-click hotbar↔bag';
-  ctx.fillText(tip, px + pw / 2, py + ph - 8);
+  fitText(ctx, tip, px + pw / 2, py + ph - 8, pw - 32);
 }
 
 export function drawHoverTip(ctx, ui) {
@@ -2112,8 +2183,9 @@ export function drawInvDragGhost(ctx, ui) {
 }
 
 export function drawBagPanel(ctx, inv, ui) {
-  const pw = 340;
-  const ph = 480;
+  // Wide enough for all eight hotbar slots, and never taller than the screen.
+  const pw = Math.min(380, W - 10);
+  const ph = Math.min(480, H - 16);
   const px = (W - pw) / 2;
   const py = Math.max(8, (H - ph) / 2 - 8);
   ui.bagHit = [];
@@ -2148,7 +2220,7 @@ export function drawBagPanel(ctx, inv, ui) {
   ctx.fillStyle = '#9ec5b0';
   ctx.font = '12px system-ui';
   ctx.textAlign = 'left';
-  ctx.fillText('Backpack ' + used + '/' + BAG_SIZE + ' · tap to move ↔ hotbar', px + 16, py + 52);
+  fitText(ctx, 'Backpack ' + used + '/' + BAG_SIZE + ' · tap to move ↔ hotbar', px + 16, py + 52, pw - 32);
 
   const cell = 40;
   const gap = 6;
@@ -2159,7 +2231,7 @@ export function drawBagPanel(ctx, inv, ui) {
   ctx.fillText('Hotbar — what you hold', px + 16, py + 76);
   const hy = py + 86;
   for (let i = 0; i < HOTBAR_SIZE; i++) {
-    const x = px + 12 + i * (cell + 4);
+    const x = px + 16 + i * (cell + 4);
     const sel = ui.invPick && ui.invPick.from === 'hotbar' && ui.invPick.i === i;
     drawInvSlot(ctx, x, hy, cell, inv.hotbar[i], sel);
     ui.bagHit.push({ kind: 'slot', from: 'hotbar', i, x, y: hy, w: cell, h: cell });
@@ -2173,7 +2245,7 @@ export function drawBagPanel(ctx, inv, ui) {
   ctx.fillStyle = '#c8f5d8';
   ctx.font = '600 12px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText('⬇ Stow full stacks into backpack', W / 2, stowY + 21);
+  fitText(ctx, '⬇ Stow full stacks into backpack', W / 2, stowY + 21, pw - 48);
   ui.bagHit.push({ kind: 'stow', x: px + 16, y: stowY, w: pw - 32, h: 32 });
 
   // Bag grid
@@ -2193,15 +2265,20 @@ export function drawBagPanel(ctx, inv, ui) {
     ui.bagHit.push({ kind: 'slot', from: 'bag', i, x, y, w: cell, h: cell });
   }
 
+  // A short screen has no room under the grid; the line up top says the same.
+  const gridEnd = by + Math.ceil(inv.bag.length / cols) * (cell + gap);
+  if (gridEnd + 16 > py + ph) return;
   ctx.fillStyle = '#8899aa';
   ctx.font = '11px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText(
+  fitText(
+    ctx,
     ui.invPick
       ? 'Click a slot to place · same slot cancels · drag also works'
       : 'Click / drag to move · double-click hotbar↔bag · hover for names',
     W / 2,
-    py + ph - 14
+    py + ph - 14,
+    pw - 32
   );
 }
 
@@ -2252,9 +2329,9 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
   ctx.font = short ? '10px system-ui' : '11px system-ui';
   ctx.textAlign = 'left';
   ctx.fillStyle = atBench ? '#7dffa0' : '#8899aa';
-  ctx.fillText(atBench ? '✓ Workbench nearby' : '○ No workbench (tools locked)', px + 18, stY1);
+  fitText(ctx, atBench ? '✓ Workbench nearby' : '○ No workbench (tools locked)', px + 18, stY1, pw - 36);
   ctx.fillStyle = atFurn ? '#7dffa0' : '#8899aa';
-  ctx.fillText(atFurn ? '✓ Furnace nearby' : '○ No furnace (smelting locked)', px + 18, stY2);
+  fitText(ctx, atFurn ? '✓ Furnace nearby' : '○ No furnace (smelting locked)', px + 18, stY2, pw - 36);
 
   // Tabs
   const tabY = py + (short ? 68 : 80);
@@ -2277,7 +2354,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     ctx.fillStyle = on ? '#e8fff0' : '#9ec5b0';
     ctx.font = short ? '700 12px system-ui' : '700 13px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText(t.label, tx + (tabW - 6) / 2, tabY + (short ? 20 : 22));
+    fitText(ctx, t.label, tx + (tabW - 6) / 2, tabY + (short ? 20 : 22), tabW - 14);
     ui.craftHit.push({ kind: 'tab', tab: t.id, x: tx, y: tabY, w: tabW - 6, h: tabH });
   }
 
@@ -2364,7 +2441,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
       roundRect(ctx, px + 58, y + (short ? 20 : 24), hw, 16, 5);
       ctx.fill();
       ctx.fillStyle = '#ffc878';
-      ctx.fillText(hint, px + 64, y + (short ? 32 : 36));
+      fitText(ctx, hint, px + 64, y + (short ? 32 : 36), hw - 12);
     } else {
       let mx = px + 58;
       ctx.font = '600 10px system-ui';
@@ -2376,12 +2453,12 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
         // straight, '64/1 Wood' reads as "need 64, have 1" — backwards.
         const label = okM ? (n + ' ' + itemName(id))
                           : (n + ' ' + itemName(id) + ' (have ' + have + ')');
-        const tw = Math.min(100, ctx.measureText(label).width + 10);
+        const tw = Math.min(130, ctx.measureText(label).width + 10);
         if (mx + tw > px + pw - 60) break;
         roundRect(ctx, mx, y + (short ? 20 : 24), tw, 16, 5);
         ctx.fill();
         ctx.fillStyle = okM ? '#b8f5c8' : '#ffb0b0';
-        ctx.fillText(label, mx + 5, y + (short ? 32 : 36));
+        fitText(ctx, label, mx + 5, y + (short ? 32 : 36), tw - 10);
         mx += tw + 4;
       }
     }
@@ -2417,7 +2494,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     ctx.fillStyle = '#e8fff0';
     ctx.font = short ? '700 14px system-ui' : '700 16px system-ui';
     ctx.textAlign = 'left';
-    ctx.fillText(r.name, px + 76, detailY + (short ? 24 : 34));
+    fitText(ctx, r.name, px + 76, detailY + (short ? 24 : 34), pw - 100);
 
     ctx.font = short ? '11px system-ui' : '12px system-ui';
     ctx.fillStyle = '#9ec5b0';
@@ -2426,19 +2503,19 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
       const have = countItem(inv, id);
       line += n + ' ' + itemName(id) + (have >= n ? '' : ' (have ' + have + ')') + '   ';
     }
-    ctx.fillText(line.trim(), px + 76, detailY + (short ? 40 : 54));
+    fitText(ctx, line.trim(), px + 76, detailY + (short ? 40 : 54), pw - 100);
 
     if (!short) {
       if (!selected.stationOk) {
         ctx.fillStyle = '#ffb347';
         ctx.font = '600 12px system-ui';
-        ctx.fillText(stationHint(r.station), px + 76, detailY + 72);
+        fitText(ctx, stationHint(r.station), px + 76, detailY + 72, pw - 100);
       } else if (!can) {
         const miss = missingMaterials(inv, r);
         ctx.fillStyle = '#ff8a80';
         ctx.font = '600 12px system-ui';
         if (miss.length) {
-          ctx.fillText('Missing ' + itemName(miss[0].id) + ' (have ' + miss[0].have + ', need ' + miss[0].need + ')', px + 76, detailY + 72);
+          fitText(ctx, 'Missing ' + itemName(miss[0].id) + ' (have ' + miss[0].have + ', need ' + miss[0].need + ')', px + 76, detailY + 72, pw - 100);
         }
       } else {
         ctx.fillStyle = '#7dffa0';
@@ -2482,5 +2559,5 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
   ctx.fillStyle = '#7a9a8a';
   ctx.font = short ? '10px system-ui' : '11px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText('Tap a recipe, then CRAFT · ✕ to close', W / 2, py + ph - 8);
+  fitText(ctx, 'Tap a recipe, then CRAFT · ✕ to close', W / 2, py + ph - 8, pw - 32);
 }
