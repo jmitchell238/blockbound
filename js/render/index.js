@@ -32,6 +32,7 @@ export {
 } from '../world/shelter.js';
 import { textures, getCubeTex, getTileTex, getSoftTex, getItemIcon } from '../textures/textures.js';
 import { drawEntities, drawCreature } from '../entities/draw.js';
+import { drawFish, drawFishingLine } from '../entities/fishDraw.js';
 import { drawParticles } from '../particles/particles.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
 import { getTorchFacing, getLanternMode, isDoorOpen, getSignText } from '../interact/index.js';
@@ -310,7 +311,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try { drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY); } catch (_) {}
   try { drawPortalLights(ctx, world, cam, ts, sky, now, !!(ui && ui.reducedMotion)); } catch (_) {}
 
-  try { if (ents) drawEntities(ctx, ents, cam, ts); } catch (_) {}
+  try { if (ents) { drawFish(ctx, ents, cam, ts); drawEntities(ctx, ents, cam, ts); } } catch (_) {}
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
 
   try {
@@ -319,6 +320,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     drawFolk(ctx, ui && ui.folk, cam, ts, !!(ui && ui.frozen));
     drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
     drawRope(ctx, player, cam, ts);
+    drawFishingLine(ctx, ui && ui.fishing, player, cam, ts, performance.now());
   } catch (err) {
     // Absolute last-resort player so the world never looks empty
     try {

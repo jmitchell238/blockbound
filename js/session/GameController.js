@@ -60,7 +60,7 @@ import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/pa
 import { makeInput, pollInput } from '../input/input.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal,
+  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash,
 } from '../audio/audio.js';
 import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.js';
 import { keyLabel } from '../input/keys.js';
@@ -74,6 +74,10 @@ import { villagerOf } from '../content/villagers.js';
 import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
 import { updateCamera } from '../systems/camera.js';
+import { updateFish, scareFish } from '../entities/fish.js';
+import {
+  ROD, planCast, castSpot, startFishing, lineLost, stepFishing, pull, makeStock, refillStock, rollCatch, landCatch,
+} from '../interact/fishing.js';
 import { updateWeather } from '../systems/weather.js';
 import { updateWorldServices } from '../systems/autosave.js';
 import { tickLiquids } from '../world/liquid.js';
@@ -414,6 +418,7 @@ export function gameUpdate(dt) {
     if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
   }
+  if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
   if (s.paused) {
     // Every one-shot handler below this return would otherwise keep its flag
     // set and all fire at once the moment play resumes — press Esc, mash keys,
@@ -861,6 +866,10 @@ export function gameUpdate(dt) {
       return; // Consume the tap; don't continue to other handlers
     }
 
+    // With the line out, a tap anywhere is the pull.
+    if (s.fishing && !findMobAtTile(ents, player, ptx, pty)) {
+      pullLine(s);
+    } else {
     const slot = selectedSlot(inv);
     const tid = getTile(world, ptx, pty);
     // Prefer combat when the tap is on/near a mob (click enemy to hit — no Attack button required)
@@ -877,6 +886,9 @@ export function gameUpdate(dt) {
       // Handled: a chat, or he is on his way over.
     } else if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
+    } else if (!mobAtTap && !animal && !canInteractTap && slot && slot.id === ROD && !player.ride
+        && castAt(s, planCast(world, player, ptx, pty))) {
+      // Handled: cast, or told why not.
     } else if (!mobAtTap && !player.inBoat && potTap(s, ptx, pty, slot)) {
       // Handled: a plant went into a pot, or came out.
     } else if (!mobAtTap && !player.inBoat && cropTap(s, ptx, pty, slot)) {
@@ -937,8 +949,8 @@ export function gameUpdate(dt) {
           const r = queuePlace(input, ptx, pty, slot.id);
           toast(ui, r === 'cancel' ? 'Canceled build' : r === 'full' ? 'Too many jobs' : 'Will build there');
         }
-      } else if (tid !== BLOCK.AIR && tid !== BLOCK.WATER && BLOCK_META[tid] && BLOCK_META[tid].mine > 0
-          && BLOCK_META[tid].mine < 50) {
+      } else if (!(slot && slot.id === ROD) && tid !== BLOCK.AIR && tid !== BLOCK.WATER && BLOCK_META[tid]
+          && BLOCK_META[tid].mine > 0 && BLOCK_META[tid].mine < 50) {
         // Stage dig on solid blocks (tap again to cancel)
         const r = queueMine(input, world, ptx, pty);
         if (r === 'set') {
@@ -1035,6 +1047,7 @@ export function gameUpdate(dt) {
         doPlayerAttack(s);
       }
     }
+    }
   }
 
   // Gravity after mine
@@ -1068,6 +1081,7 @@ export function gameUpdate(dt) {
   }
 
   updateWeather(s, dt);
+  fishStep(s, dt);
 
   // Recover boat if left on shore
   if (!player.inBoat && s._hadBoat) {
@@ -1091,6 +1105,8 @@ export function gameUpdate(dt) {
   if (touch || kids) {
     if (player.ride) {
       ui.touchAct = { kind: 'use', label: 'Get off' };
+    } else if (s.fishing) {
+      ui.touchAct = s.fishing.state === 'bite' ? { kind: 'eat', label: 'Pull!' } : { kind: 'use', label: 'Reel in' };
     } else if (chat) {
       ui.touchAct = { kind: 'use', label: 'Talk' };
     } else if (hit) {
@@ -1108,6 +1124,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Pick' };
     } else if (!player.inBoat && animalPrompt(s)) {
       ui.touchAct = { kind: 'use', label: animalPrompt(s) };
+    } else if (slot && slot.id === ROD && castSpot(world, player)) {
+      ui.touchAct = { kind: 'use', label: 'Cast' };
     } else if (player.inBoat) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
@@ -1134,6 +1152,10 @@ export function gameUpdate(dt) {
         : null);
   } else if (player.ride) {
     ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
+  } else if (s.fishing) {
+    const bite = s.fishing.state === 'bite';
+    ui.prompt = bite ? (touch ? 'Pull! Tap now' : 'Pull! F or click now')
+      : 'Wait for the float to dip';
   } else if (chat) {
     ui.prompt = touch ? 'Tap Talk' : 'F / Tap · Talk';
   } else if (hit) {
@@ -1153,6 +1175,7 @@ export function gameUpdate(dt) {
   } else if (touch) {
     ui.prompt = ui.touchAct
       ? ('Tap ' + ui.touchAct.label)
+      : slot && slot.id === ROD ? 'Tap water to cast'
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
       : (slot && isBlockItem(slot.id)
@@ -1160,6 +1183,7 @@ export function gameUpdate(dt) {
         : 'Stick to move · hold to dig · tap enemies');
   } else {
     ui.prompt = ripeNear(world, player) ? 'F / Tap · Pick'
+      : slot && slot.id === ROD ? 'F / Tap water · Cast'
       : slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
       : player.inBoat ? 'F · Leave boat'
       : slot && isFood(slot.id) ? 'F · Eat'
@@ -1327,6 +1351,83 @@ function cropTap(s, tx, ty, slot) {
 /** Long enough to never expire in play, and finite so it survives a JSON save. */
 const BOAT_DROP_LIFE = 1e9;
 
+const menuOpen = (ui) => !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
+  || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.signEdit);
+
+function stopFishing(s) {
+  s.fishing = null;
+  s.ui.fishing = null;
+}
+
+/** False when the tap was not about water. */
+function castAt(s, plan) {
+  if (!plan) return false;
+  const { world, player, inv, ui, input } = s;
+  if (!plan.ok) { toast(ui, plan.why); return true; }
+  clearKidsQueue(input);
+  input.moveTarget = null;
+  player.vx = 0;
+  player.facing = wrapDeltaX(player.x, plan.tx + 0.5) < 0 ? -1 : 1;
+  s.fishing = ui.fishing = startFishing(plan, inv, player);
+  scareFish(s.ents, plan.tx + 0.5, plan.ty, 2);
+  sfxPlace();
+  return true;
+}
+
+/** A tap, a click or F while the line is out. */
+function pullLine(s) {
+  const f = s.fishing;
+  const what = pull(f);
+  if (!what) return;
+  stopFishing(s);
+  if (what === 'early') { toast(s.ui, 'Not yet! Wait for the float to dip'); return; }
+  const { world, player, inv, ui, stats, ents } = s;
+  const got = rollCatch(f, s.fishStock);
+  const { rest, worn } = landCatch(inv, f, got);
+  syncEquippedTool(inv);
+  if (rest > 0) {
+    spawnDrop(ents, player.x, player.y - 0.5, got.id, rest);
+    ents.drops[ents.drops.length - 1].life = BOAT_DROP_LIFE;
+  }
+  if (got.type === 'fish') {
+    unlockMilestone(world.meta, stats, ui, 'first_catch');
+    if (got.kind === 'blue') unlockMilestone(world.meta, stats, ui, 'big_blue');
+  }
+  let msg = got.type === 'fish'
+    ? (got.kind === 'blue' ? 'A Big Blue Fish! That is two fish'
+      : got.kind === 'orange' ? 'You caught an Orange Fish!' : 'You caught a Silver Fish!')
+    : got.type === 'treasure' ? 'Treasure! ' + itemName(got.id)
+    : 'You fished up: ' + itemName(got.id) + (got.shy ? '. The fish are shy, wait a bit' : '');
+  if (rest > 0) msg += '. Bag full, it is at your feet';
+  if (worn) msg += worn === 'replaced' ? '. Took a spare rod' : '. Your rod wore out';
+  toast(ui, msg);
+  sfxSplash();
+  sfxPickup();
+  spawnBurst(s.particles, f.tx + 0.5, f.ty + 0.1, '#dff4ff', 10);
+  scareFish(ents, f.tx + 0.5, f.ty);
+}
+
+function fishStep(s, dt) {
+  const { world, player, inv, ui, ents } = s;
+  updateFish(ents, world, player, dt);
+  // Jumping in frightens them.
+  const wet = !!(player.swimming || player.inBoat);
+  if (wet && !s.wasWet) scareFish(ents, player.x, player.y);
+  s.wasWet = wet;
+  refillStock(s.fishStock || (s.fishStock = makeStock()), dt);
+  const f = s.fishing;
+  if (!f) return;
+  if (lineLost(f, world, inv, player)) { stopFishing(s); return; }
+  const what = stepFishing(f, dt, ui.controlMode === 'kids');
+  if (what === 'bite') {
+    sfxSplash();
+    spawnBurst(s.particles, f.tx + 0.5, f.ty + 0.1, '#dff4ff', 8);
+  } else if (what === 'missed') {
+    stopFishing(s);
+    toast(ui, 'It got away. Try again!');
+  }
+}
+
 function dropBoatAtFeet(s) {
   spawnDrop(s.ents, s.player.x, s.player.y - 0.5, 'boat', 1);
   s.ents.drops[s.ents.drops.length - 1].life = BOAT_DROP_LIFE;
@@ -1334,6 +1435,7 @@ function dropBoatAtFeet(s) {
 }
 
 export function handleUse(s, tapped) {
+  if (s.fishing && !tapped) { pullLine(s); return; }
   // F and the big button get off; a tap on a thing still uses it.
   if (s.player.ride && !tapped) { getOff(s.world, s.player); return; }
   const { world, player, inv, ui, stats } = s;
@@ -1426,6 +1528,11 @@ export function handleUse(s, tapped) {
 
   const animal = !player.inBoat && nearAnimal(s.ents, player, s.inv, world.meta.clock);
   if (animal && doAnimal(s, animal)) return;
+
+  if (!tapped && !player.ride && selectedSlot(inv) && selectedSlot(inv).id === ROD) {
+    const plan = castSpot(world, player);
+    if (plan) { castAt(s, plan); return; }
+  }
 
   // Boat
   if (player.ride) {

@@ -47,6 +47,7 @@ export const RECIPES = [
   // Gold first: finding the first ingot is what reveals it.
   { id: 'portal', name: 'Portal', station: 'workbench', in: [['gold_ingot', 2], [BLOCK.STONE, 8], [BLOCK.GLASS, 2]], out: [BLOCK.PORTAL, 1] },
   { id: 'boat', name: 'Boat', station: 'workbench', in: [[BLOCK.PLANKS, 5]], out: ['boat', 1] },
+  { id: 'fishing_rod', name: 'Fishing Rod', station: 'workbench', in: [['wool', 2], ['stick', 3]], out: ['fishing_rod', 1] },
   { id: 'bucket', name: 'Bucket', station: 'workbench', in: [['iron_ingot', 3]], out: ['bucket', 1] },
   { id: 'bucket_water', name: 'Water Bucket', station: 'hand', in: [], out: ['bucket_water', 1], hidden: true },
   { id: 'wood_pick', name: 'Wood Pickaxe', station: 'workbench', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: ['wood_pick', 1] },
@@ -75,6 +76,7 @@ export const RECIPES = [
   { id: 'soup', name: 'Carrot Soup', station: 'cook', in: [['carrot', 3]], out: ['soup', 1] },
   { id: 'pie', name: 'Pumpkin Pie', station: 'cook', in: [['pumpkin', 1], ['wheat', 2]], out: ['pie', 1] },
   { id: 'cooked_egg', name: 'Cooked Egg', station: 'cook', in: [['egg', 1]], out: ['cooked_egg', 1] },
+  { id: 'cooked_fish', name: 'Cooked Fish', station: 'cook', in: [['fish', 1]], out: ['cooked_fish', 1] },
   { id: 'smelt_iron', name: 'Iron Ingot', station: 'furnace', in: [[BLOCK.IRON, 1], [BLOCK.COAL, 1]], out: ['iron_ingot', 1] },
   { id: 'smelt_gold', name: 'Gold Ingot', station: 'furnace', in: [[BLOCK.GOLD, 1], [BLOCK.COAL, 1]], out: ['gold_ingot', 1] },
   { id: 'smelt_copper', name: 'Copper Ingot', station: 'furnace', in: [[BLOCK.COPPER, 1], [BLOCK.COAL, 1]], out: ['copper_ingot', 1] },

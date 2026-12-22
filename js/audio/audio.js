@@ -59,6 +59,11 @@ export function sfxJump() {
   beep(260, 0.06, 'square', 0.02);
 }
 
+export function sfxSplash() {
+  beep(700, 0.06, 'sine', 0.03);
+  setTimeout(() => beep(300, 0.1, 'triangle', 0.04), 50);
+}
+
 export function sfxDoor() {
   beep(140, 0.08, 'triangle', 0.04);
   setTimeout(() => beep(100, 0.06, 'triangle', 0.03), 50);

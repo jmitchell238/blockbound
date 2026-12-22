@@ -1,0 +1,84 @@
+/** Little fish in the water near the player. Never saved, never tiles. */
+import { BLOCK } from '../content/blocks.js';
+import { getTile, wrapDeltaX, wrapX } from '../world/index.js';
+
+export const FISH_CAP = 6;
+export const FISH = {
+  silver: { len: 0.42, speed: 1.1 },
+  orange: { len: 0.46, speed: 0.9 },
+  blue: { len: 0.78, speed: 0.7 },
+};
+const NEAR = 16;
+const FAR = 24;
+
+const water = (world, x, y) => getTile(world, Math.floor(x), Math.floor(y)) === BLOCK.WATER;
+
+/** Water two or more deep. */
+export const deep = (world, x, y) => water(world, x, y) && (water(world, x, y - 1) || water(world, x, y + 1));
+
+/** Whole body in the water: nose, tail, back and belly. */
+export function fits(world, kind, x, y) {
+  const half = FISH[kind].len / 2;
+  return deep(world, x, y) && water(world, x - half, y) && water(world, x + half, y)
+    && water(world, x, y - 0.2) && water(world, x, y + 0.2);
+}
+
+function spawn(ents, world, player, rand) {
+  for (let i = 0; i < 16; i++) {
+    const x = wrapX(Math.floor(player.x + (rand() * 2 - 1) * NEAR) + 0.5);
+    const y = Math.floor(player.y + rand() * 18 - 7) + 0.5;
+    if (!deep(world, x, y)) continue;
+    let column = 1;
+    for (let d = 1; d < 3 && water(world, x, y - d); d++) column++;
+    for (let d = 1; d < 3 && water(world, x, y + d); d++) column++;
+    const r = rand();
+    const kind = column >= 3 && r < 0.18 ? 'blue' : r < 0.45 ? 'orange' : 'silver';
+    // A few per pool, not a soup of them.
+    if (!fits(world, kind, x, y) || ents.fish.filter(f => Math.abs(wrapDeltaX(f.x, x)) < 4 && Math.abs(f.y - y) < 4).length >= 3) continue;
+    ents.fish.push({ kind, x, y, dir: rand() < 0.5 ? -1 : 1, vy: 0, turn: 1 + rand() * 3, scared: 0, t: rand() * 9 });
+    return;
+  }
+}
+
+export function updateFish(ents, world, player, dt, rand = Math.random) {
+  const list = ents.fish || (ents.fish = []);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const f = list[i];
+    if (Math.abs(wrapDeltaX(player.x, f.x)) > FAR || Math.abs(f.y - player.y) > FAR || !water(world, f.x, f.y)) {
+      list.splice(i, 1);
+      continue;
+    }
+    const fast = f.scared > 0 ? 3.5 : 1;
+    f.t += dt * fast;
+    f.scared = Math.max(0, f.scared - dt);
+    f.turn -= dt;
+    if (f.turn <= 0) {
+      f.turn = 1.5 + rand() * 3;
+      if (rand() < 0.4) f.dir = -f.dir;
+      f.vy = (rand() - 0.5) * 0.5;
+    }
+    const nx = wrapX(f.x + f.dir * FISH[f.kind].speed * fast * dt);
+    if (fits(world, f.kind, nx, f.y)) f.x = nx;
+    else f.dir = -f.dir;
+    const ny = f.y + f.vy * fast * dt;
+    if (fits(world, f.kind, f.x, ny)) f.y = ny;
+    else f.vy = -f.vy;
+  }
+  ents.fishT = (ents.fishT || 0) - dt;
+  if (ents.fishT <= 0) {
+    ents.fishT = 0.5;
+    if (list.length < FISH_CAP) spawn(ents, world, player, rand);
+  }
+}
+
+/** A splash: everything close darts away from it. */
+export function scareFish(ents, x, y, reach = 4) {
+  for (const f of ents.fish || []) {
+    const dx = wrapDeltaX(x, f.x);
+    if (Math.hypot(dx, f.y - y) > reach) continue;
+    f.dir = dx < 0 ? -1 : 1;
+    f.vy = f.y < y ? -0.6 : 0.6;
+    f.scared = 1.2;
+    f.turn = 1.2;
+  }
+}

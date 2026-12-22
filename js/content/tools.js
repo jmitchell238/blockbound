@@ -28,6 +28,8 @@ export const FOOD = {
   soup:    { name: 'Carrot Soup', hunger: 65, heal: 20, color: '#e8862a' },
   pie:     { name: 'Pumpkin Pie', hunger: 85, heal: 30, color: '#d8791e' },
   cooked_egg: { name: 'Cooked Egg', hunger: 35, heal: 8, color: '#ffd24a' },
+  fish:        { name: 'Raw Fish', hunger: 10, color: '#d5e3ee' },
+  cooked_fish: { name: 'Cooked Fish', hunger: 25, heal: 8, color: '#e0a060' },
   // A drink: the empty bucket stays with him.
   bucket_milk: { name: 'Milk', hunger: 40, heal: 8, color: '#f4f8ff', leaves: 'bucket' },
 };
@@ -72,6 +74,8 @@ export const ITEM_NAMES = {
   cooked_egg: 'Cooked Egg',
   egg: 'Egg',
   wool: 'Wool',
+  fish: 'Raw Fish',
+  cooked_fish: 'Cooked Fish',
   wall_wood: 'Wood Wall',
   wall_stone: 'Stone Wall',
   wall_brick: 'Brick Wall',
@@ -113,7 +117,12 @@ for (const [id, name, slot, look, info] of [
     armour: { slot, shields: 1, metal: null, look },
   };
 }
-for (const id of ['grapple_hook', 'glow_helmet', 'cloud_boots']) ITEM_NAMES[id] = TOOLS[id].name;
+// It wears only when something is caught, never from knocking on blocks.
+TOOLS.fishing_rod = {
+  id: 'fishing_rod', name: 'Fishing Rod', power: 1, durability: 60, noWear: true,
+  damage: TOOLS.hand.damage, reach: TOOLS.hand.reach,
+};
+for (const id of ['grapple_hook', 'glow_helmet', 'cloud_boots', 'fishing_rod']) ITEM_NAMES[id] = TOOLS[id].name;
 
 export function isArmour(id) {
   return !!(TOOLS[id] && TOOLS[id].armour);

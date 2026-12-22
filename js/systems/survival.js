@@ -76,6 +76,7 @@ export function updateSurvival(s, dt) {
     player.inBoat = false;
     player.grapple = null;
     getOff(world, player);   // the donkey waits, safe
+    s.fishing = ui.fishing = null;
     player.sprinting = false;
     const sp = findSpawn(world, player);
     player.x = sp.x + 0.5;
