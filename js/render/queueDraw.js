@@ -20,7 +20,7 @@ export function queueStripLayout(W, H, n) {
   if (W > H) {
     // Under the coordinates, above the thumbstick.
     y = menu.y + menu.h + 24;
-    const rows = Math.max(1, Math.floor((H - STICK.up - STICK.r - 4 - y + GAP) / step));
+    const rows = Math.max(1, Math.floor((H - STICK.up - STICK.r - 1 - y + GAP) / step));
     cols = Math.ceil(n / rows);
   } else {
     const card = guideLayout(W, H).card;

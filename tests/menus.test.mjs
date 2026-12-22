@@ -258,11 +258,21 @@ await section('Menu clicks in a session', async () => {
   ok(ui.craftCount === 3, 'plus counts batches');
   tap(find('max'));
   ok(ui.craftCount === 5, 'max uses all the wood');
+  // He makes them one at a time now: let the game run until he is done.
+  const heard = [];
+  const work = () => {
+    for (let i = 0; i < 600 && s.craftQ && s.craftQ.jobs.length; i++) {
+      GC.gameUpdate(1 / 30);
+      heard.push(ui.toast);
+    }
+    draw();
+  };
   tap(find('craft'));
+  work();
   ok(I.countItem(v, BLOCK.PLANKS) === 20 && I.countItem(v, BLOCK.WOOD) === 0, 'CRAFT makes them all');
 
   GC.gameUpdate(0.3);
-  ok(/new recipes|New recipe/.test(ui.toast) && GC.hasNewRecipes() === false, `the new ones are announced (${ui.toast})`);
+  ok(heard.some(t => /new recipes|New recipe/.test(t)) && GC.hasNewRecipes() === false, 'the new ones are announced');
   draw();
   tap(find('select', h => h.id === 'wood_pick'));
   tap(find('ingredient', h => h.id === 'stick'));
@@ -335,6 +345,7 @@ await section('Menu clicks in a session', async () => {
   v.hotbar.fill(null); v.bag.fill(null);
   draw();
   tap(find('craft'));
+  work();
   ok(I.countItem(v, 'wood_pick') === 1 && Cr.chestCount([store2], BLOCK.PLANKS) === 7
     && Cr.chestCount([store2], 'stick') === 8, 'CRAFT takes from the chest beside you');
 

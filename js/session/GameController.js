@@ -2901,7 +2901,8 @@ function queueTick(s, dt, windowOpen, jumped) {
       syncEquippedTool(inv);
       unlockMilestone(world.meta, stats, ui, 'first_craft');
       if (isTool(e.recipe.out[0])) unlockMilestone(world.meta, stats, ui, 'first_tool');
-      if (e.last) toast(ui, '✓ Made ' + e.recipe.name + (e.total > 1 ? ' (' + e.total + ' times)' : '') + '!');
+      // "New recipe" news outranks "made".
+      if (e.last && !(ui.toastT > 0 && /new recipe/i.test(ui.toast))) toast(ui, '✓ Made ' + e.recipe.name + (e.total > 1 ? ' (' + e.total + ' times)' : '') + '!');
     }
   }
   if (q.steer) {
