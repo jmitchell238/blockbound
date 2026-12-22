@@ -14,6 +14,7 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
+import { NAME_MS } from './hudDraw.js';
 import { drawItemIcon, roundRect, fitText, drawPill } from './index.js';
 
 const INK = '#f2fff7';
@@ -453,6 +454,10 @@ export function drawCreativePanel(ctx, inv, ui) {
 export function drawHoverTip(ctx, ui) {
   const tip = ui && ui.hoverTip;
   if (!tip || !tip.text) return;
+  const age = performance.now() - tip.t0;
+  if (age >= NAME_MS) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (NAME_MS - age) / 250);
   ctx.font = font(12);
   let tw = ctx.measureText(tip.text).width;
   if (tip.sub) {
@@ -461,15 +466,18 @@ export function drawHoverTip(ctx, ui) {
   }
   const bw = Math.min(W - 12, tw + 20);
   const bh = tip.sub ? 38 : 22;
-  let bx = tip.x + 14;
-  let by = tip.y - bh - 8;
+  // Right under the item, or over it when there is no room below.
+  const at = tip.at || { x: tip.x, y: tip.y, w: 0, h: 14 };
+  let bx = at.x + at.w / 2 - bw / 2;
+  let by = at.y + at.h + 3;
   if (bx + bw > W - 6) bx = W - bw - 6;
   if (bx < 6) bx = 6;
-  if (by < 6) by = tip.y + 16;
+  if (by + bh > H - 4) by = at.y - bh - 3;
   box(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#060e0a');
   outline(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#5d9a74', 1.5);
   words(ctx, tip.text, bx + 10, by + 15, bw - 20, 12);
   if (tip.sub) words(ctx, tip.sub, bx + 10, by + 31, bw - 20, 11, SOFT, 'left', 600);
+  ctx.restore();
 }
 
 /** The HUD toast sits under the window, so say it again on top. */

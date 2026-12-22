@@ -393,8 +393,21 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
 }
 
 /** Spare width painted each side of a strip before it needs repainting. */
-const STRIP_PAD = 160;
+const STRIP_PAD = 96;
 const strips = new Map();
+/** A biome left behind this long gives its canvases back. */
+const STRIP_IDLE_MS = 8000;
+
+/**
+ * How far each kind of skyline reaches above and below its horizon, in relief
+ * heights plus the trees standing on it. Strips are no taller than that: empty
+ * rows cost as much canvas memory as painted ones.
+ */
+const REACH = {
+  peak: [1.2, 0.2, 0], alp: [1.65, 0.2, 0], mesa: [1.3, 0.2, 0], dune: [1.15, 0.2, 0],
+  hill: [1.05, 1.05, 0], trees: [1.05, 1.05, 56], pines: [1.05, 1.05, 56],
+  cactus: [1.05, 1.05, 46], bush: [1.05, 1.05, 46],
+};
 
 /**
  * Scenery is painted to a strip and slid along. Filling these huge outlines
@@ -405,8 +418,9 @@ function drawScenery(ctx, bi, depth, camX, baseY, color, dark) {
   const d = DEPTH[depth];
   const period = WORLD_W * TILE * d.par;
   const off = mod(camX * TILE * d.par, period);
-  const above = Math.ceil(d.amp * 1.7) + 60;
-  const below = Math.ceil(d.amp * 1.2) + 8;
+  const [up, down, standing] = REACH[layer.k];
+  const above = Math.ceil(d.amp * up) + standing + 4;
+  const below = Math.ceil(d.amp * down) + 8;
   // Colour drifts all day; repainting on each tiny step would undo the saving.
   const tint = color.map(v => Math.round(v / 3) * 3);
   const key = [W, SX, SY, period, tint.join(), Math.round(dark * 16)].join('|');
@@ -414,9 +428,10 @@ function drawScenery(ctx, bi, depth, camX, baseY, color, dark) {
   let st = strips.get(slot);
   if (!st) {
     const cv = document.createElement('canvas');
-    st = { cv, c: cv.getContext('2d'), key: '', off: 0 };
+    st = { cv, c: cv.getContext('2d'), key: '', off: 0, used: 0 };
     strips.set(slot, st);
   }
+  st.used = performance.now();
   if (st.key !== key || Math.abs(off - st.off) > STRIP_PAD) {
     const w = W + STRIP_PAD * 2;
     st.cv.width = Math.ceil(w * SX);
@@ -466,6 +481,12 @@ export function drawParallax(ctx, camX, day, opts) {
     }
   }
   ctx.restore();
+  const old = performance.now() - STRIP_IDLE_MS;
+  for (const [slot, st] of strips) {
+    if (st.used >= old) continue;
+    st.cv.width = 0; // releases the memory now, not at the next collection
+    strips.delete(slot);
+  }
 }
 
 // ─── Rain and snow ──────────────────────────────────────────────────────────

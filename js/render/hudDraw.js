@@ -7,7 +7,7 @@ import { itemName } from '../content/items.js';
 import { PIPS } from './hudLayout.js';
 import { deviceScale } from './iconCache.js';
 
-export const NAME_MS = 1500;
+export const NAME_MS = 3000;
 export const POP_MS = 160;
 export const FLASH_MS = 400;
 

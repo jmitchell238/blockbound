@@ -26,6 +26,8 @@ function defaultLibrary() {
     showCoords: true,
     showMinimap: true,
     autoJump: true,
+    /** 'auto' | 'sharp' | 'fast' canvas resolution */
+    graphics: 'auto',
     /** Cheats master switch (defaults OFF). Individual cheats default ON. */
     cheatsEnabled: false,
     /** Per-cheat state: { 'daytime': true, 'heal': true, 'build': true, ... } */
@@ -308,6 +310,18 @@ export function setControlMode(mode) {
   save.controlMode = next;
   writeLibrary();
   return next;
+}
+
+export const GRAPHICS_MODES = ['auto', 'sharp', 'fast'];
+
+export function getGraphics() {
+  return GRAPHICS_MODES.includes(library.graphics) ? library.graphics : 'auto';
+}
+
+export function setGraphics(mode) {
+  library.graphics = GRAPHICS_MODES.includes(mode) ? mode : 'auto';
+  writeLibrary();
+  return library.graphics;
 }
 
 /** Play-screen toggles that Options can turn off. */

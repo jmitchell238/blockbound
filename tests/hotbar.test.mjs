@@ -242,12 +242,14 @@ await section('HUD layout', () => {
         if (hit(hud.tray, c)) bad.push(`pad over tray ${vw}x${vh}`);
         if (!flying && hit(hud.bars.hp, c)) bad.push(`pad over hearts ${vw}x${vh}`);
       }
-      const t = L.hudTextSpots(vw, vh, 8, { obstacles, nameW: 140, promptW: 300 });
-      const name = { x: vw / 2 - 70, y: t.nameY, w: 140, h: L.NAME_H };
+      const t = L.hudTextSpots(vw, vh, 8, { obstacles, promptW: 300 });
+      for (const s of hud.slots) {
+        const n = L.hotbarNameSpot(vw, vh, 8, s.i, 110);
+        if (n.cx - 55 < 0 || n.cx + 55 > vw || n.y < s.y + s.h - 1 || n.y + L.NAME_H > vh) bad.push(`name of slot ${s.i} ${vw}x${vh}`);
+      }
       const prompt = { x: vw / 2 - t.promptW / 2, y: t.promptY, w: t.promptW, h: L.PROMPT_H };
-      for (const c of obstacles) if (hit(name, c) || hit(prompt, c)) bad.push(`text on a pad ${vw}x${vh} fly=${flying}`);
-      if (prompt.y + prompt.h > name.y) bad.push(`prompt on name ${vw}x${vh}`);
-      if (name.y + name.h > hud.bars.hp.y) bad.push(`name on hearts ${vw}x${vh}`);
+      for (const c of obstacles) if (hit(prompt, c)) bad.push(`text on a pad ${vw}x${vh} fly=${flying}`);
+      if (prompt.y + prompt.h > hud.bars.hp.y) bad.push(`prompt on hearts ${vw}x${vh}`);
       // The toast ends at 90 in landscape and 138 in portrait.
       if (prompt.y < (vw > vh ? 90 : 138)) bad.push(`prompt into toast ${vw}x${vh}`);
     }
@@ -265,7 +267,7 @@ await section('Name, pop and flash timers', () => {
   inv.selected = 1;
   const a = D.hudEffects(inv, player, 100);
   ok(a.name.length > 0 && D.hudEffects(inv, player, 180).pop > 0, 'changing slot shows the name and pops');
-  ok(D.hudEffects(inv, player, 1500).name !== '' && D.hudEffects(inv, player, 1700).name === '', 'for about 1.5 s');
+  ok(D.hudEffects(inv, player, 3000).name !== '' && D.hudEffects(inv, player, 3200).name === '', 'for about 3 s');
   player.hp = 99.6;
   ok(!D.hudEffects(inv, player, 2000).flash, 'a scratch does not flash');
   player.hp = 90;

@@ -1489,7 +1489,7 @@ function craftPointer(s, x, y, phase) {
       ui.hoverTip = null;
     } else if (h && h.kind === 'select') {
       const r = craftView(s.inv, s.world, s.player, ui, ui.creative).all.find(row => row.recipe.id === h.id);
-      ui.hoverTip = r ? { text: r.recipe.name, x, y } : null;
+      setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { text: r.recipe.name, x, y, at: h });
     } else {
       ui.hoverTip = null;
     }
@@ -1552,6 +1552,29 @@ function outsidePanel(ui, x, y) {
  * phase: 'down' | 'move' | 'up'
  */
 export function gameUiPointer(x, y, phase, opts) {
+  const handled = menuPointer(x, y, phase, opts);
+  // An item may just have moved, so look again at what is under the pointer.
+  if (phase === 'up' && session && handled) menuPointer(x, y, 'move');
+  return handled;
+}
+
+/**
+ * The name under an item. It shows for a while and goes; only pointing at a
+ * different item brings it back.
+ */
+function setHoverTip(ui, key, tip) {
+  if (!tip) {
+    ui.hoverTip = null;
+    ui.hoverKey = null;
+    return;
+  }
+  const t0 = key === ui.hoverKey ? ui.hoverT0 : performance.now();
+  ui.hoverKey = key;
+  ui.hoverT0 = t0;
+  ui.hoverTip = { ...tip, t0 };
+}
+
+function menuPointer(x, y, phase, opts) {
   if (!session) return false;
   const s = session;
   const ui = s.ui;
@@ -1586,13 +1609,13 @@ export function gameUiPointer(x, y, phase, opts) {
         const arr = getInvArray(s, h.from);
         slot = arr && arr[h.i];
       }
-      ui.hoverTip = slot ? { text: slotLabel(slot), sub: itemInfo(slot), x, y } : null;
+      setHoverTip(ui, slot && [h.kind, h.from, h.i, slot.id].join(), slot && { text: slotLabel(slot), sub: itemInfo(slot), x, y, at: h });
     } else if (ui.invPick) {
       const arr = getInvArray(s, ui.invPick.from);
       const slot = arr && arr[ui.invPick.i];
-      ui.hoverTip = slot ? { text: slotLabel(slot) + ' (click to place)', x, y } : null;
+      setHoverTip(ui, slot && 'held' + slot.id, slot && { text: slotLabel(slot) + ' (click to place)', x, y });
     } else {
-      ui.hoverTip = null;
+      setHoverTip(ui, null, null);
     }
 
     if (ui.invDrag) {

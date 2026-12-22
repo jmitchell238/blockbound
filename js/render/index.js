@@ -7,7 +7,7 @@ import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
 import {
-  hudLayout, hudTextSpots, padObstacles, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H,
+  hudLayout, hudTextSpots, padObstacles, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
 import { hudEffects, drawTray, drawHotbarSlot, drawPips } from './hudDraw.js';
 import {
@@ -41,6 +41,7 @@ import { itemGrip } from './items.js';
 import { drawItemCached } from './iconCache.js';
 import { drawHero } from './hero/draw.js';
 import { SX, SY } from './scale.js';
+import { makeRegionWatch } from './perf.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
@@ -220,7 +221,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
         if (lvl > 2) lvl = Math.min(15, lvl * (0.92 + 0.1 * fl));
         let dayMul = lightToBrightness(lvl, { ambient: 0.08 });
         try {
-          const sheltered = isShelteredAir(world, wx, ty);
+          const sheltered = shelteredNow(world, wx, ty);
           const nearSurface = !sheltered && ty <= (world.surface[wx] || SURFACE_Y) + 1;
           if (nearSurface && lvl >= 8) {
             const skyMul = 0.2 + 0.8 * sky.day;
@@ -561,6 +562,9 @@ const SIDE_STEPS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /**
  * Blockheads-style continuous terrain: material patches sampled by world
  * position, rounded where they meet air, under a smooth light multiply.
+ *
+ * The parts that hold still are painted once onto a canvas a little larger than
+ * the view and slid along; water, swaying leaves, lava and light go on live.
  */
 function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player) {
   if (!_terrainCvs) {
@@ -576,45 +580,159 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
     _terrainCvs.height = DH;
   }
   const tctx = _terrainCtx;
-  tctx.clearRect(0, 0, DW, DH);
   tctx.imageSmoothingEnabled = true;
   // 'high' costs a frame or two here; art is pre-mipped so bilinear is enough.
   tctx.imageSmoothingQuality = 'low';
 
-  // Tile edges are snapped to whole device pixels: no seams, no shimmer.
-  const X = (tx) => Math.round(((tx - cam.x) * ts + W / 2) * SX);
-  const Y = (ty) => Math.round(((ty - cam.y) * ts + H / 2) * SY);
-  const tilePx = ts * SX;
   const get = (x, y) => getTile(world, wrapX(x), y);
+  const c = staticLayer(world, cam, ts, DW, DH, get);
+  // Everything in the world layer is placed from the cache origin, so what is
+  // painted live lines up with what was painted earlier, to the device pixel.
+  const bx = Math.round(((c.ox - cam.x) * ts + W / 2) * SX);
+  const by = Math.round(((c.oy - cam.y) * ts + H / 2) * SY);
+  const onScreen = (t) => t.x + bx < DW + t.w && t.x + bx + 2 * t.w > 0
+    && t.y + by < DH + t.h && t.y + by + 2 * t.h > 0;
+  const water = c.water.filter(onScreen);
+  const leaves = c.leaves.filter(onScreen);
+
+  if (water.length) {
+    tctx.clearRect(0, 0, DW, DH);
+    tctx.setTransform(1, 0, 0, 1, bx, by);
+    // Water and the rock behind it lie under the ground and its grass.
+    drawCaveWalls(tctx, world, water, c.sheltered, get, c.tilePx);
+    drawWaterTiles(tctx, water, get, now);
+    tctx.drawImage(c.cvs, 0, 0);
+  } else {
+    tctx.globalCompositeOperation = 'copy';
+    tctx.drawImage(c.cvs, bx, by);
+    tctx.globalCompositeOperation = 'source-over';
+    tctx.setTransform(1, 0, 0, 1, bx, by);
+  }
+  if (leaves.length) drawLeaves(tctx, leaves, get, now, 1, c.steps);
+  drawDecor(tctx, c.decor.filter(onScreen), get);
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, c);
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(_terrainCvs, 0, 0);
+  ctx.restore();
+
+  const molten = c.molten.filter(onScreen);
+  if (molten.length) drawMolten(ctx, molten, get, now, bx, by);
+}
+
+/** Spare tiles painted round the view, so walking rarely means repainting. */
+const CACHE_MARGIN = 2;
+/** Cache pixels past which the margin shrinks: iPad canvas memory is tight. */
+const CACHE_BUDGET = 7e6;
+
+let _static = null;
+
+/** Shelter as last worked out for the view. Only good for tiles on screen. */
+function shelteredNow(world, wx, ty) {
+  return _static && _static.world === world ? _static.sheltered(wx, ty) : isShelteredAir(world, wx, ty);
+}
+
+/** The still part of the world layer, repainted only when it has to be. */
+function staticLayer(world, cam, ts, DW, DH, get) {
+  if (!_static) {
+    const cvs = document.createElement('canvas');
+    _static = {
+      cvs, cctx: cvs.getContext('2d'), world: null, shelter: new Map(),
+      tiles: makeRegionWatch(), lit: makeRegionWatch(), tileRev: 0, lightRev: 0,
+    };
+    _static.sheltered = (wx, ty) => {
+      const key = ty * 65536 + wx;
+      let v = _static.shelter.get(key);
+      if (v === undefined) {
+        v = isShelteredAir(_static.world, wx, ty);
+        _static.shelter.set(key, v);
+      }
+      return v;
+    };
+  }
+  const c = _static;
+  const firstX = Math.floor(cam.x - W / (2 * ts)) - 1;
+  const firstY = Math.floor(cam.y - H / (2 * ts)) - 1;
+  const lastX = Math.floor(cam.x + W / (2 * ts)) + 1;
+  const lastY = Math.floor(cam.y + H / (2 * ts)) + 1;
+
+  // While a pinch is changing the zoom every frame repaints, so paint no spare.
+  const zooming = c.ts !== ts;
+  let stale = zooming || c.world !== world || c.sx !== SX || c.sy !== SY || c.dw !== DW || c.dh !== DH
+    || c.worldW !== WORLD_W
+    || firstX < c.ox || lastX >= c.ox + c.cols || firstY < c.oy || lastY >= c.oy + c.rows;
+  const spanX = lastX - firstX + 2;
+  const spanY = lastY - firstY + 2;
+  let margin = zooming ? 0 : CACHE_MARGIN;
+  while (margin > 1 && (spanX + 2 * margin) * ts * SX * (spanY + 2 * margin) * ts * SY > CACHE_BUDGET) margin--;
+  if (stale) {
+    if (c.world !== world) c.shelter.clear();
+    c.world = world;
+    c.worldW = WORLD_W;
+    c.ts = ts;
+    c.sx = SX;
+    c.sy = SY;
+    c.dw = DW;
+    c.dh = DH;
+    c.ox = firstX - margin;
+    c.oy = firstY - margin;
+    c.cols = spanX + 2 * margin;
+    c.rows = spanY + 2 * margin;
+  }
+
+  // Shelter looks up to the sky and 12 tiles sideways, light a little further.
+  const x0 = c.ox - 16;
+  const w = c.cols + 32;
+  if (c.tiles(world.tiles, WORLD_W, x0, 0, w, c.oy + c.rows + 12)) {
+    c.tileRev++;
+    c.shelter.clear();
+    stale = true;
+  }
+  if (c.lit(world.light, WORLD_W, x0, 0, w, c.oy + c.rows + 12)) c.lightRev++;
+  if (stale) paintStaticLayer(c, world, get);
+  return c;
+}
+
+function paintStaticLayer(c, world, get) {
+  const { ox, oy, cols, rows, sheltered } = c;
+  const tilePx = c.ts * SX;
+  // Tile edges are snapped to whole device pixels: no seams, no shimmer.
+  const X = (tx) => Math.round((tx - ox) * tilePx);
+  const Y = (ty) => Math.round((ty - oy) * c.ts * SY);
+  const cw = Math.max(1, X(ox + cols));
+  const ch = Math.max(1, Y(oy + rows));
+  const tctx = c.cctx;
+  if (c.cvs.width !== cw || c.cvs.height !== ch) {
+    c.cvs.width = cw;
+    c.cvs.height = ch;
+  } else {
+    tctx.clearRect(0, 0, cw, ch);
+  }
+  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingQuality = 'low';
+  c.tilePx = tilePx;
 
   const vis = [];
-  for (let ty = startTY; ty <= startTY + tilesY; ty++) {
+  for (let ty = oy; ty < oy + rows; ty++) {
     if (ty < 0 || ty >= WORLD_H) continue;
     const y = Y(ty);
     const h = Y(ty + 1) - y;
-    if (y > DH || y + h < -h) continue;
-    for (let tx = startTX; tx <= startTX + tilesX; tx++) {
+    for (let tx = ox; tx < ox + cols; tx++) {
       const x = X(tx);
-      const w = X(tx + 1) - x;
-      if (x > DW + w || x + w < -w) continue;
       const wx = wrapX(tx);
-      vis.push({ tx, ty, wx, id: getTile(world, wx, ty), x, y, w, h });
+      vis.push({ tx, ty, wx, id: getTile(world, wx, ty), x, y, w: X(tx + 1) - x, h });
     }
   }
+  c.water = vis.filter(t => isWetId(t.id));
+  c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
+  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER);
+  c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
+  c.steps = leafSteps(c.leaves, get);
 
-  const shelter = new Map();
-  const sheltered = (wx, ty) => {
-    const key = ty * 65536 + wx;
-    let v = shelter.get(key);
-    if (v === undefined) {
-      v = isShelteredAir(world, wx, ty);
-      shelter.set(key, v);
-    }
-    return v;
-  };
-
-  drawCaveWalls(tctx, world, vis, sheltered, get, tilePx);
-  drawWaterTiles(tctx, vis, get, now);
+  drawCaveWalls(tctx, world, vis.filter(t => !isWetId(t.id)), sheltered, get, tilePx);
 
   // —— Terrain ——
   for (const t of vis) {
@@ -667,16 +785,8 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
     tctx.drawImage(m.img, x - padX, y - padY + h * 0.02, w + padX * 2, h * (FRINGE_H + FRINGE_PAD));
   }
 
-  drawDecor(tctx, world, vis, get, now);
-
-  drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, sheltered);
-
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(_terrainCvs, 0, 0);
-  ctx.restore();
-
-  drawMolten(ctx, vis, get, now);
+  // The leaves at the back never move; the clumps in front are drawn live.
+  drawLeaves(tctx, c.leaves, get, 0, 0, c.steps);
 }
 
 /**
@@ -818,10 +928,8 @@ function drawTrunk(tctx, t, cell, get) {
   tctx.drawImage(patch, u0, v0, 128, 128, x, y, w, h);
 }
 
-/** Leaves, glass and ladders: lit with the ground they stand on. */
-function drawDecor(tctx, world, vis, get, now) {
-  const leaves = vis.filter(t => t.id === BLOCK.LEAVES);
-  const leafSides = (t) => neighbourMask(get, t.tx, t.ty, (id) => id === BLOCK.LEAVES);
+/** Where two clumps of leaves meet at a corner, a knot hides the notch. */
+function leafSteps(leaves, get) {
   const leaf = (tx, ty) => get(tx, ty) === BLOCK.LEAVES;
   const steps = [];
   for (const { tx, ty, x, y, w, h } of leaves) {
@@ -833,21 +941,27 @@ function drawDecor(tctx, world, vis, get, now) {
       }
     }
   }
-  for (let layer = 0; layer < 2; layer++) {
-    const knot = steps.length ? mipFor(getLeafKnot(layer), steps[0][2]).img : null;
-    for (const [x, y, w] of steps) tctx.drawImage(knot, x - w / 2, y - w / 2, w, w);
-    for (const t of leaves) {
-      const { tx, ty, wx, x, y, w, h } = t;
-      const variant = mod(wx * 13 + ty * 7, 4);
-      const piece = getLeafPiece(layer, leafSides(t), variant);
-      const m = mipFor(piece, w);
-      // Only the lit clumps sway; the silhouette behind stays put.
-      const sway = layer ? Math.sin(now * 0.0013 + tx * 0.55 + ty * 0.35) * w * 0.028 : 0;
-      tctx.drawImage(m.img, x - w * LEAF_PAD + sway, y - h * LEAF_PAD,
-        w * (1 + LEAF_PAD * 2), h * (1 + LEAF_PAD * 2));
-    }
+  return steps;
+}
+
+/** One layer of leaves. Only the lit clumps sway; the silhouette behind stays put. */
+function drawLeaves(tctx, leaves, get, now, layer, steps) {
+  const knot = steps.length ? mipFor(getLeafKnot(layer), steps[0][2]).img : null;
+  for (const [x, y, w] of steps) tctx.drawImage(knot, x - w / 2, y - w / 2, w, w);
+  for (const t of leaves) {
+    const { tx, ty, wx, x, y, w, h } = t;
+    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, (id) => id === BLOCK.LEAVES);
+    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4));
+    const m = mipFor(piece, w);
+    const sway = layer ? Math.sin(now * 0.0013 + tx * 0.55 + ty * 0.35) * w * 0.028 : 0;
+    tctx.drawImage(m.img, x - w * LEAF_PAD + sway, y - h * LEAF_PAD,
+      w * (1 + LEAF_PAD * 2), h * (1 + LEAF_PAD * 2));
   }
-  for (const t of vis) {
+}
+
+/** Glass and ladders: lit with the ground they stand on. */
+function drawDecor(tctx, decor, get) {
+  for (const t of decor) {
     const { id, tx, ty, x, y, w, h } = t;
     if (id === BLOCK.GLASS) {
       tctx.drawImage(getGlassPiece(neighbourMask(get, tx, ty, (n) => n === BLOCK.GLASS)), x, y, w, h);
@@ -860,9 +974,9 @@ function drawDecor(tctx, world, vis, get, now) {
 }
 
 /** Lava and the glow in magma light themselves, so they skip the multiply. */
-function drawMolten(ctx, vis, get, now) {
+function drawMolten(ctx, vis, get, now, bx, by) {
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, bx, by);
   for (const t of vis) {
     const { id, tx, ty, wx, x, y, w, h } = t;
     if (id !== BLOCK.LAVA && id !== BLOCK.MAGMA) continue;
@@ -907,34 +1021,56 @@ function drawMolten(ctx, vis, get, now) {
 /**
  * One light value per sample: open cave cells use the cave rule, everything
  * else the terrain rule, and the bilinear upscale blends the two.
+ *
+ * What depends only on the tiles and the flood fill is worked out when those
+ * change; the player's glow, the flames and the time of day are added on top.
  */
-function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, sheltered) {
-  const tctx = _terrainCtx;
-  const padT = 1;
-  const tw = tilesX + 2 + padT * 2;
-  const th = tilesY + 2 + padT * 2;
-  const otx = startTX - padT;
-  const oty = startTY - padT;
+let _lit = null;
+
+const AMBIENT_INSIDE = { ambient: 0.06 };
+const AMBIENT_OUTSIDE = { ambient: 0.05 };
+
+/** Kinds of light sample. */
+const L_SKY = 0;
+const L_BEDROCK = 1;
+const L_CAVE = 2;
+const L_INSIDE = 3;
+const L_OUTSIDE = 4;
+
+function lightBase(world, otx, oty, tw, th, sheltered) {
   const bw = Math.max(1, tw * RES);
   const bh = Math.max(1, th * RES);
-  if (_tLightField.width !== bw || _tLightField.height !== bh) {
-    _tLightField.width = bw;
-    _tLightField.height = bh;
-  }
-
   // Per-tile light once, then interpolate: far cheaper than sampling per texel.
   const gx0 = otx - GRID_PAD;
   const gy0 = oty - GRID_PAD;
   const gw = tw + GRID_PAD * 2 + 1;
   const gh = th + GRID_PAD * 2 + 1;
-  const flat = new Float32Array(gw * gh);
+  if (!_lit || _lit.bw !== bw || _lit.bh !== bh) {
+    if (_tLightField.width !== bw || _tLightField.height !== bh) {
+      _tLightField.width = bw;
+      _tLightField.height = bh;
+    }
+    const n = gw * gh;
+    _lit = {
+      bw, bh, gw, gh,
+      flat: new Float32Array(n), spread: new Float32Array(n), prev: new Float32Array(n),
+      soft: new Float32Array(n), boost: new Float32Array(n), flick: new Float32Array(n),
+      wsum: new Float32Array(n), fsum: new Float32Array(n),
+      kind: new Uint8Array(bw * bh), lvl: new Float32Array(bw * bh), sun: new Float32Array(bw * bh),
+      img: _tLightFieldCtx.createImageData(bw, bh),
+    };
+  }
+  const L = _lit;
+  L.gx0 = gx0;
+  L.gy0 = gy0;
+  const { flat, spread, prev, soft, kind, lvl, sun } = L;
   for (let j = 0; j < gh; j++) {
     for (let i = 0; i < gw; i++) flat[j * gw + i] = getRenderLight(world, gx0 + i, gy0 + j);
   }
   // Spreading only ever brightens: ground fades over a few tiles, not one.
-  const spread = Float32Array.from(flat);
+  spread.set(flat);
   for (let pass = 0; pass < SPREAD_PASSES; pass++) {
-    const prev = Float32Array.from(spread);
+    prev.set(spread);
     for (let j = 1; j < gh - 1; j++) {
       for (let i = 1; i < gw - 1; i++) {
         const k = j * gw + i;
@@ -944,7 +1080,7 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
     }
   }
   // Round off the per-column steps so the fade has no blotches (never darker).
-  const soft = Float32Array.from(spread);
+  soft.set(spread);
   for (let j = 1; j < gh - 1; j++) {
     for (let i = 1; i < gw - 1; i++) {
       const k = j * gw + i;
@@ -952,38 +1088,11 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
       if (avg > soft[k]) soft[k] = avg;
     }
   }
-  const sample = (grid, fx, fy) => {
-    const x0 = Math.floor(fx);
-    const y0 = Math.floor(fy);
-    const ax = fx - x0;
-    const ay = fy - y0;
-    const k = (y0 - gy0) * gw + (x0 - gx0);
-    return (grid[k] * (1 - ax) + grid[k + 1] * ax) * (1 - ay)
-      + (grid[k + gw] * (1 - ax) + grid[k + gw + 1] * ax) * ay;
-  };
 
-  // Emitter flicker and boost are smooth, so tile corners are enough.
-  const boost = new Float32Array(gw * gh);
-  const flick = new Float32Array(gw * gh).fill(1);
-  if (emitters.length) {
-    for (let j = GRID_PAD - 1; j < gh - GRID_PAD + 1; j++) {
-      for (let i = GRID_PAD - 1; i < gw - GRID_PAD + 1; i++) {
-        boost[j * gw + i] = dynamicEmitterBoost(gx0 + i, gy0 + j, emitters, now);
-        flick[j * gw + i] = emitterFlickerAt(gx0 + i, gy0 + j, emitters, now);
-      }
-    }
-  }
-
-  const day = sky ? sky.day : 1;
-  const night = 1 - day;
-  const lfc = _tLightFieldCtx;
-  const img = lfc.createImageData(bw, bh);
-  const data = img.data;
   const surfaceAt = (x) => {
     const s = world.surface && world.surface[wrapX(x)];
     return s != null ? s : SURFACE_Y;
   };
-
   for (let i = 0; i < bw; i++) {
     const fx = otx + (i + 0.5) / RES;
     const wx = wrapX(Math.floor(fx));
@@ -991,24 +1100,151 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
     const sx0 = Math.floor(sxf);
     const surf = surfaceAt(sx0) + (surfaceAt(sx0 + 1) - surfaceAt(sx0)) * (sxf - sx0);
     for (let j = 0; j < bh; j++) {
-      const p = (j * bw + i) * 4;
+      const t = j * bw + i;
       const fy = oty + (j + 0.5) / RES;
       const tileY = Math.floor(fy);
-      if (tileY < 0) continue; // createImageData starts clear: no shade
-      if (tileY >= WORLD_H) {
-        data[p + 3] = 243;
-        continue;
-      }
-      const id = getTile(world, wx, tileY);
+      if (tileY < 0) { kind[t] = L_SKY; continue; }
+      if (tileY >= WORLD_H) { kind[t] = L_BEDROCK; continue; }
       const inside = sheltered(wx, tileY);
-      const caveCell = inside && !isTerrainBlock(id);
-      let lvl = sample(caveCell ? flat : soft, fx, fy);
+      const cave = inside && !isTerrainBlock(getTile(world, wx, tileY));
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const ax = fx - x0;
+      const ay = fy - y0;
+      const k = (y0 - gy0) * gw + (x0 - gx0);
+      const g = cave ? flat : soft;
+      let v = (g[k] * (1 - ax) + g[k + 1] * ax) * (1 - ay)
+        + (g[k + gw] * (1 - ax) + g[k + gw + 1] * ax) * ay;
       // Solid ground fades by depth under the surface, not column by column,
       // which left dark blotches. This only ever brightens.
-      if (!caveCell) lvl = Math.max(lvl, Math.min(12, 12 - (fy - surf - 2) * 2));
-      if (Math.abs(fy - player.y) < 9) lvl = Math.max(lvl, playerLightBoost(fx, fy, player));
-      const fl = sample(flick, fx, fy);
-      const dyn = sample(boost, fx, fy);
+      if (!cave) v = Math.max(v, Math.min(12, 12 - (fy - surf - 2) * 2));
+      kind[t] = cave ? L_CAVE : inside ? L_INSIDE : L_OUTSIDE;
+      lvl[t] = v;
+      // Daylight reaches a few tiles into the ground and then lets go.
+      sun[t] = smooth01(1 - (fy - surf - 2) / 7);
+    }
+  }
+}
+
+/** Flame flicker and glow at tile corners, visiting only what each one reaches. */
+function lightFlames(L, emitters, now) {
+  const { gw, gh, gx0, gy0, boost, flick, wsum, fsum } = L;
+  boost.fill(0);
+  flick.fill(1);
+  if (!emitters.length) return;
+  wsum.fill(0);
+  fsum.fill(0);
+  const t = now * 0.001;
+  const mid = gx0 + gw / 2;
+  for (const e of emitters) {
+    const ex = e.x + Math.round((mid - e.x) / WORLD_W) * WORLD_W;
+    const reach = e.reach * 1.35; // longer soft tail
+    const ph = e.phase;
+    const fl = 0.88 + 0.08 * Math.sin(t * 6.2 + ph) + 0.04 * Math.sin(t * 13.7 + ph * 1.9);
+    const pulse = 0.82 + 0.12 * Math.sin(t * 5.5 + ph) + 0.06 * Math.sin(t * 11.0 + ph * 1.6);
+    const i0 = Math.max(GRID_PAD - 1, Math.ceil(ex - reach - gx0));
+    const i1 = Math.min(gw - GRID_PAD, Math.floor(ex + reach - gx0));
+    const j0 = Math.max(GRID_PAD - 1, Math.ceil(e.y - reach - gy0));
+    const j1 = Math.min(gh - GRID_PAD, Math.floor(e.y + reach - gy0));
+    for (let j = j0; j <= j1; j++) {
+      const dy = gy0 + j - e.y;
+      for (let i = i0; i <= i1; i++) {
+        const dx = gx0 + i - ex;
+        const fall = emitterSoftFalloff(Math.sqrt(dx * dx + dy * dy), reach);
+        if (fall <= 0) continue;
+        const k = j * gw + i;
+        wsum[k] += fall * e.power;
+        fsum[k] += fl * fall * e.power;
+        boost[k] += e.power * fall * pulse * 2.0;
+      }
+    }
+  }
+  for (let k = 0; k < boost.length; k++) {
+    if (boost[k] > 2.8) boost[k] = 2.8;
+    if (wsum[k] >= 0.02) flick[k] = fsum[k] / wsum[k];
+  }
+}
+
+function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, cache) {
+  const tctx = _terrainCtx;
+  const padT = 1;
+  const tw = tilesX + 2 + padT * 2;
+  const th = tilesY + 2 + padT * 2;
+  const otx = startTX - padT;
+  const oty = startTY - padT;
+
+  const base = [world, WORLD_W, otx, oty, tw, th, cache.tileRev, cache.lightRev].join();
+  const rebuilt = !_lit || _lit.key !== base || _lit.world !== world;
+  if (rebuilt) {
+    lightBase(world, otx, oty, tw, th, cache.sheltered);
+    _lit.key = base;
+    _lit.world = world;
+  }
+  const L = _lit;
+  // Steps too small to see, so standing still costs nothing.
+  const day = Math.round((sky ? sky.day : 1) * 500) / 500;
+  const night = 1 - day;
+  const glow = !!player && Number.isFinite(player.x) && Number.isFinite(player.y);
+  const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32)].join();
+  if (rebuilt || emitters.length || L.lamps || L.moved !== moved) {
+    L.moved = moved;
+    L.lamps = emitters.length > 0;
+    lightFlames(L, emitters, now);
+    paintLight(L, otx, oty, day, night, glow ? player : null);
+  }
+
+  const sx0 = ((otx - cam.x) * ts + W / 2) * SX;
+  const sy0 = ((oty - cam.y) * ts + H / 2) * SY;
+  // 'source-atop' only touches pixels the world layer drew, so the sky behind
+  // stays clean. One pass: a masked 'multiply' needed three full-screen ones.
+  tctx.save();
+  tctx.globalCompositeOperation = 'source-atop';
+  tctx.drawImage(_tLightField, sx0, sy0, tw * ts * SX, th * ts * SY);
+  tctx.restore();
+}
+
+function paintLight(L, otx, oty, day, night, player) {
+  const { bw, bh, gw, gx0, gy0, boost, flick, kind, lvl: stored, sun: sunDepth, img } = L;
+  const data = img.data;
+  const chest = player ? player.y - player.h * 0.45 : 0;
+  for (let i = 0; i < bw; i++) {
+    const fx = otx + (i + 0.5) / RES;
+    const x0 = Math.floor(fx);
+    const ax = fx - x0;
+    const dx = player ? wrapDeltaX(player.x, fx) : 0;
+    for (let j = 0; j < bh; j++) {
+      const t = j * bw + i;
+      const p = t * 4;
+      const what = kind[t];
+      if (what <= L_BEDROCK) {
+        data[p] = 0;
+        data[p + 1] = 0;
+        data[p + 2] = 0;
+        data[p + 3] = what === L_BEDROCK ? 243 : 0; // clear sky: no shade
+        continue;
+      }
+      const fy = oty + (j + 0.5) / RES;
+      let lvl = stored[t];
+      // Soft handheld glow so deep caves never go pure black around the player.
+      if (player) {
+        const dy = chest - fy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 56.25) {
+          const near = 1 - Math.sqrt(d2) / 7.5;
+          lvl = Math.max(lvl, 10 * near * near);
+        }
+      }
+      let fl = 1;
+      let dyn = 0;
+      if (L.lamps) {
+        const y0 = Math.floor(fy);
+        const ay = fy - y0;
+        const k = (y0 - gy0) * gw + (x0 - gx0);
+        fl = (flick[k] * (1 - ax) + flick[k + 1] * ax) * (1 - ay)
+          + (flick[k + gw] * (1 - ax) + flick[k + gw + 1] * ax) * ay;
+        dyn = (boost[k] * (1 - ax) + boost[k + 1] * ax) * (1 - ay)
+          + (boost[k + gw] * (1 - ax) + boost[k + gw + 1] * ax) * ay;
+      }
       if (dyn > 0.05) lvl = Math.min(15, lvl + dyn * fl);
       else if (lvl > 1.5) lvl = Math.min(15, lvl * (0.94 + 0.08 * fl));
 
@@ -1016,7 +1252,7 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
       let r = 1;
       let g = 1;
       let b = 1;
-      if (caveCell) {
+      if (what === L_CAVE) {
         // Never pure-black caves: kids think the game crashed.
         lvl = Math.max(lvl, 1.8);
         const s = smooth01(Math.min(15, lvl) / 15);
@@ -1026,12 +1262,12 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
         g = 0.94;
         b = 1.08 - 0.22 * s;
       } else {
-        const bri = lightToBrightness(lvl, { ambient: inside ? 0.06 : 0.05 });
-        const base = inside ? 0.24 + bri * 0.7 : 0.14 + bri * 0.8;
-        // Daylight reaches a few tiles into the ground and then lets go.
-        const sun = smooth01(1 - (fy - surf - 2) / 7) * smooth01((lvl - 3) / 9);
+        const inside = what === L_INSIDE;
+        const bri = lightToBrightness(lvl, inside ? AMBIENT_INSIDE : AMBIENT_OUTSIDE);
+        const dark = inside ? 0.24 + bri * 0.7 : 0.14 + bri * 0.8;
+        const sun = sunDepth[t] * smooth01((lvl - 3) / 9);
         const out = 0.62 + 0.38 * day;
-        v = Math.max(base, base + (out - base) * sun);
+        v = Math.max(dark, dark + (out - dark) * sun);
         const dim = 1 - smooth01(lvl / 13);
         r = 1 - 0.06 * dim - 0.2 * night * sun;
         g = 0.96 - 0.02 * dim - 0.1 * night * sun;
@@ -1047,16 +1283,7 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
       data[p + 3] = 255 - Math.min(255, k * hi);
     }
   }
-  lfc.putImageData(img, 0, 0);
-
-  const sx0 = ((otx - cam.x) * ts + W / 2) * SX;
-  const sy0 = ((oty - cam.y) * ts + H / 2) * SY;
-  // 'source-atop' only touches pixels the world layer drew, so the sky behind
-  // stays clean. One pass: a masked 'multiply' needed three full-screen ones.
-  tctx.save();
-  tctx.globalCompositeOperation = 'source-atop';
-  tctx.drawImage(_tLightField, sx0, sy0, tw * ts * SX, th * ts * SY);
-  tctx.restore();
+  _tLightFieldCtx.putImageData(img, 0, 0);
 }
 
 /** Terrain types that should look seamless rather than toy-cubes. */
@@ -1166,51 +1393,52 @@ function emitterSoftFalloff(d, reach) {
 }
 
 /**
- * Extra dynamic light (0–~2.5 levels) from emitters — soft long falloff.
- */
-function dynamicEmitterBoost(fx, fy, emitters, now) {
-  if (!emitters || !emitters.length) return 0;
-  let boost = 0;
-  const t = now * 0.001;
-  for (let i = 0; i < emitters.length; i++) {
-    const e = emitters[i];
-    let adx = fx - e.x;
-    if (adx > WORLD_W * 0.5) adx -= WORLD_W;
-    if (adx < -WORLD_W * 0.5) adx += WORLD_W;
-    const dy = fy - e.y;
-    const d = Math.sqrt(adx * adx + dy * dy);
-    const reach = e.reach * 1.35; // longer soft tail
-    const fall = emitterSoftFalloff(d, reach);
-    if (fall <= 0) continue;
-    const ph = e.phase;
-    const pulse = 0.82
-      + 0.12 * Math.sin(t * 5.5 + ph)
-      + 0.06 * Math.sin(t * 11.0 + ph * 1.6);
-    boost += e.power * fall * pulse * 2.0;
-  }
-  return Math.min(2.8, boost);
-}
-
-/** Soft handheld glow so deep caves never go pure black around the player. */
-function playerLightBoost(fx, fy, player) {
-  if (!player || !Number.isFinite(player.x) || !Number.isFinite(player.y)) return 0;
-  const dx = Math.abs(wrapDeltaX(player.x, fx));
-  const dy = Math.abs((player.y - player.h * 0.45) - fy);
-  const d = Math.hypot(dx, dy);
-  if (d >= 7.5) return 0;
-  // ~level 10 at feet, falloff to 0
-  return 10 * (1 - d / 7.5) * (1 - d / 7.5);
-}
-
-/**
  * Multi-layer additive blooms: bright dancing core, mid halo, soft outer wash.
  * Each emitter has independent phase + slight center drift (flame dance).
+ *
+ * Each layer is painted once per kind and then stretched and faded: building
+ * three gradients per flame per frame was slow beside a lava lake.
  */
+const BLOOM_PX = 128;
+/** Painted brighter than used, so faint steps survive the 8-bit canvas. */
+const BLOOM_GAIN = 5;
+const blooms = new Map();
+
+function bloomSprite(key, inner, stops) {
+  let c = blooms.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = BLOOM_PX;
+  const x = c.getContext('2d');
+  const r = BLOOM_PX / 2;
+  const g = x.createRadialGradient(r, r, r * inner, r, r, r);
+  for (const [at, red, green, blue, alpha] of stops) {
+    g.addColorStop(at, `rgba(${red},${green},${blue},${alpha * BLOOM_GAIN})`);
+  }
+  x.fillStyle = g;
+  x.fillRect(0, 0, BLOOM_PX, BLOOM_PX);
+  blooms.set(key, c);
+  return c;
+}
+
+/** Colour and reach (in tiles) of each kind of flame. Amber only, never white-hot. */
+const BLOOM = {
+  torch: { g: 140, b: 40, core: 0.18, mid: 2.4, out: 4.6 },
+  lantern: { g: 155, b: 45, core: 0.2, mid: 2.8, out: 5.2 },
+  lava: { g: 90, b: 20, core: 0.16, mid: 2.1, out: 3.8 },
+  fire: { g: 90, b: 20, core: 0.16, mid: 2.1, out: 3.8 },
+  furnace: { g: 110, b: 28, core: 0.1, mid: 1.5, out: 2.6 },
+};
+
 function drawEmitterBlooms(ctx, world, cam, ts, emitters, now) {
   if (!emitters || !emitters.length) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const t = now * 0.001;
+  const add = (sprite, cx, cy, radius, strength) => {
+    ctx.globalAlpha = Math.min(1, strength / BLOOM_GAIN);
+    ctx.drawImage(sprite, cx - radius, cy - radius, radius * 2, radius * 2);
+  };
 
   for (let i = 0; i < emitters.length; i++) {
     const e = emitters[i];
@@ -1229,60 +1457,24 @@ function drawEmitterBlooms(ctx, world, cam, ts, emitters, now) {
     const cx = (e.tx - cam.x) * ts + W / 2 + ts * 0.5 + jx;
     const cy = (e.ty - cam.y) * ts + H / 2 + ts * 0.38 + jy;
 
-    // Amber only — never white-hot fog
-    let r = 255;
-    let g = 140;
-    let b = 40;
-    let coreA = 0.18;
-    let midR = ts * 2.4;
-    let outR = ts * 4.6;
-    if (e.kind === 'lantern') {
-      g = 155; b = 45; coreA = 0.2; midR = ts * 2.8; outR = ts * 5.2;
-    } else if (e.kind === 'lava' || e.kind === 'fire') {
-      g = 90; b = 20; coreA = 0.16; midR = ts * 2.1; outR = ts * 3.8;
-    } else if (e.kind === 'furnace') {
-      g = 110; b = 28; coreA = 0.1; midR = ts * 1.5; outR = ts * 2.6;
-    }
-
+    const k = BLOOM[e.kind] || BLOOM.torch;
+    const { g, b, core } = k;
     const breathe = 0.96 + 0.05 * Math.sin(t * 3.4 + ph);
-    midR *= breathe;
-    outR *= breathe;
+    const midR = ts * k.mid * breathe;
+    const outR = ts * k.out * breathe;
 
     // Soft outer wash (long smooth falloff)
-    {
-      const g1 = ctx.createRadialGradient(cx, cy, ts * 0.5, cx, cy, outR);
-      g1.addColorStop(0, `rgba(${r},${g},${b},${0.08 * fl * e.power})`);
-      g1.addColorStop(0.4, `rgba(${r},${Math.max(0, g - 20)},${b},${0.035 * fl * e.power})`);
-      g1.addColorStop(0.75, `rgba(${r},${Math.max(0, g - 40)},${b},${0.012 * fl * e.power})`);
-      g1.addColorStop(1, `rgba(${r},60,10,0)`);
-      ctx.fillStyle = g1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, outR, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    add(bloomSprite('out' + e.kind, 0.5 / k.out, [
+      [0, 255, g, b, 0.08], [0.4, 255, g - 20, b, 0.035], [0.75, 255, g - 40, b, 0.012], [1, 255, 60, 10, 0],
+    ]), cx, cy, outR, fl * e.power);
     // Mid halo
-    {
-      const g2 = ctx.createRadialGradient(cx, cy, ts * 0.15, cx, cy, midR);
-      g2.addColorStop(0, `rgba(${r},${g + 20},${b},${0.14 * fl * e.power})`);
-      g2.addColorStop(0.5, `rgba(${r},${g},${b},${0.06 * fl * e.power})`);
-      g2.addColorStop(1, `rgba(${r},${Math.max(0, g - 40)},${b},0)`);
-      ctx.fillStyle = g2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, midR, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    add(bloomSprite('mid' + e.kind, 0.15 / k.mid, [
+      [0, 255, g + 20, b, 0.14], [0.5, 255, g, b, 0.06], [1, 255, g - 40, b, 0],
+    ]), cx, cy, midR, fl * e.power);
     // Small warm core (not white)
-    {
-      const cr = ts * (0.28 + 0.06 * fl);
-      const g3 = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
-      g3.addColorStop(0, `rgba(255,200,100,${coreA * fl})`);
-      g3.addColorStop(0.45, `rgba(255,150,50,${coreA * 0.4 * fl})`);
-      g3.addColorStop(1, `rgba(255,100,20,0)`);
-      ctx.fillStyle = g3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    add(bloomSprite('core' + e.kind, 0, [
+      [0, 255, 200, 100, core], [0.45, 255, 150, 50, core * 0.4], [1, 255, 100, 20, 0],
+    ]), cx, cy, ts * (0.28 + 0.06 * fl), fl);
   }
   ctx.restore();
 }
@@ -1321,7 +1513,9 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
       && isDoorOpen(world.meta, wx, id === BLOCK.DOOR_TOP ? ty + 1 : ty);
     drawFurniturePiece(ctx, sx, sy, ts, id, {
-      light: shade, doorOpen, seed: wx * 3 + (ty || 0), now: performance.now(),
+      light: shade, doorOpen,
+      doorShape: id === BLOCK.DOOR && world && getTile(world, wx, ty - 1) !== BLOCK.DOOR_TOP ? 'short' : null,
+      seed: wx * 3 + (ty || 0), now: performance.now(),
     });
   } else {
     const face = getTileTex(id) || getCubeTex(id);
@@ -1386,6 +1580,8 @@ function getMiningAim(p) {
  */
 export function drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY) {
   if (!world || !world.meta || !world.meta.signText) return;
+  // A world with no signs need not be searched for them every frame.
+  if (!Object.keys(world.meta.signText).length) return;
   const size = Math.max(7, Math.min(13, Math.round(ts * 0.34)));
   ctx.save();
   ctx.font = '700 ' + size + 'px system-ui, -apple-system, sans-serif';
@@ -1546,25 +1742,16 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // Minimap — top right
   if (ui.showMinimap !== false) drawMinimap(ctx, world, player, cam);
 
-  // Interact prompt and the held item's name, stacked above the hearts and
-  // clear of the touch pads.
+  // Interact prompt, above the hearts and clear of the touch pads.
   const obstacles = ui.showTouch ? padObstacles(W, H, {
     kids: ui.controlMode === 'kids', flying: !!player.flying, creative: isCreative,
   }) : [];
   const widthOf = (text) => Math.min(W - 16, ctx.measureText(text).width + 28);
-  ctx.font = '700 13px system-ui';
-  const nameW = fx.name ? widthOf(fx.name) : 120;
   ctx.font = '600 12px system-ui';
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
-  const spots = hudTextSpots(W, H, HOTBAR_SIZE, { creative: isCreative, obstacles, nameW, promptW });
+  const spots = hudTextSpots(W, H, HOTBAR_SIZE, { creative: isCreative, obstacles, promptW });
   if (ui.prompt) {
     drawPill(ctx, ui.prompt, W / 2, spots.promptY, PROMPT_H, spots.promptW, 'rgba(6,14,10,0.65)');
-  }
-  if (fx.name) {
-    ctx.globalAlpha = fx.nameAlpha;
-    ctx.font = '700 13px system-ui';
-    drawPill(ctx, fx.name, W / 2, spots.nameY, NAME_H, W - 16, 'rgba(6,14,10,0.82)');
-    ctx.globalAlpha = 1;
   }
 
   // Hotbar with textured icons
@@ -1578,6 +1765,13 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     drawHotbarSlot(ctx, r, inv.hotbar[i], {
       selected: i === inv.selected, pop: fx.pop, number: ui.keyHints ? i + 1 : null,
     }, drawItemIcon);
+  }
+  if (fx.name) {
+    ctx.globalAlpha = fx.nameAlpha;
+    ctx.font = '700 11.5px system-ui';
+    const spot = hotbarNameSpot(W, H, HOTBAR_SIZE, inv.selected, widthOf(fx.name));
+    drawPill(ctx, fx.name, spot.cx, spot.y, NAME_H, W - 16, '#060e0a');
+    ctx.globalAlpha = 1;
   }
 
   // The Tool / Backpack / difficulty / seed card and the KIDS MODE chip stood
@@ -1662,6 +1856,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
+  if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {
     ctx.imageSmoothingEnabled = true;
@@ -1748,6 +1943,8 @@ const MINI_COLORS = (() => {
   return c;
 })();
 let _mini = null;
+/** Standing still, the map still catches up with digging this often. */
+const MINI_REFRESH_MS = 200;
 
 /**
  * Fill `data` (RGBA, one pixel per tile) with the tiles from (x0, y0).
@@ -1795,8 +1992,12 @@ export function drawMinimap(ctx, world, player, cam) {
   const originY = player.y - MINI_Y / 2;
   const x0 = Math.floor(originX);
   const y0 = Math.floor(originY);
-  minimapPixels(world, x0, y0, w, h, _mini.img.data);
-  _mini.mctx.putImageData(_mini.img, 0, 0);
+  const now = performance.now();
+  if (_mini.world !== world || _mini.x0 !== x0 || _mini.y0 !== y0 || now - _mini.at > MINI_REFRESH_MS) {
+    Object.assign(_mini, { world, x0, y0, at: now });
+    minimapPixels(world, x0, y0, w, h, _mini.img.data);
+    _mini.mctx.putImageData(_mini.img, 0, 0);
+  }
 
   const px = mw / MINI_X;
   const py = mh / MINI_Y;

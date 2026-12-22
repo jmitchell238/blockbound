@@ -508,5 +508,66 @@ await section('Minimap', async () => {
   ok(missing === 0, `no floor drops off the minimap as he moves (${missing} missing)`);
 });
 
+await section('Walking past beds and chests', async () => {
+  const W = await load('js/world/index.js');
+  const P = await load('js/player/index.js');
+  const Nav = await load('js/systems/nav.js');
+  const { BLOCK } = await load('js/content/blocks.js');
+  const { makeInput } = await load('js/input/input.js');
+  const w = W.makeWorld(5);
+  const X = 200;
+  const F = 60;
+  for (let x = X - 6; x < X + 16; x++) {
+    for (let y = F - 8; y < F; y++) W.setTile(w, x, y, BLOCK.AIR);
+    W.setTile(w, x, F, BLOCK.STONE);
+  }
+  // Bed right beside a two-tall opening in a wall.
+  const wall = X + 6;
+  for (let y = F - 8; y < F - 2; y++) W.setTile(w, wall, y, BLOCK.PLANKS);
+  const step = (p, over, secs) => {
+    let top = p.y;
+    for (let i = 0; i < secs * 60; i++) {
+      P.updatePlayer(p, w, Object.assign(makeInput(), over), 1 / 60);
+      top = Math.min(top, p.y);
+    }
+    return top;
+  };
+  for (const id of [BLOCK.BED, BLOCK.CHEST, BLOCK.WORKBENCH, BLOCK.FURNACE]) {
+    W.setTile(w, wall - 1, F - 1, id);
+    const tap = P.makePlayer(X, F);
+    const input = makeInput();
+    Nav.setMoveTarget(input, X + 11, F - 1);
+    let top = F;
+    for (let i = 0; i < 480 && input.kidsQueue.length; i++) {
+      Object.assign(input, { left: false, right: false, up: false, down: false, jump: false });
+      Nav.applyKidsNav(tap, w, input, 1 / 60);
+      P.updatePlayer(tap, w, input, 1 / 60);
+      top = Math.min(top, tap.y);
+    }
+    ok(tap.x > X + 10 && top > F - 0.3, `tap to walk passes in front of ${id} and through the opening (x ${(tap.x - X).toFixed(1)}, rose ${(F - top).toFixed(2)})`);
+
+    const drive = P.makePlayer(X, F);
+    drive.autoJump = true;
+    ok(step(drive, { right: true }, 3) > F - 0.3 && drive.x > wall + 1, `so does walking past ${id} by hand`);
+
+    const on = P.makePlayer(wall - 1, F - 2);
+    step(on, {}, 0.5);
+    ok(on.onGround && Math.abs(on.y - (F - 1)) < 0.05, `he can still stand on ${id}`);
+    const through = { ...on };
+    step(through, { right: true }, 2);
+    ok(through.x > wall + 1 && Math.abs(through.y - F) < 0.05, `and walk off ${id} through the opening (x ${(through.x - X).toFixed(1)})`);
+    step(on, { down: true }, 0.5);
+    ok(Math.abs(on.y - F) < 0.05, `and get down from ${id} by holding down`);
+  }
+  const hop = P.makePlayer(wall - 1, F);
+  step(hop, { jump: true }, 0.1);
+  step(hop, {}, 1);
+  ok(Math.abs(hop.y - (F - 1)) < 0.05, 'jumping lands him on top');
+  // A chest on a step must not stop him hopping up the step.
+  W.setTile(w, wall - 1, F - 1, BLOCK.STONE);
+  W.setTile(w, wall - 1, F - 2, BLOCK.CHEST);
+  ok(P.autoJumpStep(w, { x: wall - 1.4, y: F, w: 0.55, h: 1.55 }, 1), 'a chest on a step does not block the hop');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nAll fix tests passed');
 process.exit(failed ? 1 : 0);

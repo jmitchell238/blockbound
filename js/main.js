@@ -14,6 +14,7 @@ import { PREFABS } from './content/prefabs.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
+import { makeQualityGovernor } from './render/perf.js';
 import { STICK } from './render/hudLayout.js';
 import { drawTitleScene } from './render/titleScene.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
@@ -22,6 +23,7 @@ import {
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
   formatSeedDisplay, persistSession, setControlMode, getControlMode, preferKidsOnTouch,
   getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, getCheat, setCheat, isCheatActive,
+  getGraphics, setGraphics, GRAPHICS_MODES,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
@@ -104,6 +106,46 @@ const SPLASH = [
 const appInput = makeInput();
 let listenersReady = false;
 
+/** Options > Graphics. Auto lowers the resolution on devices that fall behind. */
+let governor = makeQualityGovernor();
+/** Pixel ratio the canvas is using now. */
+let backingDpr = 1;
+/** Frames since this moment are settled enough to judge. */
+let judgeFrom = 0;
+const JUDGE_DELAY_MS = 3000;
+
+function dprCap() {
+  const mode = getGraphics();
+  return mode === 'sharp' ? Infinity : mode === 'fast' ? 1 : governor.cap;
+}
+
+function updateGraphicsUi() {
+  const mode = getGraphics();
+  const btn = document.getElementById('btnGraphics');
+  if (btn) btn.textContent = 'Graphics: ' + mode[0].toUpperCase() + mode.slice(1);
+}
+
+function cycleGraphics() {
+  setGraphics(GRAPHICS_MODES[(GRAPHICS_MODES.indexOf(getGraphics()) + 1) % GRAPHICS_MODES.length]);
+  // Picking a mode starts Auto over, so it can be tried again at full sharpness.
+  governor = makeQualityGovernor();
+  updateGraphicsUi();
+  resizeCanvas();
+}
+
+/** Time only real play: never hidden, paused, in a menu or just arrived. */
+function watchFrameRate(ms, now, s) {
+  const ui = s && s.ui;
+  if (getGraphics() !== 'auto' || !ui || s.paused || document.hidden
+      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen) {
+    governor.reset();
+    judgeFrom = now + JUDGE_DELAY_MS;
+    return;
+  }
+  if (now < judgeFrom) return;
+  if (governor.frame(ms, backingDpr)) resizeCanvas();
+}
+
 function resizeCanvas() {
   // Dragging the window to a monitor with another pixel ratio does not always
   // fire 'resize', so watch the ratio itself.
@@ -144,7 +186,8 @@ function resizeCanvas() {
     stage.style.height = cssH + 'px';
   }
   // Backing store in real device pixels; game code keeps drawing in W × H.
-  const back = computeBacking(cssW, cssH, window.devicePixelRatio || 1);
+  const back = computeBacking(cssW, cssH, Math.min(window.devicePixelRatio || 1, dprCap()));
+  backingDpr = back.dpr;
   cv.width = back.width;
   cv.height = back.height;
   const sx = back.width / W;
@@ -778,6 +821,7 @@ function showOptions() {
   updateMuteButtons();
   updateControlModeUi();
   updatePlayToggleUi();
+  updateGraphicsUi();
   setScreen('options');
 }
 
@@ -1099,8 +1143,10 @@ function frame(now) {
 }
 
 function frameBody(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const frameMs = now - last;
+  const dt = Math.min(0.05, frameMs / 1000);
   last = now;
+  if (screenName !== 'play') judgeFrom = now + JUDGE_DELAY_MS;
 
   if (screenName === 'play') {
     const s = getSession();
@@ -1119,6 +1165,7 @@ function frameBody(now) {
         s.ui.toastT = 2;
       }
     }
+    watchFrameRate(frameMs, now, s);
     syncTouchActButton(s);
     syncUndoBuildButton(s);
     syncSignPanel();
@@ -1239,6 +1286,7 @@ function wireUI() {
     document.getElementById('btnHow').textContent = shut ? 'How to Play' : 'Close Help';
   });
   document.getElementById('btnOptions').addEventListener('click', showOptions);
+  document.getElementById('btnGraphics').addEventListener('click', cycleGraphics);
   document.getElementById('btnOptionsBack').addEventListener('click', showTitle);
 
   document.getElementById('btnCheats').addEventListener('click', showCheats);

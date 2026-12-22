@@ -80,12 +80,31 @@ export function autoJumpStep(world, p, ix) {
   const ax = Math.floor(p.x + dir * 0.55);
   // p.y is the feet; the tile the body stands in is one above the ground.
   const footY = Math.floor(p.y - 0.02);
-  // Furniture is walked through, not climbed — hopping onto every chest you
-  // pass would be a twitchy mess.
-  if (isWalkThrough(getTile(world, ax, footY))) return false;
-  return isSolid(world, ax, footY)          // a step, exactly one tall...
-    && !isSolid(world, ax, footY - 1)       // ...with room to stand on it...
-    && !isSolid(world, ax, footY - 2);      // ...and room for their head.
+  return blocksWay(world, ax, footY)          // a step, exactly one tall...
+    && !blocksWay(world, ax, footY - 1)       // ...with room to stand on it...
+    && !blocksWay(world, ax, footY - 2);      // ...and room for their head.
+}
+
+/**
+ * Stops someone walking. Furniture is solid only from above: he walks in front
+ * of it, so nothing that steers him should treat it as a wall or a step.
+ */
+export function blocksWay(world, x, y) {
+  return isSolid(world, x, y) && !isWalkThrough(getTile(world, x, y));
+}
+
+/**
+ * Standing on furniture and wanting down: holding down, or walking at an opening
+ * that his head only clears from the floor (a bed beside a doorway).
+ */
+function wantsOffFurniture(world, p, ix, down) {
+  const cx = Math.floor(p.x);
+  const footY = Math.floor(p.y - 0.02);
+  if (!p.onGround || !isWalkThrough(getTile(world, cx, footY + 1))) return false;
+  if (down) return true;
+  if (!ix) return false;
+  const ax = Math.floor(p.x + Math.sign(ix) * (p.w / 2 + 0.12));
+  return blocksWay(world, ax, footY - 1) && !blocksWay(world, ax, footY) && !blocksWay(world, ax, footY + 1);
 }
 
 /** Magma burn, hp/sec before difficulty scaling. Scaled by player.hazardMul. */
@@ -112,6 +131,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   const result = { mined: null, hurt: 0, placed: false };
 
   if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+  if (p.dropT > 0) p.dropT = Math.max(0, p.dropT - dt);
   if (p.placeCooldown > 0) p.placeCooldown = Math.max(0, p.placeCooldown - dt);
   if (p.attackCd > 0) p.attackCd = Math.max(0, p.attackCd - dt);
   if (p.attackT > 0) p.attackT = Math.max(0, p.attackT - dt);
@@ -145,6 +165,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // Crouch: hold down while grounded (not climbing / flying)
   p.crouching = !!(!p.flying && p.onGround && !wantClimb
     && (input.down || (input.stickY != null && input.stickY > 0.55)));
+  if (!p.flying && wantsOffFurniture(world, p, ix, input.down || input.stickY > 0.55)) p.dropT = 0.25;
   if (p.crouching) ix *= 0.45; // slow crawl
 
   // Sprint: Shift / stick full deflection when canSprint (not while crouching)
@@ -472,6 +493,7 @@ export function resolveAxis(p, world, axis) {
       // One-way platforms: only collide when falling onto top
       if (isPlat) {
         if (axis !== 'y') continue;
+        if (p.dropT > 0 && isWalkThrough(tid)) continue;
         if (p.vy < 0) continue; // jumping up through
         if (box.bottom - p.vy * 0.02 > tt + 0.35) continue; // already deep inside
         // only land on top surface

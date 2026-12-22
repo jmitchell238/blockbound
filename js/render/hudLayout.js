@@ -105,6 +105,12 @@ export function padObstacles(W, H, { kids, flying, creative } = {}) {
   return list;
 }
 
+/** Middle and top of the item's name, right under its slot and inside the screen. */
+export function hotbarNameSpot(W, H, hotbarSize, i, w) {
+  const s = hudLayout(W, H, hotbarSize).slots[i];
+  return { cx: Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, s.x + s.w / 2)), y: H - NAME_H - 1 };
+}
+
 /** Highest-needed `y` at or above `y` where a w x h box centred on `cx` misses every circle and rect. */
 export function liftClear(cx, y, w, h, obstacles) {
   let moved = true;
@@ -129,26 +135,24 @@ export function liftClear(cx, y, w, h, obstacles) {
   return y;
 }
 
-export const NAME_H = 20;
+export const NAME_H = 15;
 export const PROMPT_H = 26;
 
 /**
- * Where the item name and the interact prompt go: stacked above the hearts
- * (above the tray in creative), and above the touch pads where they would meet.
- * The prompt is placed from the name's spot whether or not a name is showing,
- * so it does not jump when one appears.
+ * Where the interact prompt goes: above the hearts (above the tray in
+ * creative), and above the touch pads where they would meet.
  */
-export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], nameW = 120, promptW = 200 } = {}) {
+export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], promptW = 200 } = {}) {
   const L = hudLayout(W, H, hotbarSize);
   const floor = creative ? L.tray.y : L.bars.hp.y;
-  const nameY = liftClear(W / 2, floor - NAME_H - 4, nameW, NAME_H, obstacles);
   // Never up into the toast: a narrower prompt (the text shrinks) is better.
   const minY = W > H ? 94 : 142;
   let width = promptW;
-  let promptY = liftClear(W / 2, nameY - PROMPT_H - 4, width, PROMPT_H, obstacles);
+  const base = floor - PROMPT_H - 6;
+  let promptY = liftClear(W / 2, base, width, PROMPT_H, obstacles);
   while (promptY < minY && width > 160) {
     width -= 10;
-    promptY = liftClear(W / 2, nameY - PROMPT_H - 4, width, PROMPT_H, obstacles);
+    promptY = liftClear(W / 2, base, width, PROMPT_H, obstacles);
   }
-  return { nameY, promptY, promptW: width };
+  return { promptY, promptW: width };
 }

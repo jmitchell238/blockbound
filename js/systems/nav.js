@@ -8,6 +8,7 @@
  * Queue is FIFO; character auto-walks, auto-jumps, then acts when in range.
  */
 import { isSolid, isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
+import { blocksWay } from '../player/index.js';
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
@@ -408,7 +409,7 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
   if (onLadder && !input.down && Math.abs(dx) > 0.18) {
     const side = Math.floor(player.x) + Math.sign(dx);
     const row = Math.floor(player.y + 0.08);
-    if (isSolid(world, side, row) && !isSolid(world, side, row - 1) && !isSolid(world, side, row - 2)) {
+    if (blocksWay(world, side, row) && !blocksWay(world, side, row - 1) && !blocksWay(world, side, row - 2)) {
       input.up = true;
     }
   }
@@ -418,12 +419,12 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
   const footY = Math.floor(player.y - 0.02);
   const midY = Math.floor(player.y - player.h * 0.5);
 
-  const wallAtFeet = isSolid(world, ax, footY - 1) || isSolid(world, ax, midY);
-  const headClear = !isSolid(world, ax, footY - 2) && !isSolid(world, ax, footY - 3);
+  const wallAtFeet = blocksWay(world, ax, footY - 1) || blocksWay(world, ax, midY);
+  const headClear = !blocksWay(world, ax, footY - 2) && !blocksWay(world, ax, footY - 3);
   const stepUp = wallAtFeet && headClear;
   const wantHigher = dy < -0.9 && Math.abs(dx) < 2.2;
-  const gapAhead = !isSolid(world, ax, footY) && !isSolid(world, ax, footY + 1)
-    && isSolid(world, ax + dir, footY);
+  const gapAhead = !blocksWay(world, ax, footY) && !blocksWay(world, ax, footY + 1)
+    && blocksWay(world, ax + dir, footY);
 
   if (player.onGround && (stepUp || wantHigher || gapAhead)) {
     input.jump = true;

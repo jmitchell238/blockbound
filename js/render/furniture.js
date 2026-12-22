@@ -66,6 +66,18 @@ function dot(g, x, y, r, fill, line) {
 
 /** One tall door in a 1 x 2 space; each half shows its own slice. */
 function paintDoor(g, half, open) {
+  if (open === 'icon') {
+    // The whole door in one square, for the hotbar and menus.
+    g.translate(0.24, 0.01);
+    g.scale(0.52, 0.49);
+    half = 0;
+    open = false;
+  } else if (open === 'short') {
+    // An old one-tile door with no upper half.
+    g.scale(1, 0.5);
+    half = 0;
+    open = false;
+  }
   g.translate(0, -half);
   // frame
   box(g, 0.08, 0.02, 0.84, 1.98, 0.09, WOOD.deep);
@@ -361,7 +373,7 @@ const FLAMES = {
 
 function cachedPiece(id, open, px, bucket) {
   if (typeof document === 'undefined') return null;
-  const key = `${id}|${open ? 1 : 0}|${px}|${bucket}`;
+  const key = `${id}|${open || 0}|${px}|${bucket}`;
   let c = cache.get(key);
   if (c) {
     cache.delete(key);
@@ -396,7 +408,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const o = opts || {};
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
-  const open = !!o.doorOpen && (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP);
+  const open = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
   const c = cachedPiece(id, open, px, bucket);
   if (c) {
