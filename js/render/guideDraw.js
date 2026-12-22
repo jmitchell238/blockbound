@@ -22,11 +22,18 @@ export function drawGuideCard(ctx, card) {
   return L;
 }
 
-/** A gold arrow over `r`, bobbing unless the player asked for less movement. */
-export function drawArrow(ctx, r, still) {
+/** A gold arrow over `r` (or `inside` its left end), bobbing unless the player asked for less movement. */
+export function drawArrow(ctx, r, still, inside) {
   const bob = still ? 0 : Math.sin(performance.now() / 220) * 4;
-  const x = r.x + r.w / 2;
-  const tip = r.y - 3 + bob;
+  let x = r.x + r.w / 2;
+  let tip = r.y - 3 + bob;
+  ctx.save();
+  if (inside) {
+    ctx.translate(r.x + 46 + bob, r.y + r.h / 2 - 1);
+    ctx.rotate(-Math.PI / 2);
+    x = 0;
+    tip = 0;
+  }
   ctx.beginPath();
   ctx.moveTo(x, tip);
   ctx.lineTo(x - 13, tip - 14);
@@ -41,6 +48,7 @@ export function drawArrow(ctx, r, still) {
   ctx.strokeStyle = '#3a2800';
   ctx.lineWidth = 2;
   ctx.stroke();
+  ctx.restore();
 }
 
 export function drawBanner(ctx, id, alpha, drawItemIcon) {

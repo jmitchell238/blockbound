@@ -53,7 +53,6 @@ export function stepRecipe(id, known) {
   if (id === 'bench') return got.bench ? null : 'workbench';
   if (id === 'pick') return got.stick ? 'wood_pick' : 'stick';
   if (id === 'torch') return got.coal && got.stick ? 'torch' : null;
-  if (id === 'bed') return 'bed';
   return null;
 }
 

@@ -2033,7 +2033,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     }
   }
 
-  if (ui.awardShown && !ui.bannerOff) drawBanner(ctx, ui.awardShown.id, Math.min(1, ui.awardShown.t * 2), drawItemIcon);
+  if (ui.awardShown && !ui.bannerOff && !ui.frozen) drawBanner(ctx, ui.awardShown.id, Math.min(1, ui.awardShown.t * 2), drawItemIcon);
 
   if (ui.toast && ui.toastT > 0) {
     ctx.globalAlpha = Math.min(1, ui.toastT * 2);
@@ -2050,7 +2050,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 /** The card when nothing is open; in the Craft window only the arrow. */
 function drawGuide(ctx, ui) {
   const card = ui.guideCard;
-  if (!card) return;
+  if (!card || ui.frozen) return;
   const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.awardsOpen;
   if (!panel) drawGuideCard(ctx, card);
   const to = card.arrow;
@@ -2066,7 +2066,8 @@ function drawGuide(ctx, ui) {
     if (to.slot != null) at = hudLayout(W, H, HOTBAR_SIZE).slots[to.slot];
     else if (to.recipe) at = chromeLayout(W, H).craft;
   }
-  if (at) drawArrow(ctx, at, ui.reducedMotion);
+  // Above CRAFT sit the count buttons, so there it points from inside the button's bare end.
+  if (at) drawArrow(ctx, at, ui.reducedMotion, at.kind === 'craft');
 }
 
 /** A fence reaches to another fence or to a full block. */
