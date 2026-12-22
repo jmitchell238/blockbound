@@ -285,7 +285,22 @@ function paintLadder(g) {
   }
 }
 
+/** `joins`: 1 = a neighbour on the left, 2 = on the right. */
+function paintFence(g, joins) {
+  const bar = (x0, x1, y) => {
+    box(g, x0, y, x1 - x0, 0.14, 0, WOOD.base, 0);
+    seg(g, x0, y, x1, y, OUTLINE, 0.035);
+    seg(g, x0, y + 0.14, x1, y + 0.14, OUTLINE, 0.035);
+    seg(g, x0, y + 0.035, x1, y + 0.035, WOOD.light, 0.025);
+  };
+  for (const y of [0.28, 0.62]) bar(joins & 1 ? 0 : 0.18, joins & 2 ? 1 : 0.82, y);
+  box(g, 0.37, 0.1, 0.26, 0.9, 0.08, WOOD.base);
+  seg(g, 0.43, 0.18, 0.43, 0.92, WOOD.light, 0.04);
+  seg(g, 0.56, 0.2, 0.56, 0.94, WOOD.shade, 0.05);
+}
+
 const PAINTERS = {
+  [BLOCK.FENCE]: paintFence,
   [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
   [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
   [BLOCK.BED]: paintBed,
@@ -444,6 +459,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
   const open = isCrop(id) ? o.stage | 0
+    : id === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
     : id === BLOCK.CHEST ? !!o.treasure
     : (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));

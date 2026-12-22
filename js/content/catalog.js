@@ -17,8 +17,8 @@ export const CREATIVE_TABS = [
 ];
 
 const HOME = [BLOCK.WORKBENCH, BLOCK.FURNACE, BLOCK.CHEST, BLOCK.BED, BLOCK.DOOR, BLOCK.TORCH,
-  BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.PORTAL];
-const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin'];
+  BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.PORTAL, BLOCK.FENCE];
+const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin', 'wool', 'egg'];
 const GEAR = ['boat', 'bucket', 'bucket_water', 'heart_crystal'];
 
 export function creativeGroup(id) {

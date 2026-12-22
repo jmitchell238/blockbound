@@ -11,8 +11,9 @@ import { getSoftTex, getCubeTex } from '../textures/textures.js';
 import { wrapDeltaX } from '../world/index.js';
 import { drawItemCached } from '../render/iconCache.js';
 import { drawFurniturePiece, drawTorchSprite, drawLanternSprite } from '../render/furniture.js';
+import { drawSheep, drawChicken, drawCow } from './animalDraw.js';
 
-const OUTLINE = '#3a2418';
+export const OUTLINE = '#3a2418';
 const OL = 2.9; // outline width in creature units (~3.5% of height)
 const TAU = Math.PI * 2;
 
@@ -39,20 +40,20 @@ function C(hex) {
   return `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
 }
 
-function oval(c, x, y, rx, ry, rot) {
+export function oval(c, x, y, rx, ry, rot) {
   const a = rot || 0;
   c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a));
   c.ellipse(x, y, rx, ry, a, 0, TAU);
 }
 
-function fillPath(ctx, build, color) {
+export function fillPath(ctx, build, color) {
   ctx.beginPath();
   build(ctx);
   ctx.fillStyle = C(color);
   ctx.fill();
 }
 
-function line(ctx, build, color, width) {
+export function line(ctx, build, color, width) {
   ctx.beginPath();
   build(ctx);
   ctx.strokeStyle = C(color);
@@ -63,7 +64,7 @@ function line(ctx, build, color, width) {
 }
 
 /** Outlined body part with a shade crescent on the lower right. */
-function part(ctx, build, base, shade, inner) {
+export function part(ctx, build, base, shade, inner) {
   ctx.save();
   fillPath(ctx, build, shade);
   ctx.clip();
@@ -76,7 +77,7 @@ function part(ctx, build, base, shade, inner) {
 }
 
 /** Outlined jointed limb through the given points. */
-function limb(ctx, pts, width, color) {
+export function limb(ctx, pts, width, color) {
   const path = (c) => {
     c.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
@@ -97,14 +98,14 @@ function joint(ax, ay, bx, by, l1, l2, bend) {
 }
 
 /** Foot position for a walk cycle: planted for `duty`, then lifted forward. */
-function footAt(p, stride, lift, duty) {
+export function footAt(p, stride, lift, duty) {
   p = ((p % 1) + 1) % 1;
   if (p < duty) return [stride * (0.5 - p / duty), 0];
   const u = (p - duty) / (1 - duty);
   return [stride * (-0.5 + (1 - Math.cos(u * Math.PI)) / 2), -lift * Math.sin(u * Math.PI)];
 }
 
-function eye(ctx, x, y, r, blink, iris) {
+export function eye(ctx, x, y, r, blink, iris) {
   if (blink) {
     line(ctx, (c) => { c.moveTo(x - r, y); c.quadraticCurveTo(x, y + r * 0.7, x + r, y); }, OUTLINE, 2.6);
     return;
@@ -115,7 +116,7 @@ function eye(ctx, x, y, r, blink, iris) {
 }
 
 /** Timing shared by every creature. */
-function vitals(m) {
+export function vitals(m) {
   const seed = seedOf(m);
   const t = performance.now() / 1000 + seed;
   return {
@@ -128,7 +129,7 @@ function vitals(m) {
 }
 
 /** Enter creature units. Returns nothing; caller's save/restore undoes it. */
-function creatureSpace(ctx, m, ts, tall) {
+export function creatureSpace(ctx, m, ts, tall) {
   const u = ((m.h || 0.6) * ts) / (tall || 100);
   ctx.scale(u, u);
 }
@@ -533,7 +534,10 @@ export function roundRectLocal(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-const PAINTERS = { rabbit: drawRabbit, wolf: drawWolf, zombie: drawZombie, skeleton: drawSkeleton };
+const PAINTERS = {
+  rabbit: drawRabbit, wolf: drawWolf, zombie: drawZombie, skeleton: drawSkeleton,
+  sheep: drawSheep, chicken: drawChicken, cow: drawCow,
+};
 // How far the art reaches above the feet, as a multiple of m.h (for the HP bar).
 const HEADROOM = { rabbit: 1.5, wolf: 1.1, zombie: 1.1, skeleton: 1.08 };
 
@@ -576,7 +580,7 @@ export function drawCreature(ctx, m, sx, sy, ts) {
 
 const FURNITURE_DROP = new Set([
   BLOCK.DOOR, BLOCK.BED, BLOCK.CHEST, BLOCK.FURNACE, BLOCK.WORKBENCH,
-  BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.LADDER,
+  BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.LADDER, BLOCK.FENCE,
 ]);
 
 /** The icon for a dropped thing, centred at (cx, cy). */
@@ -655,5 +659,6 @@ export function drawEntities(ctx, ents, cam, ts) {
   if (ents.hostiles) {
     for (const h of ents.hostiles) drawOne(h);
   }
+  for (const a of ents.animals || []) drawOne(a);
   for (const c of ents.critters) drawOne(c);
 }

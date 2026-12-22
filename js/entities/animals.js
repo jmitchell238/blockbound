@@ -1,0 +1,306 @@
+/**
+ * Sheep, chickens and cows. y = feet. Wild ones come and go like rabbits; fed
+ * ones turn tame, are saved, and give gifts timed by world.meta.clock.
+ */
+import { WORLD_H } from '../core/constants.js';
+import { WORLD_W } from '../core/worldSize.js';
+import { BLOCK, isPlatform, isFence } from '../content/blocks.js';
+import { SEED_ITEMS } from '../content/crops.js';
+import { getTile, getWall, wrapX, wrapDeltaX } from '../world/index.js';
+import { blocksWay } from '../world/trees.js';
+import { addItem, swapItem, selectedSlot } from '../inventory/inventory.js';
+
+export const ANIMALS = {
+  sheep:   { name: 'Sheep', w: 0.9, h: 0.8, speed: 1.0, hp: 8, gift: 'wool', count: 2, wait: 240 },
+  chicken: { name: 'Chicken', w: 0.5, h: 0.55, speed: 1.2, hp: 8, gift: 'egg', count: 1, wait: 200 },
+  cow:     { name: 'Cow', w: 1.1, h: 1.0, speed: 0.85, hp: 8, gift: 'bucket_milk', count: 1, wait: 150 },
+};
+export const ANIMAL_KINDS = Object.keys(ANIMALS);
+export const MAX_TAME = 24;
+export const WILD_CAP = 5;
+const NEAR = 40;       // they appear within this
+const GONE = 70;       // wild ones this far away wander off for good
+const SIM = 60;        // further than this, nothing moves
+
+export const likes = (kind, item) => (kind === 'chicken' ? SEED_ITEMS.includes(item) : item === 'wheat');
+export const tameCount = (ents) => ents.animals.filter(a => a.tame).length;
+
+export function makeAnimal(kind, x, y) {
+  const d = ANIMALS[kind];
+  return {
+    kind, x, y, w: d.w, h: d.h, hp: d.hp, maxHp: d.hp,
+    facing: Math.random() < 0.5 ? -1 : 1, anim: Math.random() * 10,
+    state: 'idle', timer: Math.random() * 2, eatT: 0, loveT: 0, hopT: 0,
+    tame: false, fed: 0, need: 0, homeX: x, ready: 0, shorn: false, follow: false,
+  };
+}
+
+const stands = (world, x, y) => blocksWay(world, x, y) || isPlatform(getTile(world, x, y));
+/** Furniture is nothing to an animal, but a fence is a wall. */
+const stops = (world, x, y) => blocksWay(world, x, y) || isFence(getTile(world, x, y));
+const wet = (t) => t === BLOCK.WATER || t === BLOCK.LAVA;
+
+function columnClear(world, x, top, bottom) {
+  for (let y = top; y <= bottom; y++) if (stops(world, x, y) || wet(getTile(world, x, y))) return false;
+  return true;
+}
+
+/** Walk one frame; false when the way is shut. `steps` allows one block up or two down. */
+function walk(a, world, dt, dir, speed, steps) {
+  const nx = a.x + dir * speed * dt;
+  const tx = Math.floor(nx + dir * a.w / 2);
+  if (tx === Math.floor(a.x)) { a.x = wrapPos(nx); return true; }
+  const row = Math.floor(a.y - 0.01);
+  const top = Math.floor(a.y - a.h + 0.05);
+  if (columnClear(world, tx, top, row)) {
+    if (stands(world, tx, row + 1)) { a.x = wrapPos(nx); return true; }
+    if (!steps) return false;
+    for (let down = 1; down <= 2; down++) {
+      if (!columnClear(world, tx, row + 1, row + down)) return false;
+      if (stands(world, tx, row + down + 1)) { a.x = wrapPos(tx + 0.5); a.hopT = 0.3; return true; }
+    }
+    return false;
+  }
+  // Hop up one block while following him.
+  if (steps && blocksWay(world, tx, row) && columnClear(world, tx, top - 1, row - 1)) {
+    a.x = wrapPos(tx + 0.5);
+    a.y = row;
+    a.hopT = 0.3;
+    return true;
+  }
+  return false;
+}
+
+const wrapPos = (x) => ((x % WORLD_W) + WORLD_W) % WORLD_W;
+
+function settle(a, world, dt) {
+  const col = Math.floor(a.x);
+  // Built over: come up on top.
+  while (a.y > 2 && blocksWay(world, col, Math.floor(a.y - 0.01))) a.y = Math.floor(a.y - 0.01);
+  const row = Math.floor(a.y + 0.001);
+  if (stands(world, col, row)) a.y = row;
+  else a.y = Math.min(WORLD_H - 2, Math.min(row + 1, a.y + 8 * dt));
+}
+
+/** A grass spot with room for an animal, or null. */
+export function grassSpot(world, x) {
+  const col = wrapX(x);
+  for (let y = world.surface[col] - 3; y < world.surface[col] + 4 && y < WORLD_H - 2; y++) {
+    if (!stands(world, col, y)) continue;
+    if (getTile(world, col, y) !== BLOCK.GRASS || getWall(world, col, y - 1)) return null;
+    const air = (r) => getTile(world, col, r) === BLOCK.AIR;
+    return air(y - 1) && air(y - 2) ? { x: col + 0.5, y } : null;
+  }
+  return null;
+}
+
+function trySpawn(ents, world, px, min, max) {
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const x = Math.floor(px) + side * (min + Math.floor(Math.random() * (max - min)));
+  const spot = grassSpot(world, x);
+  if (!spot) return false;
+  const kind = ANIMAL_KINDS[Math.floor(Math.random() * ANIMAL_KINDS.length)];
+  ents.animals.push(makeAnimal(kind, spot.x, spot.y));
+  return true;
+}
+
+function population(ents, world, player, dt, day) {
+  let near = 0;
+  for (let i = ents.animals.length - 1; i >= 0; i--) {
+    const a = ents.animals[i];
+    if (a.tame) continue;
+    const d = Math.abs(wrapDeltaX(player.x, a.x));
+    if (d > GONE) ents.animals.splice(i, 1);
+    else near++;
+  }
+  if (!ents.animalsSeeded) {
+    // A world just opened has some about already.
+    ents.animalsSeeded = true;
+    for (let t = 0; t < 60 && near < WILD_CAP; t++) if (trySpawn(ents, world, player.x, 6, NEAR)) near++;
+    return;
+  }
+  ents.animalT = (ents.animalT || 0) - dt;
+  if (ents.animalT > 0) return;
+  ents.animalT = 8;
+  if (day && near < WILD_CAP) trySpawn(ents, world, player.x, 20, NEAR);
+}
+
+export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
+  const day = Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5 >= 0.35;
+  population(ents, world, player, dt, day);
+  const held = selectedSlot(inv);
+  const clock = (world.meta && world.meta.clock) || 0;
+  for (const a of ents.animals) {
+    const toPlayer = wrapDeltaX(a.x, player.x);
+    if (Math.abs(toPlayer) > SIM) continue;
+    const def = ANIMALS[a.kind];
+    a.loveT = Math.max(0, a.loveT - dt);
+    a.hopT = Math.max(0, a.hopT - dt);
+    a.shorn = a.kind === 'sheep' && clock < a.ready;
+
+    const follow = !!(a.tame && held && likes(a.kind, held.id)
+      && Math.abs(toPlayer) < 12 && Math.abs(player.y - a.y) < 6);
+    if (a.follow && !follow) a.homeX = a.x;   // stays where he leads it
+    a.follow = follow;
+
+    let moving = 0;
+    if (a.eatT > 0) {
+      a.eatT = Math.max(0, a.eatT - dt);
+      a.state = 'eat';
+    } else if (follow) {
+      a.facing = toPlayer < 0 ? -1 : 1;
+      a.state = 'idle';
+      if (Math.abs(toPlayer) > 1.4 && walk(a, world, dt, a.facing, def.speed * 1.7, true)) {
+        a.state = 'walk';
+        moving = def.speed * 1.7;
+      }
+    } else {
+      a.timer -= dt;
+      if (a.timer <= 0) {
+        const r = Math.random();
+        const home = a.tame ? wrapDeltaX(a.x, a.homeX) : 0;
+        a.state = !day ? 'idle' : r < 0.45 ? 'walk' : r < 0.65 ? 'eat' : 'idle';
+        if (a.state === 'walk') {
+          a.facing = Math.abs(home) > 3 ? Math.sign(home) : (Math.random() < 0.5 ? -1 : 1);
+        }
+        a.timer = 1.5 + Math.random() * 2.5;
+      }
+      if (a.state === 'walk') {
+        if (walk(a, world, dt, a.facing, def.speed, false)) moving = def.speed;
+        else {
+          // Turn round and think about it, so a tight spot never jitters.
+          a.facing = -a.facing;
+          a.state = 'idle';
+          a.timer = 1 + Math.random() * 1.5;
+        }
+      }
+    }
+    a.anim += dt * (2 + moving * 5);
+    a.moving = moving > 0;
+    settle(a, world, dt);
+  }
+}
+
+/**
+ * Animals crowd together, so one that has something to do with what he holds
+ * wins over one that is merely closer.
+ */
+function pick(ents, inv, clock, distance) {
+  let best = null;
+  let bestScore = Infinity;
+  for (const a of ents.animals || []) {
+    const d = distance(a);
+    if (d == null) continue;
+    // Feeding what is in his hand comes before collecting from a friend nearby.
+    const verb = inv && animalVerb(a, inv, clock);
+    const score = d + (verb === 'Feed' ? 0 : verb ? 5 : 10);
+    if (score < bestScore) { best = a; bestScore = score; }
+  }
+  return best;
+}
+
+/** The animal drawn over this tile, if any. Tight, so tapping beside it reaches the block. */
+export function findAnimalAtTile(ents, tx, ty, inv, clock) {
+  return pick(ents, inv, clock, (a) => {
+    const dx = Math.abs(wrapDeltaX(tx + 0.5, a.x));
+    return dx > a.w / 2 + 0.3 || ty + 0.5 > a.y || ty + 1 <= a.y - Math.max(1, a.h) ? null : dx;
+  });
+}
+
+export function nearAnimal(ents, player, inv, clock) {
+  return pick(ents, inv, clock, (a) => {
+    const d = Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y);
+    return d < 1.8 ? d : null;
+  });
+}
+
+/** What the big button would do: 'Feed', 'Shear', 'Milk', 'Collect' or null. */
+export function animalVerb(a, inv, clock) {
+  const held = selectedSlot(inv);
+  if (held && likes(a.kind, held.id)) return a.tame ? null : 'Feed';
+  if (!a.tame || (clock || 0) < a.ready) return null;
+  return a.kind === 'sheep' ? 'Shear' : a.kind === 'cow' ? 'Milk' : 'Collect';
+}
+
+/**
+ * Tap or F on an animal. Null when there is nothing gentle to do (a wild one
+ * and no food), so the caller may treat it like a rabbit.
+ */
+export function useAnimal(ents, world, a, inv, player) {
+  const def = ANIMALS[a.kind];
+  const held = selectedSlot(inv);
+  const clock = (world.meta && world.meta.clock) || 0;
+  a.facing = wrapDeltaX(a.x, player.x) < 0 ? -1 : 1;
+  if (held && likes(a.kind, held.id)) {
+    if (a.tame) {
+      a.loveT = 1.4;
+      return { ok: true, msg: def.name + ' is happy to follow you' };
+    }
+    if (a.eatT > 0) return { ok: false, msg: null };
+    const need = a.need || (Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3);
+    const taming = a.fed + 1 >= need;
+    if (taming && tameCount(ents) >= MAX_TAME) {
+      return { ok: false, msg: 'You have ' + MAX_TAME + ' animals. That is plenty!' };
+    }
+    if (!player.godMode && --held.count <= 0) inv.hotbar[inv.selected] = null;
+    a.need = need;
+    a.fed++;
+    a.eatT = 0.9;
+    a.loveT = 1.4;
+    if (!taming) return { ok: true, fed: true, msg: def.name + ' liked that! Give it more.' };
+    a.tame = true;
+    a.homeX = a.x;
+    a.ready = 0;
+    return { ok: true, fed: true, tamed: true, msg: 'The ' + def.name.toLowerCase() + ' is your friend now!' };
+  }
+  if (!a.tame) return null;
+  if (clock < a.ready) {
+    return {
+      ok: false,
+      msg: a.kind === 'sheep' ? 'The wool is growing back' : a.kind === 'cow' ? 'No milk yet' : 'No egg yet',
+    };
+  }
+  if (a.kind === 'cow') {
+    if (![...inv.hotbar, ...inv.bag].some(s => s && s.id === 'bucket')) {
+      return { ok: false, msg: 'You need an empty Bucket to milk' };
+    }
+    if (!swapItem(inv, 'bucket', 'bucket_milk')) return { ok: false, msg: 'Your bag is full!' };
+  } else if (!roomFor(inv, def.gift, def.count)) {
+    return { ok: false, msg: 'Your bag is full!' };
+  } else {
+    addItem(inv, def.gift, def.count);
+  }
+  a.ready = clock + def.wait;
+  a.shorn = a.kind === 'sheep';
+  a.loveT = 1.4;
+  return {
+    ok: true, gift: def.gift,
+    msg: a.kind === 'sheep' ? 'Got some wool' : a.kind === 'cow' ? 'Filled the bucket with milk' : 'Got an egg',
+  };
+}
+
+function roomFor(inv, id, count) {
+  const copy = (arr) => arr.map(s => (s ? { ...s } : null));
+  return addItem({ hotbar: copy(inv.hotbar), bag: copy(inv.bag) }, id, count) === 0;
+}
+
+/** Only the tame ones are saved. */
+export function saveAnimals(ents) {
+  return (ents.animals || []).filter(a => a.tame).map(a => ({
+    k: a.kind, x: a.x, y: a.y, home: a.homeX, ready: Math.round(a.ready),
+  }));
+}
+
+export function loadAnimals(list) {
+  const out = [];
+  for (const d of Array.isArray(list) ? list : []) {
+    if (out.length >= MAX_TAME || !d || !ANIMALS[d.k]) continue;
+    if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) continue;
+    const a = makeAnimal(d.k, d.x, d.y);
+    a.tame = true;
+    a.homeX = Number.isFinite(d.home) ? d.home : d.x;
+    a.ready = d.ready || 0;
+    out.push(a);
+  }
+  return out;
+}

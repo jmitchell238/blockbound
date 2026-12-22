@@ -12,7 +12,7 @@ const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
 function sortGroup(id) {
   if (isArmour(id)) return 1.5;
   if (isWeapon(id)) return 1;
-  if (isTool(id) || id === 'boat' || id === 'bucket' || id === 'bucket_water') return 0;
+  if (isTool(id) || id === 'boat' || id === 'bucket' || id === 'bucket_water' || id === 'bucket_milk') return 0;
   if (isFood(id)) return 2;
   if (MATERIALS.includes(id)) return 3;
   return 4;
@@ -173,6 +173,10 @@ const BLOCK_USES = {
   [BLOCK.LADDER]: 'Climb up and down',
   [BLOCK.PLATFORM]: 'Stand on it, jump up through it',
   [BLOCK.SIGN]: 'Write words on it',
+  [BLOCK.FENCE]: 'Keeps animals and monsters out',
+  wool: 'Soft wool from a sheep',
+  egg: 'Cook it at a campfire',
+  bucket_milk: 'Drink it and keep the bucket',
   [BLOCK.PORTAL]: 'Jump between your portals',
   [BLOCK.COAL]: 'Fuel for torches and furnaces',
   [BLOCK.IRON]: 'Melt it in a Furnace',
@@ -207,7 +211,7 @@ export function itemInfo(slot) {
     const left = slot.durability == null ? 1 : slot.durability / t.durability;
     return use + '. ' + Math.max(1, Math.round(left * 100)) + '% left';
   }
-  if (isFood(id)) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
+  if (isFood(id) && !BLOCK_USES[id]) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
   if (BLOCK_USES[id]) return BLOCK_USES[id];
   if (isWallItem(id)) return 'Goes behind things';
   if (isSeed(id)) return 'Tap grass or dirt to plant';

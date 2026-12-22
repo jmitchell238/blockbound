@@ -163,7 +163,7 @@ export function creativeCatalog() {
   const extras = [
     'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
     'boat', 'bucket', 'bucket_water', 'heart_crystal',
-    ...SEED_ITEMS, 'wheat', 'pumpkin',
+    ...SEED_ITEMS, 'wheat', 'pumpkin', 'wool', 'egg',
     ...WALL_ITEMS,
   ];
   for (const id of extras) {
@@ -224,6 +224,6 @@ export function applyStarterKit(inv, diffOrId) {
  */
 export function creativeGiveCount(id) {
   if (typeof id === 'string' && TOOLS[id]) return 1;
-  if (id === 'boat' || id === 'bucket' || id === 'bucket_water') return 1;
+  if (id === 'boat' || id === 'bucket' || id === 'bucket_water' || id === 'bucket_milk') return 1;
   return 64;
 }

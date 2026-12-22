@@ -452,6 +452,37 @@ PAINT.sapling = paintSapling;
 for (const [id, picture] of [['carrot', paintCarrot], ['wheat', paintWheat], ['berry', paintBerries], ['pumpkin', paintPumpkin]]) {
   PAINT['seed_' + id] = (g) => paintPacket(g, picture);
 }
+PAINT.bucket_milk = (g) => {
+  paintBucket(g, false);
+  shape(g, (c) => oval(c, 0.5, 0.38, 0.35, 0.115), '#fdfdf6');
+};
+PAINT.egg = (g) => shape(g, egg, '#f6dfbf');
+PAINT.cooked_egg = (g) => {
+  shape(g, (c) => {
+    c.moveTo(0.14, 0.56);
+    c.bezierCurveTo(0.06, 0.28, 0.4, 0.2, 0.56, 0.24);
+    c.bezierCurveTo(0.86, 0.22, 0.98, 0.52, 0.86, 0.68);
+    c.bezierCurveTo(0.74, 0.92, 0.44, 0.76, 0.3, 0.82);
+    c.bezierCurveTo(0.12, 0.84, 0.16, 0.66, 0.14, 0.56);
+  }, '#fffaf0');
+  shape(g, (c) => oval(c, 0.52, 0.52, 0.17, 0.15), '#ffbe2e');
+  shape(g, (c) => oval(c, 0.46, 0.47, 0.045, 0.035), '#ffe9a0', 0.001);
+};
+PAINT.wool = (g) => {
+  const puffs = [[0.3, 0.6, 0.2], [0.46, 0.4, 0.21], [0.68, 0.45, 0.2], [0.66, 0.66, 0.19], [0.46, 0.68, 0.2]];
+  for (const [x, y, r] of puffs) stroke(g, (c) => oval(c, x, y, r, r), OUTLINE, 0.08);
+  for (const [x, y, r] of puffs) shape(g, (c) => oval(c, x, y, r, r), '#fbf4e8', 0.001);
+  stroke(g, (c) => { c.moveTo(0.32, 0.56); c.quadraticCurveTo(0.42, 0.48, 0.52, 0.56); c.moveTo(0.52, 0.68); c.quadraticCurveTo(0.62, 0.62, 0.7, 0.68); }, '#d8cbbb', 0.035);
+};
+
+function egg(c) {
+  c.moveTo(0.5, 0.12);
+  c.bezierCurveTo(0.74, 0.12, 0.84, 0.5, 0.82, 0.62);
+  c.bezierCurveTo(0.8, 0.96, 0.2, 0.96, 0.18, 0.62);
+  c.bezierCurveTo(0.16, 0.5, 0.26, 0.12, 0.5, 0.12);
+  c.closePath();
+}
+
 PAINT.bucket = (g) => paintBucket(g, false);
 PAINT.bucket_water = (g) => paintBucket(g, true);
 
@@ -554,6 +585,7 @@ const OTHER_GRIPS = {
   boat: { gx: 0.5, gy: 0.68 },
   bucket: { gx: 0.5, gy: 0.12 },
   bucket_water: { gx: 0.5, gy: 0.12 },
+  bucket_milk: { gx: 0.5, gy: 0.12 },
 };
 
 function isToolId(id) {

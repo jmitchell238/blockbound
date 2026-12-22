@@ -2,12 +2,13 @@ import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isCrop } from '../content/blocks.js';
+import { BLOCK, isPlatform, isCrop, isFence } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
 import { bodySolid } from '../world/trees.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
+import { saveAnimals, loadAnimals } from './animals.js';
 
 /**
  * Grounded walking mobs + item drops.
@@ -25,6 +26,7 @@ export function makeEntityState() {
   return {
     drops: [],
     critters: [], // rabbits (passive)
+    animals: [], // sheep / chickens / cows
     hostiles: [], // wolf / zombie / skeleton
   };
 }
@@ -204,7 +206,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     const tile = getTile(world, tx, ty);
     if (tile === BLOCK.AIR || tile === BLOCK.WATER || tile === BLOCK.LADDER
         || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || tile === BLOCK.LEAVES || tile === BLOCK.GLASS
-        || tile === BLOCK.CAMPFIRE || isPlatform(tile) || isCrop(tile)) {
+        || tile === BLOCK.CAMPFIRE || isFence(tile) || isPlatform(tile) || isCrop(tile)) {
       continue;
     }
     if (tile === BLOCK.DOOR && world.meta && world.meta.openDoors
@@ -265,6 +267,16 @@ export function stepMobWalk(m, world, dt, targetVx) {
   } else {
     m.y = groundFeetY(world, m.x, m.y);
   }
+}
+
+function fenceBetween(world, h, player) {
+  const a = Math.floor(h.x);
+  const step = Math.sign(wrapDeltaX(h.x, player.x)) || 1;
+  const n = Math.abs(Math.floor(h.x + wrapDeltaX(h.x, player.x)) - a);
+  for (let i = 1; i < n; i++) {
+    if (isFence(getTile(world, a + step * i, Math.floor(h.y - 0.5)))) return true;
+  }
+  return false;
 }
 
 /**
@@ -350,6 +362,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     // Melee
     const reach = h.kind === 'skeleton' ? 1.35 : 1.2;
     if (canSee && !sheltered && dist < reach && h.atkCd <= 0 && player.invuln <= 0
+        && !fenceBetween(world, h, player)
         && !(player.attackT > 0) && damageMul > 0) {
       h.atkCd = h.kind === 'zombie' ? 1.25 : 1.0;
       const dmg = Math.max(1, Math.round(def.dmg * damageMul));
@@ -443,10 +456,12 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
     }
   }
 
-  // Also let players "hunt" rabbits for food
-  if (ents.critters) {
-    for (let i = ents.critters.length - 1; i >= 0; i--) {
-      const c = ents.critters[i];
+  // Also let players "hunt" rabbits and wild animals for food
+  for (const list of [ents.critters, ents.animals]) {
+    if (!list) continue;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i];
+      if (c.tame || c.fed) continue; // friends, or on the way to it
       const dx = wrapDeltaX(px, c.x);
       const dy = (c.y - 0.25) - py;
       const dist = Math.hypot(dx, dy);
@@ -456,7 +471,7 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
       hits++;
       if (c.hp <= 0) {
         spawnDrop(ents, c.x, c.y - 0.2, 'apple', 1 + (Math.random() < 0.5 ? 1 : 0));
-        ents.critters.splice(i, 1);
+        list.splice(i, 1);
         kills++;
       }
     }
@@ -478,7 +493,9 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
 
 
 export function serializeEntities(ents) {
+  const pets = saveAnimals(ents);
   return {
+    ...(pets.length ? { pets } : {}),
     drops: ents.drops.map(d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life, durability: d.durability })),
     critters: ents.critters.map(c => ({
       x: c.x, y: c.y, vx: c.vx, kind: c.kind || 'rabbit', hp: c.hp, facing: c.facing,
@@ -492,6 +509,7 @@ export function serializeEntities(ents) {
 export function deserializeEntities(data) {
   const ents = makeEntityState();
   if (!data) return ents;
+  ents.animals = loadAnimals(data.pets);
   if (data.drops) {
     for (const d of data.drops) {
       ents.drops.push({

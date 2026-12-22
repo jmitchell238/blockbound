@@ -27,6 +27,7 @@ export const BLOCK = {
   BED: 23,
   CHEST: 24,
   HEART_CRYSTAL: 60,
+  FENCE: 61,
   FURNACE: 25,
   PLATFORM: 26,
   CAMPFIRE: 27,
@@ -96,6 +97,8 @@ export const BLOCK_META = {
   [BLOCK.HEART_CRYSTAL]: { name: 'Heart Crystal', solid: false, mine: 0.6, drops: 'heart_crystal', color: '#ff5c9a', light: 11 },
   [BLOCK.FURNACE]:   { name: 'Furnace', solid: true, walkThrough: true, mine: 0.7, drops: BLOCK.FURNACE, color: '#5a5a62', top: '#6e6e78', interact: 'furnace', light: 4 },
   [BLOCK.PLATFORM]:  { name: 'Platform', solid: true, mine: 0.25, drops: BLOCK.PLATFORM, color: '#c4a060', top: '#d4b070', platform: true },
+  // Walk in front of it or stand on it; animals and enemies cannot get past.
+  [BLOCK.FENCE]:     { name: 'Fence', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.FENCE, color: '#bd8748', top: '#d9a865' },
   [BLOCK.CAMPFIRE]:  { name: 'Campfire', solid: false, mine: 0.3, drops: BLOCK.CAMPFIRE, color: '#8b4513', light: 10, interact: 'campfire' },
   // Never solid: a sign is a label, not a wall. Hangs on a wall, stands on the
   // ground, or sits above a door, and you walk straight through it.
@@ -146,6 +149,10 @@ export function isPlatform(id) {
  */
 export function isWalkThrough(id) {
   return !!(BLOCK_META[id] && BLOCK_META[id].walkThrough);
+}
+
+export function isFence(id) {
+  return id === BLOCK.FENCE;
 }
 
 export function isGravityBlock(id) {

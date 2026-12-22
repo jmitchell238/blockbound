@@ -7,9 +7,9 @@ export const TOOLS = {
   stone_pick:{ id: 'stone_pick', name: 'Stone Pickaxe', power: 3.5, durability: 160, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.COPPER], damage: 7, reach: 1.5 },
   iron_pick: { id: 'iron_pick', name: 'Iron Pickaxe', power: 5.5, durability: 320, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER], damage: 8, reach: 1.5 },
   gold_pick: { id: 'gold_pick', name: 'Gold Pickaxe', power: 7.5, durability: 200, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER], damage: 7, reach: 1.5 },
-  wood_axe:  { id: 'wood_axe', name: 'Wood Axe', power: 2.5, durability: 80, mineBonus: [BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST], damage: 7, reach: 1.5 },
-  stone_axe: { id: 'stone_axe', name: 'Stone Axe', power: 3.8, durability: 160, mineBonus: [BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST], damage: 8, reach: 1.5 },
-  iron_axe:  { id: 'iron_axe', name: 'Iron Axe', power: 5.2, durability: 300, mineBonus: [BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.BED], damage: 9, reach: 1.5 },
+  wood_axe:  { id: 'wood_axe', name: 'Wood Axe', power: 2.5, durability: 80, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST], damage: 7, reach: 1.5 },
+  stone_axe: { id: 'stone_axe', name: 'Stone Axe', power: 3.8, durability: 160, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST], damage: 8, reach: 1.5 },
+  iron_axe:  { id: 'iron_axe', name: 'Iron Axe', power: 5.2, durability: 300, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.BED], damage: 9, reach: 1.5 },
   wood_shovel:  { id: 'wood_shovel', name: 'Wood Shovel', power: 2.0, durability: 70, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 5, reach: 1.5, shovel: true },
   stone_shovel: { id: 'stone_shovel', name: 'Stone Shovel', power: 3.2, durability: 140, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 6, reach: 1.5, shovel: true },
   iron_shovel:  { id: 'iron_shovel', name: 'Iron Shovel', power: 4.8, durability: 280, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 7, reach: 1.5, shovel: true },
@@ -27,6 +27,9 @@ export const FOOD = {
   berries: { name: 'Berries', hunger: 14, heal: 4, color: '#6a4ac0' },
   soup:    { name: 'Carrot Soup', hunger: 65, heal: 20, color: '#e8862a' },
   pie:     { name: 'Pumpkin Pie', hunger: 85, heal: 30, color: '#d8791e' },
+  cooked_egg: { name: 'Cooked Egg', hunger: 35, heal: 8, color: '#ffd24a' },
+  // A drink: the empty bucket stays with him.
+  bucket_milk: { name: 'Milk', hunger: 40, heal: 8, color: '#f4f8ff', leaves: 'bucket' },
 };
 
 export const ITEM_NAMES = {
@@ -65,6 +68,10 @@ export const ITEM_NAMES = {
   boat: 'Boat',
   bucket: 'Bucket',
   bucket_water: 'Water Bucket',
+  bucket_milk: 'Milk',
+  cooked_egg: 'Cooked Egg',
+  egg: 'Egg',
+  wool: 'Wool',
   wall_wood: 'Wood Wall',
   wall_stone: 'Stone Wall',
   wall_brick: 'Brick Wall',
