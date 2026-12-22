@@ -126,5 +126,55 @@ console.log('The light the rules read');
   }
 }
 
+console.log('The whole map is lit as far as light can go');
+{
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const refresh = (w) => { w.lightDirtyCols = null; w.dirtyLight = true; W.flushLight(w); return w.light; };
+  const reload = (w) => W.deserializeWorld(JSON.parse(JSON.stringify(W.serializeWorld(w))));
+  /** The answer by the rule digging uses: the sky, then passes until light has gone as far as it can. */
+  const byPasses = (w) => {
+    const c = { ...w, light: new Uint8Array(w.light.length) };
+    W.recomputeSkyLight(c);
+    W.floodLightColumns(c, Array.from({ length: c.w }, (_, x) => x), 16);
+    return c.light;
+  };
+
+  const made = W.generateWorld(7);
+  ok(same(made.light, byPasses(made)), 'a new world is already fully lit');
+  const y = made.surface[100] + 12;
+  for (let x = 90; x < 110; x++) for (let dy = -3; dy <= 0; dy++) W.setTile(made, x, y + dy, BLOCK.AIR);
+  W.setTile(made, 100, y, BLOCK.LANTERN);
+  const back = reload(made);
+  const loaded = back.light.slice();
+  ok(same(loaded, byPasses(back)), 'a loaded world is fully lit');
+  ok(same(loaded, refresh(back)), 'and a full refresh finds nothing to add');
+
+  // A sealed cavern in solid stone, one torch, at the middle of the map and across the wrap edge.
+  const reach = BLOCK_META[BLOCK.TORCH].light;
+  const cy = 70;
+  for (const cx of [500, 3, S.WORLD_W - 2]) {
+    const w = W.makeWorld(1);
+    w.surface.fill(20);
+    w.tiles.fill(BLOCK.STONE);
+    for (let dx = -20; dx <= 20; dx++) for (let dy = -18; dy <= 18; dy++) W.setTile(w, cx + dx, cy + dy, BLOCK.AIR, { silent: true });
+    W.setTile(w, cx, cy, BLOCK.TORCH, { silent: true });
+    const b = reload(w);
+    const even = Array.from({ length: reach + 2 }, (_, d) => d).every(d =>
+      [[-d, 0], [d, 0], [0, -d], [0, d]].every(([dx, dy]) => W.getLight(b, cx + dx, cy + dy) === Math.max(0, reach - d)));
+    ok(even, `torch at x=${cx}: after loading it reaches as far left and up as right and down`);
+    W.setTile(b, cx, cy, BLOCK.AIR);
+    W.flushLight(b);
+    ok(b.light.every(v => v === 0), `torch at x=${cx}: taken away, none of its light stays`);
+  }
+
+  const stepped = await W.generateWorldAsync(7);
+  ok(same(stepped.light, W.generateWorld(7).light), 'a small world made in steps is lit like one made at once');
+  // Big worlds take the step-by-step path, which plants its own trees: check it by its own tiles.
+  S.applyWorldSize(4096);
+  const big = await W.generateWorldAsync(31);
+  ok(same(big.light.slice(), refresh(big)), 'a big world made in steps is fully lit');
+  S.applyWorldSize(1024);
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);
