@@ -23,6 +23,8 @@ export const ACHIEVEMENTS = [
   ['donkey_ride', 'Giddy up!', 'You rode a donkey.', 'carrot'],
   ['full_armor', 'Knight in armor!', 'You wore a full set of armor.', 'iron_chestplate'],
   ['heart_crystal', 'Big heart!', 'You got one more heart.', 'heart_crystal'],
+  ['first_hook', 'Up you go!', 'You swung up on a Grappling Hook.', 'grapple_hook'],
+  ['double_jump', 'Jumping on clouds!', 'You jumped again in the air.', 'cloud_boots'],
   ['treasure', 'Treasure hunter!', 'You opened a treasure chest.', BLOCK.CHEST],
   ['first_portal', 'Portal maker!', 'You made a portal of your own.', BLOCK.PORTAL],
   ['portal_travel', 'Whoosh!', 'You traveled by portal.', BLOCK.PORTAL],

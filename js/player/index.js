@@ -11,6 +11,7 @@ import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/rid
 import { isFence, isBed } from '../content/blocks.js';
 import { placePortal } from '../interact/portals.js';
 import { decorSupported } from '../interact/decor.js';
+import { stepGrapple } from '../interact/grapple.js';
 import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
@@ -200,7 +201,37 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   if (input.jump || autoHop) p.jumpBuf = JUMP_BUFFER;
   else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
 
-  if (p.flying) {
+  // A new press of jump by a person, not one held down or made by tap-to-walk.
+  const byHand = !!(input.jumpByHand ?? input.jump);
+  let press = byHand && !p.jumpWas;
+  p.jumpWas = byHand;
+  let roped = false;
+  if (p.grapple) {
+    const how = stepGrapple(world, p, input, dt);
+    roped = how === 'held';
+    if (how) {
+      press = false;
+      p.airJumped = false;
+      p.coyote = 0;
+      p.jumpBuf = 0;
+    }
+    if (how === 'jump') { p.vy = JUMP_VEL / TILE; p.jumpWas = true; }
+  }
+  if (p.onGround || p.flying || p.ride || p.inBoat || p.swimming || wantClimb || roped) {
+    p.airJumped = false;
+    p.airY = null;
+  }
+
+  if (roped) {
+    p.vx = 0;
+    p.vy = 0;
+    p.onGround = false;
+    p.coyote = 0;
+    p.jumpBuf = 0;
+    p.fallDist = 0;
+    p.fallVy = 0;
+    p.crouching = false;
+  } else if (p.flying) {
     // Free flight — no gravity. JUMP / W / stick-up = ascend, S / crouch / stick-down = descend
     let iy = 0;
     if (input.jump || input.up || input._touchFlyUp || (input.stickY != null && input.stickY < -0.28)) iy -= 1;
@@ -242,6 +273,16 @@ export function updatePlayer(p, world, input, dt, toolPower) {
       p.jumpBuf = 0;
       p.coyote = 0;
       p.onGround = false;
+    } else if (press && !p.airJumped && !p.onGround && !p.ride && !p.inBoat && !p.swimming
+        && p.worn && p.worn[3] && p.worn[3].id === 'cloud_boots') {
+      p.vy = JUMP_VEL / TILE;
+      p.airJumped = true;
+      // Only what he drops below this spot counts, or two jumps on flat grass would hurt.
+      p.airY = p.y;
+      p.jumpBuf = 0;
+      p.fallDist = 0;
+      p.fallVy = 0;
+      result.puff = true;
     }
   }
 
@@ -257,24 +298,24 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   // Keep x in a comfortable numeric range while preserving wrap equivalence
   if (p.x < 0) p.x += WORLD_W;
   if (p.x >= WORLD_W) p.x -= WORLD_W;
-  resolveAxis(p, world, 'x', inside);
+  if (!roped) resolveAxis(p, world, 'x', inside);
 
   // Move Y — track peak fall speed and distance for damage
   if (!p.flying && p.vy > 0) {
     if (p.vy > p.fallVy) p.fallVy = p.vy;
-    p.fallDist = (p.fallDist || 0) + p.vy * dt;
+    p.fallDist = p.airY != null ? Math.max(0, p.y + p.vy * dt - p.airY) : (p.fallDist || 0) + p.vy * dt;
   }
   p.y += p.vy * dt;
   const wasGround = p.onGround;
   if (!p.flying) p.onGround = false;
-  resolveAxis(p, world, 'y', inside);
+  if (!roped) resolveAxis(p, world, 'y', inside);
 
   // A player buried in solid rock cannot be resolved by overlap: every side is
   // blocked, and the smaller number happens to point down, so the collision
   // step pushed them a little deeper every frame until they reached the magma
   // at the bottom of the world. Flying into the ground is how you get buried;
   // stopping the flight is when the sinking starts. Lift them out instead.
-  if (!p.flying && ejectFromSolid(p, world, inside)) {
+  if (!p.flying && !roped && ejectFromSolid(p, world, inside)) {
     p.fallDist = 0;
     p.fallVy = 0;
   }

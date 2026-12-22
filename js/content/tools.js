@@ -99,6 +99,22 @@ for (const [metal, m] of Object.entries(ARMOUR_METALS)) {
   });
 }
 
+// Gadgets. The two worn ones are no metal, so they never count toward a matching set.
+TOOLS.grapple_hook = {
+  id: 'grapple_hook', name: 'Grappling Hook', power: 1, durability: 1, noWear: true,
+  damage: TOOLS.hand.damage, reach: TOOLS.hand.reach, info: 'Tap a block to pull yourself to it',
+};
+for (const [id, name, slot, look, info] of [
+  ['glow_helmet', 'Glow Helmet', 0, 'glow', 'Lights up the dark around you.'],
+  ['cloud_boots', 'Cloud Boots', 3, 'cloud', 'Jump again in the air.'],
+]) {
+  TOOLS[id] = {
+    id, name, power: 1, durability: 200, damage: TOOLS.hand.damage, reach: TOOLS.hand.reach, info,
+    armour: { slot, shields: 1, metal: null, look },
+  };
+}
+for (const id of ['grapple_hook', 'glow_helmet', 'cloud_boots']) ITEM_NAMES[id] = TOOLS[id].name;
+
 export function isArmour(id) {
   return !!(TOOLS[id] && TOOLS[id].armour);
 }

@@ -310,6 +310,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     // Digging with Auto tool, he is seen holding the tool that is doing the work.
     const hand = ui && ui.autoHeld ? { hotbar: [ui.autoHeld], selected: 0 } : inv;
     drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
+    drawRope(ctx, player, cam, ts);
   } catch (err) {
     // Absolute last-resort player so the world never looks empty
     try {
@@ -1348,7 +1349,7 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
   const day = Math.round((sky ? sky.day : 1) * 500) / 500;
   const night = 1 - day;
   const glow = !!player && Number.isFinite(player.x) && Number.isFinite(player.y);
-  const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32)].join();
+  const moved = [day, glow && Math.round(player.x * 32), glow && Math.round(player.y * 32), glow && hasLamp(player)].join();
   if (rebuilt || emitters.length || L.lamps || L.moved !== moved) {
     L.moved = moved;
     L.lamps = emitters.length > 0;
@@ -1366,10 +1367,16 @@ function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitte
   tctx.restore();
 }
 
+const hasLamp = (p) => !!(p.worn && p.worn[0] && p.worn[0].id === 'glow_helmet');
+
 function paintLight(L, otx, oty, day, night, player) {
   const { bw, bh, gw, gx0, gy0, boost, flick, kind, lvl: stored, sun: sunDepth, img } = L;
   const data = img.data;
   const chest = player ? player.y - player.h * 0.45 : 0;
+  // The Glow Helmet: the same soft glow, wider and brighter, like a carried torch.
+  const lamp = !!player && hasLamp(player);
+  const reach = lamp ? 11 : 7.5;
+  const peak = lamp ? 14 : 10;
   for (let i = 0; i < bw; i++) {
     const fx = otx + (i + 0.5) / RES;
     const x0 = Math.floor(fx);
@@ -1392,9 +1399,10 @@ function paintLight(L, otx, oty, day, night, player) {
       if (player) {
         const dy = chest - fy;
         const d2 = dx * dx + dy * dy;
-        if (d2 < 56.25) {
-          const near = 1 - Math.sqrt(d2) / 7.5;
-          lvl = Math.max(lvl, 10 * near * near);
+        if (d2 < reach * reach) {
+          const near = 1 - Math.sqrt(d2) / reach;
+          // The lamp falls off more gently, so the cave round him is easy to see.
+          lvl = Math.max(lvl, lamp ? peak * Math.min(1, near * 1.6) : peak * near * near);
         }
       }
       let fl = 1;
@@ -1791,6 +1799,41 @@ export function drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tile
 const REST = { pick: 0.55, axe: 0.55, sword: 0.7, shovel: 0.85 };
 let _heroAt = 0;
 
+/** The Grappling Hook's rope, from his hand to the block. */
+function drawRope(ctx, p, cam, ts) {
+  const g = p.grapple;
+  if (!g) return;
+  const x0 = (p.x + p.facing * 0.18 - cam.x) * ts + W / 2;
+  const y0 = (p.y - p.h * 0.55 - cam.y) * ts + H / 2;
+  const x1 = (p.x + wrapDeltaX(p.x, g.hx) - cam.x) * ts + W / 2;
+  const y1 = (g.hy - cam.y) * ts + H / 2;
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [color, wide] of [['#3a2418', ts * 0.13], ['#d8b074', ts * 0.06]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  // Two curled claws where it bites.
+  ctx.translate(x1, y1);
+  ctx.rotate(a);
+  for (const [color, wide] of [['#2b3240', ts * 0.17], ['#cfdae6', ts * 0.08]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    for (const s of [-1, 1]) {
+      ctx.moveTo(-ts * 0.14, 0);
+      ctx.quadraticCurveTo(ts * 0.14, s * ts * 0.05, -ts * 0.04, s * ts * 0.24);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** What the hero is holding, in the shape drawHero wants. */
 export function heldItem(inv, h) {
   const slot = inv && inv.hotbar ? inv.hotbar[inv.selected] : null;
@@ -1823,7 +1866,7 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
     h,
     dt,
     aim: aim ? aim.ang : null,
-    item: p.inBoat ? null : heldItem(inv, h),
+    item: p.inBoat || p.grapple ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
     // Drawn between his two legs, in the same spot as a loose one.
     mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y - cam.y) * ts + H / 2, ts) : null,

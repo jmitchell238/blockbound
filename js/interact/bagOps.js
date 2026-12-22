@@ -211,6 +211,12 @@ const TOOL_USES = {
 /** One short, plain line about an item. */
 export function itemInfo(slot) {
   const id = slot.id;
+  const info = TOOLS[id] && TOOLS[id].info;
+  if (info) {
+    if (!isArmour(id)) return info;
+    const left = slot.durability == null ? 1 : slot.durability / TOOLS[id].durability;
+    return info + ' ' + Math.max(1, Math.round(left * 100)) + '% left';
+  }
   if (isArmour(id)) {
     const n = TOOLS[id].armour.shields;
     const left = slot.durability == null ? 1 : slot.durability / TOOLS[id].durability;
