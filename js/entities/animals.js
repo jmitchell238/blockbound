@@ -8,6 +8,7 @@ import { BLOCK, isPlatform, isFence } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { getTile, getWall, wrapX, wrapDeltaX } from '../world/index.js';
 import { blocksWay } from '../world/trees.js';
+import { STEP, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep } from '../world/shapes.js';
 import { addItem, swapItem, selectedSlot } from '../inventory/inventory.js';
 
 export const ANIMALS = {
@@ -51,9 +52,29 @@ function columnClear(world, x, top, bottom) {
   return true;
 }
 
+/** Are there half blocks or slopes where this animal is or is going? */
+const onShapes = (world, a, nx) => shapedNear(world,
+  Math.min(a.x, nx) - a.w / 2 - 0.1, Math.max(a.x, nx) + a.w / 2 + 0.1, a.y - 1.05, a.y + 2.05);
+const closed = (world, x, y) => stops(world, x, y) || wet(getTile(world, x, y));
+
+/** The same walk where the floor has half steps and slopes. */
+function walkOnShapes(a, world, nx, steps) {
+  let y = walkShaped(world, a.y, nx, a.w, a.h, closed, steps ? 2.05 : STEP);
+  if (y == null && steps) {
+    const up = surfaceIn(world, nx - a.w / 2, nx + a.w / 2, a.y - 1.05, a.y);
+    if (up != null && bodyFits(world, nx, up, a.w, a.h, closed)) y = up;
+  }
+  if (y == null) return false;
+  if (Math.abs(y - a.y) > STEP) a.hopT = 0.3;
+  a.x = wrapPos(nx);
+  a.y = y;
+  return true;
+}
+
 /** Walk one frame; false when the way is shut. `steps` allows one block up or two down. */
 function walk(a, world, dt, dir, speed, steps) {
   const nx = a.x + dir * speed * dt;
+  if (onShapes(world, a, nx)) return walkOnShapes(a, world, nx, steps);
   const tx = Math.floor(nx + dir * a.w / 2);
   if (tx === Math.floor(a.x)) { a.x = wrapPos(nx); return true; }
   const row = Math.floor(a.y - 0.01);
@@ -80,6 +101,23 @@ function walk(a, world, dt, dir, speed, steps) {
 const wrapPos = (x) => ((x % WORLD_W) + WORLD_W) % WORLD_W;
 
 function settle(a, world, dt) {
+  if (onShapes(world, a, a.x)) {
+    const l = a.x - a.w / 2;
+    const r = a.x + a.w / 2;
+    // Built over: come up on top.
+    for (let t = 0; t < 8 && !bodyFits(world, a.x, a.y, 0.05, a.h); t++) {
+      a.y = surfaceIn(world, l, r, a.y - 1.05, a.y - 0.01) ?? Math.floor(a.y - 0.01);
+    }
+    const drop = Math.min(1, 8 * dt);
+    let s = surfaceIn(world, l, r, a.y - 0.001, a.y + drop);
+    // Falling past the side of a slope: it catches.
+    if (s == null) {
+      const up = surfaceIn(world, l, r, a.y - STEP, a.y, false);
+      if (up != null && bodyFits(world, a.x, up, a.w, a.h)) s = up;
+    }
+    a.y = s ?? Math.min(WORLD_H - 2, a.y + drop);
+    return;
+  }
   const col = Math.floor(a.x);
   // Built over: come up on top.
   while (a.y > 2 && blocksWay(world, col, Math.floor(a.y - 0.01))) a.y = Math.floor(a.y - 0.01);
@@ -151,6 +189,7 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
     a.follow = follow;
 
     let moving = 0;
+    const wasY = a.y;
     if (a.eatT > 0) {
       a.eatT = Math.max(0, a.eatT - dt);
       a.state = 'eat';
@@ -185,6 +224,7 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
     a.anim += dt * (2 + moving * 5);
     a.moving = moving > 0;
     settle(a, world, dt);
+    if (a.lift || a.y !== wasY) { if (onShapes(world, a, a.x)) easeStep(a, wasY, dt); else delete a.lift; }
   }
 }
 

@@ -5,6 +5,7 @@
 import { BLOCK, isPlatform, isFence, isWalkThrough } from '../content/blocks.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
+import { STEP, isShaped, shapeTop, surfaceIn } from '../world/shapes.js';
 
 export const RIDE_W = 0.9;
 /** Over two tiles, so a doorway stops them. */
@@ -18,7 +19,11 @@ export const stopsRider = (world, x, y) => bodySolid(world, x, y)
 function clear(world, x, y, w, h, stop) {
   for (let ty = Math.floor(y - h + 0.01); ty <= Math.floor(y - 0.011); ty++) {
     for (let tx = Math.floor(x - w / 2 + 0.01); tx <= Math.floor(x + w / 2 - 0.01); tx++) {
-      if (stop(world, wrapX(tx), ty)) return false;
+      const id = getTile(world, wrapX(tx), ty);
+      if (isShaped(id)) {
+        const top = shapeTop(id, tx, ty, x - w / 2, x + w / 2);
+        if (top != null && top < y - 0.02) return false;
+      } else if (stop(world, wrapX(tx), ty)) return false;
     }
   }
   return true;
@@ -56,6 +61,12 @@ function firm(world, x, y) {
 export function rideStep(world, p, dir) {
   const ax = wrapX(Math.floor(p.x + dir * (RIDE_W / 2 + 0.2)));
   const row = Math.floor(p.y - 0.02);
+  if (p.onShape || isShaped(getTile(world, ax, row))) {
+    // Half blocks and slopes are walked; only a real wall is hopped.
+    const edge = p.x + dir * (RIDE_W / 2 + 0.2);
+    const top = surfaceIn(world, edge - 0.05, edge + 0.05, p.y - 1.05, p.y);
+    return top != null && p.y - top > STEP && rideFits(world, p.x, top) && rideFits(world, p.x + dir * 0.5, top);
+  }
   return blocksWay(world, ax, row) && !isFence(getTile(world, ax, row))
     && rideFits(world, p.x, row) && rideFits(world, p.x + dir * 0.5, row);
 }
@@ -97,15 +108,17 @@ export function getOff(world, player) {
   if (!a) return false;
   player.ride = null;
   a.ridden = false;
-  const here = player.onGround && firm(world, player.x, player.y);
-  const at = here ? { x: player.x, y: Math.round(player.y) } : a.safe || { x: player.x, y: Math.round(player.y) };
+  const feet = player.onShape ? player.y : Math.round(player.y);
+  const here = player.onGround && (player.onShape || firm(world, player.x, player.y));
+  const at = here ? { x: player.x, y: feet } : a.safe || { x: player.x, y: feet };
   a.x = at.x;
   a.y = at.y;
   a.homeX = at.x;
   a.state = 'idle';
   a.moving = false;
   a.timer = 3;
-  if (!player.onGround || wetAt(world, player.x, player.y - 0.05)) return true;
+  // On a half block or slope he just stays where he is.
+  if (!player.onGround || player.onShape || wetAt(world, player.x, player.y - 0.05)) return true;
   for (const side of [-player.facing, player.facing]) {
     for (const up of [0, 1, -1]) {
       const x = wrapX(player.x + side * 0.85);
@@ -148,7 +161,9 @@ export function rideTick(world, player, dt) {
   a.anim += dt * (a.moving ? 2 + speed * 1.6 : 2);
   a.loveT = Math.max(0, a.loveT - dt);
   a.hopT = 0;
-  if (player.onGround && firm(world, player.x, player.y)) a.safe = { x: a.x, y: Math.round(a.y) };
+  a.lift = player.lift;
+  if (player.onGround && player.onShape) a.safe = { x: a.x, y: player.y };
+  else if (player.onGround && firm(world, player.x, player.y)) a.safe = { x: a.x, y: Math.round(a.y) };
   return null;
 }
 

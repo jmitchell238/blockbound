@@ -1,0 +1,80 @@
+{
+ "seed 1: walking, animals, mobs, drops and villagers": [
+  "03f99cf640880f79",
+  "e762f311976b323b",
+  "64d6ee3ef38b601c",
+  "32204b5aa71aebc1",
+  "f08926488d2a7ad4",
+  "4a2127dd7e3e01a0"
+ ],
+ "seed 2: walking, animals, mobs, drops and villagers": [
+  "f3580a6d576ec462",
+  "1db3630e2cec03d4",
+  "1dd51ae1c06d12df",
+  "ac521bd2a9f6f8fd",
+  "6299c804a30740b3",
+  "cfbe76bdc4c824e7"
+ ],
+ "seed 3: walking, animals, mobs, drops and villagers": [
+  "49847f3ebeca2590",
+  "36ad7f5d6446a21b",
+  "831fb1c589474b39",
+  "46ca9624e9210e43",
+  "56b1c377a5240f7f",
+  "6eea542a7ef5df34"
+ ],
+ "seed 4: walking, animals, mobs, drops and villagers": [
+  "7b36dbda36200f1a",
+  "f4ef19b19d9a9054",
+  "e3fa6ed87d254886",
+  "81c12af4ed2f2088",
+  "379947db8c4c421d",
+  "20b0a7886d5ac6e6"
+ ],
+ "seed 5 riding: walking, animals, mobs, drops and villagers": [
+  "19eec3418bba390c",
+  "31bf54434e94726f",
+  "87c8eeea9ab4d5c8",
+  "aecaeac6aaef8241",
+  "603cf4c0f30702c1",
+  "03eaef1439be0c69"
+ ],
+ "seed 6 riding: walking, animals, mobs, drops and villagers": [
+  "e8b0908b0858cedf",
+  "a5714663581ae536",
+  "c895ab345c156dec",
+  "8156ba08ec702fb8",
+  "3f10ebb40d3c8d4d",
+  "b1806dfc440f233d"
+ ],
+ "seed 1: tap-to-walk": [
+  "74ff879ea846ae71",
+  "d606cb63cead920f",
+  "3eefda981bfc7a15",
+  "7888ec9d42082b75",
+  "f558f5b69146da21",
+  "09c7442ae6d67b2b",
+  "dfe922374107cd47",
+  "3ce6447febf52af7"
+ ],
+ "seed 2: tap-to-walk": [
+  "6476a440f42aebb1",
+  "110594a2e7cafec7",
+  "f0ede92dfdbd6b2f",
+  "9264c1db9147afc0",
+  "deabeaceedfc651d",
+  "e66628be2d5c926c",
+  "ea37e9181fa35249",
+  "f36f620e4f96b9d9"
+ ],
+ "seed 3: tap-to-walk": [
+  "4c2a969df4433770",
+  "201ad46470a44345",
+  "66281162ca31a1b8",
+  "074981ff3b1cf60c",
+  "cb0ec46ed6d0991e",
+  "0896c18ac8563ec7",
+  "e3e7c498750f9798",
+  "dd3831203baf0971"
+ ]
+}

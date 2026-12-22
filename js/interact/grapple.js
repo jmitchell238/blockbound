@@ -1,6 +1,7 @@
 /** Grappling Hook: what can be hooked, where he ends up, and the pull. Pure. */
 import { BLOCK, isPlatform } from '../content/blocks.js';
 import { blocksWay } from '../world/trees.js';
+import { isShaped, shapeTop } from '../world/shapes.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
 import { WORLD_H, SKY_LIMIT } from '../core/constants.js';
 
@@ -17,7 +18,11 @@ export function boxClear(world, p, x, y) {
   if (y - p.h < SKY_LIMIT || y > WORLD_H - 1.2) return false;
   for (let ty = Math.floor(y - p.h + 0.002); ty <= Math.floor(y - 0.002); ty++) {
     for (let tx = Math.floor(x - p.w / 2 + 0.002); tx <= Math.floor(x + p.w / 2 - 0.002); tx++) {
-      if (bad(world, tx, ty)) return false;
+      const id = getTile(world, tx, ty);
+      if (isShaped(id)) {
+        const top = shapeTop(id, tx, ty, x - p.w / 2, x + p.w / 2);
+        if (top != null && top < y - 0.002) return false;
+      } else if (bad(world, tx, ty)) return false;
     }
   }
   return true;

@@ -325,7 +325,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     // Absolute last-resort player so the world never looks empty
     try {
       const sx = (player.x - cam.x) * ts + W / 2;
-      const sy = (player.y - cam.y) * ts + H / 2;
+      const sy = (player.y + (player.lift || 0) - cam.y) * ts + H / 2;
       ctx.fillStyle = '#ee6c4d';
       ctx.fillRect(sx - 8, sy - 28, 16, 28);
       ctx.fillStyle = '#e8c49a';
@@ -1965,14 +1965,14 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
   const aim = getMiningAim(p);
   drawHero(ctx, p, {
     x: (p.x - cam.x) * ts + W / 2,
-    y: (p.y - cam.y) * ts + H / 2,
+    y: (p.y + (p.lift || 0) - cam.y) * ts + H / 2,
     h,
     dt,
     aim: aim ? aim.ang : null,
     item: p.inBoat || p.grapple ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
     // Drawn between his two legs, in the same spot as a loose one.
-    mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y - cam.y) * ts + H / 2, ts) : null,
+    mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y + (p.lift || 0) - cam.y) * ts + H / 2, ts) : null,
   });
 }
 

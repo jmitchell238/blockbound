@@ -74,7 +74,23 @@ export const BLOCK = {
   WALL_LAMP: 96,
   CANDLE: 97,
   HOUSE_SIGN: 98,
+
+  // Shapes (ids 110 up), in the order of SHAPE_MATS. UP rises to the right and
+  // is the item carried; DOWN is the same slope placed facing left.
+  HALF_WOOD: 110, HALF_STONE: 111, HALF_BRICK: 112, HALF_SANDSTONE: 113,
+  SLOPE_WOOD: 114, SLOPE_STONE: 115, SLOPE_BRICK: 116, SLOPE_SANDSTONE: 117,
+  SLOPE_WOOD_L: 118, SLOPE_STONE_L: 119, SLOPE_BRICK_L: 120, SLOPE_SANDSTONE_L: 121,
+  ARCH_STONE: 122, ARCH_BRICK: 123,
+  SANDSTONE: 124,
 };
+
+/** What the shapes are made of: name, full block, color, digging time. */
+export const SHAPE_MATS = [
+  { name: 'Wood', from: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a', mine: 0.4 },
+  { name: 'Stone', from: BLOCK.STONE, color: '#7a7f88', top: '#8e949e', mine: 0.9 },
+  { name: 'Brick', from: BLOCK.BRICK, color: '#b05040', top: '#c06050', mine: 0.8 },
+  { name: 'Sandstone', from: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a', mine: 0.6 },
+];
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
 export const COLORS = [
@@ -165,6 +181,22 @@ COLORS.forEach((c, i) => {
   decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });
   decor(BLOCK.RED_TILE + i, c.name + ' Tile', c.hex, 0.7, { solid: true, thin: false, cube: true });
 });
+
+SHAPE_MATS.forEach((m, i) => {
+  const block = (id, name, shape, drops) => {
+    BLOCK_META[id] = { name, solid: true, shape, mine: m.mine, drops, color: m.color, top: m.top, mat: i };
+  };
+  block(BLOCK.HALF_WOOD + i, m.name + ' Half Block', 'half', BLOCK.HALF_WOOD + i);
+  block(BLOCK.SLOPE_WOOD + i, m.name + ' Slope', 'up', BLOCK.SLOPE_WOOD + i);
+  block(BLOCK.SLOPE_WOOD_L + i, m.name + ' Slope', 'down', BLOCK.SLOPE_WOOD + i);
+});
+// Only a picture under a ceiling or bridge: never in anyone's way.
+decor(BLOCK.ARCH_STONE, 'Stone Arch', '#8e949e', 0.5, { shape: 'arch', mat: 1 });
+decor(BLOCK.ARCH_BRICK, 'Brick Arch', '#c06050', 0.5, { shape: 'arch', mat: 2 });
+BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a' };
+
+/** A slope placed facing left is the other block; the item stays the same. */
+export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up' ? id + 4 : id);
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */

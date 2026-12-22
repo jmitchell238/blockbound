@@ -650,7 +650,7 @@ export function drawEntities(ctx, ents, cam, ts) {
 
   function drawOne(m) {
     const sx = screenX(m.x);
-    const sy = (m.y - cam.y) * ts + H / 2;
+    const sy = (m.y + (m.lift || 0) - cam.y) * ts + H / 2;
     // cull offscreen
     if (sx < -margin || sx > W + margin || sy < -margin || sy > H + margin) return;
     drawCreature(ctx, m, sx, sy, ts);

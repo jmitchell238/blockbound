@@ -4,7 +4,7 @@ import {
   COYOTE, JUMP_BUFFER, REACH, TILE,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, faced } from '../content/blocks.js';
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
@@ -16,6 +16,7 @@ import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
+import { STEP, isShaped, shapeTop, shapedNear, surfaceIn, bodyFits, easeStep } from '../world/shapes.js';
 
 /** How far the hull sits in the water, in tiles. */
 const BOAT_DRAFT = 0.2;
@@ -88,6 +89,12 @@ export function autoJumpStep(world, p, ix) {
   const ax = Math.floor(p.x + dir * 0.55);
   // p.y is the feet; the tile the body stands in is one above the ground.
   const footY = Math.floor(p.y - 0.02);
+  if (p.onShape || shapedNear(world, ax, ax, footY - 1, footY)) {
+    // Only a real wall is jumped: the near side of a half block or slope is walked up.
+    const edge = dir > 0 ? ax : ax + 1;
+    const top = surfaceIn(world, edge - (dir < 0 ? 0.05 : 0), edge + (dir > 0 ? 0.05 : 0), p.y - 1.05, p.y);
+    return top != null && p.y - top > STEP && bodyFits(world, ax + 0.5, top, 0.9, p.h);
+  }
   return blocksWay(world, ax, footY)          // a step, exactly one tall...
     && !blocksWay(world, ax, footY - 1)       // ...with room to stand on it...
     && !blocksWay(world, ax, footY - 2);      // ...and room for their head.
@@ -294,6 +301,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   if (p.ride && p.vx && deepWater(world, p.x + p.vx * dt + Math.sign(p.vx) * RIDE_W / 2, p.y)) p.vx = 0;
 
   // Move X with collision
+  const stoodOn = p.y;
   p.x += p.vx * dt;
   // Keep x in a comfortable numeric range while preserving wrap equivalence
   if (p.x < 0) p.x += WORLD_W;
@@ -319,6 +327,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     p.fallDist = 0;
     p.fallVy = 0;
   }
+  // Walking down a slope or off a half block: follow the ground, do not hop.
+  if (!p.flying && !roped && wasGround && !p.onGround && p.vy >= 0 && !p.inBoat) followDown(p, world);
+  if (!roped) noteShape(p, world, stoodOn, wasGround, dt);
   // Landing while flying: stay flying (hover) unless they toggled off
   if (p.flying) {
     p.onGround = false;
@@ -510,7 +521,8 @@ export function ejectFromSolid(p, world, inside) {
   const feetY = Math.floor(p.y - 0.05);
   const headY = Math.floor(p.y - p.h + 0.05);
   // Furniture never holds him: stacked pieces must not lift him on top.
-  const stuck = (y) => blocksWay(world, cx, y) && !(inside && inside.has(key(cx, y)));
+  const stuck = (y) => blocksWay(world, cx, y) && !isShaped(getTile(world, cx, y))
+    && !(inside && inside.has(key(cx, y)));
   if (!stuck(feetY) || !stuck(headY)) return false;
 
   // Scan up for two clear tiles — one to stand in, one for the head.
@@ -539,8 +551,46 @@ function woodAround(p, world) {
   return found;
 }
 
-export function resolveAxis(p, world, axis, inside) {
+function followDown(p, world) {
   const box = playerAABB(p);
+  if (!p.onShape && !shapedNear(world, box.left, box.right, box.bottom, box.bottom + STEP)) return;
+  const top = surfaceIn(world, box.left, box.right, box.bottom - 0.001, box.bottom + STEP);
+  if (top == null || !bodyFits(world, p.x, top, box.right - box.left, p.ride ? RIDE_H : p.h)) return;
+  p.y = top;
+  p.vy = 0;
+  p.onGround = true;
+}
+
+/**
+ * Remember whether he stands on a shape, and draw a half step as a quick rise
+ * or fall rather than a jolt: `lift` is added to where he is drawn.
+ */
+function noteShape(p, world, before, wasGround, dt) {
+  const box = playerAABB(p);
+  const on = p.onGround && shapedNear(world, box.left, box.right, box.bottom - 0.01, box.bottom + 0.01);
+  if (wasGround && p.onGround && (on || p.onShape)) easeStep(p, before, dt);
+  else if (p.lift) easeStep(p, p.y, dt);
+  if (on || p.onShape) p.onShape = !!on;
+}
+
+/** Lift the feet onto a low edge (half block, slope) before walls push back. */
+function stepUp(p, world, box) {
+  const top = surfaceIn(world, box.left, box.right, box.bottom - STEP, box.bottom - 0.001, !!p.onShape);
+  if (top == null || !bodyFits(world, p.x, top, box.right - box.left, p.ride ? RIDE_H : p.h)) return;
+  p.y = top;
+  const b = playerAABB(p);
+  box.top = b.top;
+  box.bottom = b.bottom;
+}
+
+export function resolveAxis(p, world, axis, inside, wallsOnly) {
+  const box = playerAABB(p);
+  if (axis === 'x' && !wallsOnly && (p.onShape || shapedNear(world, box.left, box.right, box.top, box.bottom))) {
+    // Real walls push back first; then the feet can be set on the low edge.
+    resolveAxis(p, world, axis, inside, true);
+    Object.assign(box, playerAABB(p));
+    stepUp(p, world, box);
+  }
   const minTX = Math.floor(box.left);
   const maxTX = Math.floor(box.right);
   const minTY = Math.floor(box.top);
@@ -560,10 +610,14 @@ export function resolveAxis(p, world, axis, inside) {
       const rel = nearestTileX(p.x, tx);
       const tl = rel;
       const tr = rel + 1;
-      const tt = ty;
+      // A half block or slope is only as tall as its floor under him.
+      const tt = isShaped(tid) ? shapeTop(tid, rel, ty, box.left, box.right) ?? ty + 1 : ty;
       const tb = ty + 1;
 
       if (box.right <= tl || box.left >= tr || box.bottom <= tt || box.top >= tb) continue;
+      if (wallsOnly && (isPlat || box.bottom - tt <= STEP)) continue;
+      // A hair's depth into a slope is the floor, not a wall.
+      if (axis === 'x' && isShaped(tid) && box.bottom - tt <= 0.002) continue;
 
       // One-way platforms: only collide when falling onto top
       if (isPlat) {
@@ -675,6 +729,9 @@ export function adjacentPlaceCell(p, world, solidTx, solidTy) {
   return null;
 }
 
+/** Things stand on a whole top, not on a half block or a slope. */
+const flatTop = (world, x, y) => isSolid(world, x, y) && !isShaped(getTile(world, x, y));
+
 /**
  * Which face a torch is mounted on.
  * @returns {'floor'|'ceil'|'left'|'right'|'wall'}
@@ -693,7 +750,7 @@ export function resolveTorchAttach(world, placeTx, placeTy, solidTx, solidTy) {
   // Infer from neighbors (prefer walls so standing next to a wall looks mounted)
   if (isSolid(world, placeTx - 1, placeTy)) return 'left';
   if (isSolid(world, placeTx + 1, placeTy)) return 'right';
-  if (isSolid(world, placeTx, placeTy + 1) || isPlatform(getTile(world, placeTx, placeTy + 1))) {
+  if (flatTop(world, placeTx, placeTy + 1) || isPlatform(getTile(world, placeTx, placeTy + 1))) {
     return 'floor';
   }
   if (isSolid(world, placeTx, placeTy - 1)) return 'ceil';
@@ -706,7 +763,7 @@ function hasHangSupport(world, tx, ty) {
 }
 
 function hasFloorSupport(world, tx, ty) {
-  return isSolid(world, tx, ty + 1) || isPlatform(getTile(world, tx, ty + 1));
+  return flatTop(world, tx, ty + 1) || isPlatform(getTile(world, tx, ty + 1));
 }
 
 /**
@@ -811,7 +868,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
       isSolid(world, placeTx - 1, placeTy) ||
       isSolid(world, placeTx + 1, placeTy) ||
       isSolid(world, placeTx, placeTy - 1) ||
-      isSolid(world, placeTx, placeTy + 1) ||
+      (isAttachableBlock(blockId) ? flatTop : isSolid)(world, placeTx, placeTy + 1) ||
       isPlatform(getTile(world, placeTx, placeTy + 1)) ||
       // Stack ladders vertically (climb shafts)
       (blockId === BLOCK.LADDER && (
@@ -848,7 +905,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
     return { tx: wrapX(placeTx), ty: placeTy };
   }
 
-  setTile(world, placeTx, placeTy, blockId);
+  setTile(world, placeTx, placeTy, faced(blockId, p.facing));
   p.placeCooldown = 0.12;
   const out = { tx: wrapX(placeTx), ty: placeTy };
   if (blockId === BLOCK.TORCH) {

@@ -7,6 +7,7 @@ import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
 import { bodySolid } from '../world/trees.js';
+import { isShaped, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP } from '../world/shapes.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 import { saveAnimals, loadAnimals } from './animals.js';
 
@@ -158,8 +159,15 @@ export function updateDrops(ents, world, player, inv, dt) {
     // An empty boat floats; everything else sinks.
     const top = d.id === 'boat' ? waterTop(world, d.x, d.y) : null;
     if (top != null) d.vy = Math.max(-4, Math.min(3, (top + 0.1 - d.y) * 8));
+    const shaped = shapedNear(world, d.x - 0.5, d.x + 0.5, d.y - 0.5, d.y + 1.2);
     // A thrown thing stops at a wall instead of popping up on top of it.
-    if (d.thrown && bodySolid(world, Math.floor(d.x + d.vx * dt), Math.floor(d.y + 0.15))) d.vx = 0;
+    if (d.thrown) {
+      const ax = d.x + d.vx * dt;
+      const ahead = getTile(world, Math.floor(ax), Math.floor(d.y + 0.15));
+      // A low edge is not a wall: it comes to rest on top.
+      if (isShaped(ahead) ? surfaceIn(world, ax, ax + 0.001, d.y - 1, d.y - 0.35) != null
+        : bodySolid(world, Math.floor(ax), Math.floor(d.y + 0.15))) d.vx = 0;
+    }
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     d.vx *= 0.96;
@@ -167,8 +175,10 @@ export function updateDrops(ents, world, player, inv, dt) {
 
     const ty = Math.floor(d.y + 0.15);
     const tx = Math.floor(d.x);
-    if (bodySolid(world, tx, ty)) {
-      d.y = ty - 0.05;
+    const rest = shaped ? surfaceIn(world, d.x - 0.01, d.x + 0.01, d.y - 0.6, d.y + 0.15, true, bodySolid)
+      : bodySolid(world, tx, ty) ? ty : null;
+    if (rest != null) {
+      d.y = rest - 0.05;
       d.vy = 0;
       d.vx *= 0.7;
     }
@@ -242,6 +252,11 @@ export function stepMobWalk(m, world, dt, targetVx) {
   m.facing = face;
 
   const nextX = m.x + m.vx * dt;
+  if (shapedNear(world, Math.min(m.x, nextX) - def.w, Math.max(m.x, nextX) + def.w, m.y - 1.05, m.y + 1.5)) {
+    stepOnShapes(m, world, dt, nextX, def);
+    return;
+  }
+  delete m.lift;
   const stepX = nextX + face * 0.25;
 
   // Cliff: no ground ahead → turn
@@ -267,6 +282,37 @@ export function stepMobWalk(m, world, dt, targetVx) {
   } else {
     m.y = groundFeetY(world, m.x, m.y);
   }
+}
+
+/** Walking where the floor has half steps and slopes; turns at walls and drops. */
+function stepOnShapes(m, world, dt, nextX, def) {
+  const wasY = m.y;
+  const l = () => m.x - def.w / 2;
+  // Inside something (just spawned, or built over): come up on top.
+  for (let t = 0; t < 8 && !bodyFits(world, m.x, m.y, 0.05, def.h); t++) {
+    m.y = surfaceIn(world, l(), l() + def.w, m.y - 1.05, m.y - 0.01) ?? Math.floor(m.y - 0.01);
+  }
+  // Furniture holds a mob up here as it does everywhere else (groundFeetY).
+  const under = surfaceIn(world, l(), l() + def.w, m.y - STEP, m.y + 0.02, true, bodySolid);
+  if (under == null) {
+    const drop = Math.min(8 * dt, 0.4);
+    m.y = surfaceIn(world, l(), l() + def.w, m.y, m.y + drop, true, bodySolid)
+      ?? surfaceIn(world, l(), l() + def.w, m.y - STEP, m.y, false)
+      ?? m.y + drop;
+    return;
+  }
+  const y = walkShaped(world, m.y, nextX, def.w, def.h, bodySolid);
+  if (y == null) {
+    m.vx *= -1;
+    m.facing = Math.sign(m.vx) || 1;
+    m.y = under;
+  } else {
+    m.x = nextX;
+    m.y = y;
+  }
+  if (m.x < 0) m.x += WORLD_W;
+  if (m.x >= WORLD_W) m.x -= WORLD_W;
+  easeStep(m, wasY, dt);
 }
 
 function fenceBetween(world, h, player) {
