@@ -40,6 +40,7 @@ const ASSETS = [
   './js/render/index.js',
   './js/render/chestLayout.js',
   './js/render/hudLayout.js',
+  './js/render/hudDraw.js',
   './js/render/titleScene.js',
   './js/render/logo.js',
   './js/render/scale.js',

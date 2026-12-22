@@ -22,9 +22,9 @@ Not affiliated with Majic Jungle Software, Noodlecake or The Blockheads.
 | Attack | X / J | ⚔ |
 | Craft | C / E | ⚒ |
 | Inventory | I | 🎒 |
-| Zoom | Scroll wheel | — |
+| Zoom | Ctrl + wheel, or - / = | Pinch |
 | Pause | Esc / P | — |
-| Hotbar | 1–8 | Tap a slot |
+| Hotbar | 1–8 or wheel; middle-click picks a block | Tap a slot or slide along |
 | Creative inventory | G / V | — |
 | Fly (creative) | Z | — |
 

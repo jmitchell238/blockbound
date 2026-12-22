@@ -254,3 +254,85 @@ export function deserializeInv(data) {
 export function starterKit(inv) {
   addItem(inv, BLOCK.TORCH, 4);
 }
+
+/** 'pick', 'axe', 'shovel' or 'sword'. */
+function toolKind(id) {
+  return String(id).split('_').pop();
+}
+
+/**
+ * Fill empty hotbar slot `i` from the bag after `id` ran out there: the same
+ * block, or for a tool the strongest of its kind. The stack moves, so nothing
+ * is made or lost.
+ */
+export function refillSlot(inv, i, id) {
+  if (inv.hotbar[i]) return false;
+  let best = -1;
+  for (let j = 0; j < inv.bag.length; j++) {
+    const s = inv.bag[j];
+    if (!s) continue;
+    if (isTool(id)) {
+      if (!isTool(s.id) || toolKind(s.id) !== toolKind(id)) continue;
+      if (best < 0 || TOOLS[s.id].power > TOOLS[inv.bag[best].id].power) best = j;
+    } else if (s.id === id) {
+      best = j;
+      break;
+    }
+  }
+  if (best < 0) return false;
+  inv.hotbar[i] = inv.bag[best];
+  inv.bag[best] = null;
+  return true;
+}
+
+/** Use up one placed block, from the selected slot first, refilling it when it empties. */
+export function consumePlaced(inv, id) {
+  const s = selectedSlot(inv);
+  if (!s || s.id !== id) return removeItem(inv, id, 1);
+  s.count -= 1;
+  if (s.count <= 0) {
+    inv.hotbar[inv.selected] = null;
+    refillSlot(inv, inv.selected, id);
+  }
+  return true;
+}
+
+/** One use of the selected tool: 'broke', 'replaced' (broke, spare moved in) or null. */
+export function wearSelectedTool(inv) {
+  const s = selectedSlot(inv);
+  if (!s || !isTool(s.id)) return null;
+  s.durability = (s.durability != null ? s.durability : TOOLS[s.id].durability) - 1;
+  if (s.durability > 0) return null;
+  inv.hotbar[inv.selected] = null;
+  inv.tool = 'hand';
+  if (!refillSlot(inv, inv.selected, s.id)) return 'broke';
+  syncEquippedTool(inv);
+  return 'replaced';
+}
+
+/**
+ * Select the first of `ids` that is carried. A bag item is swapped into the
+ * hotbar: into an empty slot if there is one, else the selected slot.
+ */
+export function pickToHotbar(inv, ids) {
+  for (const id of ids) {
+    const i = inv.hotbar.findIndex(s => s && s.id === id);
+    if (i >= 0) {
+      inv.selected = i;
+      syncEquippedTool(inv);
+      return true;
+    }
+    const j = inv.bag.findIndex(s => s && s.id === id);
+    if (j < 0) continue;
+    const empty = inv.hotbar.indexOf(null);
+    const to = !inv.hotbar[inv.selected] || empty < 0 ? inv.selected : empty;
+    const out = inv.hotbar[to];
+    inv.hotbar[to] = inv.bag[j];
+    inv.bag[j] = out;
+    inv.selected = to;
+    syncEquippedTool(inv);
+    return true;
+  }
+  return false;
+}
+

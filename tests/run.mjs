@@ -618,7 +618,7 @@ ok(gcSrc.includes("lastPtr !== 'mouse'"), 'showTouch follows the device last use
   // v1.9.054 (bb-7rk): the whole top-left status stack is gone. These used to
   // assert where the info card ended and that the kids chip tucked under it.
   const hud = renSrc5.slice(renSrc5.indexOf('export function drawHUD'),
-                            renSrc5.indexOf('export function drawBar'));
+                            renSrc5.indexOf('export function drawItemIcon'));
   const gone = [
     ["'KIDS MODE'", 'kids-mode chip'],
     ["'Tool: '", 'equipped-tool line'],
@@ -851,7 +851,7 @@ console.log('\nBottom HUD layout');
   const renHud = fs.readFileSync(path.join(root, 'js/render/index.js'), 'utf8');
   const inpHud = fs.readFileSync(path.join(root, 'js/input/input.js'), 'utf8');
   const drawHud = renHud.slice(renHud.indexOf('export function drawHUD'),
-                               renHud.indexOf('export function drawBar'));
+                               renHud.indexOf('export function drawItemIcon'));
   ok(/hudLayout\(W, H, HOTBAR_SIZE\)/.test(drawHud),
     'drawHUD takes its hotbar geometry from hudLayout');
   ok(!/const slot = 4\d;/.test(drawHud), 'drawHUD keeps no private hotbar slot size');
@@ -901,7 +901,7 @@ console.log('\nOptions HUD toggles');
   // Coordinates come back as bare text — the card background is what made the
   // old readout expensive.
   const hudBody = renSrc.slice(renSrc.indexOf('export function drawHUD'),
-                               renSrc.indexOf('export function drawBar'));
+                               renSrc.indexOf('export function drawItemIcon'));
   const coords = hudBody.slice(hudBody.indexOf('if (ui.showCoords !== false)'),
                                hudBody.indexOf('// Minimap'));
   ok(!/roundRect/.test(coords), 'coordinates draw with no card behind them');
