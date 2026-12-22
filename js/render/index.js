@@ -6,7 +6,10 @@ import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
 import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
-import { hudLayout, STICK, attackPad } from './hudLayout.js';
+import {
+  hudLayout, hudTextSpots, padObstacles, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H,
+} from './hudLayout.js';
+import { hudEffects, drawTray, drawHotbarSlot, drawPips } from './hudDraw.js';
 import {
   wrapX, wrapDeltaX, getTile, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
@@ -1495,15 +1498,19 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
   const hud = hudLayout(W, H, HOTBAR_SIZE);
 
+  const now = performance.now();
+  const fx = hudEffects(inv, player, now);
+
   // Health and hunger ride just above the hotbar rather than top-left, so all
   // the survival state a player reads mid-play sits in one band at the bottom.
   // Creative has no survival bars, and needs no badge saying so: the ✈ Fly
   // button only exists in creative, which already tells you where you are.
   if (!isCreative) {
     const { hp, hunger, energy } = hud.bars;
-    drawBar(ctx, hp.x, hp.y, hp.w, hp.h, player.hp / player.maxHp, '#e74c3c', '♥');
-    drawBar(ctx, hunger.x, hunger.y, hunger.w, hunger.h,
-      player.hunger != null ? player.hunger / player.maxHunger : 1, '#e67e22', '🍖');
+    const health = player.hp / player.maxHp;
+    drawPips(ctx, hp, health, 'heart', { flash: fx.flash, shake: health <= 0.3, now });
+    drawPips(ctx, hunger,
+      player.hunger != null ? player.hunger / player.maxHunger : 1, 'food');
     // Only while it is actually limiting them — see hudLayout.
     const efrac = player.energy / player.maxEnergy;
     if (efrac < 0.999) {
@@ -1533,45 +1540,38 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // Minimap — top right
   if (ui.showMinimap !== false) drawMinimap(ctx, world, player, cam);
 
-  // Interact prompt
+  // Interact prompt and the held item's name, stacked above the hearts and
+  // clear of the touch pads.
+  const obstacles = ui.showTouch ? padObstacles(W, H, {
+    kids: ui.controlMode === 'kids', flying: !!player.flying, creative: isCreative,
+  }) : [];
+  const widthOf = (text) => Math.min(W - 16, ctx.measureText(text).width + 28);
+  ctx.font = '700 13px system-ui';
+  const nameW = fx.name ? widthOf(fx.name) : 120;
+  ctx.font = '600 12px system-ui';
+  const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
+  const spots = hudTextSpots(W, H, HOTBAR_SIZE, { creative: isCreative, obstacles, nameW, promptW });
   if (ui.prompt) {
-    ctx.font = '600 12px system-ui';
-    drawPill(ctx, ui.prompt, W / 2, H - 118, 26, W - 16, 'rgba(6,14,10,0.65)');
+    drawPill(ctx, ui.prompt, W / 2, spots.promptY, PROMPT_H, spots.promptW, 'rgba(6,14,10,0.65)');
+  }
+  if (fx.name) {
+    ctx.globalAlpha = fx.nameAlpha;
+    ctx.font = '700 13px system-ui';
+    drawPill(ctx, fx.name, W / 2, spots.nameY, NAME_H, W - 16, 'rgba(6,14,10,0.82)');
+    ctx.globalAlpha = 1;
   }
 
   // Hotbar with textured icons
   // Geometry from hudLayout so the hit-tester in input.js can read the exact
   // same numbers (bb-37u).
-  const { slot, tray } = hud;
-  ctx.fillStyle = 'rgba(6,14,10,0.55)';
-  roundRect(ctx, tray.x, tray.y, tray.w, tray.h, 14);
-  ctx.fill();
-
-  for (const { i, x, y: hy } of hud.slots) {
-    const sel = i === inv.selected;
-    ctx.fillStyle = sel ? 'rgba(125,255,160,0.18)' : 'rgba(0,0,0,0.4)';
-    roundRect(ctx, x, hy, slot, slot, 10);
-    ctx.fill();
-    ctx.strokeStyle = sel ? '#7dffa0' : 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = sel ? 2.2 : 1;
-    ctx.stroke();
-    const s = inv.hotbar[i];
-    if (s) {
-      drawItemIcon(ctx, x + 5, hy + 5, slot - 10, s.id);
-      if (s.count > 1) {
-        ctx.fillStyle = 'rgba(0,0,0,0.45)';
-        roundRect(ctx, x + slot - 20, hy + slot - 16, 18, 13, 4);
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.font = '700 11px system-ui';
-        ctx.textAlign = 'right';
-        ctx.fillText(String(s.count), x + slot - 4, hy + slot - 5);
-      }
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = '600 9px system-ui';
-    ctx.textAlign = 'left';
-    ctx.fillText(String(i + 1), x + 5, hy + 12);
+  drawTray(ctx, hud.tray);
+  // The selected slot is drawn last: it is larger and overlaps its neighbours.
+  const order = hud.slots.filter(r => r.i !== inv.selected).concat(hud.slots[inv.selected] || []);
+  for (const r of order) {
+    const i = r.i;
+    drawHotbarSlot(ctx, r, inv.hotbar[i], {
+      selected: i === inv.selected, pop: fx.pop, number: ui.keyHints ? i + 1 : null,
+    }, drawItemIcon);
   }
 
   // The Tool / Backpack / difficulty / seed card and the KIDS MODE chip stood
@@ -1587,8 +1587,8 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     drawAttackPad(ctx, attackPad(player.canFly && player.flying), !!ui.attackHeld);
 
     // JUMP / UP pad — high contrast so kids can spot it on iPad
-    const jx = W - 70;
-    const jy = H - 160;
+    const jx = W - JUMP.right;
+    const jy = H - JUMP.up;
     const jr = kids ? 50 : 46;
     const flying = !!player.flying;
     ctx.fillStyle = flying ? 'rgba(20, 50, 90, 0.78)' : 'rgba(20, 50, 32, 0.72)';
@@ -1623,11 +1623,11 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
     // Creative fly: DOWN pad left of JUMP (away from hotbar)
     if (flying) {
-      const dx = W - 168;
-      const dy = H - 160;
+      const dx = W - DOWN_PAD.right;
+      const dy = H - DOWN_PAD.up;
       ctx.fillStyle = 'rgba(20, 50, 90, 0.78)';
       ctx.beginPath();
-      ctx.arc(dx, dy, 36, 0, Math.PI * 2);
+      ctx.arc(dx, dy, DOWN_PAD.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(120, 190, 255, 0.9)';
       ctx.lineWidth = 2.5;
@@ -1652,25 +1652,6 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     drawPill(ctx, ui.toast, W / 2, wide ? 56 : 104, 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
     ctx.globalAlpha = 1;
   }
-}
-
-export function drawBar(ctx, x, y, w, h, pct, color, icon) {
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  roundRect(ctx, x, y, w, h, 6);
-  ctx.fill();
-  const pw = Math.max(0, (w - 2) * Math.max(0, Math.min(1, pct)));
-  if (pw > 0) {
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, color);
-    g.addColorStop(1, shadeHex(color, 0.7));
-    ctx.fillStyle = g;
-    roundRect(ctx, x + 1, y + 1, pw, h - 2, 5);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#fff';
-  ctx.font = '700 10px system-ui';
-  ctx.textAlign = 'left';
-  ctx.fillText(icon, x + 4, y + h - 2);
 }
 
 export function drawItemIcon(ctx, x, y, s, id) {

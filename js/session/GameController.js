@@ -17,7 +17,7 @@ import {
   makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
   syncEquippedTool, toolPowerFor, canCraft, craft, deserializeInv,
   moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon, getHeldTool,
-  countItem,
+  countItem, consumePlaced, wearSelectedTool, pickToHotbar,
 } from '../inventory/inventory.js';
 import {
   makeWorldMeta, getChest, removeChest, nearInteract, isDoorOpen, toggleDoor,
@@ -428,11 +428,7 @@ export function gameUpdate(dt) {
     // Legacy no-op (mine/place is tap vs hold now)
     input.modeToggle = false;
   }
-  if (input.hotbarTap >= 0) {
-    selectHotbar(inv, input.hotbarTap);
-    syncEquippedTool(inv);
-    input.hotbarTap = -1;
-  }
+  updateHotbar(s);
 
   // Use / interact (F)
   if (input.usePressed) {
@@ -572,7 +568,7 @@ export function gameUpdate(dt) {
     if (placeId != null && isBlockItem(placeId)) {
       const placed = tryPlace(player, world, tx, ty, placeId);
       if (placed) {
-        if (!player.godMode) removeItem(inv, placeId, 1);
+        if (!player.godMode) consumePlaced(inv, placeId);
         sfxPlace();
         const m = BLOCK_META[placeId];
         spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
@@ -686,15 +682,8 @@ export function gameUpdate(dt) {
     }
 
     if (inv.tool !== 'hand' && !player.godMode) {
-      const slot = selectedSlot(inv);
-      if (slot && isTool(slot.id)) {
-        slot.durability = (slot.durability != null ? slot.durability : 100) - 1;
-        if (slot.durability <= 0) {
-          inv.hotbar[inv.selected] = null;
-          inv.tool = 'hand';
-          toast(ui, 'Tool broke!');
-        }
-      }
+      const worn = wearSelectedTool(inv);
+      if (worn) toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
     }
   }
 
@@ -770,7 +759,7 @@ export function gameUpdate(dt) {
         if (tapDist <= 4.2) {
           const placed = tryPlace(player, world, ptx, pty, slot.id);
           if (placed) {
-            if (!player.godMode) removeItem(inv, slot.id, 1);
+            if (!player.godMode) consumePlaced(inv, slot.id);
             sfxPlace();
             const m = BLOCK_META[slot.id];
             spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
@@ -839,7 +828,7 @@ export function gameUpdate(dt) {
     } else if (slot && isBlockItem(slot.id)) {
       const placed = tryPlace(player, world, ptx, pty, slot.id);
       if (placed) {
-        if (!player.godMode) removeItem(inv, slot.id, 1);
+        if (!player.godMode) consumePlaced(inv, slot.id);
         sfxPlace();
         const m = BLOCK_META[slot.id];
         const bx = placed.tx;
@@ -1089,13 +1078,52 @@ export function handleUse(s) {
     }
   }
 
+  eatSelected(s);
+}
+
+function eatSelected(s) {
+  const { world, player, inv, ui, stats } = s;
   const ate = tryEat(inv, player);
-  if (ate) {
-    if (ate.ok) {
-      sfxPickup();
-      toast(ui, 'Ate ' + ate.food.name);
-      unlockMilestone(world.meta, stats, ui, 'fed');
-    } else toast(ui, ate.reason);
+  if (!ate) return;
+  if (ate.ok) {
+    sfxPickup();
+    toast(ui, 'Ate ' + ate.food.name);
+    unlockMilestone(world.meta, stats, ui, 'fed');
+  } else toast(ui, ate.reason);
+}
+
+/** Hotbar taps, wheel steps and middle-click picks. */
+function updateHotbar(s) {
+  const { world, inv, input, ui } = s;
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen);
+
+  if (input.hotbarTap >= 0) {
+    // Tapping the food you already hold eats it; touch has no F key.
+    const eat = input.hotbarPress && !menu && input.hotbarTap === inv.selected;
+    selectHotbar(inv, input.hotbarTap);
+    syncEquippedTool(inv);
+    input.hotbarTap = -1;
+    if (eat) eatSelected(s);
+  }
+  input.hotbarPress = false;
+
+  // While a menu is open the wheel belongs to it: wheelY is left for it to read.
+  if (input.wheelSteps && !menu) {
+    const n = inv.hotbar.length;
+    selectHotbar(inv, ((inv.selected + input.wheelSteps) % n + n) % n);
+    syncEquippedTool(inv);
+  }
+  input.wheelSteps = 0;
+  if (!menu) input.wheelY = 0;
+
+  if (input.pickTile) {
+    const { tx, ty } = input.pickTile;
+    input.pickTile = null;
+    const id = getTile(world, tx, ty);
+    if (!menu && id !== BLOCK.AIR) {
+      const drops = BLOCK_META[id] && BLOCK_META[id].drops;
+      pickToHotbar(inv, [id === BLOCK.DOOR_TOP ? BLOCK.DOOR : id, drops].filter(v => v != null));
+    }
   }
 }
 
@@ -1117,6 +1145,8 @@ export function gameRender(ctx) {
   const lastPtr = s.input && s.input.lastPointerType;
   s.ui.showTouch = canTouch && lastPtr !== 'mouse';
   if (s.input) s.input._touchUI = s.ui.showTouch;
+  // Number labels on the hotbar only where there are number keys to press.
+  s.ui.keyHints = lastPtr === 'mouse' || (!lastPtr && !canTouch);
   s.ui.frozen = !!s.paused;
   renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
   if (s.paused) {
@@ -1344,6 +1374,10 @@ function clearLatchedInput(input) {
   input.jumpPressed = false;
   input.jump = false;
   input.hotbarTap = -1;
+  input.hotbarPress = false;
+  input.wheelSteps = 0;
+  input.wheelY = 0;
+  input.pickTile = null;
   input.tapPlace = null;
   input.holdMining = false;
   input.mineTx = null;

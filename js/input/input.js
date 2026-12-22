@@ -1,6 +1,6 @@
 import { W, H, TILE } from '../core/constants.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
-import { hotbarSlotAt, STICK, attackPad } from '../render/hudLayout.js';
+import { hudLayout, hotbarSlotAt, STICK, attackPad } from '../render/hudLayout.js';
 
 /**
  * Controls:
@@ -67,6 +67,15 @@ export function makeInput() {
     /** True while two-finger pinch is active (suppress mine/place/pan) */
     pinching: false,
     hotbarTap: -1,
+    /** A finger or mouse just came down on a hotbar slot (not a key or a slide). */
+    hotbarPress: false,
+    /** Hotbar slots to step, from the wheel. */
+    wheelSteps: 0,
+    /** Raw wheel travel in pixels; open menus scroll with it. */
+    wheelY: 0,
+    _wheelAcc: 0,
+    /** Tile under a middle click: { tx, ty } */
+    pickTile: null,
     keys: Object.create(null),
     /** 'classic' | 'kids' — set each frame from session */
     controlMode: 'classic',
@@ -100,6 +109,30 @@ export function makeInput() {
 export const ZOOM_MIN = 0.55;
 export const ZOOM_MAX = 2.0;
 
+/** Wheel travel that counts as one hotbar step. */
+const WHEEL_STEP = 50;
+
+/**
+ * Ctrl + wheel (also a trackpad pinch) zooms. Otherwise a mouse notch is one
+ * hotbar step, and small trackpad deltas add up to one.
+ */
+export function handleWheel(input, e) {
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  if (!dy) return;
+  if (e.ctrlKey || e.metaKey) {
+    input.zoomDelta -= Math.max(-1, Math.min(1, dy / 30));
+    return;
+  }
+  input.wheelY += dy;
+  if (Math.sign(dy) !== Math.sign(input._wheelAcc)) input._wheelAcc = 0;
+  input._wheelAcc += dy;
+  if (Math.abs(input._wheelAcc) >= WHEEL_STEP) {
+    input.wheelSteps += Math.sign(input._wheelAcc);
+    // A whole notch leaves nothing over, so two notches are never three steps.
+    input._wheelAcc = Math.abs(dy) >= WHEEL_STEP ? 0 : input._wheelAcc % WHEEL_STEP;
+  }
+}
+
 export function bindInput(input, canvas, getCam) {
   const onKey = (e, down) => {
     const k = e.key.toLowerCase();
@@ -110,6 +143,11 @@ export function bindInput(input, canvas, getCam) {
       e.preventDefault();
     }
     if (down) {
+      // Ctrl / Cmd with - or = is the browser's own zoom.
+      if (!e.ctrlKey && !e.metaKey) {
+        if (k === '-' || k === '_') input.zoomDelta -= 1;
+        if (k === '=' || k === '+') input.zoomDelta += 1;
+      }
       if (k === 'c' || k === 'e') input.craftToggle = true;
       if (k === 'f' || k === 'enter') input.usePressed = true;
       if (k === 'escape' || k === 'p') input.pauseToggle = true;
@@ -129,7 +167,7 @@ export function bindInput(input, canvas, getCam) {
   window.addEventListener('keydown', e => onKey(e, true));
   window.addEventListener('keyup', e => onKey(e, false));
   canvas.addEventListener('wheel', e => {
-    input.zoomDelta += e.deltaY > 0 ? -1 : 1;
+    handleWheel(input, e);
     e.preventDefault();
   }, { passive: false });
 
@@ -209,6 +247,13 @@ export function bindInput(input, canvas, getCam) {
     // Do NOT setPointerCapture — on iPad it steals taps from HTML chrome buttons
     input.lastPointerType = e.pointerType || 'mouse';
     const p = stagePos(e);
+    if (e.button === 1) {
+      // Middle click picks the block under the cursor; it never digs or places.
+      e.preventDefault();
+      const cam = getCam && getCam();
+      if (cam) input.pickTile = tileAt(p, cam);
+      return;
+    }
     if (padAt(input, p)) {
       pads.add(e.pointerId);
       handlePointer(input, p, 'down', getCam);
@@ -264,6 +309,8 @@ export function bindInput(input, canvas, getCam) {
   });
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  // Stops the middle button starting autoscroll.
+  canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
 }
 
 /** Which on-screen control is under `p`: 'hotbar', 'attack', 'jump', 'down', 'stick' or null. */
@@ -301,7 +348,13 @@ export function handlePointer(input, p, phase, getCam) {
       // wrong slot near the edges. Still swallow the tap either way: falling
       // through would place a block behind the tray.
       const i = hotbarSlotAt(W, H, HOTBAR_SIZE, p.x, p.y);
-      if (i >= 0) input.hotbarTap = i;
+      if (i >= 0) {
+        input.hotbarTap = i;
+        input.hotbarPress = true;
+      }
+      // Held: sliding along the tray picks as it goes.
+      input._hotbarId = p.id;
+      input._hotbarAt = i;
       return;
     }
     if (pad === 'attack') {
@@ -353,6 +406,16 @@ export function handlePointer(input, p, phase, getCam) {
   }
 
   if (phase === 'move') {
+    if (input._hotbarId === p.id) {
+      // Only the sideways position counts, so a finger that drifts up or down keeps picking.
+      const L = hudLayout(W, H, HOTBAR_SIZE);
+      const i = hotbarSlotAt(W, H, HOTBAR_SIZE, p.x, L.hy + 1);
+      if (i >= 0 && i !== input._hotbarAt) {
+        input.hotbarTap = i;
+        input._hotbarAt = i;
+        input.hotbarPress = false;
+      }
+    }
     if (input._stickId === p.id) updateStick(input, p);
     if (input._worldId === p.id && input.pointerDown) {
       input.pointerX = p.x;
@@ -406,6 +469,7 @@ export function handlePointer(input, p, phase, getCam) {
   }
 
   if (phase === 'up') {
+    if (input._hotbarId === p.id) input._hotbarId = null;
     if (input._stickId === p.id) {
       input.stickX = 0;
       input.stickY = 0;
@@ -463,10 +527,16 @@ export function updateStick(input, p) {
   input.stickY = (dy / len) * m;
 }
 
-export function mapPointerToTile(input, p, cam) {
+function tileAt(p, cam) {
   const ts = TILE * ((cam && cam.zoom) || 1);
-  const tx = Math.floor(cam.x + (p.x - W / 2) / ts);
-  const ty = Math.floor(cam.y + (p.y - H / 2) / ts);
+  return {
+    tx: Math.floor(cam.x + (p.x - W / 2) / ts),
+    ty: Math.floor(cam.y + (p.y - H / 2) / ts),
+  };
+}
+
+export function mapPointerToTile(input, p, cam) {
+  const { tx, ty } = tileAt(p, cam);
   // placeTx always tracks finger tile; mineTx only while hold-mining
   input.placeTx = tx;
   input.placeTy = ty;

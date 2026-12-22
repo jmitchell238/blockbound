@@ -14,10 +14,12 @@
 export const HOTBAR_SLOT = 42;
 export const HOTBAR_GAP = 5;
 
-/** Height of the health / hunger bars. */
-export const BAR_H = 10;
-/** Gap between the tray and the bar row. */
-export const BAR_LIFT = 8;
+/** Height of the heart and drumstick rows. */
+export const BAR_H = 15;
+/** Gap between the tray and that row. */
+export const BAR_LIFT = 5;
+/** Hearts per row, and the same number of drumsticks. */
+export const PIPS = 10;
 /** The energy sliver is deliberately thin — see `bars.energy` below. */
 const ENERGY_H = 3;
 
@@ -42,7 +44,7 @@ export function hudLayout(W, H, hotbarSize) {
 
   // Health left, hunger right, both riding just above the tray the way most
   // games put them. Each takes a bit under half the tray so they never touch.
-  const barW = Math.min(132, (total - 16) / 2);
+  const barW = Math.min(PIPS * BAR_H + (PIPS - 1) * 1.5, (total - 8) / 2);
   const barsY = tray.y - BAR_LIFT - BAR_H;
 
   const bars = {
@@ -53,7 +55,7 @@ export function hudLayout(W, H, hotbarSize) {
     // the bars and the tray, drawn only while below full: invisible in normal
     // play, present exactly when it explains something. Its slot is reserved
     // whether or not it is drawn, so the bars above never jump.
-    energy: { x: hx, y: barsY + BAR_H + 3, w: total, h: ENERGY_H },
+    energy: { x: hx, y: barsY + BAR_H + 1, w: total, h: ENERGY_H },
   };
 
   return { slot, gap, total, hx, hy, tray, slots, bars };
@@ -79,4 +81,74 @@ export const STICK = { x: 70, up: 160, r: 52 };
 /** The HIT button: `right` and `up` from the lower-right corner. Moves above the DOWN pad when that shows. */
 export function attackPad(flyPads) {
   return { right: 162, up: flyPads ? 250 : 124, r: 36 };
+}
+
+/** The JUMP pad: `right` and `up` from the lower-right corner; DOWN sits beside it when flying. */
+export const JUMP = { right: 70, up: 160 };
+export const DOWN_PAD = { right: 168, up: 160, r: 36 };
+
+/**
+ * What HUD text must stay out of while the touch pads show: the pads (circles),
+ * and in portrait the ☰ ⚒ 🎒 row of DOM buttons that sits above the stick.
+ */
+export function padObstacles(W, H, { kids, flying, creative } = {}) {
+  const hit = attackPad(flying);
+  const list = [
+    { x: STICK.x, y: H - STICK.up, r: STICK.r },
+    { x: W - JUMP.right, y: H - JUMP.up, r: kids ? 50 : 46 },
+    { x: W - hit.right, y: H - hit.up, r: hit.r },
+  ];
+  if (flying) list.push({ x: W - DOWN_PAD.right, y: H - DOWN_PAD.up, r: DOWN_PAD.r });
+  if (H > W) {
+    list.push({ x: 0, y: H - STICK.up - STICK.r - 62, w: creative ? 310 : 188, h: 54 });
+  }
+  return list;
+}
+
+/** Highest-needed `y` at or above `y` where a w x h box centred on `cx` misses every circle and rect. */
+export function liftClear(cx, y, w, h, obstacles) {
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (const c of obstacles) {
+      if (c.r == null) {
+        if (cx - w / 2 < c.x + c.w && cx + w / 2 > c.x && y < c.y + c.h && y + h > c.y) {
+          y = c.y - h - 3;
+          moved = true;
+        }
+        continue;
+      }
+      const nx = Math.max(cx - w / 2, Math.min(cx + w / 2, c.x));
+      const ny = Math.max(y, Math.min(y + h, c.y));
+      if (Math.hypot(c.x - nx, c.y - ny) < c.r + 2) {
+        y = c.y - c.r - h - 3;
+        moved = true;
+      }
+    }
+  }
+  return y;
+}
+
+export const NAME_H = 20;
+export const PROMPT_H = 26;
+
+/**
+ * Where the item name and the interact prompt go: stacked above the hearts
+ * (above the tray in creative), and above the touch pads where they would meet.
+ * The prompt is placed from the name's spot whether or not a name is showing,
+ * so it does not jump when one appears.
+ */
+export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], nameW = 120, promptW = 200 } = {}) {
+  const L = hudLayout(W, H, hotbarSize);
+  const floor = creative ? L.tray.y : L.bars.hp.y;
+  const nameY = liftClear(W / 2, floor - NAME_H - 4, nameW, NAME_H, obstacles);
+  // Never up into the toast: a narrower prompt (the text shrinks) is better.
+  const minY = W > H ? 94 : 142;
+  let width = promptW;
+  let promptY = liftClear(W / 2, nameY - PROMPT_H - 4, width, PROMPT_H, obstacles);
+  while (promptY < minY && width > 160) {
+    width -= 10;
+    promptY = liftClear(W / 2, nameY - PROMPT_H - 4, width, PROMPT_H, obstacles);
+  }
+  return { nameY, promptY, promptW: width };
 }
