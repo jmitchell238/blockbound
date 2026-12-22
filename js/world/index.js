@@ -445,9 +445,8 @@ export function generateWorld(seed, onProgress) {
   placeTreasure(world);
   report(0.9);
 
-  // Full sky light once (no multi-pass flood over entire Epic world — torches use local flood)
   recomputeSkyLight(world);
-  // One short flood for lava glow near bottom is enough region-wise skipped at gen
+  floodLightAll(world);
   report(1);
   world.dirtyLight = false;
   world.lightDirtyCols = null;
@@ -609,6 +608,8 @@ export async function generateWorldAsync(seed, onProgress) {
   report(0.92);
   await _yieldFrame();
   recomputeSkyLight(world);
+  await _yieldFrame();
+  floodLightAll(world);
   report(1);
   world.dirtyLight = false;
   world.lightDirtyCols = null;
@@ -737,7 +738,7 @@ export function flushLight(world) {
   } else {
     // Full refresh requested
     recomputeSkyLight(world);
-    floodLightAll(world, LIGHT_RADIUS);
+    floodLightAll(world);
     world.dirtyLight = false;
     world.lightDirtyCols = null;
     return;
@@ -820,11 +821,50 @@ export function floodLightColumns(world, list, passes) {
   }
 }
 
-/** Cheap whole-map flood — only for load fallbacks. */
-export function floodLightAll(world, passes) {
-  const list = [];
-  for (let x = 0; x < WORLD_W; x++) list.push(x);
-  floodLightColumns(world, list, passes || 6);
+/**
+ * Spread light over the whole map, on top of the sky fill, until nothing can get
+ * brighter. Brightest cells go first, so light runs as far left and up as it does
+ * right and down, and each cell is settled once. Same rules as floodLightColumns.
+ */
+export function floodLightAll(world) {
+  const L = world.light;
+  const T = world.tiles;
+  const w = WORLD_W;
+  const end = w * WORLD_H;
+  const pass = new Uint8Array(256);
+  for (let t = 0; t < 256; t++) pass[t] = !lightBlocksPropagation(t) || emitLight(t) > 0 ? 1 : 0;
+  const queue = [];
+  for (let v = 0; v < 16; v++) queue.push([]);
+
+  // Start only from cells with a neighbour they can still brighten.
+  for (let y = 0, i = 0; y < WORLD_H; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      const v = L[i];
+      if (v < 2 || !pass[T[i]]) continue;
+      const low = v - 1;
+      if (L[x ? i - 1 : i + w - 1] < low || L[x < w - 1 ? i + 1 : i - x] < low
+          || (y > 0 && L[i - w] < low) || (y < WORLD_H - 1 && L[i + w] < low)) {
+        queue[v].push(i);
+      }
+    }
+  }
+
+  let v = 0;
+  const spread = (n) => {
+    // The top and bottom rows keep what the sky fill gave them.
+    if (n < w || n >= end - w || L[n] >= v - 1) return;
+    L[n] = v - 1;
+    if (pass[T[n]]) queue[v - 1].push(n);
+  };
+  for (v = 15; v > 1; v--) {
+    for (const i of queue[v]) {
+      const x = i % w;
+      spread(x ? i - 1 : i + w - 1);
+      spread(x < w - 1 ? i + 1 : i - x);
+      spread(i - w);
+      spread(i + w);
+    }
+  }
 }
 
 /** Back-compat name used by game loop / load. */
@@ -834,9 +874,7 @@ export function recomputeLight(world) {
     return;
   }
   recomputeSkyLight(world);
-  // Skip expensive full flood on huge maps; local flush handles torches after place
-  if (WORLD_W <= 2048) floodLightAll(world, 6);
-  else floodLightAll(world, 2);
+  floodLightAll(world);
   world.dirtyLight = false;
   world.lightDirtyCols = null;
 }
@@ -970,7 +1008,7 @@ export function deserializeWorld(data) {
     world.meta = makeWorldMeta();
   }
   recomputeSkyLight(world);
-  if (WORLD_W <= 4096) floodLightAll(world, 3);
+  floodLightAll(world);
   world.dirtyLight = false;
   return world;
 }
