@@ -1,8 +1,17 @@
 import { DAY_LEN } from '../core/constants.js';
 import { flushLight, tickGravity } from '../world/index.js';
 import { persistSession } from '../save/save.js';
+import { dropUnsupported } from '../interact/decor.js';
+import { spawnDrop } from '../entities/state.js';
 import { toast } from '../ui/toast.js';
 import { updateParticles } from '../particles/particles.js';
+
+/** Decorations that lost their hold beside `changed` come off as items. */
+export function spillDecor(s, changed) {
+  for (const { x, y, items } of dropUnsupported(s.world, changed)) {
+    for (const id of items) spawnDrop(s.ents, x + 0.5, y + 0.5, id, 1);
+  }
+}
 
 export function updateWorldServices(s, dt) {
   const { world, player, inv, stats, ents } = s;
@@ -15,7 +24,9 @@ export function updateWorldServices(s, dt) {
   s.gravTimer = (s.gravTimer || 0) + dt;
   if (s.gravTimer > 0.25) {
     s.gravTimer = 0;
-    tickGravity(world);
+    const vacated = [];
+    tickGravity(world, vacated);
+    if (vacated.length) spillDecor(s, vacated);
   }
 
   s.lightTimer += dt;

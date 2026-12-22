@@ -200,4 +200,71 @@ console.log('Bodies');
   ok(maxX - minX > 8, 'and he got about: ' + (maxX - minX).toFixed(1) + ' tiles');
 }
 
+console.log('Losing its hold');
+{
+  const at = (world, dy, id, dx = 0) => W.setTile(world, 100 + dx, FLOOR + dy, id);
+  const dig = (world, dy, dx = 0) => {
+    at(world, dy, BLOCK.AIR, dx);
+    return D.dropUnsupported(world, [{ x: 100 + dx, y: FLOOR + dy }]);
+  };
+  const items = (fell) => fell.flatMap(f => f.items);
+  const loose = IDS.filter(id => isThin(id) && ![BLOCK.VINE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK].includes(id));
+  ok(loose.every(id => { const w = room(); at(w, -1, id); const got = items(dig(w, 0)); return W.getTile(w, 100, FLOOR - 1) === BLOCK.AIR && got[0] === BLOCK_META[id].drops; }),
+    'every piece on a dug floor comes off as itself');
+
+  let world = room();
+  at(world, -1, BLOCK.TABLE);
+  at(world, -2, BLOCK.CANDLE);
+  let got = items(dig(world, 0));
+  ok(got.length === 2 && got.includes(BLOCK.CANDLE), 'and so does what stood on it');
+
+  world = room();
+  at(world, -1, BLOCK.PLANT_POT);
+  D.setPot(world, 100, FLOOR - 1, 'berries');
+  got = items(dig(world, 0));
+  ok(got.includes(BLOCK.PLANT_POT) && got.includes('berries') && !D.potItem(world, 100, FLOOR - 1), 'a pot gives back its plant');
+
+  world = room();
+  at(world, -1, BLOCK.LAMP_POST);
+  at(world, -2, BLOCK.LAMP_TOP);
+  got = items(dig(world, 0));
+  ok(got.length === 1 && got[0] === BLOCK.LAMP_POST && W.getTile(world, 100, FLOOR - 2) === BLOCK.AIR, 'a whole lamp post is one item');
+
+  world = room();
+  at(world, -5, BLOCK.STONE);
+  for (let dy = -4; dy <= -2; dy++) at(world, dy, BLOCK.VINE);
+  ok(items(dig(world, -5)).length === 3, 'vines on vines all fall');
+
+  world = room();
+  at(world, -3, BLOCK.PICTURE);
+  at(world, -3, BLOCK.STONE, 1);
+  ok(dig(world, 0).length === 0 && items(dig(world, -3, 1))[0] === BLOCK.PICTURE, 'a picture stays until its side block goes');
+
+  world = room();
+  at(world, -3, BLOCK.PICTURE);
+  at(world, -3, BLOCK.STONE, 1);
+  W.setWall(world, 100, FLOOR - 3, 1);
+  ok(dig(world, -3, 1).length === 0, 'a wall behind still holds it');
+
+  world = room();
+  const kept = [BLOCK.TORCH, BLOCK.LADDER, BLOCK.CHEST, BLOCK.BED, BLOCK.FURNACE, BLOCK.FENCE, BLOCK.SIGN, BLOCK.HOUSE_SIGN, BLOCK.DOOR, BLOCK.WORKBENCH];
+  ok(kept.every((id) => { at(world, -1, id); const none = !dig(world, 0).length; at(world, 0, BLOCK.STONE); return none && W.getTile(world, 100, FLOOR - 1) === id; }),
+    'torches, chests, beds, signs and the rest are left alone');
+
+  world = room();
+  at(world, -1, BLOCK.SAND);
+  at(world, -2, BLOCK.RUG);
+  at(world, 0, BLOCK.AIR);
+  W.scheduleGravity(world, 100, FLOOR - 1);
+  const vacated = [];
+  W.tickGravity(world, vacated);
+  ok(items(D.dropUnsupported(world, vacated))[0] === BLOCK.RUG, 'falling sand lets go of what was on it');
+
+  world = room();
+  at(world, -1, BLOCK.HALF_STONE);
+  at(world, -2, BLOCK.LAMP_POST);
+  at(world, -3, BLOCK.LAMP_POST);
+  ok(dig(world, -4).length === 0, 'a well’s poles stay up');
+}
+
 process.exit(failed ? 1 : 0);
