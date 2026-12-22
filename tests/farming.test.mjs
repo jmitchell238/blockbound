@@ -1,4 +1,5 @@
 /** Farming: seeds, planting, growth, water, harvest, saplings, saving and the recipes. */
+import { isTreeTrunk } from '../js/world/trees.js';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -169,15 +170,13 @@ await section('Saplings', () => {
   const world = field();
   F.plant(world, 10, 79, 'sapling');
   F.advanceClock(world, CROPS[BLOCK.SAPLING].secs);
-  const him = { x: 10.5, y: 79.99, w: 0.7, h: 1.55 };
-  F.tendCrops(world, 10, him);
-  ok(W.getTile(world, 10, 79) === BLOCK.SAPLING, 'waits while he stands on it');
   W.setTile(world, 10, 77, BLOCK.STONE);
   F.tendCrops(world, 10);
   ok(W.getTile(world, 10, 79) === BLOCK.SAPLING, 'waits under a roof');
   W.setTile(world, 10, 77, BLOCK.AIR);
   F.tendCrops(world, 10);
   ok(W.getTile(world, 10, 79) === BLOCK.WOOD && !Object.keys(world.meta.crops).length, 'grows into a tree');
+  ok(isTreeTrunk(world, 10, 79), 'whose trunk he walks in front of, even one grown round him');
   W.setTile(world, 10, 79, BLOCK.AIR);
   ok(Fe.fellTree(world, 10, 79).some(t => t.id === BLOCK.LEAVES), 'which chops down like any tree');
 });

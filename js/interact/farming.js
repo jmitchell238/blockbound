@@ -104,16 +104,13 @@ export function uproot(world, x, y, was) {
 }
 
 /** Turn a ripe sapling into a tree. False while something is in the way. */
-function growTree(world, x, y, player) {
+function growTree(world, x, y) {
   const trunk = 3 + ((x * 7 + y * 3) % 3);
   const top = y + 1 - trunk;
   if (top - 2 <= SKY_LIMIT) return false;
   for (let ty = top; ty <= y; ty++) {
     const id = getTile(world, x, ty);
     if (ty !== y && id !== BLOCK.AIR && id !== BLOCK.LEAVES) return false;
-    // A trunk is solid: never grow one through him.
-    if (player && Math.abs(wrapDeltaX(player.x, x + 0.5)) < 0.5 + (player.w || 0.7) / 2
-        && player.y > ty && player.y - player.h < ty + 1) return false;
   }
   delete world.meta.crops[tileKey(x, y)];
   for (let ty = y; ty > y - trunk; ty--) setTile(world, x, ty, BLOCK.WOOD);
@@ -134,7 +131,7 @@ export const TEND_REACH = 48;
  * saplings, and pop any whose soil has gone.
  * @returns {{x:number, y:number, drops:Array}[]} what popped out
  */
-export function tendCrops(world, px, player) {
+export function tendCrops(world, px) {
   const crops = world.meta && world.meta.crops;
   const popped = [];
   if (!crops) return popped;
@@ -149,7 +146,7 @@ export function tendCrops(world, px, player) {
     }
     const wet = watered(world, x, y);
     if (wet !== crops[key][2]) crops[key] = [grown(world, x, y), world.meta.clock || 0, wet];
-    if (id === BLOCK.SAPLING && isRipe(world, x, y)) growTree(world, x, y, player);
+    if (id === BLOCK.SAPLING && isRipe(world, x, y)) growTree(world, x, y);
   }
   return popped;
 }

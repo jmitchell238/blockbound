@@ -1,3 +1,4 @@
+import { bodySolid } from '../world/trees.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
   advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
@@ -237,10 +238,10 @@ export function sanitizePlayerInWorld(world, player) {
   let y = Math.floor(player.y);
   let guard = 0;
   while (guard++ < 48) {
-    const feetSolid = isSolid(world, px, y);
-    const bodySolid = isSolid(world, px, y - 1);
-    const headSolid = isSolid(world, px, Math.floor(player.y - (player.h || 1.5) + 0.05));
-    if (!feetSolid && !bodySolid && !headSolid) break;
+    const feetSolid = bodySolid(world, px, y);
+    const waistSolid = bodySolid(world, px, y - 1);
+    const headSolid = bodySolid(world, px, Math.floor(player.y - (player.h || 1.5) + 0.05));
+    if (!feetSolid && !waistSolid && !headSolid) break;
     y -= 1;
     player.y = y + 0.02;
     if (y < SKY_LIMIT + 2) {
@@ -1071,7 +1072,7 @@ function farmStep(s, dt) {
   s.tendT = (s.tendT || 0) - dt;
   if (s.tendT > 0) return;
   s.tendT = 1;
-  for (const p of tendCrops(s.world, s.player.x, s.player)) dropAll(s, p.x, p.y, p.drops);
+  for (const p of tendCrops(s.world, s.player.x)) dropAll(s, p.x, p.y, p.drops);
 }
 
 function dropAll(s, x, y, drops) {

@@ -5,6 +5,7 @@
  * from the bottom), so any one of them says where the whole thing is. meta.portals
  * holds the names, keyed by the bottom-left cell. Pure: no DOM.
  */
+import { bodySolid } from '../world/trees.js';
 import { WORLD_H, SKY_LIMIT, MAGMA_Y, SURFACE_Y } from '../core/constants.js';
 import { BLOCK, BIOME_NAMES, PORTAL_CELLS, isPortal, isPlatform } from '../content/blocks.js';
 import { tileKey } from '../content/items.js';
@@ -87,7 +88,7 @@ function writePortal(world, bx, by) {
   }
 }
 
-const isFloor = (world, x, y) => isSolid(world, x, y) || isPlatform(getTile(world, x, y));
+const isFloor = (world, x, y) => bodySolid(world, x, y) || isPlatform(getTile(world, x, y));
 
 function fitsAt(world, bx, by) {
   if (by - 2 < SKY_LIMIT || by >= MAGMA_Y) return false;
@@ -150,7 +151,7 @@ function canStand(world, x, row) {
   const right = Math.floor(x + 0.275);
   for (let tx = left; tx <= right; tx++) {
     for (let ty = row - 1; ty <= row; ty++) {
-      if (isSolid(world, tx, ty) || isLava(world, tx, ty)) return false;
+      if (bodySolid(world, tx, ty) || isLava(world, tx, ty)) return false;
     }
     if (isLava(world, tx, row + 1)) return false;
   }
@@ -180,7 +181,7 @@ export function arrivalSpot(world, bx, by) {
       if (seen.has(key) || ny < SKY_LIMIT || ny >= WORLD_H) continue;
       if (Math.abs(nx - bx) > SPOT_REACH || Math.abs(ny - by) > SPOT_REACH) continue;
       seen.add(key);
-      if (!isSolid(world, nx, ny) && !isLava(world, nx, ny)) queue.push([nx, ny]);
+      if (!bodySolid(world, nx, ny) && !isLava(world, nx, ny)) queue.push([nx, ny]);
     }
   }
   return null;

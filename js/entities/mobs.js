@@ -6,6 +6,7 @@ import { BLOCK, isPlatform, isCrop } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
+import { bodySolid } from '../world/trees.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 
 /**
@@ -50,14 +51,16 @@ export function groundFeetY(world, x, preferY) {
   y = Math.max(SKY_LIMIT + 1, Math.min(WORLD_H - 2, y));
 
   // If inside solid, push up
-  while (y > SKY_LIMIT && isSolid(world, tx, Math.floor(y - 0.01))) {
+  // Never up out of wood: one caught in a trunk walks out instead.
+  while (y > SKY_LIMIT && bodySolid(world, tx, Math.floor(y - 0.01))
+      && getTile(world, tx, Math.floor(y - 0.01)) !== BLOCK.WOOD) {
     y -= 1;
   }
   // Fall down until standing on something
   let guard = 0;
   while (guard++ < WORLD_H) {
     const below = Math.floor(y + 0.001);
-    if (isSolid(world, tx, below) || isPlatform(getTile(world, tx, below))) {
+    if (bodySolid(world, tx, below) || isPlatform(getTile(world, tx, below))) {
       return below; // feet on top of tile `below`
     }
     if (below >= WORLD_H - 1) return WORLD_H - 2;
@@ -69,15 +72,18 @@ export function groundFeetY(world, x, preferY) {
 export function solidUnder(world, x, feetY) {
   const tx = Math.floor(x);
   const below = Math.floor(feetY + 0.001);
-  return isSolid(world, tx, below) || isPlatform(getTile(world, tx, below));
+  return bodySolid(world, tx, below) || isPlatform(getTile(world, tx, below));
 }
 
-export function wallAt(world, x, feetY, h) {
+export function wallAt(world, x, feetY, h, fromX) {
   const tx = Math.floor(x);
   // Check torso tiles
   const mid = Math.floor(feetY - h * 0.5);
   const head = Math.floor(feetY - h + 0.1);
-  return isSolid(world, tx, mid) || isSolid(world, tx, head);
+  // Wood in the column it already stands in cannot hold it there.
+  const own = fromX != null && Math.floor(fromX) === tx;
+  const wall = (y) => bodySolid(world, tx, y) && !(own && getTile(world, tx, y) === BLOCK.WOOD);
+  return wall(mid) || wall(head);
 }
 
 export function makeMob(kind, x, feetY) {
@@ -151,7 +157,7 @@ export function updateDrops(ents, world, player, inv, dt) {
     const top = d.id === 'boat' ? waterTop(world, d.x, d.y) : null;
     if (top != null) d.vy = Math.max(-4, Math.min(3, (top + 0.1 - d.y) * 8));
     // A thrown thing stops at a wall instead of popping up on top of it.
-    if (d.thrown && isSolid(world, Math.floor(d.x + d.vx * dt), Math.floor(d.y + 0.15))) d.vx = 0;
+    if (d.thrown && bodySolid(world, Math.floor(d.x + d.vx * dt), Math.floor(d.y + 0.15))) d.vx = 0;
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     d.vx *= 0.96;
@@ -159,7 +165,7 @@ export function updateDrops(ents, world, player, inv, dt) {
 
     const ty = Math.floor(d.y + 0.15);
     const tx = Math.floor(d.x);
-    if (isSolid(world, tx, ty)) {
+    if (bodySolid(world, tx, ty)) {
       d.y = ty - 0.05;
       d.vy = 0;
       d.vx *= 0.7;
@@ -205,7 +211,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
         && world.meta.openDoors[tileKey(tx, ty)]) {
       continue;
     }
-    if (isSolid(world, tx, ty)) return false;
+    if (bodySolid(world, tx, ty)) return false;
   }
   return true;
 }
@@ -240,7 +246,7 @@ export function stepMobWalk(m, world, dt, targetVx) {
   if (!solidUnder(world, stepX, m.y)) {
     m.vx *= -1;
     m.facing = Math.sign(m.vx) || 1;
-  } else if (wallAt(world, stepX, m.y, def.h)) {
+  } else if (wallAt(world, stepX, m.y, def.h, m.x)) {
     m.vx *= -1;
     m.facing = Math.sign(m.vx) || 1;
   } else {

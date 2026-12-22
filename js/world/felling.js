@@ -12,11 +12,8 @@
  */
 import { BLOCK } from '../content/blocks.js';
 import { getTile, setTile, markLightDirty, wrapX, wrapDeltaX } from './index.js';
+import { collectWood, isTrunkWidth, NEIGHBOURS, key } from './trees.js';
 
-/** A trunk wider than this is a wall, not a tree. */
-const MAX_TRUNK_COLS = 3;
-/** A wood blob bigger than this is a build, not a tree. */
-const MAX_TRUNK_TILES = 96;
 /** How far canopy leaves may sit from the wood they hang on. */
 const CANOPY_REACH = 4;
 const MAX_CANOPY_TILES = 320;
@@ -60,37 +57,10 @@ export function fellTree(world, tx, ty) {
   return removed;
 }
 
-/**
- * Flood the connected wood from a seed, never going below `floorY`.
- * Returns null when the shape fails the "this is a tree" test.
- */
+/** Trunk above the cut, or null when the shape fails the "this is a tree" test. */
 function collectTrunk(world, sx, sy, floorY) {
-  const seen = new Set();
-  const out = [];
-  const queue = [{ tx: wrapX(sx), ty: sy }];
-  seen.add(key(sx, sy));
-
-  while (queue.length) {
-    const cur = queue.shift();
-    out.push(cur);
-    if (out.length > MAX_TRUNK_TILES) return null;
-    for (const [dx, dy] of NEIGHBOURS) {
-      const nx = wrapX(cur.tx + dx);
-      const ny = cur.ty + dy;
-      if (ny >= floorY) continue; // never chase wood at or below the cut
-      const k = key(nx, ny);
-      if (seen.has(k)) continue;
-      if (getTile(world, nx, ny) !== BLOCK.WOOD) continue;
-      seen.add(k);
-      queue.push({ tx: nx, ty: ny });
-    }
-  }
-
-  // Width test, measured on the wrapped axis so a trunk at the world seam
-  // isn't mistaken for one spanning the map.
-  const spread = columnSpread(out.map((t) => t.tx));
-  if (spread > MAX_TRUNK_COLS) return null;
-  return out;
+  const { tiles, over } = collectWood(world, sx, sy, floorY);
+  return !over && isTrunkWidth(tiles) ? tiles : null;
 }
 
 /** Leaves connected to the trunk, within CANOPY_REACH of some felled wood. */
@@ -129,24 +99,4 @@ function collectCanopy(world, trunk) {
     }
   }
   return out;
-}
-
-const NEIGHBOURS = [
-  [0, -1], [0, 1], [-1, 0], [1, 0],
-  [-1, -1], [1, -1], [-1, 1], [1, 1],
-];
-
-const key = (x, y) => `${wrapX(x)},${y}`;
-
-/** Widest gap between any two trunk columns, wrap-aware. */
-function columnSpread(xs) {
-  const base = xs[0];
-  let lo = 0;
-  let hi = 0;
-  for (const x of xs) {
-    const d = wrapDeltaX(base, x);
-    if (d < lo) lo = d;
-    if (d > hi) hi = d;
-  }
-  return hi - lo + 1;
 }

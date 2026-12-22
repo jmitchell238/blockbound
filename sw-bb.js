@@ -28,6 +28,7 @@ const ASSETS = [
   './js/world/index.js',
   './js/world/prefab.js',
   './js/world/felling.js',
+  './js/world/trees.js',
   './js/world/shelter.js',
   './js/player/index.js',
   './js/inventory/inventory.js',
