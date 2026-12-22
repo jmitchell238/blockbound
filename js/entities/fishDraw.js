@@ -92,8 +92,8 @@ export function drawFish(ctx, ents, cam, ts) {
 export function drawFishingLine(ctx, f, player, cam, ts, now) {
   if (!f) return;
   const way = player.facing < 0 ? -1 : 1;
-  const hx = wrapDeltaX(cam.x, player.x) * ts + W / 2 + way * ts * 0.75;
-  const hy = (player.y - 1.45 - cam.y) * ts + H / 2;
+  const hx = wrapDeltaX(cam.x, player.x) * ts + W / 2 + way * ts * 0.52;
+  const hy = (player.y - 1.05 - cam.y) * ts + H / 2;
   const tx = wrapDeltaX(cam.x, f.tx + 0.5) * ts + W / 2;
   const water = (f.ty - cam.y) * ts + H / 2 + ts * 0.14;
   // The first moments are the float flying out.

@@ -1141,7 +1141,11 @@ export function gameUpdate(dt) {
     }
   }
 
-  if (kids) {
+  if (s.fishing) {
+    const bite = s.fishing.state === 'bite';
+    ui.prompt = bite ? (touch ? 'Pull! Tap now' : 'Pull! F or click now')
+      : 'Wait for the float to dip';
+  } else if (kids) {
     // Only say something when there IS something to say. The idle "tap to walk"
     // line sat permanently across the middle of the play area and repeated the
     // KIDS MODE chip word for word.
@@ -1152,10 +1156,6 @@ export function gameUpdate(dt) {
         : null);
   } else if (player.ride) {
     ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
-  } else if (s.fishing) {
-    const bite = s.fishing.state === 'bite';
-    ui.prompt = bite ? (touch ? 'Pull! Tap now' : 'Pull! F or click now')
-      : 'Wait for the float to dip';
   } else if (chat) {
     ui.prompt = touch ? 'Tap Talk' : 'F / Tap · Talk';
   } else if (hit) {
@@ -1394,12 +1394,15 @@ function pullLine(s) {
     if (got.kind === 'blue') unlockMilestone(world.meta, stats, ui, 'big_blue');
   }
   let msg = got.type === 'fish'
-    ? (got.kind === 'blue' ? 'A Big Blue Fish! That is two fish'
+    ? (got.kind === 'blue' ? 'A Big Blue Fish! That is two fish!'
       : got.kind === 'orange' ? 'You caught an Orange Fish!' : 'You caught a Silver Fish!')
-    : got.type === 'treasure' ? 'Treasure! ' + itemName(got.id)
-    : 'You fished up: ' + itemName(got.id) + (got.shy ? '. The fish are shy, wait a bit' : '');
-  if (rest > 0) msg += '. Bag full, it is at your feet';
-  if (worn) msg += worn === 'replaced' ? '. Took a spare rod' : '. Your rod wore out';
+    : got.type === 'treasure' ? 'Treasure! ' + itemName(got.id) + '!'
+    : 'You fished up: ' + itemName(got.id) + (got.shy ? '. The fish are shy, wait a bit.' : '.');
+  if (rest > 0) msg += ' Bag full, it is at your feet.';
+  if (worn) msg += worn === 'replaced' ? ' Took a spare rod.' : ' Your rod wore out.';
+  // Said here, or the new-recipe line would cover the catch.
+  const found = learnFromInventory(world.meta, inv);
+  if (found.length && !ui.creative) msg += ' ' + unlockMessage(found);
   toast(ui, msg);
   sfxSplash();
   sfxPickup();
