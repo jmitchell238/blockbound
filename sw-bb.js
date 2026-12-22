@@ -18,6 +18,7 @@ const ASSETS = [
   './js/render/crops.js',
   './js/interact/walls.js',
   './js/interact/wear.js',
+  './js/interact/grapple.js',
   './js/interact/look.js',
   './js/core/rng.js',
   './js/core/seed.js',

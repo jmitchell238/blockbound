@@ -315,7 +315,7 @@ export function consumePlaced(inv, id) {
 /** One use of the selected tool: 'broke', 'replaced' (broke, spare moved in) or null. */
 export function wearSelectedTool(inv) {
   const s = selectedSlot(inv);
-  if (!s || !isTool(s.id) || TOOLS[s.id].armour) return null;
+  if (!s || !isTool(s.id) || TOOLS[s.id].armour || TOOLS[s.id].noWear) return null;
   s.durability = (s.durability != null ? s.durability : TOOLS[s.id].durability) - 1;
   if (s.durability > 0) return null;
   inv.hotbar[inv.selected] = null;

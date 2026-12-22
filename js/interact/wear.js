@@ -57,6 +57,7 @@ export function shieldCount(worn) {
     const a = s && TOOLS[s.id] && TOOLS[s.id].armour;
     if (!a) continue;
     n += a.shields;
+    if (!a.metal) continue;
     metal = metal || a.metal;
     if (a.metal === metal) same++;
   }

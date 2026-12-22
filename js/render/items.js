@@ -558,6 +558,30 @@ for (const [metal, m] of Object.entries(METALS)) {
   for (const piece of ['helmet', 'chestplate', 'leggings', 'boots']) PAINT[tier + '_' + piece] = (g) => paintArmour(g, piece, m);
 }
 
+PAINT.grapple_hook = (g) => {
+  stroke(g, (c) => { c.moveTo(0.14, 0.88); c.bezierCurveTo(0.02, 0.5, 0.52, 0.9, 0.5, 0.5); }, '#8a5c30', 0.12);
+  stroke(g, (c) => { c.moveTo(0.14, 0.88); c.bezierCurveTo(0.02, 0.5, 0.52, 0.9, 0.5, 0.5); }, '#d8b074', 0.055);
+  const claws = (c) => {
+    c.moveTo(0.5, 0.5); c.lineTo(0.72, 0.26);
+    c.moveTo(0.72, 0.26); c.quadraticCurveTo(0.56, 0.02, 0.36, 0.18);
+    c.moveTo(0.72, 0.26); c.quadraticCurveTo(0.98, 0.42, 0.8, 0.62);
+    c.moveTo(0.72, 0.26); c.quadraticCurveTo(0.96, 0.1, 0.9, 0.08);
+  };
+  stroke(g, claws, '#2b3240', 0.17);
+  stroke(g, claws, '#cfdae6', 0.085);
+};
+PAINT.glow_helmet = (g) => {
+  paintArmour(g, 'helmet', { light: '#d9fff4', base: '#3fbfae', shade: '#23867f', deep: '#175c58' });
+  shape(g, (c) => oval(c, 0.5, 0.33, 0.17, 0.16), '#ffd83a', 0.045);
+  shape(g, (c) => oval(c, 0.46, 0.29, 0.06, 0.055), '#fffbe0', 0.01);
+};
+PAINT.cloud_boots = (g) => {
+  paintArmour(g, 'boots', { light: '#ffffff', base: '#d6ecff', shade: '#86b4e0', deep: '#5585b4' });
+  for (const x of [0.02, 0.48]) {
+    shape(g, (c) => { c.moveTo(x + 0.16, 0.54); c.quadraticCurveTo(x + 0.02, 0.3, x, 0.2); c.quadraticCurveTo(x + 0.1, 0.3, x + 0.13, 0.26); c.quadraticCurveTo(x + 0.17, 0.36, x + 0.22, 0.34); c.lineTo(x + 0.24, 0.5); c.closePath(); }, '#ffffff', 0.03);
+  }
+};
+
 export const ITEM_ART_IDS = Object.keys(PAINT);
 
 export function hasItemArt(id) {

@@ -23,7 +23,20 @@ export const GOLD_CHANCE = [0, 0.05, 0.18];
 
 export const LOOT = [BASIC, BETTER, BEST];
 
+/** Gadgets turn up now and then in the deeper chests, rarest near the top of that. */
+export const RARE = ['grapple_hook', 'glow_helmet', 'cloud_boots'];
+export const RARE_CHANCE = [0, 0.04, 0.12];
+
 const tierOf = (depth) => (depth >= DEEP[1] ? 2 : depth >= DEEP[0] ? 1 : 0);
+
+/** Maybe one gadget in a free slot. Its own `rng`, so the rest of a chest never changes. */
+export function addRare(rng, slots, depth) {
+  if (rng() >= RARE_CHANCE[tierOf(depth)]) return;
+  const id = RARE[Math.floor(rng() * RARE.length)];
+  let at = Math.floor(rng() * slots.length);
+  while (slots[at]) at = (at + 1) % slots.length;
+  slots[at] = { id, count: 1, durability: TOOLS[id].durability };
+}
 
 /** A chest's 16 slots, filled from `rng`. Never empty. */
 export function rollLoot(rng, depth) {

@@ -13,9 +13,9 @@ export const RARITY = [
 
 const LEVELS = [
   [BLOCK.IRON, BLOCK.LANTERN, 'iron_ingot', 'iron_pick', 'iron_axe', 'iron_shovel', 'iron_sword',
-    'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'stew', 'soup', BLOCK.SOFT_BED],
+    'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'grapple_hook', 'glow_helmet', 'stew', 'soup', BLOCK.SOFT_BED],
   [BLOCK.GOLD, 'gold_ingot', 'gold_pick', 'gold_helmet', 'gold_chestplate', 'gold_leggings', 'gold_boots', 'pie', BLOCK.GOLD_BED],
-  [BLOCK.PORTAL, BLOCK.HEART_CRYSTAL, 'heart_crystal'],
+  [BLOCK.PORTAL, BLOCK.HEART_CRYSTAL, 'heart_crystal', 'cloud_boots'],
 ];
 
 const BY_ID = new Map(LEVELS.flatMap((ids, i) => ids.map(id => [id, RARITY[i + 1]])));

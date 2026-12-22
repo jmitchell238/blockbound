@@ -9,6 +9,9 @@ export const METAL = {
   copper: { light: '#ffc59a', base: '#e2804a', shade: '#a84d24', deep: '#80391a' },
   iron: { light: '#ffffff', base: '#cfdae6', shade: '#8798ae', deep: '#5f6e86' },
   gold: { light: '#fff3a0', base: '#ffc928', shade: '#cf8a0c', deep: '#9c6405' },
+  // Gadgets, not metals: painted the same way.
+  glow: { light: '#d9fff4', base: '#3fbfae', shade: '#23867f', deep: '#175c58' },
+  cloud: { light: '#ffffff', base: '#d6ecff', shade: '#86b4e0', deep: '#5585b4' },
 };
 
 /** `hex` moved toward black (f < 0) or white (f > 0). */
@@ -63,7 +66,8 @@ export function heroGear(look, worn) {
   const l = look || NONE;
   const metal = [0, 1, 2, 3].map((i) => {
     const s = !l.hideArmour && worn && worn[i];
-    return (s && TOOLS[s.id] && TOOLS[s.id].armour && TOOLS[s.id].armour.metal) || null;
+    const a = s && TOOLS[s.id] && TOOLS[s.id].armour;
+    return (a && (a.look || a.metal)) || null;
   });
   const key = [l.hair, l.shirt, l.trousers, l.boots, l.hat, l.hatColour, ...metal].join();
   let gear = MEMO.get(key);
@@ -79,6 +83,8 @@ export function heroGear(look, worn) {
       chest: chest && METAL[chest],
       legs: legs && METAL[legs],
       boots: boots && METAL[boots],
+      lamp: helmet === 'glow',
+      wings: boots === 'cloud',
       hat,
       hatColour: SWATCHES.hatColour[l.hatColour || 0],
     };

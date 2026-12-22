@@ -147,6 +147,7 @@ function drawBoot(ctx, leg, far, lx) {
     ctx.stroke();
   }
   if (GEAR && GEAR.boots) bootPlate(ctx, far);
+  if (GEAR && GEAR.wings) bootWing(ctx, far);
   ctx.restore();
 }
 
@@ -790,6 +791,7 @@ function drawHead(ctx, J, lx, cache) {
   drawMouth(ctx, face);
   layer(ctx, 'bangs', paintBangs, P, lx, ppu, hx * 0.5, hy * 0.5);
   if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
+  if (GEAR && GEAR.lamp) drawLamp(ctx);
   else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
   ctx.restore();
 }
@@ -1021,6 +1023,26 @@ function drawHull(ctx, lx) {
 }
 
 // --------------------------------------------------------------------- entry
+
+/** A small wing behind each heel. */
+function bootWing(ctx, far) {
+  const wing = new Path2D();
+  wing.moveTo(-0.045, -0.035);
+  wing.quadraticCurveTo(-0.11, -0.11, -0.165, -0.1);
+  wing.quadraticCurveTo(-0.13, -0.075, -0.145, -0.058);
+  wing.quadraticCurveTo(-0.115, -0.05, -0.12, -0.028);
+  wing.quadraticCurveTo(-0.085, -0.02, -0.045, -0.008);
+  wing.closePath();
+  paint(ctx, wing, far ? '#cfe4f7' : '#ffffff', LINE * 0.6);
+}
+
+/** The Glow Helmet's lamp, on the brow. */
+function drawLamp(ctx) {
+  paint(ctx, headShape((M, Q) => {
+    M(0.78, -1.22); Q(1.2, -1.5, 1.5, -1.18); Q(1.72, -0.78, 1.34, -0.66); Q(0.86, -0.66, 0.78, -1.22);
+  }), '#ffd83a');
+  headLine(ctx, '#fffbe0', 0.026, (M, Q) => { M(1.14, -1.14); Q(1.38, -1.12, 1.4, -0.9); });
+}
 
 /** How far a donkey's back raises him, in his own heights. */
 const SEAT = 0.31;

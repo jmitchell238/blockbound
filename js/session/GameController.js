@@ -1,7 +1,7 @@
 import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
 import { cleanLook, setLook } from '../interact/look.js';
-import { bodySolid } from '../world/trees.js';
+import { bodySolid, blocksWay } from '../world/trees.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
   advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
@@ -66,6 +66,7 @@ import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.j
 import { keyLabel } from '../input/keys.js';
 import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
+import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
 import { updateCamera } from '../systems/camera.js';
 import { updateWeather } from '../systems/weather.js';
 import { updateWorldServices } from '../systems/autosave.js';
@@ -409,6 +410,7 @@ export function gameUpdate(dt) {
     // set and all fire at once the moment play resumes — press Esc, mash keys,
     // un-pause, and the character would suddenly do all of it.
     clearLatchedInput(input);
+    player.grapple = null;
     return;
   }
 
@@ -525,6 +527,8 @@ export function gameUpdate(dt) {
 
   // Promote long-press → mine; refresh hover after hold state is known
   pollInput(input, ui.mode, cam);
+  // Tap-to-walk sets jump too; this is the player's own.
+  input.jumpByHand = input.jump;
   // Kids: run staged walk / dig / build queue
   let kidsNavResult = null;
   if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen && !ui.awardsOpen) {
@@ -575,6 +579,7 @@ export function gameUpdate(dt) {
   }
 
   if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.awardsOpen) {
+    player.grapple = null;
     // Don't mine/place while menus are open (keep pointer flags for UI)
     input.mineTx = null;
     input.mineTy = null;
@@ -803,6 +808,12 @@ export function gameUpdate(dt) {
     }
   }
 
+  if (result.puff) {
+    spawnBurst(s.particles, player.x, player.y, '#ffffff', 9);
+    sfxJump();
+    unlockMilestone(world.meta, stats, ui, 'double_jump');
+  }
+
   if (result.hurt) {
     sfxHurt();
     if (result.fall) toast(ui, wearArmour(inv) || 'Ouch — fall damage!');
@@ -857,6 +868,10 @@ export function gameUpdate(dt) {
       // Handled: planted, picked, or said how it is getting on.
     } else if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
       // Handled: a wall went up, came down, or was queued.
+    } else if (!mobAtTap && !animal && slot && slot.id === 'grapple_hook' && blocksWay(world, ptx, pty)
+        && !(tileMeta && tileMeta.interact)) {
+      // With the hook in hand a tap on a block means hook, never dig.
+      throwHook(s, planGrapple(world, player, ptx, pty));
     } else if (kids) {
       // ── Kids command staging (Blockheads-style queue) ──
       // Tap far/near anything to queue work; character walks and does it.
@@ -1076,6 +1091,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
       ui.touchAct = { kind: 'use', label: 'Sail' };
+    } else if (slot && slot.id === 'grapple_hook' && !player.grapple && hookTarget(world, player, input.up)) {
+      ui.touchAct = { kind: 'use', label: 'Hook' };
     } else if (slot && slot.id === 'heart_crystal') {
       ui.touchAct = { kind: 'use', label: 'Use' };
     } else if (slot && isFood(slot.id)) {
@@ -1404,8 +1421,24 @@ export function handleUse(s, tapped) {
     }
   }
 
+  if (!tapped && selectedSlot(inv) && selectedSlot(inv).id === 'grapple_hook') {
+    const plan = hookTarget(world, player, s.input && s.input.up);
+    throwHook(s, plan || { ok: false, why: 'Face a high block to hook it' });
+    return;
+  }
+
   if (wearHeld(s) || useHeldCrystal(s)) return;
   eatSelected(s);
+}
+
+function throwHook(s, plan) {
+  const { world, player, ui, input, stats } = s;
+  if (!plan.ok) { toast(ui, plan.why); return; }
+  clearKidsQueue(input);
+  input.moveTarget = null;
+  startGrapple(player, plan);
+  sfxPlace();
+  unlockMilestone(world.meta, stats, ui, 'first_hook');
 }
 
 function eatSelected(s) {
@@ -1465,6 +1498,7 @@ function rideDonkey(s, a) {
   else {
     clearKidsQueue(input);
     player.mining = null;
+    player.grapple = null;
     sfxPickup();
     toast(ui, ui.showTouch ? 'Tap Get off to climb down' : 'F to get off');
   }
@@ -2258,6 +2292,7 @@ function startTravel(s, x, y) {
   clearLatchedInput(input);
   player.mining = null;
   sfxPortal();
+  s.player.grapple = null;
   ui.travel = { t: 0, dur: TRAVEL_SEC, to: { x, y }, moved: false };
   if (reducedMotion()) {
     arrive(s, ui.travel.to);
@@ -2290,6 +2325,7 @@ function arrive(s, to) {
       s.donkeyLeft = true;
     }
   }
+  player.grapple = null;
   player.x = at.x;
   player.y = at.y;
   if (player.ride) Object.assign(player.ride, { x: at.x, y: at.y + 0.01, homeX: at.x, safe: { x: at.x, y: Math.round(at.y) } });

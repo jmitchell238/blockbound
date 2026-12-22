@@ -3,7 +3,7 @@
  * It draws from its own random stream, so the rest of the world is unchanged.
  */
 import { BLOCK } from '../content/blocks.js';
-import { rollLoot } from '../content/loot.js';
+import { rollLoot, addRare } from '../content/loot.js';
 import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
 import { WORLD_H, MAGMA_Y } from '../core/constants.js';
@@ -61,12 +61,15 @@ export function placeTreasure(world) {
     }
   };
 
+  const rare = makeRng((world.seed ^ 0x2b6d4e8f) >>> 0);
+
   // Crystals are fewer, so they choose first.
   scatter(crystalTarget(w), (x, y) => { tiles[x + y * w] = BLOCK.HEART_CRYSTAL; });
   scatter(chestTarget(w), (x, y) => {
     tiles[x + y * w] = BLOCK.CHEST;
     const key = tileKey(x, y);
     meta.chests[key] = rollLoot(rng, y - surface[x]);
+    addRare(rare, meta.chests[key], y - surface[x]);
     meta.treasure[key] = 1;
   });
 }
