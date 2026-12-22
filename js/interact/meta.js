@@ -24,6 +24,8 @@ export function makeWorldMeta() {
     portals: Object.create(null),
     /** tileKey of a crop → [growth banked, clock then, watered]. See interact/farming.js. */
     crops: Object.create(null),
+    /** tileKey of a plant pot → the item showing in it. */
+    pots: Object.create(null),
     /** Seconds of world time gone by. */
     clock: 0,
   };
@@ -136,6 +138,7 @@ export function serializeMeta(meta) {
     signText: Object.assign({}, meta.signText || {}),
     portals: Object.assign({}, meta.portals || {}),
     crops: packCrops(meta.crops),
+    pots: Object.keys(meta.pots || {}).length ? Object.assign({}, meta.pots) : undefined,
     clock: Math.round(meta.clock || 0),
     // Only a new world still waiting for its first dusk has this.
     duskHint: meta.duskHint ? 1 : undefined,
@@ -159,6 +162,7 @@ export function deserializeMeta(data) {
   if (data.signText) meta.signText = Object.assign(Object.create(null), data.signText);
   if (data.portals) meta.portals = Object.assign(Object.create(null), data.portals);
   if (data.crops) meta.crops = Object.assign(Object.create(null), data.crops);
+  if (data.pots) meta.pots = Object.assign(Object.create(null), data.pots);
   meta.clock = data.clock || 0;
   if (data.duskHint) meta.duskHint = 1;
   if (data.guide) meta.guide = { ...data.guide, done: [...(data.guide.done || [])] };

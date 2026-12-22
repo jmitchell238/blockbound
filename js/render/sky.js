@@ -529,7 +529,7 @@ export function rainStops(world, cam, ts, x0, cols) {
     let y = 0;
     while (y < bottom) {
       const m = BLOCK_META[getTile(world, x0 + i, y)];
-      if (m && m.solid) break;
+      if (m && m.solid && !m.thin) break;
       y++;
     }
     out[i] = y;

@@ -6,7 +6,7 @@
  * stay the same size in the world at any zoom or screen density.
  */
 import { W, H } from '../core/constants.js';
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, isDecor, BLOCK_META } from '../content/blocks.js';
 import { getSoftTex, getCubeTex } from '../textures/textures.js';
 import { wrapDeltaX } from '../world/index.js';
 import { drawItemCached } from '../render/iconCache.js';
@@ -595,7 +595,7 @@ function dropIcon(ctx, id, cx, cy, s) {
   } else if (id === BLOCK.LANTERN) {
     drawLanternSprite(ctx, x, y, s, 'floor', 0);
     return;
-  } else if (FURNITURE_DROP.has(id)) {
+  } else if (FURNITURE_DROP.has(id) || isDecor(id)) {
     drawFurniturePiece(ctx, x, y, s, id, { light: 1 });
     return;
   }

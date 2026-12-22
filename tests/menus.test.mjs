@@ -338,6 +338,7 @@ await section('Menu clicks in a session', async () => {
   ok(I.countItem(v, 'wood_pick') === 1 && Cr.chestCount([store2], BLOCK.PLANKS) === 7
     && Cr.chestCount([store2], 'stick') === 8, 'CRAFT takes from the chest beside you');
 
+  ui.craftScroll = 0; // the list is long enough now to keep an earlier scroll
   GC.gameMenuWheel(100);
   ok(ui.craftScroll === 1, 'the wheel scrolls an open menu');
 });

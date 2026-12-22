@@ -1,5 +1,5 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, isDecor } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
 import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
@@ -15,7 +15,7 @@ function sortGroup(id) {
   if (isTool(id) || id === 'boat' || id === 'bucket' || id === 'bucket_water' || id === 'bucket_milk') return 0;
   if (isFood(id)) return 2;
   if (MATERIALS.includes(id)) return 3;
-  return 4;
+  return isDecor(id) ? 5 : 4;
 }
 
 /** Merge stacks and order them, in place. Starred slots stay exactly where they are. */
@@ -175,6 +175,15 @@ const BLOCK_USES = {
   [BLOCK.LADDER]: 'Climb up and down',
   [BLOCK.PLATFORM]: 'Stand on it, jump up through it',
   [BLOCK.SIGN]: 'Write words on it',
+  [BLOCK.TABLE]: 'Walk past it or stand on it',
+  [BLOCK.CHAIR]: 'A seat for your table',
+  [BLOCK.SHELF]: 'Hangs on a wall',
+  [BLOCK.PLANT_POT]: 'Tap it with a seed or plant',
+  [BLOCK.BANNER]: 'Hang it from above or on a wall',
+  [BLOCK.PICTURE]: 'A picture for your wall',
+  [BLOCK.RUG]: 'Covers the floor',
+  [BLOCK.PILLAR]: 'Stack them into tall columns',
+  [BLOCK.VINE]: 'Hangs down. You can climb it',
   [BLOCK.FENCE]: 'Keeps animals and monsters out',
   wool: 'Soft wool from a sheep',
   egg: 'Cook it at a campfire',

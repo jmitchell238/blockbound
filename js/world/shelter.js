@@ -2,7 +2,7 @@
  * Pure cave / outdoor shelter helpers — no canvas dependency.
  * Used by the renderer and by tests.
  */
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -16,7 +16,7 @@ export function isRoofSolidId(id) {
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.WATER) return false;
   if (id === BLOCK.GLASS || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
   const m = BLOCK_META[id];
-  return !!(m && m.solid);
+  return !!(m && m.solid && !m.thin);
 }
 
 /**
@@ -25,7 +25,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || id === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || id === BLOCK.GLASS || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || isPortal(id) || isCrop(id);
+    || id === BLOCK.GLASS || id === BLOCK.LEAVES || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id);
 }
 
 /**
@@ -52,7 +52,7 @@ export function hasRoofAbove(world, wx, fromY) {
  * castle wall.
  */
 function isEscapeOpen(id) {
-  return isCaveOpenTile(id) && id !== BLOCK.GLASS;
+  return isCaveOpenTile(id) && id !== BLOCK.GLASS && id !== BLOCK.PILLAR;
 }
 
 /**
@@ -116,6 +116,7 @@ export function normalizeWallId(id) {
     return id;
   }
   const m = BLOCK_META[id];
+  if (m && m.decor) return null;
   // Furniture stands in front of the wall; it is not what the wall is made of.
   if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || (m && m.walkThrough)) return null;
   if (m && m.solid && m.color) return id;

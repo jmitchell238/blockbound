@@ -1,4 +1,4 @@
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, isDecor } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 import { isTool, isFood } from '../content/tools.js';
 import { countItem } from '../inventory/inventory.js';
@@ -9,6 +9,7 @@ export const CRAFT_TABS = [
   { id: 'blocks', label: 'Blocks' },
   { id: 'tools', label: 'Tools' },
   { id: 'home', label: 'Home' },
+  { id: 'decor', label: 'Decor' },
   { id: 'food', label: 'Food' },
   { id: 'smelt', label: 'Smelt' },
 ];
@@ -38,6 +39,7 @@ export function recipeTabId(r) {
   if (r.id.startsWith('smelt_')) return 'smelt';
   if (isTool(r.out[0]) || r.id === 'boat' || r.id === 'bucket') return 'tools';
   if (HOME.includes(r.id)) return 'home';
+  if (isDecor(r.out[0])) return 'decor';
   if (isFood(r.out[0])) return 'food';
   return 'blocks';
 }

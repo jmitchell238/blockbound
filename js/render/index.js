@@ -3,7 +3,8 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
-import { isBed, isWalkThrough, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { decorVariant } from './decorArt.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -394,7 +395,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.GLASS || id === BLOCK.LADDER
+  return isDecor(id) || id === BLOCK.WATER || id === BLOCK.LEAVES || id === BLOCK.GLASS || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -576,7 +577,7 @@ function isWetId(id) { return id === BLOCK.WATER; }
 /** Terrain edges stay square against these; everything else counts as air. */
 function coversTerrain(id, side) {
   if (id === BLOCK.WOOD) return side !== 1;
-  return isTerrainBlock(id) || id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.GLASS;
+  return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.GLASS;
 }
 
 function hasFringe(id, above) {
@@ -640,7 +641,7 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
     tctx.setTransform(1, 0, 0, 1, bx, by);
   }
   if (leaves.length) drawLeaves(tctx, leaves, get, now, 1, c.steps);
-  drawDecor(tctx, c.decor.filter(onScreen), get);
+  drawDecor(tctx, world, c.decor.filter(onScreen), get);
   tctx.setTransform(1, 0, 0, 1, 0, 0);
 
   drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, c);
@@ -728,7 +729,10 @@ function staticLayer(world, cam, ts, DW, DH, get) {
     c.cols = cols;
     c.rows = rows;
   };
+  // A plant put in a pot changes the picture without changing a tile.
+  full = full || c.decorRev !== world.decorRev;
   if (full) {
+    c.decorRev = world.decorRev;
     if (c.world !== world) c.shelter.clear();
     c.world = world;
     c.worldW = WORLD_W;
@@ -835,7 +839,7 @@ function paintStaticLayer(c, world, get, from, flow) {
 
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
-  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER);
+  c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER || isDecor(t.id));
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
@@ -983,7 +987,8 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       const nx = tx + SIDE_STEPS[s][0];
       const ny = ty + SIDE_STEPS[s][1];
       const other = get(nx, ny);
-      if (isTerrainBlock(other) || (t.wall && other === BLOCK.GLASS)) shade |= 1 << s;
+      if (isCube(id)) continue;
+      if (isTerrainBlock(other) || isCube(other) || (t.wall && other === BLOCK.GLASS)) shade |= 1 << s;
       // Where the wall gives way to daylight, soften the cut. A built wall
       // ends in a clean outline instead.
       else if (t.wall) {
@@ -1114,8 +1119,8 @@ function drawLeaves(tctx, leaves, get, now, layer, steps) {
   }
 }
 
-/** Glass and ladders: lit with the ground they stand on. */
-function drawDecor(tctx, decor, get) {
+/** Glass, ladders and decorations: lit with the ground they stand on. */
+function drawDecor(tctx, world, decor, get) {
   for (const t of decor) {
     const { id, tx, ty, x, y, w, h } = t;
     if (id === BLOCK.GLASS) {
@@ -1124,6 +1129,8 @@ function drawDecor(tctx, decor, get) {
     } else if (id === BLOCK.LADDER) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
+    } else {
+      drawFurniturePiece(tctx, x, y, Math.max(w, h), id, { variant: decorVariant(world, id, t.wx, ty) });
     }
   }
 }
@@ -1261,7 +1268,8 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       if (tileY < 0) { kind[t] = L_SKY; continue; }
       if (tileY >= WORLD_H) { kind[t] = L_BEDROCK; continue; }
       const inside = sheltered(wx, tileY);
-      const cave = inside && !isTerrainBlock(getTile(world, wx, tileY));
+      const at = getTile(world, wx, tileY);
+      const cave = inside && !isTerrainBlock(at) && !isCube(at);
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
       const ax = fx - x0;
@@ -1642,7 +1650,9 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
   const shade = Math.max(0.06, Math.min(1.05, lightMul * (1 - (ao || 0) * 0.3)));
   ctx.save();
 
-  if (id === BLOCK.TORCH) {
+  if (m.decor) {
+    drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, variant: decorVariant(world, id, wx, ty) });
+  } else if (id === BLOCK.TORCH) {
     // Prefer stored mount face; else infer from neighbors (walls → angled)
     let facing = 'floor';
     if (world && world.meta) {
@@ -2081,6 +2091,7 @@ export function drawItemIcon(ctx, x, y, s, id) {
   if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
   if (id === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
+  if (isDecor(id) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {
     ctx.imageSmoothingEnabled = true;
@@ -2199,6 +2210,7 @@ const MINI_COLORS = (() => {
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
   set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING);
+  for (const id in BLOCK_META) if (BLOCK_META[id].decor) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   return c;
 })();
 let _mini = null;

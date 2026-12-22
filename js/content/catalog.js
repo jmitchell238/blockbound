@@ -1,5 +1,5 @@
 /** The Creative catalogue's groups and search. Pure. */
-import { BLOCK } from './blocks.js';
+import { BLOCK, isDecor } from './blocks.js';
 import { FOOD, isArmour, isTool } from './tools.js';
 import { SEED_ITEMS } from './crops.js';
 import { WALL_ITEMS } from './walls.js';
@@ -12,6 +12,7 @@ export const CREATIVE_TABS = [
   { id: 'tools', label: 'Tools' },
   { id: 'wear', label: 'Armor' },
   { id: 'home', label: 'Home' },
+  { id: 'decor', label: 'Decor' },
   { id: 'farm', label: 'Farm' },
   { id: 'food', label: 'Food' },
 ];
@@ -27,12 +28,13 @@ export function creativeGroup(id) {
   if (isArmour(id)) return 'wear';
   if (isTool(id) || GEAR.includes(id)) return 'tools';
   if (HOME.includes(id)) return 'home';
+  if (isDecor(id)) return 'decor';
   if (FOOD[id]) return 'food';
   return 'blocks';
 }
 
 /** Words a child might type that are not in an item's own name. */
-const ALSO = { wear: 'armor', tools: 'tool', food: 'food', farm: 'farm', walls: 'wall', blocks: 'block' };
+const ALSO = { wear: 'armor', tools: 'tool', food: 'food', farm: 'farm', walls: 'wall', blocks: 'block', decor: 'decor' };
 
 /** A typed search looks through every group; otherwise the tab decides. */
 export function filterCatalog(list, tab, query) {

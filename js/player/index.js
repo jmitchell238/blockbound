@@ -10,6 +10,7 @@ export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
 import { isFence, isBed } from '../content/blocks.js';
 import { placePortal } from '../interact/portals.js';
+import { decorSupported } from '../interact/decor.js';
 import {
   getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
 } from '../world/index.js';
@@ -467,7 +468,8 @@ export function ejectFromSolid(p, world, inside) {
   const cx = Math.floor(p.x);
   const feetY = Math.floor(p.y - 0.05);
   const headY = Math.floor(p.y - p.h + 0.05);
-  const stuck = (y) => bodySolid(world, cx, y) && !(inside && inside.has(key(cx, y)));
+  // Furniture never holds him: stacked pieces must not lift him on top.
+  const stuck = (y) => blocksWay(world, cx, y) && !(inside && inside.has(key(cx, y)));
   if (!stuck(feetY) || !stuck(headY)) return false;
 
   // Scan up for two clear tiles — one to stand in, one for the head.
@@ -693,7 +695,7 @@ export function isAttachableBlock(blockId) {
   if (!meta || meta.solid || isPortal(blockId)) return false;
   // Signs mount like a torch does: tap the wall you want it on and it goes on
   // the face toward you, so "above the door" and "on this wall" both work.
-  return !!(meta.light || meta.climb
+  return !!(meta.light || meta.climb || meta.mount
     || blockId === BLOCK.CAMPFIRE || blockId === BLOCK.SIGN);
 }
 
@@ -725,6 +727,13 @@ export function tryPlace(p, world, tx, ty, blockId) {
   let solidTx = null;
   let solidTy = null;
 
+  // A vine tapped onto a ceiling or another vine grows from the bottom of it.
+  if (blockId === BLOCK.VINE && cur !== BLOCK.AIR && cur !== BLOCK.WATER) {
+    if (cur !== BLOCK.VINE) placeTy++;
+    while (getTile(world, placeTx, placeTy) === BLOCK.VINE) placeTy++;
+    cur = getTile(world, placeTx, placeTy);
+  }
+
   // Tap solid/occupied: attachables go on the face toward the player
   if (cur !== BLOCK.AIR && cur !== BLOCK.WATER) {
     if (!isAttachableBlock(blockId)) return false;
@@ -742,15 +751,17 @@ export function tryPlace(p, world, tx, ty, blockId) {
   const dist = Math.hypot(wrapDeltaX(p.x, placeTx + 0.5), (p.y - p.h * 0.5) - (placeTy + 0.5));
   if (dist > REACH) return false;
 
-  // Don't place inside the player
+  // Don't place inside the player. Things he walks straight past are fine there.
   const rel = nearestTileX(p.x, placeTx);
   const box = playerAABB(p);
-  if (box.right > rel && box.left < rel + 1 && box.bottom > placeTy && box.top < placeTy + 1) return false;
+  if (!(meta.decor && !meta.solid) && box.right > rel && box.left < rel + 1 && box.bottom > placeTy && box.top < placeTy + 1) return false;
 
   // Full blocks need a neighbor; attachables need support too (no floating mid-air torches)
   const skipSupport = meta && meta.platform;
   let lanternMode = null;
-  if (blockId === BLOCK.LANTERN) {
+  if (meta.thin) {
+    if (!decorSupported(world, blockId, placeTx, placeTy)) return false;
+  } else if (blockId === BLOCK.LANTERN) {
     // Lanterns only hang from above or rest on a floor — not free-floating on walls alone
     lanternMode = resolveLanternMode(world, placeTx, placeTy, solidTx, solidTy);
     if (!lanternMode) return false;
