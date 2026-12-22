@@ -481,8 +481,9 @@ for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt']) PAINT['wall
 
 function paintArmour(g, piece, m) {
   if (piece === 'helmet') {
-    shape(g, (c) => { c.moveTo(0.12, 0.74); c.bezierCurveTo(0.08, 0.06, 0.92, 0.06, 0.88, 0.74); c.lineTo(0.68, 0.74); c.lineTo(0.66, 0.54); c.quadraticCurveTo(0.5, 0.46, 0.34, 0.54); c.lineTo(0.32, 0.74); c.closePath(); }, m.base);
-    stroke(g, (c) => { c.moveTo(0.5, 0.21); c.lineTo(0.5, 0.46); }, m.shade, 0.07);
+    shape(g, (c) => { c.moveTo(0.12, 0.74); c.bezierCurveTo(0.08, 0.06, 0.92, 0.06, 0.88, 0.74); c.lineTo(0.64, 0.74); c.lineTo(0.62, 0.62); c.quadraticCurveTo(0.5, 0.57, 0.38, 0.62); c.lineTo(0.36, 0.74); c.closePath(); }, m.base);
+    stroke(g, (c) => { c.moveTo(0.16, 0.56); c.quadraticCurveTo(0.5, 0.45, 0.84, 0.56); }, m.shade, 0.07);
+    stroke(g, (c) => { c.moveTo(0.5, 0.21); c.lineTo(0.5, 0.45); }, m.shade, 0.07);
     stroke(g, (c) => { c.moveTo(0.23, 0.5); c.quadraticCurveTo(0.27, 0.3, 0.4, 0.26); }, m.light, 0.07);
   } else if (piece === 'chestplate') {
     shape(g, (c) => { c.moveTo(0.08, 0.26); c.lineTo(0.3, 0.12); c.quadraticCurveTo(0.5, 0.34, 0.7, 0.12); c.lineTo(0.92, 0.26); c.lineTo(0.84, 0.46); c.lineTo(0.76, 0.42); c.lineTo(0.76, 0.86); c.quadraticCurveTo(0.5, 0.94, 0.24, 0.86); c.lineTo(0.24, 0.42); c.lineTo(0.16, 0.46); c.closePath(); }, m.base);
