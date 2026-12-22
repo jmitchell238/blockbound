@@ -4,6 +4,8 @@ export function makeWorldMeta() {
   return {
     openDoors: Object.create(null),
     chests: Object.create(null),
+    /** tileKey of a treasure chest nobody has opened yet → 1. */
+    treasure: Object.create(null),
     milestones: Object.create(null),
     /** item id → 1 for everything ever held. null until first looked at. */
     known: null,
@@ -60,6 +62,7 @@ export function getChest(meta, x, y) {
 
 export function removeChest(meta, x, y) {
   delete meta.chests[tileKey(x, y)];
+  if (meta.treasure) delete meta.treasure[tileKey(x, y)];
   delete meta.openDoors[tileKey(x, y)];
 }
 
@@ -124,6 +127,8 @@ export function serializeMeta(meta) {
   return {
     openDoors: Object.assign({}, meta.openDoors),
     chests: Object.assign({}, meta.chests),
+    // Left out when there is none, so older saves are written back unchanged.
+    treasure: Object.keys(meta.treasure || {}).length ? Object.assign({}, meta.treasure) : undefined,
     milestones: Object.assign({}, meta.milestones || {}),
     torchFacing: Object.assign({}, meta.torchFacing || {}),
     lanternMode: Object.assign({}, meta.lanternMode || {}),
@@ -142,6 +147,7 @@ export function deserializeMeta(data) {
   if (!data) return meta;
   if (data.openDoors) meta.openDoors = Object.assign(Object.create(null), data.openDoors);
   if (data.chests) meta.chests = Object.assign(Object.create(null), data.chests);
+  if (data.treasure) meta.treasure = Object.assign(Object.create(null), data.treasure);
   if (data.milestones) meta.milestones = Object.assign(Object.create(null), data.milestones);
   if (data.torchFacing) meta.torchFacing = Object.assign(Object.create(null), data.torchFacing);
   if (data.lanternMode) meta.lanternMode = Object.assign(Object.create(null), data.lanternMode);

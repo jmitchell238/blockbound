@@ -18,6 +18,8 @@ export function nearbyChests(world, px, py, reach = CHEST_REACH) {
     const [x, y] = key.split(',').map(Number);
     if (Math.hypot(wrapDeltaX(px, x + 0.5), (py - 0.5) - (y + 0.5)) > reach) continue;
     if (getTile(world, x, y) !== BLOCK.CHEST) continue;
+    // Treasure stays shut until the player opens it.
+    if (world.meta.treasure && world.meta.treasure[key]) continue;
     out.push(chests[key]);
   }
   return out;

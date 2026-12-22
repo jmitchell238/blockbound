@@ -403,6 +403,26 @@ function paintPacket(g, picture) {
   for (const x of [0.32, 0.5, 0.68]) shape(g, (c) => oval(c, x, 0.86, 0.04, 0.028, 0.5), '#8a5a2a', 0.02);
 }
 
+function paintHeartCrystal(g) {
+  const heart = (c) => {
+    c.moveTo(0.5, 0.92);
+    c.lineTo(0.12, 0.52);
+    c.lineTo(0.08, 0.3);
+    c.lineTo(0.24, 0.13);
+    c.lineTo(0.4, 0.15);
+    c.lineTo(0.5, 0.28);
+    c.lineTo(0.6, 0.15);
+    c.lineTo(0.76, 0.13);
+    c.lineTo(0.92, 0.3);
+    c.lineTo(0.88, 0.52);
+    c.closePath();
+  };
+  shape(g, heart, '#ff4f8f');
+  stroke(g, (c) => { c.moveTo(0.18, 0.33); c.lineTo(0.29, 0.23); c.lineTo(0.38, 0.25); }, '#ffd0e4', 0.06);
+  stroke(g, (c) => { c.moveTo(0.5, 0.32); c.lineTo(0.62, 0.55); c.lineTo(0.5, 0.86); }, '#ff8fbb', 0.035);
+  sparkle(g, 0.8, 0.14, 0.11);
+}
+
 function paintSapling(g) {
   shape(g, (c) => { c.moveTo(0.18, 0.93); c.quadraticCurveTo(0.24, 0.72, 0.5, 0.72); c.quadraticCurveTo(0.76, 0.72, 0.82, 0.93); c.closePath(); }, '#8b5a2b');
   capsule(g, 0.5, 0.76, 0.5, 0.42, 0.07, '#a9713f');
@@ -417,6 +437,7 @@ for (const tier of Object.keys(TIERS)) {
 }
 for (const id of Object.keys(METALS)) PAINT[id] = (g) => paintIngot(g, METALS[id]);
 PAINT.stick = paintStick;
+PAINT.heart_crystal = paintHeartCrystal;
 PAINT.apple = paintApple;
 PAINT.bread = paintBread;
 PAINT.stew = paintStew;

@@ -644,6 +644,7 @@ export function persistSession(world, player, inv, timeOfDay, stats, ents, diffi
       hp: player.hp,
       energy: player.energy,
       hunger: player.hunger,
+      ...(player.maxHp > 100 ? { maxHp: player.maxHp } : {}),
       spawnX: player.spawnX,
       spawnY: player.spawnY,
       inBoat: !!player.inBoat,

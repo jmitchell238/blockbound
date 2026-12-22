@@ -8,6 +8,7 @@ import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, i
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
+import { placeTreasure } from './treasure.js';
 
 /**
  * Wrapping 2D tile world — the signature Blockheads feel:
@@ -439,6 +440,7 @@ export function generateWorld(seed, onProgress) {
 
   const spawnX = Math.floor(WORLD_W / 2);
   ensureSpawn(world, spawnX);
+  placeTreasure(world);
   report(0.9);
 
   // Full sky light once (no multi-pass flood over entire Epic world — torches use local flood)
@@ -600,6 +602,7 @@ export async function generateWorldAsync(seed, onProgress) {
   }
 
   ensureSpawn(world, Math.floor(WORLD_W / 2));
+  placeTreasure(world);
   report(0.92);
   await _yieldFrame();
   recomputeSkyLight(world);
@@ -657,6 +660,7 @@ function clearSpawnTrees(world, sx) {
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
     || t === BLOCK.TORCH || t === BLOCK.LANTERN || t === BLOCK.LEAVES || t === BLOCK.GLASS
+    || t === BLOCK.HEART_CRYSTAL
     || isPortal(t) || isCrop(t);
 }
 

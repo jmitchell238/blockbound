@@ -49,6 +49,8 @@ export function hudLayout(W, H, hotbarSize) {
 
   const bars = {
     hp: { x: hx, y: barsY, w: barW, h: BAR_H },
+    // Extra hearts (the 11th on) sit in a second row above the first.
+    hp2: { x: hx, y: barsY - BAR_H - 1, w: barW, h: BAR_H },
     hunger: { x: hx + total - barW, y: barsY, w: barW, h: BAR_H },
     // Energy gates sprinting, so hiding it entirely would slow a player down
     // with no visible cause. It gets a thin full-width sliver tucked between
@@ -193,9 +195,9 @@ export const PROMPT_H = 26;
  * Where the interact prompt goes: above the hearts (above the tray in
  * creative), and above the touch pads where they would meet.
  */
-export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], promptW = 200 } = {}) {
+export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], promptW = 200, hearts = PIPS } = {}) {
   const L = hudLayout(W, H, hotbarSize);
-  const floor = creative ? L.tray.y : L.bars.hp.y;
+  const floor = creative ? L.tray.y : hearts > PIPS ? L.bars.hp2.y : L.bars.hp.y;
   // Never up into the toast: a narrower prompt (the text shrinks) is better.
   const minY = W > H ? 94 : 142;
   let width = promptW;

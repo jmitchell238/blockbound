@@ -14,6 +14,7 @@ import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/diffi
 import { windowBox, button, words } from '../render/menus.js';
 import { BLOCK, BLOCK_META, isCrop } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
+import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
 import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
@@ -193,6 +194,7 @@ export async function createSession(opts) {
       player = makePlayer(save.player.x, save.player.y);
       player.x = save.player.x;
       player.y = save.player.y;
+      player.maxHp = cleanMaxHp(save.player.maxHp);
       player.hp = save.player.hp != null ? save.player.hp : 100;
       player.energy = save.player.energy != null ? save.player.energy : 100;
       player.hunger = save.player.hunger != null ? save.player.hunger : 100;
@@ -880,6 +882,8 @@ export function gameUpdate(dt) {
         }
       } else if (slot && isArmour(slot.id) && tapDist < 1.5) {
         wearHeld(s);
+      } else if (slot && slot.id === 'heart_crystal' && tapDist < 1.5) {
+        useHeldCrystal(s);
       } else if (slot && isFood(slot.id) && tapDist < 1.5) {
         const ate = tryEat(inv, player);
         if (ate && ate.ok) {
@@ -939,6 +943,8 @@ export function gameUpdate(dt) {
       }
     } else if (slot && isArmour(slot.id) && !isHostileNearPlayer(ents, player, 2.8)) {
       wearHeld(s);
+    } else if (slot && slot.id === 'heart_crystal' && !isHostileNearPlayer(ents, player, 2.8)) {
+      useHeldCrystal(s);
     } else if (slot && isFood(slot.id) && tid !== BLOCK.AIR && tid !== BLOCK.WATER) {
       // ignore
     } else if (slot && isFood(slot.id)) {
@@ -1023,6 +1029,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
       ui.touchAct = { kind: 'use', label: 'Sail' };
+    } else if (slot && slot.id === 'heart_crystal') {
+      ui.touchAct = { kind: 'use', label: 'Use' };
     } else if (slot && isFood(slot.id)) {
       ui.touchAct = { kind: 'eat', label: 'Eat' };
     } else if (hostileNear && !ui.showTouch) { // touch has its own HIT button
@@ -1215,6 +1223,7 @@ export function handleUse(s) {
     return;
   }
   if (hit && hit.kind === 'chest') {
+    delete world.meta.treasure[tileKey(hit.x, hit.y)];
     ui.craftOpen = false;
     ui.bagOpen = false;
     ui.invPick = null;
@@ -1290,7 +1299,7 @@ export function handleUse(s) {
     }
   }
 
-  if (wearHeld(s)) return;
+  if (wearHeld(s) || useHeldCrystal(s)) return;
   eatSelected(s);
 }
 
@@ -1329,6 +1338,22 @@ function keyActions(s) {
   if (input.hudToggle) ui.hideHud = !ui.hideHud;
   input.eatPressed = input.dropOne = input.dropStack = false;
   input.sortPressed = input.minimapToggle = input.hudToggle = false;
+}
+
+/** Use a Heart Crystal from any slot, saying what happened. */
+function useCrystalAt(s, arr, i) {
+  const r = useCrystal(s.player, arr, i);
+  if (!r) return false;
+  if (r.ok) {
+    sfxCraft();
+    syncEquippedTool(s.inv);
+    toast(s.ui, 'One more heart! You have ' + r.hearts);
+  } else toast(s.ui, r.reason);
+  return true;
+}
+
+function useHeldCrystal(s) {
+  return useCrystalAt(s, s.inv.hotbar, s.inv.selected);
 }
 
 /** Put on the armour in hand. False when the hand holds something else. */
@@ -1701,6 +1726,12 @@ export function handleInvDoubleClick(s, from, i) {
   if (!arr || !arr[i]) return false;
   const inv = s.inv;
   const ui = s.ui;
+
+  // A Heart Crystal is used on the spot.
+  if (!ui.chestOpen && (from === 'hotbar' || from === 'bag') && useCrystalAt(s, arr, i)) {
+    ui.invPick = null;
+    return true;
+  }
 
   // A piece of armour goes on, or comes off.
   if (from === 'worn' || (!ui.chestOpen && (from === 'hotbar' || from === 'bag') && isArmour(arr[i].id))) {

@@ -263,18 +263,22 @@ function pipCanvas(kind, fill, flash, px) {
   return c;
 }
 
-/** Half-steps to show out of 20. Anything above zero shows at least a half. */
-export function pipUnits(frac) {
-  return Math.ceil(Math.max(0, Math.min(1, frac)) * PIPS * 2 - 1e-6);
+/** Half-steps to show out of 20 (more with extra hearts). Anything above zero shows at least a half. */
+export function pipUnits(frac, total = PIPS) {
+  return Math.ceil(Math.max(0, Math.min(1, frac)) * total * 2 - 1e-6);
 }
 
-/** A row of ten across `r`. Drumsticks empty from the left, towards the screen edge's twin. */
-export function drawPips(ctx, r, frac, kind, { flash = false, shake = false, now = 0 } = {}) {
-  const units = pipUnits(frac);
+/**
+ * A row of up to ten across `r`. Drumsticks empty from the left, towards the screen edge's twin.
+ * `total` is how many there are in all, `row` which ten of them this is.
+ */
+export function drawPips(ctx, r, frac, kind, { flash = false, shake = false, now = 0, total = PIPS, row = 0 } = {}) {
+  const units = pipUnits(frac, total) - row * PIPS * 2;
+  const count = Math.max(0, Math.min(PIPS, total - row * PIPS));
   const size = Math.min(r.h, r.w / PIPS);
   const step = (r.w - size) / (PIPS - 1);
   const px = Math.max(8, Math.round(size * deviceScale(ctx)));
-  for (let i = 0; i < PIPS; i++) {
+  for (let i = 0; i < count; i++) {
     const fill = Math.max(0, Math.min(2, units - i * 2));
     const x = kind === 'heart' ? r.x + i * step : r.x + r.w - size - i * step;
     const dy = shake ? Math.round(Math.sin(now / 45 + i * 2.1) * 1.5) : 0;
