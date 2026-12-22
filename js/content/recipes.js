@@ -1,4 +1,4 @@
-import { BLOCK, COLORS, STAINED } from './blocks.js';
+import { BLOCK, COLORS, STAINED, SHAPE_MATS } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
@@ -83,6 +83,14 @@ export const RECIPES = [
   { id: 'smelt_copper', name: 'Copper Ingot', station: 'furnace', in: [[BLOCK.COPPER, 1], [BLOCK.COAL, 1]], out: ['copper_ingot', 1] },
   { id: 'glass', name: 'Glass', station: 'furnace', in: [[BLOCK.SAND, 1], [BLOCK.COAL, 1]], out: [BLOCK.GLASS, 1] },
   { id: 'brick', name: 'Brick', station: 'furnace', in: [[BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: [BLOCK.BRICK, 1] },
+  { id: 'sandstone', name: 'Sandstone', station: 'hand', in: [[BLOCK.SAND, 1]], out: [BLOCK.SANDSTONE, 1] },
+  // Two shapes from one block: nothing gained, nothing lost.
+  ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_half', name: m.name + ' Half Block ×2', station: 'hand',
+    in: [[m.from, 1]], out: [BLOCK.HALF_WOOD + i, 2] })),
+  ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_slope', name: m.name + ' Slope ×2', station: 'hand',
+    in: [[m.from, 1]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
+  { id: 'stone_arch', name: 'Stone Arch ×2', station: 'hand', in: [[BLOCK.STONE, 1]], out: [BLOCK.ARCH_STONE, 2] },
+  { id: 'brick_arch', name: 'Brick Arch ×2', station: 'hand', in: [[BLOCK.BRICK, 1]], out: [BLOCK.ARCH_BRICK, 2] },
   // One front block makes four back walls, so they unlock with the block.
   ...Object.values(WALL_TYPES).map(w => (
     { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1]], out: [w.item, 4] }

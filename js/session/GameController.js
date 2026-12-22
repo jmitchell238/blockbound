@@ -2,6 +2,7 @@ import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
 import { cleanLook, setLook } from '../interact/look.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
+import { isShaped, feetInside } from '../world/shapes.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
   advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
@@ -285,9 +286,11 @@ export function sanitizePlayerInWorld(world, player) {
   let y = Math.floor(player.y);
   let guard = 0;
   while (guard++ < 48) {
-    const feetSolid = bodySolid(world, px, y);
-    const waistSolid = bodySolid(world, px, y - 1);
-    const headSolid = bodySolid(world, px, Math.floor(player.y - (player.h || 1.5) + 0.05));
+    const whole = (row) => bodySolid(world, px, row) && !isShaped(getTile(world, px, row));
+    // Standing on a half block or a slope is not being stuck in it.
+    const feetSolid = bodySolid(world, px, y) && feetInside(world, player.x, y, player.y);
+    const waistSolid = whole(y - 1);
+    const headSolid = whole(Math.floor(player.y - (player.h || 1.5) + 0.05));
     if (!feetSolid && !waistSolid && !headSolid) break;
     y -= 1;
     player.y = y + 0.02;

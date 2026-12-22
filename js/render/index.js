@@ -7,6 +7,8 @@ import { decorVariant } from './decorArt.js';
 import {
   LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
 } from './lampLight.js';
+import { drawShape } from './shapeArt.js';
+import { isShaped } from '../world/shapes.js';
 import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
@@ -327,7 +329,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     // Absolute last-resort player so the world never looks empty
     try {
       const sx = (player.x - cam.x) * ts + W / 2;
-      const sy = (player.y - cam.y) * ts + H / 2;
+      const sy = (player.y + (player.lift || 0) - cam.y) * ts + H / 2;
       ctx.fillStyle = '#ee6c4d';
       ctx.fillRect(sx - 8, sy - 28, 16, 28);
       ctx.fillStyle = '#e8c49a';
@@ -409,7 +411,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || id === BLOCK.WATER || id === BLOCK.LEAVES || isGlass(id) || id === BLOCK.LADDER
+  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || id === BLOCK.LEAVES || isGlass(id) || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -590,6 +592,8 @@ function isWetId(id) { return id === BLOCK.WATER; }
 
 /** Terrain edges stay square against these; everything else counts as air. */
 function coversTerrain(id, side) {
+  // A half block or slope is flush with its neighbours except across its open top.
+  if (isShaped(id)) return side !== 4;
   if (id === BLOCK.WOOD) return side !== 1;
   return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || isGlass(id);
 }
@@ -853,7 +857,7 @@ function paintStaticLayer(c, world, get, from, flow) {
 
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
-  c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id));
+  c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
@@ -1142,6 +1146,9 @@ function drawDecor(tctx, world, decor, get) {
       drawGlint(tctx, x, y, w, h, tx * 2 + ty);
     } else if (isGlass(id)) {
       drawFurniturePiece(tctx, x, y, Math.max(w, h), id, {});
+    } else if (BLOCK_META[id].shape) {
+      const held = (dx) => { const m = BLOCK_META[get(tx + dx, ty)]; return !!(m && m.solid); };
+      drawShape(tctx, id, x, y, w, h, t.wx, ty, held);
     } else if (id === BLOCK.LADDER) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
@@ -1565,7 +1572,7 @@ export function isTerrainBlock(id) {
   return id === BLOCK.GRASS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
     || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || id === BLOCK.PLANKS
-    || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA;
+    || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
 }
 
 /**
@@ -1971,14 +1978,14 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
   const aim = getMiningAim(p);
   drawHero(ctx, p, {
     x: (p.x - cam.x) * ts + W / 2,
-    y: (p.y - cam.y) * ts + H / 2,
+    y: (p.y + (p.lift || 0) - cam.y) * ts + H / 2,
     h,
     dt,
     aim: aim ? aim.ang : null,
     item: p.inBoat || p.grapple ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
     // Drawn between his two legs, in the same spot as a loose one.
-    mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y - cam.y) * ts + H / 2, ts) : null,
+    mount: p.ride ? () => drawCreature(ctx, p.ride, (p.x - cam.x) * ts + W / 2, (p.y + (p.lift || 0) - cam.y) * ts + H / 2, ts) : null,
   });
 }
 
@@ -2245,6 +2252,7 @@ export function drawItemIcon(ctx, x, y, s, id) {
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))
       && drawFurniturePiece(ctx, x, y, s, id, {})) return;
+  if (BLOCK_META[id] && BLOCK_META[id].shape) return drawShape(ctx, id, x, y, s, s);
   if (isDecor(id) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {
@@ -2354,6 +2362,8 @@ const MINI_COLORS = (() => {
   const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
   set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES);
   set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
+  set(0xccaa66, BLOCK.SANDSTONE);
+  for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   set(0x777788, BLOCK.STONE, BLOCK.COAL);
   set(0x4488cc, BLOCK.WATER);
   set(0xff5500, BLOCK.LAVA);

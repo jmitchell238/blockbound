@@ -3,6 +3,7 @@ import { BLOCK, isPlatform, isWalkThrough } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, setTile, isSolid } from '../world/index.js';
+import { isShaped } from '../world/shapes.js';
 
 /** A vine hangs from a full block, a platform, leaves or more vine. */
 export function vineHeld(world, x, y) {
@@ -14,7 +15,11 @@ export function vineHeld(world, x, y) {
 /** Where a thin piece may be put. */
 export function decorSupported(world, id, x, y) {
   if (id === BLOCK.VINE) return vineHeld(world, x, y);
-  const floor = isSolid(world, x, y + 1) || isPlatform(getTile(world, x, y + 1));
+  if (id === BLOCK.ARCH_STONE || id === BLOCK.ARCH_BRICK) {
+    return isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1));
+  }
+  // Nothing stands on a half block or a slope.
+  const floor = (isSolid(world, x, y + 1) && !isShaped(getTile(world, x, y + 1))) || isPlatform(getTile(world, x, y + 1));
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   const wall = !!getWall(world, x, y);
   if (id === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;

@@ -45,7 +45,7 @@ export function drawFolk(ctx, folk, cam, ts, frozen) {
     if (!onScreen(cam, ts, v)) continue;
     drawHero(ctx, v, {
       x: wrapDeltaX(cam.x, v.x) * ts + W / 2,
-      y: (v.y - cam.y) * ts + H / 2,
+      y: (v.y + (v.lift || 0) - cam.y) * ts + H / 2,
       h: v.h * ts * 1.12,
       dt,
       gear: villagerGear(v.kind),

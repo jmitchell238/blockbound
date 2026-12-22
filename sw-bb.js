@@ -42,6 +42,8 @@ const ASSETS = [
   './js/world/felling.js',
   './js/world/trees.js',
   './js/world/shelter.js',
+  './js/world/shapes.js',
+  './js/render/shapeArt.js',
   './js/player/index.js',
   './js/inventory/inventory.js',
   './js/interact/index.js',

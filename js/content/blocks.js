@@ -83,7 +83,22 @@ export const BLOCK = {
   LAMP_POST: 106,
   LAMP_TOP: 107,
   TRAMPOLINE: 108,
+  // Shapes (ids 110 up), in the order of SHAPE_MATS. UP rises to the right and
+  // is the item carried; DOWN is the same slope placed facing left.
+  HALF_WOOD: 110, HALF_STONE: 111, HALF_BRICK: 112, HALF_SANDSTONE: 113,
+  SLOPE_WOOD: 114, SLOPE_STONE: 115, SLOPE_BRICK: 116, SLOPE_SANDSTONE: 117,
+  SLOPE_WOOD_L: 118, SLOPE_STONE_L: 119, SLOPE_BRICK_L: 120, SLOPE_SANDSTONE_L: 121,
+  ARCH_STONE: 122, ARCH_BRICK: 123,
+  SANDSTONE: 124,
 };
+
+/** What the shapes are made of: name, full block, color, digging time. */
+export const SHAPE_MATS = [
+  { name: 'Wood', from: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a', mine: 0.4 },
+  { name: 'Stone', from: BLOCK.STONE, color: '#7a7f88', top: '#8e949e', mine: 0.9 },
+  { name: 'Brick', from: BLOCK.BRICK, color: '#b05040', top: '#c06050', mine: 0.8 },
+  { name: 'Sandstone', from: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a', mine: 0.6 },
+];
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
 export const COLORS = [
@@ -203,6 +218,22 @@ decor(BLOCK.LAMP_TOP, 'Lamp Post', '#ffd46a', 0.4, { light: 14, drops: null });
 // Land on it from above and it throws him back up.
 decor(BLOCK.TRAMPOLINE, 'Trampoline', '#4f86c4', 0.3, { solid: true, walkThrough: true });
 export const isLampPost = (id) => id === BLOCK.LAMP_POST || id === BLOCK.LAMP_TOP;
+SHAPE_MATS.forEach((m, i) => {
+  const block = (id, name, shape, drops) => {
+    BLOCK_META[id] = { name, solid: true, shape, mine: m.mine, drops, color: m.color, top: m.top, mat: i };
+  };
+  block(BLOCK.HALF_WOOD + i, m.name + ' Half Block', 'half', BLOCK.HALF_WOOD + i);
+  block(BLOCK.SLOPE_WOOD + i, m.name + ' Slope', 'up', BLOCK.SLOPE_WOOD + i);
+  block(BLOCK.SLOPE_WOOD_L + i, m.name + ' Slope', 'down', BLOCK.SLOPE_WOOD + i);
+});
+// Only a picture under a ceiling or bridge: never in anyone's way.
+for (const [id, name, mat] of [[BLOCK.ARCH_STONE, 'Stone Arch', 1], [BLOCK.ARCH_BRICK, 'Brick Arch', 2]]) {
+  BLOCK_META[id] = { name, solid: false, thin: true, shape: 'arch', mat, mine: 0.5, drops: id, color: SHAPE_MATS[mat].top };
+}
+BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a' };
+
+/** A slope placed facing left is the other block; the item stays the same. */
+export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up' ? id + 4 : id);
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */

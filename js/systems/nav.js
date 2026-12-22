@@ -9,6 +9,7 @@
  */
 import { isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
 import { blocksWay, bodySolid } from '../world/trees.js';
+import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
@@ -426,7 +427,19 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
   const gapAhead = !blocksWay(world, ax, footY) && !blocksWay(world, ax, footY + 1)
     && blocksWay(world, ax + dir, footY);
 
-  if (player.onGround && (stepUp || wantHigher || gapAhead)) {
+  let hop = stepUp || wantHigher || gapAhead;
+  if (player.onShape || shapedNear(world, ax - 1, ax + 1, footY - 1, footY + 1)) {
+    // Half blocks and slopes are walked: only a real wall or gap is jumped.
+    // Can he simply walk a little further? Only if not is there anything to jump.
+    const nx = player.x + dir * 0.2;
+    const l = nx - player.w / 2;
+    const step = surfaceIn(world, l, l + player.w, player.y - STEP, player.y);
+    const open = bodyFits(world, nx, step ?? player.y, player.w, player.h);
+    const floor = surfaceIn(world, l, l + player.w, player.y - STEP, player.y + 1.1);
+    hop = !open || (floor == null && gapAhead) || (wantHigher && !player.onShape);
+  }
+
+  if (player.onGround && hop) {
     input.jump = true;
   }
 

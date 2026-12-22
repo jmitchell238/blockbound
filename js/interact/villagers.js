@@ -1,5 +1,6 @@
 /** Villagers: who lives where, moving in and out, walking about and trading. Pure. */
 import { BLOCK } from '../content/blocks.js';
+import { shapedNear, surfaceIn } from '../world/shapes.js';
 import { VILLAGERS, BUILDER_BLOCKS, villagerOf } from '../content/villagers.js';
 import { DAY_LEN, WORLD_H } from '../core/constants.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
@@ -221,7 +222,26 @@ export function syncWalkers(world, walkers) {
  * One frame for one villager. `seen` says whether they are on screen: only then
  * are they never moved by magic.
  */
-export function stepWalker(world, v, dt, { night, player, seen, rand = Math.random }) {
+/** Draw them on the half block or slope under them, not on the tile's top. */
+function onShape(world, v, dt) {
+  const near = shapedNear(world, v.x - 0.3, v.x + 0.3, v.y - 0.6, v.y + 1.05);
+  if (!near && v.drawY == null) return;
+  const floor = (near && surfaceIn(world, v.x - 0.3, v.x + 0.3, v.y - 0.6, v.y + 1.05)) || v.y;
+  const from = v.drawY ?? v.y;
+  v.drawY = Math.abs(floor - from) > 2 ? floor : from + Math.max(-7 * dt, Math.min(7 * dt, floor - from));
+  v.lift = v.drawY - v.y;
+  if (!near && Math.abs(v.lift) < 0.001) {
+    delete v.lift;
+    delete v.drawY;
+  }
+}
+
+export function stepWalker(world, v, dt, opts) {
+  walkerFrame(world, v, dt, opts);
+  onShape(world, v, dt);
+}
+
+function walkerFrame(world, v, dt, { night, player, seen, rand = Math.random }) {
   const home = v.resident;
   const away = Math.abs(wrapDeltaX(player.x, v.x)) > FAR || Math.abs(player.y - v.y) > 30;
   if (away) {
