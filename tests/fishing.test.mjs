@@ -19,6 +19,8 @@ globalThis.localStorage ||= {
 };
 
 const W = await load('js/world/index.js');
+// Its fixtures want open country: villages have their own test.
+(await load('js/world/villages.js')).villageSwitch.on = false;
 const S = await load('js/core/worldSize.js');
 const { BLOCK } = await load('js/content/blocks.js');
 const { TOOLS, FOOD } = await load('js/content/tools.js');

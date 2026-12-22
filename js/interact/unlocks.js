@@ -1,4 +1,5 @@
 /** Which recipes the player has discovered, and what to try next. Pure. */
+import { isVillageChest } from '../world/villages.js';
 import { BLOCK, BENCHES } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 
@@ -40,7 +41,7 @@ export function seedKnown(meta, inv, deep = true) {
     }
   };
   eachSlot([inv.hotbar, inv.bag, inv.worn, ...Object.entries(meta.chests || {})
-    .filter(([k]) => !(meta.treasure && meta.treasure[k])).map(([, v]) => v)], learn);
+    .filter(([k]) => !(meta.treasure && meta.treasure[k]) && !isVillageChest(meta, k)).map(([, v]) => v)], learn);
   meta.known = known;
   meta.fresh = Object.create(null);
   return known;

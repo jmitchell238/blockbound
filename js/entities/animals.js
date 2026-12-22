@@ -155,7 +155,7 @@ function population(ents, world, player, dt, day) {
     if (a.tame) continue;
     const d = Math.abs(wrapDeltaX(player.x, a.x));
     if (d > GONE) ents.animals.splice(i, 1);
-    else near++;
+    else if (!a.penned) near++; // a village pen's own do not count
   }
   if (!ents.animalsSeeded) {
     // A world just opened has some about already.

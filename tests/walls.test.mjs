@@ -24,6 +24,8 @@ const St = await load('js/interact/stations.js');
 const Cr = await load('js/interact/crafting.js');
 const W = await load('js/interact/walls.js');
 const Wld = await load('js/world/index.js');
+// Its fixtures want open country: villages have their own test.
+(await load('js/world/villages.js')).villageSwitch.on = false;
 const Sh = await load('js/world/shelter.js');
 const Size = await load('js/core/worldSize.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
