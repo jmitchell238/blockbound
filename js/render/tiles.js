@@ -600,10 +600,15 @@ const PAINTERS = {
 };
 
 const patches = new Map();
+/** When each patch was last asked for, so unused ones can give memory back. */
+const patchUsed = new Map();
+const PATCH_IDLE_MS = 30000;
+let patchSweep = 0;
 
 /** The full material patch (grass shares dirt's body), or null if unpaintable. */
 export function getPatch(id) {
   if (id === BLOCK.GRASS) id = BLOCK.DIRT;
+  patchUsed.set(id, patchSweep);
   if (patches.has(id)) return patches.get(id);
   let out = null;
   const paint = PAINTERS[id];
@@ -621,6 +626,24 @@ export function getPatch(id) {
 }
 
 const mips = new WeakMap();
+
+/**
+ * Drop the material patches nothing has drawn from for a while. Each is a
+ * megabyte, and every one is painted at start-up just to make the item icons.
+ * They repaint exactly the same from their seeds when next wanted.
+ */
+export function releaseIdlePatches(now) {
+  if (now - patchSweep < 1000) return;
+  patchSweep = now;
+  for (const [map, prefix] of [[patches, ''], [wallPatches, 'wall']]) {
+    for (const [id, canvas] of map) {
+      if (!canvas || now - patchUsed.get(prefix ? prefix + id : id) < PATCH_IDLE_MS) continue;
+      for (const level of mips.get(canvas) || [canvas]) level.width = 0;
+      mips.delete(canvas);
+      map.delete(id);
+    }
+  }
+}
 
 /**
  * Pre-halved copy closest to (not below) the on-screen size, so zoomed-out
@@ -652,6 +675,7 @@ export function mipFor(canvas, tilePx) {
 /** Cave backdrop version of a material: dimmer and greyer than the real thing. */
 const wallPatches = new Map();
 export function getWallPatch(id) {
+  patchUsed.set('wall' + id, patchSweep);
   if (wallPatches.has(id)) return wallPatches.get(id);
   const src = getPatch(id);
   let out = null;
@@ -795,6 +819,8 @@ function drawBlend(c, otherId, side, u, v) {
 }
 
 const composed = new Map();
+/** More than any one view uses; 64 KB each. */
+const MAX_EDGE_PIECES = 256;
 
 /**
  * One tile with rounded exposed corners, lit rim, contour and blends, cached.
@@ -803,10 +829,14 @@ const composed = new Map();
 export function getEdgeTile(id, u, v, mask, blends) {
   const key = id + ':' + u + v + ':' + mask + ':' + blends.join(',');
   let c = composed.get(key);
-  if (c) return c;
+  if (c) {
+    composed.delete(key); // re-insert: the map's order is the age
+    composed.set(key, c);
+    return c;
+  }
   const patch = getPatch(id);
   if (!patch) return null;
-  if (composed.size > 700) composed.clear();
+  if (composed.size >= MAX_EDGE_PIECES) composed.delete(composed.keys().next().value);
   c = makeCanvas(P, P);
   const x = c.getContext('2d');
   const st = edgeStyle(id);

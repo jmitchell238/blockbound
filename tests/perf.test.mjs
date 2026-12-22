@@ -1,5 +1,6 @@
 /** Render speed-up: the change watcher behind the caches, and Auto graphics. */
-import { makeRegionWatch, makeQualityGovernor } from '../js/render/perf.js';
+import { makeRegionWatch, makeQualityGovernor, scrollRegions } from '../js/render/perf.js';
+import { stripBand } from '../js/render/sky.js';
 
 let failed = 0;
 function ok(cond, msg) {
@@ -22,6 +23,42 @@ data[W * 3 + 40] = 7;
 ok(!look(), 'a tile outside the region is ignored');
 ok(look(-4), 'moving the region counts as a change');
 ok(changed(new Uint8Array(W * 32), W, -4, 0, 20, 40), 'another world with the same view counts as a change');
+
+// ── Painting only what changed ──
+const flow = (a, b) => a < 2 && b < 2; // 0 air, 1 water
+const soft = makeRegionWatch(flow);
+const cells = new Uint8Array(W * 32);
+const see = () => soft(cells, W, -5, 0, 20, 40);
+see();
+ok(!soft.soft, 'a first look is not a small change');
+cells[W * 3 + 2] = 1;
+cells[W * 6 + 9] = 1;
+ok(see() && soft.soft && soft.box.join() === '7,3,14,6', 'water is a small change, with a box round it');
+cells[W * 3 + 2] = 0;
+cells[W * 4 + 4] = 7;
+ok(see() && !soft.soft, 'water and a block together is not');
+ok(!see() && !soft.soft, 'the answer is not kept');
+
+// Every cell the old cache did not hold, and the old rim beside it, is painted.
+let missed = 0;
+for (const dx of [-3, -1, 0, 2, 5]) {
+  for (const dy of [-4, 0, 1, 3]) {
+    const from = { ox: 10, oy: 20 };
+    const to = { ox: 10 + dx, oy: 20 + dy };
+    const regions = scrollRegions(from, to, 24, 18);
+    for (let x = to.ox; x < to.ox + 24; x++) {
+      for (let y = to.oy; y < to.oy + 18; y++) {
+        const fresh = x < from.ox || x >= from.ox + 24 || y < from.oy || y >= from.oy + 18;
+        if (fresh && !regions.some(([a, b, c, d]) => x >= a && x < c && y >= b && y < d)) missed++;
+      }
+    }
+  }
+}
+ok(missed === 0, 'a moved cache repaints every newly uncovered tile');
+ok(!scrollRegions({ ox: 1, oy: 1 }, { ox: 1, oy: 1 }, 24, 18).length, 'a cache that did not move repaints nothing');
+
+const band = stripBand('hill', 0, 8000, 30, 832, 0, 36, 300);
+ok(band[0] >= 0 && band[1] <= 300 && band[1] > band[0], 'a scenery strip keeps inside its full height');
 
 // ── Auto graphics ──
 const run = (g, ms, seconds, dpr) => {

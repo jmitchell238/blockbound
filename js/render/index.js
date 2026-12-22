@@ -9,7 +9,7 @@ import { itemName, isBlockItem } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
-import { hudEffects, drawTray, drawHotbarSlot, drawPips } from './hudDraw.js';
+import { hudEffects, drawTray, drawHotbarSlot, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
   wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
@@ -41,14 +41,14 @@ import { itemGrip } from './items.js';
 import { drawItemCached } from './iconCache.js';
 import { drawHero } from './hero/draw.js';
 import { SX, SY } from './scale.js';
-import { makeRegionWatch } from './perf.js';
+import { makeRegionWatch, scrollRegions } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
 import { isWholePortal } from '../interact/portals.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
-  getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall,
+  getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
 } from './tiles.js';
 import { WALL } from '../content/walls.js';
 import { drawCelestial, drawClouds, drawParallax, drawRain, drawVignette } from './sky.js';
@@ -603,13 +603,15 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
   tctx.imageSmoothingQuality = 'low';
 
   const get = (x, y) => getTile(world, wrapX(x), y);
+  releaseIdlePatches(now);
   const c = staticLayer(world, cam, ts, DW, DH, get);
   // Everything in the world layer is placed from the cache origin, so what is
   // painted live lines up with what was painted earlier, to the device pixel.
   const bx = Math.round(((c.ox - cam.x) * ts + W / 2) * SX);
   const by = Math.round(((c.oy - cam.y) * ts + H / 2) * SY);
-  const onScreen = (t) => t.x + bx < DW + t.w && t.x + bx + 2 * t.w > 0
-    && t.y + by < DH + t.h && t.y + by + 2 * t.h > 0;
+  // Half a tile of slack covers hanging grass, leaf clumps and their sway.
+  const onScreen = (t) => t.x + bx < DW + t.w / 2 && t.x + bx + 1.5 * t.w > 0
+    && t.y + by < DH + t.h / 2 && t.y + by + 1.5 * t.h > 0;
   const water = c.water.filter(onScreen);
   const leaves = c.leaves.filter(onScreen);
 
@@ -619,10 +621,10 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
     // Water and the rock behind it lie under the ground and its grass.
     drawCaveWalls(tctx, world, water, c.sheltered, get, c.tilePx);
     drawWaterTiles(tctx, water, get, now);
-    tctx.drawImage(c.cvs, 0, 0);
+    tctx.drawImage(c.cvs, 0, c.cropY);
   } else {
     tctx.globalCompositeOperation = 'copy';
-    tctx.drawImage(c.cvs, bx, by);
+    tctx.drawImage(c.cvs, bx, by + c.cropY);
     tctx.globalCompositeOperation = 'source-over';
     tctx.setTransform(1, 0, 0, 1, bx, by);
   }
@@ -653,13 +655,20 @@ function shelteredNow(world, wx, ty) {
   return _static && _static.world === world ? _static.sheltered(wx, ty) : isShelteredAir(world, wx, ty);
 }
 
-/** The still part of the world layer, repainted only when it has to be. */
+/** Water coming and going changes nothing but the cells beside it. */
+const isFlow = (was, is) => (was === BLOCK.AIR || was === BLOCK.WATER) && (is === BLOCK.AIR || is === BLOCK.WATER);
+
+/**
+ * The still part of the world layer, repainted only when it has to be, and
+ * then only where it has to be: flowing water and walking move a few tiles.
+ */
 function staticLayer(world, cam, ts, DW, DH, get) {
   if (!_static) {
     const cvs = document.createElement('canvas');
     _static = {
       cvs, cctx: cvs.getContext('2d'), world: null, shelter: new Map(),
-      tiles: makeRegionWatch(), walls: makeRegionWatch(), lit: makeRegionWatch(), tileRev: 0, lightRev: 0,
+      tiles: makeRegionWatch(isFlow), walls: makeRegionWatch(), lit: makeRegionWatch(),
+      tileRev: 0, lightRev: 0, cropY: 0,
     };
     _static.sheltered = (wx, ty) => {
       const key = ty * 65536 + wx;
@@ -679,14 +688,36 @@ function staticLayer(world, cam, ts, DW, DH, get) {
 
   // While a pinch is changing the zoom every frame repaints, so paint no spare.
   const zooming = c.ts !== ts;
-  let stale = zooming || c.world !== world || c.sx !== SX || c.sy !== SY || c.dw !== DW || c.dh !== DH
-    || c.worldW !== WORLD_W
-    || firstX < c.ox || lastX >= c.ox + c.cols || firstY < c.oy || lastY >= c.oy + c.rows;
   const spanX = lastX - firstX + 2;
   const spanY = lastY - firstY + 2;
   let margin = zooming ? 0 : CACHE_MARGIN;
   while (margin > 1 && (spanX + 2 * margin) * ts * SX * (spanY + 2 * margin) * ts * SY > CACHE_BUDGET) margin--;
-  if (stale) {
+  const cols = spanX + 2 * margin;
+  const rows = spanY + 2 * margin;
+
+  let full = zooming || c.world !== world || c.sx !== SX || c.sy !== SY || c.dw !== DW || c.dh !== DH
+    || c.worldW !== WORLD_W;
+  const moved = !full && (firstX < c.ox || lastX >= c.ox + c.cols || firstY < c.oy || lastY >= c.oy + c.rows);
+
+  // Shelter looks up to the sky and 12 tiles sideways, light a little further.
+  const watch = () => {
+    const x0 = c.ox - 16;
+    const w = c.cols + 32;
+    const h = c.oy + c.rows + 12;
+    return {
+      x0,
+      tiles: c.tiles(world.tiles, WORLD_W, x0, 0, w, h),
+      walls: !!world.walls && c.walls(world.walls, WORLD_W, x0, 0, w, h),
+      lit: c.lit(world.light, WORLD_W, x0, 0, w, h),
+    };
+  };
+  const place = () => {
+    c.ox = firstX - margin;
+    c.oy = firstY - margin;
+    c.cols = cols;
+    c.rows = rows;
+  };
+  if (full) {
     if (c.world !== world) c.shelter.clear();
     c.world = world;
     c.worldW = WORLD_W;
@@ -695,47 +726,62 @@ function staticLayer(world, cam, ts, DW, DH, get) {
     c.sy = SY;
     c.dw = DW;
     c.dh = DH;
-    c.ox = firstX - margin;
-    c.oy = firstY - margin;
-    c.cols = spanX + 2 * margin;
-    c.rows = spanY + 2 * margin;
+    place();
   }
 
-  // Shelter looks up to the sky and 12 tiles sideways, light a little further.
-  const x0 = c.ox - 16;
-  const w = c.cols + 32;
-  const tilesChanged = c.tiles(world.tiles, WORLD_W, x0, 0, w, c.oy + c.rows + 12);
-  const wallsChanged = !!world.walls && c.walls(world.walls, WORLD_W, x0, 0, w, c.oy + c.rows + 12);
-  if (tilesChanged || wallsChanged) {
+  // Looked at where the cache still is, so a move cannot hide an edit.
+  const seen = watch();
+  let flow = null;
+  if (seen.tiles && c.tiles.soft && !seen.walls) {
+    const [i0, j0, i1, j1] = c.tiles.box;
+    flow = [seen.x0 + i0 - 2, j0 - 2, seen.x0 + i1 + 3, j1 + 3];
+  } else if (seen.tiles || seen.walls) {
     c.tileRev++;
     c.shelter.clear();
-    stale = true;
+    full = true;
   }
-  if (c.lit(world.light, WORLD_W, x0, 0, w, c.oy + c.rows + 12)) c.lightRev++;
-  if (stale) paintStaticLayer(c, world, get);
+  if (seen.lit) c.lightRev++;
+
+  let shift = null;
+  if (moved) {
+    const from = { ox: c.ox, oy: c.oy };
+    full = full || c.cols !== cols || c.rows !== rows
+      || Math.abs(firstX - margin - c.ox) >= cols / 2 || Math.abs(firstY - margin - c.oy) >= rows / 2;
+    place();
+    watch(); // remember the new place
+    c.shelter.clear();
+    if (!full) shift = from;
+  }
+
+  if (full) paintStaticLayer(c, world, get, null, null);
+  else if (shift || flow) paintStaticLayer(c, world, get, shift, flow);
   return c;
 }
 
-function paintStaticLayer(c, world, get) {
+/**
+ * Paint the whole cache, or, given where it was before (`from`) or a tile
+ * rectangle of water (`flow`), only what those uncover.
+ */
+function paintStaticLayer(c, world, get, from, flow) {
   const { ox, oy, cols, rows, sheltered } = c;
   const tilePx = c.ts * SX;
-  // Tile edges are snapped to whole device pixels: no seams, no shimmer.
-  const X = (tx) => Math.round((tx - ox) * tilePx);
-  const Y = (ty) => Math.round((ty - oy) * c.ts * SY);
-  const cw = Math.max(1, X(ox + cols));
-  const ch = Math.max(1, Y(oy + rows));
-  const tctx = c.cctx;
-  if (c.cvs.width !== cw || c.cvs.height !== ch) {
-    c.cvs.width = cw;
-    c.cvs.height = ch;
-  } else {
-    tctx.clearRect(0, 0, cw, ch);
+  // Tile edges are snapped to whole device pixels: no seams, no shimmer. They
+  // count from where the cache was last painted whole, so what a move keeps and
+  // what it paints afresh round alike.
+  if (!from && !flow) {
+    c.anchorX = ox;
+    c.anchorY = oy;
   }
-  tctx.imageSmoothingEnabled = true;
-  tctx.imageSmoothingQuality = 'low';
-  c.tilePx = tilePx;
+  const gx = (tx) => Math.round((tx - c.anchorX) * tilePx);
+  const gy = (ty) => Math.round((ty - c.anchorY) * c.ts * SY);
+  const x00 = gx(ox);
+  const y00 = gy(oy);
+  const X = (tx) => gx(tx) - x00;
+  const Y = (ty) => gy(ty) - y00;
+  const tctx = c.cctx;
 
   const vis = [];
+  let top = oy + rows;
   for (let ty = oy; ty < oy + rows; ty++) {
     if (ty < 0 || ty >= WORLD_H) continue;
     const y = Y(ty);
@@ -743,15 +789,71 @@ function paintStaticLayer(c, world, get) {
     for (let tx = ox; tx < ox + cols; tx++) {
       const x = X(tx);
       const wx = wrapX(tx);
-      vis.push({ tx, ty, wx, id: getTile(world, wx, ty), x, y, w: X(tx + 1) - x, h });
+      const id = getTile(world, wx, ty);
+      vis.push({ tx, ty, wx, id, x, y, w: X(tx + 1) - x, h });
+      if (ty < top && (id !== BLOCK.AIR || getWall(world, wx, ty) || sheltered(wx, ty))) top = ty;
     }
   }
+
+  // Rows of bare sky at the top take no canvas: memory is short on an iPad.
+  const cropY = Math.max(0, Y(Math.floor((top - 1) / 4) * 4));
+  const cw = Math.ceil(cols * tilePx) + 1;
+  const ch = Math.max(1, Math.ceil(rows * c.ts * SY) + 1 - cropY);
+  let regions = null;
+  if ((from || flow) && c.cvs.width === cw && c.cvs.height === ch) {
+    regions = from ? scrollRegions(from, c, cols, rows) : [];
+    if (flow) regions.push(flow);
+    if (from) {
+      tctx.setTransform(1, 0, 0, 1, 0, 0);
+      tctx.globalCompositeOperation = 'copy';
+      tctx.drawImage(c.cvs, gx(from.ox) - x00, gy(from.oy) - y00 + c.cropY - cropY);
+      tctx.globalCompositeOperation = 'source-over';
+    }
+  } else if (c.cvs.width !== cw || c.cvs.height !== ch) {
+    c.cvs.width = cw;
+    c.cvs.height = ch;
+  } else {
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.clearRect(0, 0, cw, ch);
+  }
+  c.cropY = cropY;
+  tctx.setTransform(1, 0, 0, 1, 0, -cropY);
+  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingQuality = 'low';
+  c.tilePx = tilePx;
+
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
   c.decor = vis.filter(t => t.id === BLOCK.GLASS || t.id === BLOCK.LADDER);
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
+  if (!regions) {
+    paintCells(c, world, get, vis, c.leaves);
+    return;
+  }
+  for (const [x0, y0, x1, y1] of regions) {
+    const ax = Math.max(x0, ox);
+    const ay = Math.max(y0, oy);
+    const bx = Math.min(x1, ox + cols);
+    const by = Math.min(y1, oy + rows);
+    if (ax >= bx || ay >= by) continue;
+    // Neighbours are drawn too, for what hangs over the edge of the hole.
+    const near = (t) => t.tx >= ax - 1 && t.tx <= bx && t.ty >= ay - 1 && t.ty <= by;
+    tctx.save();
+    tctx.beginPath();
+    tctx.rect(X(ax), Y(ay), X(bx) - X(ax), Y(by) - Y(ay));
+    tctx.clip();
+    tctx.clearRect(X(ax), Y(ay), X(bx) - X(ax), Y(by) - Y(ay));
+    paintCells(c, world, get, vis.filter(near), c.leaves.filter(near));
+    tctx.restore();
+  }
+}
+
+/** The still picture of these cells: rock behind, ground, grass, far leaves. */
+function paintCells(c, world, get, vis, leaves) {
+  const { sheltered, tilePx } = c;
+  const tctx = c.cctx;
   drawCaveWalls(tctx, world, vis.filter(t => !isWetId(t.id)), sheltered, get, tilePx);
 
   // —— Terrain ——
@@ -806,7 +908,7 @@ function paintStaticLayer(c, world, get) {
   }
 
   // The leaves at the back never move; the clumps in front are drawn live.
-  drawLeaves(tctx, c.leaves, get, 0, 0, c.steps);
+  drawLeaves(tctx, leaves, get, 0, 0, c.steps);
 }
 
 /**
@@ -1756,9 +1858,17 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   if (!isCreative) {
     const { hp, hunger, energy } = hud.bars;
     const health = player.hp / player.maxHp;
-    drawPips(ctx, hp, health, 'heart', { flash: fx.flash, shake: health <= 0.3, now });
-    drawPips(ctx, hunger,
-      player.hunger != null ? player.hunger / player.maxHunger : 1, 'food');
+    const food = player.hunger != null ? player.hunger / player.maxHunger : 1;
+    const pips = (g) => {
+      drawPips(g, hp, health, 'heart', { flash: fx.flash, shake: health <= 0.3, now });
+      drawPips(g, hunger, food, 'food');
+    };
+    // Shaking hearts move every frame; still ones are one picture.
+    if (health <= 0.3) pips(ctx);
+    else {
+      drawCached(ctx, 'pips', hp.x - 2, hp.y - 2, hunger.x + hunger.w - hp.x + 4, hp.h + 4,
+        pipUnits(health) + ',' + pipUnits(food) + ',' + fx.flash, pips);
+    }
     // Only while it is actually limiting them — see hudLayout.
     const efrac = player.energy / player.maxEnergy;
     if (efrac < 0.999) {
@@ -1778,13 +1888,16 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // plain text in the corner with no card behind them, and only if Options
   // has them on.
   if (ui.showCoords !== false) {
-    ctx.fillStyle = 'rgba(232,255,240,0.72)';
-    ctx.font = '600 11px system-ui';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
     // Under the Menu button.
     const m = chromeLayout(W, H).menu;
-    ctx.fillText('x' + wrapX(Math.floor(player.x)) + ' y' + Math.floor(player.y), m.x + 2, m.y + m.h + 16);
+    const where = 'x' + wrapX(Math.floor(player.x)) + ' y' + Math.floor(player.y);
+    drawCached(ctx, 'where', m.x, m.y + m.h + 2, 130, 20, where, (g) => {
+      g.fillStyle = 'rgba(232,255,240,0.72)';
+      g.font = '600 11px system-ui';
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      g.fillText(where, m.x + 2, m.y + m.h + 16);
+    });
   }
 
   // Minimap — top right
@@ -1799,21 +1912,29 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
   const spots = hudTextSpots(W, H, HOTBAR_SIZE, { creative: isCreative, obstacles, promptW });
   if (ui.prompt) {
-    drawPill(ctx, ui.prompt, W / 2, spots.promptY, PROMPT_H, spots.promptW, 'rgba(6,14,10,0.65)');
+    const { promptY, promptW: most } = spots;
+    drawCached(ctx, 'prompt', W / 2 - most / 2 - 2, promptY - 2, most + 4, PROMPT_H + 4, ui.prompt, (g) => {
+      g.font = '600 12px system-ui';
+      drawPill(g, ui.prompt, W / 2, promptY, PROMPT_H, most, 'rgba(6,14,10,0.65)');
+    });
   }
 
   // Hotbar with textured icons
   // Geometry from hudLayout so the hit-tester in input.js can read the exact
   // same numbers (bb-37u).
-  drawTray(ctx, hud.tray);
-  // The selected slot is drawn last: it is larger and overlaps its neighbours.
-  const order = hud.slots.filter(r => r.i !== inv.selected).concat(hud.slots[inv.selected] || []);
-  for (const r of order) {
-    const i = r.i;
-    drawHotbarSlot(ctx, r, inv.hotbar[i], {
-      selected: i === inv.selected, pop: fx.pop, number: ui.keyHints ? (ui.slotKeys ? ui.slotKeys[i] : i + 1) : null,
-    }, drawItemIcon);
-  }
+  const { tray } = hud;
+  const numbers = hud.slots.map(r => (ui.keyHints ? (ui.slotKeys ? ui.slotKeys[r.i] : r.i + 1) : null));
+  drawCached(ctx, 'hotbar', tray.x - 6, tray.y - 6, tray.w + 12, tray.h + 12,
+    JSON.stringify([inv.hotbar, inv.selected, fx.pop, numbers]), (g) => {
+      drawTray(g, tray);
+      // The selected slot is drawn last: it is larger and overlaps its neighbours.
+      const order = hud.slots.filter(r => r.i !== inv.selected).concat(hud.slots[inv.selected] || []);
+      for (const r of order) {
+        drawHotbarSlot(g, r, inv.hotbar[r.i], {
+          selected: r.i === inv.selected, pop: fx.pop, number: numbers[r.i],
+        }, drawItemIcon);
+      }
+    });
   if (fx.name) {
     ctx.globalAlpha = fx.nameAlpha;
     ctx.font = '700 11.5px system-ui';
@@ -1831,43 +1952,25 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   if (ui.showTouch) {
     const kids = ui.controlMode === 'kids';
 
-    drawStick(ctx, ui.stickX || 0, ui.stickY || 0);
-    drawAttackPad(ctx, attackPad(player.canFly && player.flying), !!ui.attackHeld);
+    const sx = ui.stickX || 0;
+    const sy = ui.stickY || 0;
+    const reach = STICK.r + 4;
+    drawCached(ctx, 'stick', STICK.x - reach, H - STICK.up - reach, reach * 2, reach * 2,
+      sx + ',' + sy, (g) => drawStick(g, sx, sy));
+    const pad = attackPad(player.canFly && player.flying);
+    const held = !!ui.attackHeld;
+    drawCached(ctx, 'hit', W - pad.right - pad.r - 4, H - pad.up - pad.r - 4, pad.r * 2 + 8, pad.r * 2 + 8,
+      held, (g) => drawAttackPad(g, pad, held));
 
     // JUMP / UP pad — high contrast so kids can spot it on iPad
     const jx = W - JUMP.right;
     const jy = H - JUMP.up;
     const jr = kids ? 50 : 46;
     const flying = !!player.flying;
-    ctx.fillStyle = flying ? 'rgba(20, 50, 90, 0.78)' : 'rgba(20, 50, 32, 0.72)';
-    ctx.beginPath();
-    ctx.arc(jx, jy, jr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = flying ? 'rgba(120, 190, 255, 0.95)' : 'rgba(125, 255, 160, 0.95)';
+    drawCached(ctx, 'jump', jx - jr - 4, jy - jr - 4, jr * 2 + 8, jr * 2 + 8, flying,
+      (g) => drawJumpPad(g, jx, jy, jr, flying));
+    // Next frame's minimap frame is stroked with whatever width is left here.
     ctx.lineWidth = 3.5;
-    ctx.stroke();
-    // Inner fill
-    const jg = ctx.createRadialGradient(jx, jy - 6, 4, jx, jy, 40);
-    if (flying) {
-      jg.addColorStop(0, 'rgba(120, 190, 255, 0.55)');
-      jg.addColorStop(1, 'rgba(40, 90, 150, 0.35)');
-    } else {
-      jg.addColorStop(0, 'rgba(125, 255, 160, 0.55)');
-      jg.addColorStop(1, 'rgba(40, 120, 70, 0.35)');
-    }
-    ctx.fillStyle = jg;
-    ctx.beginPath();
-    ctx.arc(jx, jy, jr - 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e8fff0';
-    ctx.font = '800 20px system-ui';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('▲', jx, jy - 10);
-    ctx.font = '800 13px system-ui';
-    ctx.fillStyle = flying ? '#9fd4ff' : '#7dffa0';
-    ctx.fillText(flying ? 'UP' : 'JUMP', jx, jy + 14);
-    ctx.textBaseline = 'alphabetic';
 
     // Creative fly: DOWN pad left of JUMP (away from hotbar)
     if (flying) {
@@ -1953,6 +2056,38 @@ function drawStick(ctx, dx, dy) {
   ctx.arc(x + dx * 28, y + dy * 28, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+function drawJumpPad(ctx, jx, jy, jr, flying) {
+  ctx.fillStyle = flying ? 'rgba(20, 50, 90, 0.78)' : 'rgba(20, 50, 32, 0.72)';
+  ctx.beginPath();
+  ctx.arc(jx, jy, jr, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = flying ? 'rgba(120, 190, 255, 0.95)' : 'rgba(125, 255, 160, 0.95)';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  // Inner fill
+  const jg = ctx.createRadialGradient(jx, jy - 6, 4, jx, jy, 40);
+  if (flying) {
+    jg.addColorStop(0, 'rgba(120, 190, 255, 0.55)');
+    jg.addColorStop(1, 'rgba(40, 90, 150, 0.35)');
+  } else {
+    jg.addColorStop(0, 'rgba(125, 255, 160, 0.55)');
+    jg.addColorStop(1, 'rgba(40, 120, 70, 0.35)');
+  }
+  ctx.fillStyle = jg;
+  ctx.beginPath();
+  ctx.arc(jx, jy, jr - 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8fff0';
+  ctx.font = '800 20px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('▲', jx, jy - 10);
+  ctx.font = '800 13px system-ui';
+  ctx.fillStyle = flying ? '#9fd4ff' : '#7dffa0';
+  ctx.fillText(flying ? 'UP' : 'JUMP', jx, jy + 14);
+  ctx.textBaseline = 'alphabetic';
 }
 
 function drawAttackPad(ctx, pad, held) {

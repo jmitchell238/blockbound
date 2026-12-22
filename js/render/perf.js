@@ -7,12 +7,18 @@
  * Remembers a rectangle of a flat world array and says whether it changed.
  * Comparing beats dirty marks: gravity and world gen write tiles directly, and
  * a missed mark would leave a stale picture on screen.
+ *
+ * After a change in the same place, `changed.soft` says every altered cell
+ * passed `isSoft(was, is)`, and `changed.box` is [i0, j0, i1, j1] round them,
+ * counted from x0 and from row 0.
  */
-export function makeRegionWatch() {
+export function makeRegionWatch(isSoft) {
   let last = null;
   let src = null;
   let key = '';
   return function changed(data, worldW, x0, y0, w, h) {
+    changed.soft = false;
+    changed.box = null;
     const top = Math.max(0, y0);
     const rows = Math.max(0, Math.min(Math.floor(data.length / worldW), y0 + h) - top);
     const k = x0 + ',' + top + ',' + w + ',' + rows + ',' + worldW;
@@ -22,10 +28,17 @@ export function makeRegionWatch() {
       same = false;
     }
     let col = ((x0 % worldW) + worldW) % worldW;
+    let soft = same && !!isSoft;
+    let i0 = w, j0 = Infinity, i1 = -1, j1 = -1;
     for (let i = 0; i < w; i++) {
       for (let j = 0, p = top * worldW + col, q = i; j < rows; j++, p += worldW, q += w) {
         const v = data[p];
         if (last[q] !== v) {
+          if (soft && !isSoft(last[q], v)) soft = false;
+          if (i < i0) i0 = i;
+          if (i > i1) i1 = i;
+          if (j + top < j0) j0 = j + top;
+          if (j + top > j1) j1 = j + top;
           last[q] = v;
           same = false;
         }
@@ -34,6 +47,10 @@ export function makeRegionWatch() {
     }
     src = data;
     key = k;
+    if (soft && i1 >= 0) {
+      changed.soft = true;
+      changed.box = [i0, j0, i1, j1];
+    }
     return !same;
   };
 }
@@ -106,4 +123,22 @@ export function makeQualityGovernor() {
       return true;
     },
   };
+}
+
+/**
+ * The tile rectangles of a moved cache that must be painted again, as
+ * [x0, y0, x1, y1] with the far edges outside. `from` and `to` are the old and
+ * new top left corners. `keep` is how many old edge tiles are painted again,
+ * because a neighbour's grass or leaves hang over them.
+ */
+export function scrollRegions(from, to, cols, rows, keep = 2) {
+  const out = [];
+  const dx = to.ox - from.ox;
+  const dy = to.oy - from.oy;
+  const { ox, oy } = to;
+  if (dx > 0) out.push([ox + cols - dx - keep, oy, ox + cols, oy + rows], [ox, oy, ox + keep, oy + rows]);
+  if (dx < 0) out.push([ox, oy, ox - dx + keep, oy + rows], [ox + cols - keep, oy, ox + cols, oy + rows]);
+  if (dy > 0) out.push([ox, oy + rows - dy - keep, ox + cols, oy + rows], [ox, oy, ox + cols, oy + keep]);
+  if (dy < 0) out.push([ox, oy, ox + cols, oy - dy + keep], [ox, oy + rows - keep, ox + cols, oy + rows]);
+  return out;
 }
