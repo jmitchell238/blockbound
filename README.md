@@ -41,6 +41,7 @@ The Controls button in the menu switches touch controls between Stick and Kids. 
 - Wrapping worlds up to 16,384 tiles wide, local lighting, falling sand and snow
 - Survival: hunger, fall damage, respawning at your bed, zombies and skeletons at night, wolves
 - Building: doors, chests, furnace, platforms, campfires, a boat, a bucket, wall torches
+- Portals: a Home portal in every new world, craft more and jump between them
 - Combat with fists or a sword, a backpack inventory, chests, and tabbed crafting
 
 ### World sizes

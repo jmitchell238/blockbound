@@ -3,7 +3,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
-import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS } from '../content/blocks.js';
 import { FOOD, isTool, isFood, isWeapon } from '../content/tools.js';
 import { itemName, isBlockItem } from '../content/items.js';
 import {
@@ -42,6 +42,9 @@ import { drawItemCached } from './iconCache.js';
 import { drawHero } from './hero/draw.js';
 import { SX, SY } from './scale.js';
 import { makeRegionWatch } from './perf.js';
+import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
+import { drawPortalPanel } from './portalMenu.js';
+import { isWholePortal } from '../interact/portals.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
@@ -290,6 +293,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   // Sign words go on after the terrain: a sign is a label, and a label that
   // half a block covers up is no label at all.
   try { drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY); } catch (_) {}
+  try { drawPortalLights(ctx, world, cam, ts, sky, now, !!(ui && ui.reducedMotion)); } catch (_) {}
 
   try { if (ents) drawEntities(ctx, ents, cam, ts); } catch (_) {}
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
@@ -339,14 +343,16 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   }
   try {
     if (ui.chestOpen) drawChestPanel(ctx, inv, ui);
+    if (ui.portalOpen) drawPortalPanel(ctx, world, ui);
     if (ui.bagOpen) drawBagPanel(ctx, inv, ui);
     if (ui.creativeOpen) drawCreativePanel(ctx, inv, ui);
     if (ui.craftOpen) drawCraftPanel(ctx, inv, world, player, ui);
-    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen) {
+    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen) {
       drawInvDragGhost(ctx, ui);
       drawHoverTip(ctx, ui);
       drawMenuToast(ctx, ui);
     }
+    if (ui.travel) drawTravelSwirl(ctx, W, H, ui.travel.t / ui.travel.dur);
   } catch (err) {
     console.warn('[blockbound] menu panel', err);
     try {
@@ -357,6 +363,21 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       ctx.textAlign = 'center';
       ctx.fillText('Menu glitch — tap Menu', W / 2, H / 2);
     } catch (_) {}
+  }
+}
+
+/** The moving part of each portal in view. There are at most a dozen. */
+function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
+  const all = world.meta && world.meta.portals;
+  if (!all) return;
+  for (const key in all) {
+    const [bx, by] = key.split(',').map(Number);
+    const x = (nearestViewX(cam.x, bx) - cam.x) * ts + W / 2;
+    const y = (by - 2 - cam.y) * ts + H / 2;
+    if (x > W + ts * 2 || x < -ts * 4 || y > H + ts || y < -ts * 4 || !isWholePortal(world, bx, by)) continue;
+    const t = still ? 0 : now * 0.001;
+    drawPortalSwirl(ctx, x, y, ts, t * 1.1 + bx);
+    drawPortalGlow(ctx, x, y, ts, (0.16 + 0.5 * (1 - sky.day)) * (0.9 + 0.1 * Math.sin(t * 2.2 + bx)));
   }
 }
 
@@ -1526,7 +1547,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     drawLanternSprite(ctx, sx, sy, ts, mode, wx * 5 + (ty || 0));
   } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || id === BLOCK.BED || id === BLOCK.CHEST
       || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
-      || id === BLOCK.SIGN || id === BLOCK.WORKBENCH) {
+      || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
     const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
@@ -1884,6 +1905,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
   if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
+  if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {
     ctx.imageSmoothingEnabled = true;
@@ -1967,6 +1989,7 @@ const MINI_COLORS = (() => {
   set(0xddbb66, BLOCK.SAND);
   set(0xeeeeff, BLOCK.SNOW);
   set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
+  for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
   return c;
 })();
 let _mini = null;
@@ -2035,6 +2058,25 @@ export function drawMinimap(ctx, world, player, cam) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(_mini.canvas, mx - (originX - x0) * px, my - (originY - y0) * py, w * px, h * py);
   ctx.restore();
+
+  // Portals are bright marks; one off the edge of the map stays pinned to it.
+  const portals = (world.meta && world.meta.portals) || {};
+  for (const key in portals) {
+    const [bx, by] = key.split(',').map(Number);
+    if (!isWholePortal(world, bx, by)) continue;
+    const dx = wrapDeltaX(player.x, bx + 1) * px;
+    const dy = (by - 0.5 - player.y) * py;
+    const x = mx + mw / 2 + Math.max(-mw / 2 + 4, Math.min(mw / 2 - 4, dx));
+    const y = my + mh / 2 + Math.max(-mh / 2 + 4, Math.min(mh / 2 - 4, dy));
+    ctx.beginPath();
+    ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y);
+    ctx.closePath();
+    ctx.fillStyle = '#e27bff';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
 
   // Player blip
   ctx.fillStyle = '#fff';

@@ -18,6 +18,8 @@ export function makeWorldMeta() {
     liquid: Object.create(null),
     /** tileKey → the words written on a sign. */
     signText: Object.create(null),
+    /** tileKey of a portal's bottom-left cell → { name }. See interact/portals.js. */
+    portals: Object.create(null),
   };
 }
 
@@ -116,6 +118,7 @@ export function serializeMeta(meta) {
     lanternMode: Object.assign({}, meta.lanternMode || {}),
     liquid: Object.assign({}, meta.liquid || {}),
     signText: Object.assign({}, meta.signText || {}),
+    portals: Object.assign({}, meta.portals || {}),
     known: meta.known ? Object.assign({}, meta.known) : undefined,
     fresh: Object.assign({}, meta.fresh || {}),
   };
@@ -131,6 +134,7 @@ export function deserializeMeta(data) {
   if (data.lanternMode) meta.lanternMode = Object.assign(Object.create(null), data.lanternMode);
   if (data.liquid) meta.liquid = Object.assign(Object.create(null), data.liquid);
   if (data.signText) meta.signText = Object.assign(Object.create(null), data.signText);
+  if (data.portals) meta.portals = Object.assign(Object.create(null), data.portals);
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;

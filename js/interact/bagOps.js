@@ -112,6 +112,7 @@ const BLOCK_USES = {
   [BLOCK.LADDER]: 'Climb up and down',
   [BLOCK.PLATFORM]: 'Stand on it, jump up through it',
   [BLOCK.SIGN]: 'Write words on it',
+  [BLOCK.PORTAL]: 'Jump between your portals',
   [BLOCK.COAL]: 'Fuel for torches and furnaces',
   [BLOCK.IRON]: 'Melt it in a Furnace',
   [BLOCK.GOLD]: 'Melt it in a Furnace',
