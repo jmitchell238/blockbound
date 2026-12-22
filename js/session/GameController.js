@@ -83,7 +83,7 @@ import {
   ROD, planCast, castSpot, startFishing, lineLost, stepFishing, pull, makeStock, refillStock, rollCatch, landCatch,
 } from '../interact/fishing.js';
 import { updateWeather } from '../systems/weather.js';
-import { updateWorldServices } from '../systems/autosave.js';
+import { updateWorldServices, tickAutosave, saveSession } from '../systems/autosave.js';
 import { tickLiquids } from '../world/liquid.js';
 import {
   applyKidsNav, setMoveTarget, clearMoveTarget, clearKidsQueue,
@@ -424,6 +424,7 @@ export function gameUpdate(dt) {
     // No toast: the full-screen overlay already says it, louder.
     if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
+    if (s.paused) saveSession(s);
   }
   if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
   // None over an open window.
@@ -619,6 +620,7 @@ export function gameUpdate(dt) {
     input.holdMining = false;
     s.timeOfDay = (s.timeOfDay + dt / DAY_LEN * 0.25) % 1;
     workBehindWindow(s, dt);
+    tickAutosave(s, dt);
     return;
   }
 

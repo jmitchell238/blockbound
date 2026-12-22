@@ -24,22 +24,57 @@ export function updateWorldServices(s, dt) {
     s.lightTimer = 0;
   }
 
+  tickAutosave(s, dt);
+}
+
+/** Runs behind open windows too, not only during play. */
+export function tickAutosave(s, dt) {
   s.saveTimer += dt;
-  if (s.saveTimer > 12) {
-    s.saveTimer = 0;
-    const ok = persistSession(world, player, inv, s.timeOfDay, stats, ents, s.difficultyId);
-    // localStorage is ~5 MB for the whole origin and a heavily dug world can be
-    // 1.7 MB. When it fills, the write throws and everything built since the
-    // last good save is gone. Say so — loudly, and keep saying it, because the
-    // child will otherwise keep building into a world nobody is writing down.
-    if (ok === false) {
-      s._saveFailT = (s._saveFailT || 0) + 1;
-      if (s._saveFailT === 1 || s._saveFailT % 5 === 0) {
-        toast(s.ui, '⚠ Could not save — device storage is full');
-      }
-    } else if (s._saveFailT) {
-      s._saveFailT = 0;
-      toast(s.ui, 'Saved again ✓');
-    }
+  if (s.saveTimer > 12) saveSession(s);
+}
+
+/** Save now. Never throws; false means nothing was written. */
+export function saveSession(s) {
+  s.saveTimer = 0;
+  let ok;
+  try {
+    const { world, player, inv, stats, ents } = s;
+    ok = persistSession(world, player, inv, s.timeOfDay, stats, ents, s.difficultyId);
+  } catch (e) {
+    console.warn('[blockbound] save failed', e);
+    return false;
   }
+  // localStorage is ~5 MB for the whole origin and a heavily dug world can be
+  // 1.7 MB. When it fills, the write throws and everything built since the
+  // last good save is gone. Say so — loudly, and keep saying it, because the
+  // child will otherwise keep building into a world nobody is writing down.
+  if (ok === false) {
+    s._saveFailT = (s._saveFailT || 0) + 1;
+    if (s._saveFailT === 1 || s._saveFailT % 5 === 0) {
+      toast(s.ui, '⚠ Could not save — device storage is full');
+    }
+  } else if (s._saveFailT) {
+    s._saveFailT = 0;
+    toast(s.ui, 'Saved again ✓');
+  }
+  return ok !== false;
+}
+
+/**
+ * Save the moment the page is hidden or left, which may be the last chance.
+ * `current` gives the session being played, or null on any menu screen: a
+ * session left behind there must not be written over another world.
+ */
+export function saveOnLeave(doc, win, current) {
+  // Hiding and leaving arrive together, and nothing changes in between.
+  let done = false;
+  const leave = () => {
+    if (done) return;
+    const s = current();
+    if (s) done = saveSession(s);
+  };
+  const back = () => { done = false; };
+  doc.addEventListener('visibilitychange', () => (doc.visibilityState === 'hidden' ? leave() : back()));
+  win.addEventListener('pagehide', leave);
+  win.addEventListener('pageshow', back);
 }
