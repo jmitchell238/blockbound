@@ -83,7 +83,7 @@ import {
   ROD, planCast, castSpot, startFishing, lineLost, stepFishing, pull, makeStock, refillStock, rollCatch, landCatch,
 } from '../interact/fishing.js';
 import { updateWeather } from '../systems/weather.js';
-import { updateWorldServices } from '../systems/autosave.js';
+import { updateWorldServices, tickAutosave, saveSession, spillDecor } from '../systems/autosave.js';
 import { tickLiquids } from '../world/liquid.js';
 import {
   applyKidsNav, setMoveTarget, clearMoveTarget, clearKidsQueue,
@@ -424,6 +424,7 @@ export function gameUpdate(dt) {
     // No toast: the full-screen overlay already says it, louder.
     if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
+    if (s.paused) saveSession(s);
   }
   if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
   // None over an open window.
@@ -619,17 +620,13 @@ export function gameUpdate(dt) {
     input.holdMining = false;
     s.timeOfDay = (s.timeOfDay + dt / DAY_LEN * 0.25) % 1;
     workBehindWindow(s, dt);
+    tickAutosave(s, dt);
     return;
   }
 
   if (player.hp <= 0) stopCrafting(s);
   updateSurvival(s, dt);
   if (player.ride) rideControls(s, dt);
-
-  let minePower = TOOLS[inv.tool] ? TOOLS[inv.tool].power : 1;
-  if (player.mining) {
-    minePower = toolPowerFor(inv, getTile(world, player.mining.tx, player.mining.ty));
-  }
 
   // Hold-to-mine only: until hold engages, force mine target clear
   // (placeTx still tracks the finger for tap-place / hover)
@@ -643,12 +640,15 @@ export function gameUpdate(dt) {
     input.mineTy = input.placeTy;
   }
 
+  // The dig time is fixed on its first frame, so the power must suit the tile now.
+  const target = input.mineTx != null ? getTile(world, input.mineTx, input.mineTy) : null;
+  let minePower = toolPowerFor(inv.tool, target);
   // Auto tool: the right carried tool does this dig. The chosen slot never moves.
   let auto = null;
-  if (input.mineTx != null && !player.godMode && getAutoTool()) {
-    auto = chooseTool(inv, getTile(world, input.mineTx, input.mineTy));
+  if (target != null && !player.godMode && getAutoTool()) {
+    auto = chooseTool(inv, target);
     if (auto && auto.slot === selectedSlot(inv)) auto = null;
-    if (auto) minePower = Math.max(minePower, TOOLS[auto.slot.id].power);
+    if (auto) minePower = Math.max(minePower, toolPowerFor(auto.slot.id, target));
   }
 
   const prevX = player.x;
@@ -754,6 +754,9 @@ export function gameUpdate(dt) {
     const meta = BLOCK_META[result.mined.id];
     spawnBurst(s.particles, result.mined.tx + 0.5, result.mined.ty + 0.5, (meta && meta.color) || '#c4a060', 10);
 
+    // Every tile this dig clears, for what was resting on it.
+    const gone = [{ x: result.mined.tx, y: result.mined.ty }];
+
     // Drops (floating)
     let dropId = meta && meta.drops;
     let dropN = 1;
@@ -776,6 +779,7 @@ export function gameUpdate(dt) {
       const otherWanted = result.mined.id === BLOCK.DOOR ? BLOCK.DOOR_TOP : BLOCK.DOOR;
       if (getTile(world, mx, otherY) === otherWanted) {
         setTile(world, mx, otherY, BLOCK.AIR);
+        gone.push({ x: mx, y: otherY });
       }
       const baseY = result.mined.id === BLOCK.DOOR ? my : otherY;
       delete world.meta.openDoors[tileKey(mx, baseY)];
@@ -790,6 +794,7 @@ export function gameUpdate(dt) {
       const otherY = result.mined.ty + (top ? 1 : -1);
       if (getTile(world, result.mined.tx, otherY) === (top ? BLOCK.LAMP_POST : BLOCK.LAMP_TOP)) {
         setTile(world, result.mined.tx, otherY, BLOCK.AIR);
+        gone.push({ x: result.mined.tx, y: otherY });
       }
       if (top) spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, BLOCK.LAMP_POST, 1);
     }
@@ -839,9 +844,11 @@ export function gameUpdate(dt) {
         if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
         spillSeeds(s, t, false);
         spillVines(s, t.tx, t.ty);
+        gone.push({ x: t.tx, y: t.ty });
       }
       if (felled.length) stats.blocksMined += felled.length;
     }
+    spillDecor(s, gone);
 
     if (!player.godMode) {
       const worn = auto ? wearTool(inv, auto) : inv.tool !== 'hand' ? wearSelectedTool(inv) : null;
@@ -3593,6 +3600,7 @@ export function undoLastPrefab() {
   }
   const { world, ui } = session;
   undoPrefab(world, ui.lastPrefabUndo);
+  spillDecor(session, ui.lastPrefabUndo);
   ui.lastPrefabUndo = null;
   toast(session.ui, 'Build undone');
 }

@@ -1663,7 +1663,7 @@ console.log('\nPrefab tests');
   // untouched terrain collapsed naturally-generated sand over a cave.
   ok(!/tickGravityNear\(\s*world,\s*player/.test(auto),
     'the periodic gravity tick no longer keys off the player position');
-  ok(auto.includes('tickGravity(world)'), 'the periodic tick drains the disturbance queue');
+  ok(/tickGravity\(world\b/.test(auto), 'the periodic tick drains the disturbance queue');
 
   BB.applyWorldSize(1024);
   const w = Wld.generateWorld(1234);

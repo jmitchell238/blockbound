@@ -1,8 +1,8 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, isPlatform, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, setTile, isSolid } from '../world/index.js';
+import { getTile, getWall, setTile, isSolid, wrapX } from '../world/index.js';
 import { isShaped } from '../world/shapes.js';
 
 /** A vine hangs from a full block, a platform, leaves or more vine. */
@@ -28,6 +28,44 @@ export function decorSupported(world, id, x, y) {
     return wall || side || isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1));
   }
   return floor;
+}
+
+const BESIDE = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]];
+
+export function stillHeld(world, id, x, y) {
+  const below = getTile(world, x, y + 1);
+  // The head of a lamp post stands on its post.
+  if (id === BLOCK.LAMP_TOP) return below === BLOCK.LAMP_POST;
+  // A village well's poles are lamp posts, one on the other on a half block.
+  if (id === BLOCK.LAMP_POST && (below === BLOCK.LAMP_POST || isSolid(world, x, y + 1))) return true;
+  return decorSupported(world, id, x, y);
+}
+
+/**
+ * Tiles at `changed` went or moved: take down every piece beside them that
+ * nothing holds now, and whatever that piece was holding. Signs stay.
+ * Returns [{ x, y, items }], items being what each one leaves behind.
+ */
+export function dropUnsupported(world, changed) {
+  const queue = changed.slice();
+  const fell = [];
+  for (let i = 0; i < queue.length; i++) {
+    for (const [dx, dy] of BESIDE) {
+      const x = wrapX(queue[i].x + dx);
+      const y = queue[i].y + dy;
+      const id = getTile(world, x, y);
+      if (!isThin(id) || id === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
+      const items = BLOCK_META[id].drops != null ? [BLOCK_META[id].drops] : [];
+      if (id === BLOCK.PLANT_POT && potItem(world, x, y)) {
+        items.push(potItem(world, x, y));
+        setPot(world, x, y, null);
+      }
+      setTile(world, x, y, BLOCK.AIR);
+      fell.push({ x, y, items });
+      queue.push({ x, y });
+    }
+  }
+  return fell;
 }
 
 /** Take down the vines under (x, y) that lost their hold. Returns their rows. */

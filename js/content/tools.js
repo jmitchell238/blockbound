@@ -1,21 +1,35 @@
-import { BLOCK } from './blocks.js';
+import { BLOCK, COLORS, BENCHES } from './blocks.js';
+
+/** What each kind of tool digs: Auto tool picks by it and it earns the bonus. */
+export const TOOL_BLOCKS = {
+  pick: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA,
+    BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i),
+    BLOCK.SANDSTONE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK,
+    ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],
+  axe: [BLOCK.WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
+    BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD, BLOCK.SLOPE_WOOD_L, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
+    BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP],
+  shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
+};
+// An axe is quick through these too, though Auto tool saves its wear.
+const AXE_BONUS = [...TOOL_BLOCKS.axe, BLOCK.FENCE, BLOCK.LEAVES];
 
 /** Tool power multiplies mining speed. Weapons also have damage + reach. */
 export const TOOLS = {
   hand:      { id: 'hand', name: 'Hands', power: 1, durability: Infinity, damage: 9, reach: 1.65 },
-  wood_pick: { id: 'wood_pick', name: 'Wood Pickaxe', power: 2.2, durability: 80, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.COPPER], damage: 6, reach: 1.5 },
-  stone_pick:{ id: 'stone_pick', name: 'Stone Pickaxe', power: 3.5, durability: 160, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.COPPER], damage: 7, reach: 1.5 },
-  iron_pick: { id: 'iron_pick', name: 'Iron Pickaxe', power: 5.5, durability: 320, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER], damage: 8, reach: 1.5 },
-  gold_pick: { id: 'gold_pick', name: 'Gold Pickaxe', power: 7.5, durability: 200, mineBonus: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER], damage: 7, reach: 1.5 },
-  wood_axe:  { id: 'wood_axe', name: 'Wood Axe', power: 2.5, durability: 80, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF], damage: 7, reach: 1.5 },
-  stone_axe: { id: 'stone_axe', name: 'Stone Axe', power: 3.8, durability: 160, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF], damage: 8, reach: 1.5 },
-  iron_axe:  { id: 'iron_axe', name: 'Iron Axe', power: 5.2, durability: 300, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF], damage: 9, reach: 1.5 },
-  wood_shovel:  { id: 'wood_shovel', name: 'Wood Shovel', power: 2.0, durability: 70, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 5, reach: 1.5, shovel: true },
-  stone_shovel: { id: 'stone_shovel', name: 'Stone Shovel', power: 3.2, durability: 140, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 6, reach: 1.5, shovel: true },
-  iron_shovel:  { id: 'iron_shovel', name: 'Iron Shovel', power: 4.8, durability: 280, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 7, reach: 1.5, shovel: true },
+  wood_pick: { id: 'wood_pick', name: 'Wood Pickaxe', power: 2.2, durability: 80, mineBonus: TOOL_BLOCKS.pick, damage: 6, reach: 1.5 },
+  stone_pick:{ id: 'stone_pick', name: 'Stone Pickaxe', power: 3.5, durability: 160, mineBonus: TOOL_BLOCKS.pick, damage: 7, reach: 1.5 },
+  iron_pick: { id: 'iron_pick', name: 'Iron Pickaxe', power: 5.5, durability: 320, mineBonus: TOOL_BLOCKS.pick, damage: 8, reach: 1.5 },
+  gold_pick: { id: 'gold_pick', name: 'Gold Pickaxe', power: 7.5, durability: 200, mineBonus: TOOL_BLOCKS.pick, damage: 7, reach: 1.5 },
+  wood_axe:  { id: 'wood_axe', name: 'Wood Axe', power: 2.5, durability: 80, mineBonus: AXE_BONUS, damage: 7, reach: 1.5 },
+  stone_axe: { id: 'stone_axe', name: 'Stone Axe', power: 3.8, durability: 160, mineBonus: AXE_BONUS, damage: 8, reach: 1.5 },
+  iron_axe:  { id: 'iron_axe', name: 'Iron Axe', power: 5.2, durability: 300, mineBonus: AXE_BONUS, damage: 9, reach: 1.5 },
+  wood_shovel:  { id: 'wood_shovel', name: 'Wood Shovel', power: 2.0, durability: 70, mineBonus: TOOL_BLOCKS.shovel, damage: 5, reach: 1.5, shovel: true },
+  stone_shovel: { id: 'stone_shovel', name: 'Stone Shovel', power: 3.2, durability: 140, mineBonus: TOOL_BLOCKS.shovel, damage: 6, reach: 1.5, shovel: true },
+  iron_shovel:  { id: 'iron_shovel', name: 'Iron Shovel', power: 4.8, durability: 280, mineBonus: TOOL_BLOCKS.shovel, damage: 7, reach: 1.5, shovel: true },
   // Gold: quicker than iron, but it wears out sooner.
-  gold_axe:  { id: 'gold_axe', name: 'Gold Axe', power: 7.2, durability: 190, mineBonus: [BLOCK.FENCE, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF], damage: 10, reach: 1.5 },
-  gold_shovel: { id: 'gold_shovel', name: 'Gold Shovel', power: 6.6, durability: 170, mineBonus: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY], damage: 7, reach: 1.5, shovel: true },
+  gold_axe:  { id: 'gold_axe', name: 'Gold Axe', power: 7.2, durability: 190, mineBonus: AXE_BONUS, damage: 10, reach: 1.5 },
+  gold_shovel: { id: 'gold_shovel', name: 'Gold Shovel', power: 6.6, durability: 170, mineBonus: TOOL_BLOCKS.shovel, damage: 7, reach: 1.5, shovel: true },
   gold_sword:  { id: 'gold_sword', name: 'Gold Sword', power: 1.5, durability: 220, damage: 27, reach: 2.3, weapon: true },
   wood_sword:  { id: 'wood_sword', name: 'Wood Sword', power: 1.2, durability: 100, damage: 12, reach: 2.0, weapon: true },
   stone_sword: { id: 'stone_sword', name: 'Stone Sword', power: 1.3, durability: 180, damage: 16, reach: 2.1, weapon: true },

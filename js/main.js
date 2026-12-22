@@ -33,6 +33,8 @@ import {
   commitSignText, pendingSignEdit,
 } from './session/index.js';
 
+import { saveOnLeave } from './systems/autosave.js';
+
 const cv = document.getElementById('cv');
 let ctx = null;
 
@@ -1169,7 +1171,9 @@ async function playSelectedWorld() {
       const ok = loadWorldData(selectedListId);
       if (!ok) {
         // Corrupt / missing payload — regenerate from seed
+        const damaged = save.loadError; // selectWorld starts `save` afresh
         selectWorld(selectedListId);
+        save.loadError = damaged;
         save.seed = meta.seed;
         save.seedString = meta.seedString;
         save.difficultyId = meta.difficultyId;
@@ -1820,6 +1824,8 @@ updateMuteButtons();
 updateControlModeUi();
 updatePlayToggleUi();
 setScreen('title');
+// Closing, reloading or leaving Safari must not cost any work.
+saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null));
 registerSW();
 checkRemoteVersion();
 

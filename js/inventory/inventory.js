@@ -131,11 +131,11 @@ export function syncEquippedTool(inv) {
   }
 }
 
-export function toolPowerFor(inv, blockId) {
-  const t = TOOLS[inv.tool] || TOOLS.hand;
+export function toolPowerFor(toolId, blockId) {
+  const t = TOOLS[toolId] || TOOLS.hand;
   let power = t.power || 1;
   if (t.mineBonus && t.mineBonus.indexOf(blockId) >= 0) power *= 1.35;
-  if ((inv.tool === 'wood_axe' || inv.tool === 'stone_axe') &&
+  if ((toolId === 'wood_axe' || toolId === 'stone_axe') &&
       (blockId === BLOCK.WOOD || blockId === BLOCK.LEAVES || blockId === BLOCK.PLANKS)) {
     power *= 1.2;
   }

@@ -183,9 +183,9 @@ export function scheduleGravityNear(world, cx, cy, radius) {
  * itself and the cell above it, so a column keeps falling across ticks and the
  * queue drains to empty once everything has settled.
  *
- * Returns the number of blocks that fell.
+ * Returns the number of blocks that fell; the cells they left go in `vacated`.
  */
-export function tickGravity(world) {
+export function tickGravity(world, vacated) {
   const q = world.gravityCells;
   if (!q || !q.size) return 0;
   // Bottom-up: the lowest block moves first, so a stacked column collapses
@@ -214,6 +214,7 @@ export function tickGravity(world) {
     scheduleCell(world, x, y);
     scheduleCell(world, x, y + 1);
     moved++;
+    if (vacated) vacated.push({ x, y });
 
     // Keep falling next tick, and let whatever sat on top follow it down.
     scheduleGravity(world, x, y + 1);

@@ -19,8 +19,8 @@ globalThis.localStorage ||= {
   getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; },
 };
 
-const { BLOCK } = await load('js/content/blocks.js');
-const { isTool } = await load('js/content/tools.js');
+const { BLOCK, BLOCK_META } = await load('js/content/blocks.js');
+const { isTool, TOOLS, TOOL_BLOCKS } = await load('js/content/tools.js');
 const I = await load('js/inventory/inventory.js');
 const Ops = await load('js/interact/bagOps.js');
 const A = await load('js/interact/autoTool.js');
@@ -330,6 +330,35 @@ await section('Auto tool while digging', () => {
   Save.setAutoTool(false);
   dig(BLOCK.STONE);
   ok(v.hotbar[1].durability === 39, 'the switch turns it off');
+});
+
+await section('The right tool digs faster from the first frame', () => {
+  const kinds = Object.entries(TOOL_BLOCKS);
+  const tools = Object.keys(TOOLS);
+  ok(kinds.every(([kind, ids]) => ids.every(id => A.toolKindFor(id) === kind
+    && tools.filter(t => t.endsWith('_' + kind)).every(t => TOOLS[t].mineBonus.includes(id)))),
+  'every tool Auto tool may choose for a block has the bonus on it');
+
+  const need = (id) => {
+    Wld.setTile(world, bx + 1, by, id);
+    input.mineTx = bx + 1; input.mineTy = by; input.holdMining = true; input.pointerDown = true;
+    GC.gameUpdate(1 / 60);
+    const n = player.mining.need;
+    input.mineTx = input.mineTy = null; input.holdMining = input.pointerDown = false;
+    GC.gameUpdate(1 / 60);
+    return n;
+  };
+  const want = (id, power) => Math.max(0.22, BLOCK_META[id].mine / power);
+  reset([slot('wood_pick', 1, { durability: 40 }), slot(BLOCK.DIRT, 1)]);
+  v.selected = 0;
+  I.syncEquippedTool(v);
+  Save.setAutoTool(false);
+  ok(Math.abs(need(BLOCK.IRON) - want(BLOCK.IRON, TOOLS.wood_pick.power * 1.35)) < 1e-9, 'the tool in hand');
+  ok(Math.abs(need(BLOCK.DIRT) - want(BLOCK.DIRT, TOOLS.wood_pick.power)) < 1e-9, 'no bonus on the wrong block');
+  Save.setAutoTool(true);
+  v.selected = 1;
+  v.tool = 'hand';
+  ok(Math.abs(need(BLOCK.IRON) - want(BLOCK.IRON, TOOLS.wood_pick.power * 1.35)) < 1e-9, 'and the tool Auto tool takes out');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nAll put-away tests passed');
