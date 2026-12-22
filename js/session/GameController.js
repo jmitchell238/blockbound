@@ -44,6 +44,7 @@ import {
   sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
 } from '../interact/bagOps.js';
 import { chooseTool, wearTool } from '../interact/autoTool.js';
+import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
   updateHostiles, tryMeleeAttack, spawnDrop,
@@ -811,15 +812,18 @@ export function gameUpdate(dt) {
     const canInteractTap = !!(tileMeta && tileMeta.interact && tapDist <= 2.8);
 
     const kids = ui.controlMode === 'kids';
+    const animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty);
 
-    if (!mobAtTap && !player.inBoat && cropTap(s, ptx, pty, slot)) {
+    if (animal && animalTap(s, animal)) {
+      // Handled: fed, gave something, or he is on his way over.
+    } else if (!mobAtTap && !player.inBoat && cropTap(s, ptx, pty, slot)) {
       // Handled: planted, picked, or said how it is getting on.
     } else if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
       // Handled: a wall went up, came down, or was queued.
     } else if (kids) {
       // ── Kids command staging (Blockheads-style queue) ──
       // Tap far/near anything to queue work; character walks and does it.
-      if (mobAtTap && tapDist < 2.8) {
+      if ((mobAtTap || (animal && !animal.tame)) && tapDist < 2.8) {
         doPlayerAttack(s);
       } else if (tileMeta && tileMeta.interact) {
         const base = portalBase(world, ptx, pty);
@@ -888,7 +892,7 @@ export function gameUpdate(dt) {
         const ate = tryEat(inv, player);
         if (ate && ate.ok) {
           sfxPickup();
-          toast(ui, 'Ate ' + ate.food.name);
+          toast(ui, ateWords(ate.food));
         }
       } else if (isHostileNearPlayer(ents, player, 2.2) && tapDist < 2.5) {
         doPlayerAttack(s);
@@ -902,7 +906,7 @@ export function gameUpdate(dt) {
           toast(ui, 'Canceled walk');
         }
       }
-    } else if (mobAtTap) {
+    } else if (mobAtTap || (animal && !animal.tame)) {
       doPlayerAttack(s);
     } else if (canInteractTap) {
       if (!openPortalAt(s, ptx, pty)) handleUse(s);
@@ -951,7 +955,7 @@ export function gameUpdate(dt) {
       const ate = tryEat(inv, player);
       if (ate && ate.ok) {
         sfxPickup();
-        toast(ui, 'Ate ' + ate.food.name);
+        toast(ui, ateWords(ate.food));
         unlockMilestone(world.meta, stats, ui, 'fed');
       }
     } else if (
@@ -974,6 +978,8 @@ export function gameUpdate(dt) {
   const picked = updateDrops(ents, world, player, inv, dt);
   if (picked.length) sfxPickup();
   updateCritters(ents, world, dt);
+  updateAnimals(ents, world, player, inv, dt, s.timeOfDay);
+  goToAnimal(s);
 
   // Hostiles (skipped / harmless in creative)
   const hostHits = updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
@@ -1025,6 +1031,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label };
     } else if (ripeNear(world, player)) {
       ui.touchAct = { kind: 'use', label: 'Pick' };
+    } else if (!player.inBoat && animalPrompt(s)) {
+      ui.touchAct = { kind: 'use', label: animalPrompt(s) };
     } else if (player.inBoat) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
     } else if (slot && slot.id === 'boat') {
@@ -1058,6 +1066,8 @@ export function gameUpdate(dt) {
         : hit.kind === 'craft' ? 'F / Tap · Craft'
         : hit.kind === 'portal' ? 'F / Tap · Portal'
         : 'F / Tap · Use'));
+  } else if (!touch && animalPrompt(s)) {
+    ui.prompt = 'F / Tap · ' + animalPrompt(s);
   } else if (touch) {
     ui.prompt = ui.touchAct
       ? ('Tap ' + ui.touchAct.label)
@@ -1275,6 +1285,9 @@ export function handleUse(s) {
     return;
   }
 
+  const animal = !player.inBoat && nearAnimal(s.ents, player);
+  if (animal && doAnimal(s, animal)) return;
+
   // Boat
   if (player.inBoat) {
     const left = tryDismountBoat(player, inv);
@@ -1312,9 +1325,66 @@ function announceMeal(s, ate) {
   const { world, ui, stats } = s;
   if (ate.ok) {
     sfxPickup();
-    toast(ui, 'Ate ' + ate.food.name);
+    toast(ui, ateWords(ate.food));
     unlockMilestone(world.meta, stats, ui, 'fed');
   } else toast(ui, ate.reason);
+}
+
+const ateWords = (food) => (food.leaves ? 'Drank ' : 'Ate ') + food.name;
+
+/** Feed it or take its gift. False when there is nothing gentle to do. */
+function doAnimal(s, a) {
+  const r = useAnimal(s.ents, s.world, a, s.inv, s.player);
+  if (!r) return false;
+  if (r.ok) sfxPickup();
+  if (r.msg) toast(s.ui, r.msg);
+  return true;
+}
+
+/** A tap on an animal: at once when close, and in Kids mode a walk over first. */
+function animalTap(s, a) {
+  const { player, ui, input, inv, world } = s;
+  const gentle = a.tame || animalVerb(a, inv, world.meta.clock) === 'Feed';
+  if (!gentle) return false;
+  if (Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y) < 2.8) return doAnimal(s, a);
+  if (ui.controlMode !== 'kids') {
+    toast(ui, 'Get closer');
+    return true;
+  }
+  walkToAnimal(s, a);
+  return true;
+}
+
+function walkToAnimal(s, a) {
+  clearKidsQueue(s.input);
+  setMoveTarget(s.input, Math.floor(a.x), Math.floor(a.y - 0.5));
+  s.animalGoal = { a, order: s.input.kidsQueue[0] };
+}
+
+/** Walking to an animal that may wander; any other order calls it off. */
+function goToAnimal(s) {
+  const goal = s.animalGoal;
+  if (!goal) return;
+  const { player, input, ents } = s;
+  const a = goal.a;
+  const d = Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y);
+  const going = (input.kidsQueue || []).includes(goal.order);
+  if (!ents.animals.includes(a)) {
+    s.animalGoal = null;
+  } else if (d < 2.2) {
+    s.animalGoal = null;
+    if (going) clearKidsQueue(input);
+    doAnimal(s, a);
+  } else if (!going) {
+    s.animalGoal = null;
+  } else if (Math.abs(wrapDeltaX(goal.order.x, a.x)) > 2) {
+    walkToAnimal(s, a);
+  }
+}
+
+function animalPrompt(s) {
+  const a = nearAnimal(s.ents, s.player);
+  return a && animalVerb(a, s.inv, s.world.meta.clock);
 }
 
 /** Eat, drop, sort, map and hide-the-screen keys. */

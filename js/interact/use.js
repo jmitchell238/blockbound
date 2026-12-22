@@ -74,7 +74,9 @@ function eat(inv, player, id) {
   if (player.hunger >= player.maxHunger - 0.5 && player.hp >= player.maxHp) {
     return { ok: false, reason: 'Already full' };
   }
-  removeItem(inv, id, 1);
+  if (food.leaves) {
+    if (!swapItem(inv, id, food.leaves)) return { ok: false, reason: BAG_FULL };
+  } else removeItem(inv, id, 1);
   player.hunger = Math.min(player.maxHunger, player.hunger + food.hunger);
   player.hp = Math.min(player.maxHp, player.hp + (food.heal || 0));
   player.energy = Math.min(player.maxEnergy, player.energy + food.hunger * 0.35);

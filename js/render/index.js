@@ -3,7 +3,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
-import { BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
+import { isWalkThrough, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -1656,6 +1656,9 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       mode = (isSolid(world, wx, ty - 1) || isPlatform(getTile(world, wx, ty - 1))) ? 'hang' : 'floor';
     }
     drawLanternSprite(ctx, sx, sy, ts, mode, wx * 5 + (ty || 0));
+  } else if (id === BLOCK.FENCE) {
+    const joins = world ? (fenceJoins(world, wx - 1, ty) ? 1 : 0) | (fenceJoins(world, wx + 1, ty) ? 2 : 0) : 3;
+    drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
   } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || id === BLOCK.BED || id === BLOCK.CHEST
       || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || id === BLOCK.SIGN || id === BLOCK.WORKBENCH || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
@@ -2034,9 +2037,16 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   }
 }
 
+/** A fence reaches to another fence or to a full block. */
+function fenceJoins(world, x, y) {
+  const t = getTile(world, x, y);
+  return t === BLOCK.FENCE || (isSolid(world, x, y) && !isWalkThrough(t) && !isPlatform(t));
+}
+
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
   if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
+  if (id === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   const icon = typeof getItemIcon === 'function' ? getItemIcon(id) : null;
   if (icon) {

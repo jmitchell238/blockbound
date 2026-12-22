@@ -52,6 +52,8 @@ const ASSETS = [
   './js/entities/index.js',
   './js/entities/state.js',
   './js/entities/mobs.js',
+  './js/entities/animals.js',
+  './js/entities/animalDraw.js',
   './js/entities/draw.js',
   './js/textures/textures.js',
   './js/particles/particles.js',
