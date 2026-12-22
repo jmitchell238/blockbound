@@ -45,6 +45,11 @@ export function sfxCraft() {
   setTimeout(() => beep(550, 0.1, 'sine', 0.04), 80);
 }
 
+/** A soft knock while he works. */
+export function sfxHammer() {
+  beep(190, 0.045, 'triangle', 0.025);
+}
+
 export function sfxHurt() {
   beep(90, 0.15, 'sawtooth', 0.05);
 }

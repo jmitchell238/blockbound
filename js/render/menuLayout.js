@@ -36,7 +36,7 @@ export function grid(count, x, y, cols, cell, gap) {
   return out;
 }
 
-export function craftLayout(W, H) {
+export function craftLayout(W, H, jobs = 0) {
   const f = menuFrame(W, H);
   const b = f.body;
   const cell = 46;
@@ -51,7 +51,18 @@ export function craftLayout(W, H) {
     : rect(b.x, b.y + b.h - 244, b.w, 244);
   const canOnly = rect(b.x, (f.landscape ? b.y + b.h : detail.y - 4) - 34, 170, 34);
   const gridTop = b.y + 84;
-  const rows = Math.max(1, Math.floor((canOnly.y - 4 - gridTop + gap) / (cell + gap)));
+  // What is being made: between the tabs and the close button on a wide
+  // screen, else above "Can make now", taking a row from the grid.
+  const queued = [];
+  for (let i = 0; i < jobs; i++) {
+    queued.push({
+      i, w: 34, h: 34,
+      x: f.landscape ? f.tabs[1].x + f.tabs[1].w + 4 + i * 37 : b.x + i * 37,
+      y: f.landscape ? f.win.y + 9 : canOnly.y - 38,
+    });
+  }
+  const gridEnd = canOnly.y - (jobs && !f.landscape ? 42 : 4);
+  const rows = Math.max(1, Math.floor((gridEnd - gridTop + gap) / (cell + gap)));
   const cols = Math.floor((leftW - 42 + gap) / (cell + gap));
   const area = rect(b.x, gridTop, cols * (cell + gap) - gap, rows * (cell + gap) - gap);
   const up = rect(area.x + area.w + 6, area.y, 36, 44);
@@ -61,7 +72,7 @@ export function craftLayout(W, H) {
   const qtyY = d.y + d.h - 92;
   return {
     ...f,
-    next, groups, canOnly, area, up, down, cell, gap, cols, rows, detail,
+    next, groups, canOnly, area, up, down, cell, gap, cols, rows, detail, queued,
     picture: rect(d.x + 8, d.y + 8, 48, 48),
     back: rect(d.x + d.w - 40, d.y + 6, 34, 34),
     ingredientsY: d.y + 64,

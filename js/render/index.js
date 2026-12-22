@@ -59,6 +59,7 @@ import { drawPortalPanel } from './portalMenu.js';
 import { drawFolkPanel } from './folkMenu.js';
 import { drawFolk } from './folkDraw.js';
 import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDraw.js';
+import { drawPlayQueue, drawWorkRing } from './queueDraw.js';
 import { isWholePortal } from '../interact/portals.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
@@ -322,6 +323,14 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     drawFolk(ctx, ui && ui.folk, cam, ts, !!(ui && ui.frozen));
     drawPlayer(ctx, player, cam, ts, hand, !!(ui && ui.frozen));
     drawRope(ctx, player, cam, ts);
+    const job = ui && ui.work;
+    if (job) {
+      // Over the bench, or over his head for things made by hand.
+      const bench = job.x != null;
+      const x = nearestViewX(cam.x, bench ? job.x : job.px - 0.5);
+      const y = bench ? job.y - 0.35 : job.py - 2.3;
+      drawWorkRing(ctx, (x + 0.5 - cam.x) * ts + W / 2, (y - cam.y) * ts + H / 2, job.frac);
+    }
     drawFishingLine(ctx, ui && ui.fishing, player, cam, ts, performance.now());
   } catch (err) {
     // Absolute last-resort player so the world never looks empty
@@ -1974,7 +1983,8 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
     y: (p.y - cam.y) * ts + H / 2,
     h,
     dt,
-    aim: aim ? aim.ang : null,
+    // Hammering at a job borrows the digging swing.
+    aim: aim ? aim.ang : p.working != null ? p.working : null,
     item: p.inBoat || p.grapple ? null : heldItem(inv, h),
     gear: heroGear(p.look, inv && inv.worn),
     // Drawn between his two legs, in the same spot as a loose one.
@@ -2146,6 +2156,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // The Tool / Backpack / difficulty / seed card and the KIDS MODE chip stood
   // here. The selected hotbar slot already shows the equipped tool, and the
   // tap-to-walk rules belong in How to Play, not permanently on screen.
+
+  const open = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen;
+  drawPlayQueue(ctx, ui, W, H, !open, drawItemIcon);
 
   // craft panel drawn in renderWorld after HUD (isolated try/catch)
 

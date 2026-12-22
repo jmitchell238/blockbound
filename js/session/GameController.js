@@ -40,7 +40,8 @@ import {
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
 import { outdoors, launchFirework, updateFireworks } from '../render/fireworks.js';
-import { craftView, craftBatches, materialBatches, maxBatches, missingFor, nearbyChests, benchUpgrade, upgradeBench } from '../interact/crafting.js';
+import { craftView, craftBatches, materialBatches, maxBatches, missingFor, canFit, nearbyChests, benchUpgrade, upgradeBench } from '../interact/crafting.js';
+import { makeQueue, addJob, cancelJob, endQueue, stepQueue, ITEM_SECS } from '../interact/craftQueue.js';
 import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
 import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
 import { watchAwards, grantOwned } from '../interact/milestones.js';
@@ -61,7 +62,7 @@ import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/pa
 import { makeInput, pollInput } from '../input/input.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang,
+  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer,
 } from '../audio/audio.js';
 import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.js';
 import { keyLabel } from '../input/keys.js';
@@ -394,6 +395,7 @@ export async function enterPlay(continueSave, extra) {
 
 export function enterMenu() {
   if (session) {
+    stopCrafting(session);
     try {
       persistSession(
         session.world, session.player, session.inv, session.timeOfDay,
@@ -572,6 +574,7 @@ export function gameUpdate(dt) {
     ui.hoverTy = input.tapPlace.ty;
   }
 
+  const jumped = !!(input.jumpPressed || input.jumpByHand || input.flyToggle);
   if (input.jumpPressed) {
     // Creative: double-tap JUMP toggles fly
     if (player.canFly) {
@@ -598,7 +601,10 @@ export function gameUpdate(dt) {
     s._pendingFlyToast = true;
   }
 
-  if (ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) {
+  const windowOpen = menuOpen(ui);
+  queueTick(s, dt, windowOpen, jumped);
+
+  if (windowOpen) {
     player.grapple = null;
     // Don't mine/place while menus are open (keep pointer flags for UI)
     input.mineTx = null;
@@ -608,9 +614,11 @@ export function gameUpdate(dt) {
     input.tapPlace = null;
     input.holdMining = false;
     s.timeOfDay = (s.timeOfDay + dt / DAY_LEN * 0.25) % 1;
+    workBehindWindow(s, dt);
     return;
   }
 
+  if (player.hp <= 0) stopCrafting(s);
   updateSurvival(s, dt);
   if (player.ride) rideControls(s, dt);
 
@@ -2560,6 +2568,7 @@ function reducedMotion() {
 }
 
 function startTravel(s, x, y) {
+  stopCrafting(s);
   const { world, player, ui, input } = s;
   if (player.inBoat) { toast(ui, 'Get out of the boat first'); return; }
   if (!arrivalSpot(world, x, y)) { toast(ui, BLOCKED); return; }
@@ -2678,7 +2687,15 @@ export function pauseTap(x, y) {
 /** A tap on the guide card. False leaves it to the world underneath. */
 export function guideTap(x, y) {
   const s = session;
-  if (!s || s.paused || s.ui.hideHud || !s.ui.guideCard || !s.world.meta.guide) return false;
+  if (!s || s.paused || s.ui.hideHud) return false;
+  // The little queue on the play screen: tap a picture to stop that one.
+  const queued = hitTest(s.ui.queueHit || [], x, y);
+  if (queued) {
+    cancelCraft(s, queued.i);
+    s.ui.queueHit = [];
+    return true;
+  }
+  if (!s.ui.guideCard || !s.world.meta.guide) return false;
   const L = guideLayout(W, H, s.ui.guideCard.ask);
   const inside = (r) => !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   if (!inside(L.card)) return false;
@@ -2812,6 +2829,112 @@ function doCraft(s, recipe, count) {
   syncEquippedTool(inv);
   unlockMilestone(world.meta, s.stats, ui, 'first_craft');
   if (isTool(recipe.out[0])) unlockMilestone(world.meta, s.stats, ui, 'first_tool');
+}
+
+// ---------------------------------------------------------------- the queue
+
+function queueCtx(s, busy) {
+  const { world, player, inv, ents } = s;
+  return { world, player, inv, busy, drop: (id, n) => spawnDrop(ents, player.x, player.y - 0.5, id, n) };
+}
+
+/** Line something up for him to make. Materials are only taken as he works. */
+function orderCraft(s, recipe, count) {
+  const { ui, inv, world, player } = s;
+  const chests = nearbyChests(world, player.x, player.y);
+  const miss = missingFor(inv, chests, recipe, count)[0];
+  if (miss) {
+    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id));
+    return;
+  }
+  if (!canFit(inv, chests, recipe, count)) {
+    toast(ui, 'Your bag is full!');
+    return;
+  }
+  const q = s.craftQ || (s.craftQ = makeQueue());
+  if (!addJob(q, s, recipe, count)) {
+    toast(ui, 'That is enough to do for now!');
+    return;
+  }
+  ui.craftQueue = q;
+  sfxHammer();
+}
+
+/** Drop the whole queue. Nothing is lost: unfinished materials go back. */
+function stopCrafting(s) {
+  if (s.craftQ) endQueue(s.craftQ, queueCtx(s));
+  s.player.working = null;
+  s.ui.work = null;
+}
+
+function cancelCraft(s, i) {
+  const job = s.craftQ && cancelJob(s.craftQ, i, queueCtx(s));
+  if (job) toast(s.ui, 'Stopped making ' + job.recipe.name);
+  if (s.craftQ && !s.craftQ.jobs.length) {
+    s.player.working = null;
+    s.ui.work = null;
+  }
+}
+
+function queueTick(s, dt, windowOpen, jumped) {
+  const { world, player, inv, input, ui, stats } = s;
+  const q = s.craftQ;
+  player.working = null;
+  ui.work = null;
+  if (!q || !q.jobs.length) return;
+  // Keys do not move him behind a window, so only a hit counts there.
+  const busy = player.invuln > 0 || (!windowOpen && !!(jumped || input.left || input.right || input.up || input.down
+    || Math.abs(input.stickX || 0) > 0.25 || Math.abs(input.stickY || 0) > 0.25
+    || input.holdMining || (input.kidsQueue && input.kidsQueue.length)
+    || player.grapple || player.ride || (player.inBoat && Math.abs(player.vx) > 0.5)));
+  for (const e of stepQueue(q, dt, queueCtx(s, busy))) {
+    if (e.type === 'away') toast(ui, 'Too far away — stopped making things');
+    else if (e.type === 'stopped') toast(ui, e.why + ' — stopped ' + e.recipe.name);
+    else if (e.type === 'hit') {
+      sfxHammer();
+      const x = e.at ? e.at.x + 0.5 : player.x + player.facing * 0.5;
+      const y = e.at ? e.at.y + 0.1 : player.y - 0.9;
+      spawnBurst(s.particles, x, y, '#ffd85a', 3);
+    } else if (e.type === 'made') {
+      sfxCraft();
+      noteCooked(world.meta, e.recipe);
+      syncEquippedTool(inv);
+      unlockMilestone(world.meta, stats, ui, 'first_craft');
+      if (isTool(e.recipe.out[0])) unlockMilestone(world.meta, stats, ui, 'first_tool');
+      if (e.last) toast(ui, '✓ Made ' + e.recipe.name + (e.total > 1 ? ' (' + e.total + ' times)' : '') + '!');
+    }
+  }
+  if (q.steer) {
+    input.left = q.steer < 0;
+    input.right = q.steer > 0;
+    player.facing = q.steer;
+  }
+  if (q.work) {
+    const at = q.work;
+    if (at.x != null) {
+      const dx = wrapDeltaX(player.x, at.x + 0.5);
+      if (Math.abs(dx) > 0.1) player.facing = Math.sign(dx);
+    }
+    // Facing-local angle of the hammer arm: forward and a little down.
+    player.working = 0.6;
+    ui.work = { x: at.x, y: at.y, frac: Math.min(1, q.prog / ITEM_SECS), px: player.x, py: player.y };
+  }
+}
+
+/** The world waits behind a window, but he still walks to his bench and settles. */
+function workBehindWindow(s, dt) {
+  const { player, world, input } = s;
+  updateParticles(s.particles, dt);
+  const q = s.craftQ;
+  if (!q || !q.jobs.length) return;
+  const falling = !player.onGround && !player.swimming && !player.flying && !player.ride && !player.inBoat;
+  if (!q.steer && Math.abs(player.vx) < 0.05 && !(player.invuln > 0) && !falling) return;
+  const idle = {
+    ...input, left: q.steer < 0, right: q.steer > 0, up: false, down: false, jump: false, jumpByHand: false,
+    stickX: 0, stickY: 0, mineTx: null, mineTy: null, flyToggle: false, sprint: false,
+  };
+  updatePlayer(player, world, idle, dt, 1);
+  updateCamera(s, dt);
 }
 
 /** Make the bench in reach one level better. */
@@ -3242,6 +3365,8 @@ export function gameClickCraft(x, y) {
   const s = session;
   if (h.kind === 'close') {
     ui.craftOpen = false;
+  } else if (h.kind === 'queued') {
+    cancelCraft(s, h.i);
   } else if (h.kind === 'wtab') {
     if (h.tab !== 'craft') switchMenuTab(s, h.tab);
   } else if (h.kind === 'tab') {
@@ -3285,7 +3410,10 @@ export function gameClickCraft(x, y) {
     if (!h.stationOk) {
       toast(ui, stationHint(h.recipe.station) || 'Need a station');
     } else {
-      doCraft(s, h.recipe, ui.craftCountFor === h.recipe.id ? ui.craftCount : 1);
+      const count = ui.craftCountFor === h.recipe.id ? ui.craftCount : 1;
+      // Creative makes things at once.
+      if (ui.creative) doCraft(s, h.recipe, count);
+      else orderCraft(s, h.recipe, count);
     }
   }
   return true;

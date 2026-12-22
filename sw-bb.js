@@ -12,6 +12,8 @@ const ASSETS = [
   './js/core/worldSize.js',
   './js/content/walls.js',
   './js/interact/decor.js',
+  './js/interact/craftQueue.js',
+  './js/render/queueDraw.js',
   './js/render/decorArt.js',
   './js/render/lampLight.js',
   './js/render/fireworks.js',
