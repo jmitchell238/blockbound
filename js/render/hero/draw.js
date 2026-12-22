@@ -1022,8 +1022,11 @@ function drawHull(ctx, lx) {
 
 // --------------------------------------------------------------------- entry
 
+/** How far a donkey's back raises him, in his own heights. */
+const SEAT = 0.25;
+
 /** Paint solved joints at unit height, feet at the origin, facing +x. */
-export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, cache = true, gear = null } = {}) {
+export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, cache = true, gear = null, mount = null } = {}) {
   GEAR = gear;
   C = gear ? (gear.palette || (gear.palette = { ...BASE, ...gear.colours })) : BASE;
   ctx.lineJoin = 'round';
@@ -1032,6 +1035,13 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   drawSleeve(ctx, J.far, true, lx);
   drawPalm(ctx, J.far, true);
   drawLeg(ctx, J.farLeg, true, lx, null);
+  // The donkey goes over his far leg and under the near one.
+  if (mount) {
+    mount();
+    GEAR = gear;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+  }
   drawLeg(ctx, J.nearLeg, false, lx, J.hip);
   drawTorso(ctx, J, lx);
   if (boat) {
@@ -1059,15 +1069,16 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
  *   units (about h * 0.36); kind is 'tool', 'weapon', 'block' or 'item'.
  * @param {boolean} [opts.climbing] optional, if the caller knows better
  */
-export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item = null, climbing = false, gear = null } = {}) {
+export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item = null, climbing = false, gear = null, mount = null } = {}) {
   const J = animate(player, dt, { aim, holding: !!item, itemKind: item && item.kind, climbing });
   const face = player.facing < 0 ? -1 : 1;
+  const under = ctx.getTransform();
   ctx.save();
   if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) ctx.globalAlpha *= 0.5;
   ctx.translate(x, y);
   ctx.scale(h, h);
 
-  if (player.onGround && !player.inBoat && !player.swimming && !player.flying) {
+  if (player.onGround && !player.inBoat && !player.ride && !player.swimming && !player.flying) {
     ctx.fillStyle = 'rgba(30,18,10,0.22)';
     ctx.beginPath();
     ctx.ellipse(0, 0, 0.2, 0.033, 0, 0, TAU);
@@ -1076,7 +1087,24 @@ export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item =
 
   ctx.scale(face, 1);
   if (J.squash !== 1) ctx.scale(1 / Math.sqrt(J.squash), J.squash);
-  paintHero(ctx, J, { lx: face, item, h, boat: !!player.inBoat, gear });
+  // In the saddle he sits higher and bobs with its steps.
+  let over = null;
+  if (mount) {
+    const d = player.ride;
+    const bob = d.moving ? Math.abs(Math.sin(d.anim)) * 0.022 : 0;
+    const lift = SEAT + bob;
+    ctx.translate(0, -lift);
+    const lifted = ctx.getTransform();
+    over = () => {
+      ctx.save();
+      // The donkey is drawn in screen space, not in his.
+      ctx.setTransform(under);
+      mount();
+      ctx.restore();
+      ctx.setTransform(lifted);
+    };
+  }
+  paintHero(ctx, J, { lx: face, item, h, boat: !!player.inBoat, gear, mount: over });
   ctx.restore();
   return J;
 }

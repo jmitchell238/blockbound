@@ -63,7 +63,7 @@ export function animate(p, dt, opts = {}) {
   } else s.climbHold = 0;
 
   // Landing is an edge, so it has to be noticed here.
-  if (p.onGround && !s.prevGround && s.prevVy > 6 && !p.flying && !p.swimming && !p.inBoat) {
+  if (p.onGround && !s.prevGround && s.prevVy > 6 && !p.flying && !p.swimming && !p.inBoat && !p.ride) {
     s.landT = 0;
     s.landK = clamp(0.35 + (s.prevVy - 6) / 26, 0, 1);
   }
@@ -101,6 +101,7 @@ export function animate(p, dt, opts = {}) {
   else if (climbing) s.phase -= (Math.sign(p.vy || 0) * Math.abs(p.vy || 0) * step) / H / strideLength('climb');
   else if (s.clip === 'swim') s.phase += step * (p.swimming === 2 ? 0.7 : 1.25);
   else if (s.clip === 'row') s.phase += step * (Math.abs(p.vx || 0) > 0.4 ? 0.9 : 0.18);
+  else if (s.clip === 'ride') s.phase += step * (Math.abs(p.vx || 0) > 0.4 ? 1.6 : 0.3);
   else if (s.clip === 'jump' || s.clip === 'apex') s.phase = clamp(s.clipT / 0.25, 0, 1);
   else if (s.clip === 'fall') s.phase = clamp(((p.vy || 0) - 5) / 22, 0, 1);
   else if (s.clip === 'skid') s.phase = clamp(s.clipT / 0.2, 0, 1);
@@ -160,7 +161,7 @@ export function animate(p, dt, opts = {}) {
   }
   if (s.actionW > 0 && s.actionPose) {
     const w = s.actionW * s.actionW * (3 - 2 * s.actionW);
-    applyUpper(pose, s.actionPose, w, speed < 0.2 && p.onGround && !p.crouching);
+    applyUpper(pose, s.actionPose, w, speed < 0.2 && p.onGround && !p.crouching && !p.ride);
   }
 
   s.hurt = clamp(s.hurt + ((p.invuln || 0) > 0.15 ? step / 0.09 : -step / 0.18), 0, 1);

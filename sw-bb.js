@@ -53,6 +53,7 @@ const ASSETS = [
   './js/entities/state.js',
   './js/entities/mobs.js',
   './js/entities/animals.js',
+  './js/entities/riding.js',
   './js/entities/animalDraw.js',
   './js/entities/draw.js',
   './js/textures/textures.js',

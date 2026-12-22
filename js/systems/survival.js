@@ -1,3 +1,4 @@
+import { getOff } from '../entities/riding.js';
 import { findSpawn } from '../player/index.js';
 import { toast } from '../ui/toast.js';
 import { sfxHurt } from '../audio/audio.js';
@@ -73,6 +74,7 @@ export function updateSurvival(s, dt) {
     player.energy = player.maxEnergy;
     player.hunger = Math.max(40, player.hunger);
     player.inBoat = false;
+    getOff(world, player);   // the donkey waits, safe
     player.sprinting = false;
     const sp = findSpawn(world, player);
     player.x = sp.x + 0.5;

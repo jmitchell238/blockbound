@@ -20,7 +20,7 @@ import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
 import {
   generateWorldAsync, deserializeWorld, getTile, getWall, setTile, flushLight, scheduleGravityNear,
-  wrapDeltaX, wrapX, isSolid,
+  wrapDeltaX, wrapX, isSolid, isClimbable,
 } from '../world/index.js';
 import {
   makePlayer, updatePlayer, tryPlace, findSpawn, isAttachableBlock,
@@ -44,6 +44,7 @@ import {
   sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
 } from '../interact/bagOps.js';
 import { chooseTool, wearTool } from '../interact/autoTool.js';
+import { mount, getOff, rideTick, tooSmall, deepWater, rideSpot } from '../entities/riding.js';
 import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
@@ -156,6 +157,12 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     wrapAccum: 0,
   };
   const cam = { x: player.x, y: player.y - 0.5, zoom: 1 };
+  // Saved in the saddle: put him back, or leave the donkey standing there.
+  for (const a of ents.animals || []) {
+    if (!a.ridden) continue;
+    a.ridden = false;
+    if (!player.ride && !player.inBoat) mount(world, player, a);
+  }
   return {
     world, player, inv, input, ui, cam, timeOfDay, stats, seed, ents,
     difficultyId: diff.id,
@@ -564,6 +571,7 @@ export function gameUpdate(dt) {
   }
 
   updateSurvival(s, dt);
+  if (player.ride) rideControls(s, dt);
 
   let minePower = TOOLS[inv.tool] ? TOOLS[inv.tool].power : 1;
   if (player.mining) {
@@ -593,6 +601,10 @@ export function gameUpdate(dt) {
   const prevX = player.x;
   const wasFlying = !!player.flying;
   const result = updatePlayer(player, world, input, dt, minePower);
+  if (player.ride) {
+    const why = rideTick(world, player, dt);
+    if (why) toast(ui, why);
+  }
   ui.autoHeld = auto && player.mining ? auto.slot : null;
   if (s._pendingFlyToast || (wasFlying !== !!player.flying)) {
     s._pendingFlyToast = false;
@@ -660,7 +672,7 @@ export function gameUpdate(dt) {
   if (kidsNavResult && kidsNavResult.used) {
     const { tx, ty } = kidsNavResult.used;
     if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
-    else if (!openPortalAt(s, tx, ty)) handleUse(s);
+    else if (!openPortalAt(s, tx, ty)) handleUse(s, true);
   }
 
   if (player.mining && Math.random() < dt * 10) {
@@ -830,9 +842,9 @@ export function gameUpdate(dt) {
         const r = queueUse(input, ptx, base ? base.y : pty);
         toast(ui, r === 'cancel' ? 'Canceled use' : r === 'full' ? 'Too many jobs' : 'Will use that');
       } else if (slot && slot.id === 'boat') {
-        handleUse(s);
+        handleUse(s, true);
       } else if (player.inBoat) {
-        handleUse(s);
+        handleUse(s, true);
       } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
         const r = tryBucket(inv, world, player, ptx, pty);
         if (r) {
@@ -909,11 +921,11 @@ export function gameUpdate(dt) {
     } else if (mobAtTap || (animal && !animal.tame)) {
       doPlayerAttack(s);
     } else if (canInteractTap) {
-      if (!openPortalAt(s, ptx, pty)) handleUse(s);
+      if (!openPortalAt(s, ptx, pty)) handleUse(s, true);
     } else if (slot && slot.id === 'boat') {
-      handleUse(s);
+      handleUse(s, true);
     } else if (player.inBoat && (tid === BLOCK.AIR || tid === BLOCK.WATER || isSolid(world, ptx, pty))) {
-      handleUse(s);
+      handleUse(s, true);
     } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
       const r = tryBucket(inv, world, player, ptx, pty);
       if (r) {
@@ -1019,7 +1031,9 @@ export function gameUpdate(dt) {
   // Context button for pure touch: Use / Eat / Hit / Boat
   ui.touchAct = null;
   if (touch || kids) {
-    if (hit) {
+    if (player.ride) {
+      ui.touchAct = { kind: 'use', label: 'Get off' };
+    } else if (hit) {
       let label = 'Use';
       if (hit.kind === 'door') label = isDoorOpen(world.meta, hit.x, hit.y) ? 'Close' : 'Open';
       else if (hit.kind === 'chest') label = 'Chest';
@@ -1055,6 +1069,8 @@ export function gameUpdate(dt) {
       : (ui.touchAct
         ? ('Tap ' + ui.touchAct.label + ' button · or tap the world')
         : null);
+  } else if (player.ride) {
+    ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
   } else if (hit) {
     ui.prompt = touch
       ? ('Tap ' + (ui.touchAct ? ui.touchAct.label : 'Use') + ' or tap the block')
@@ -1211,7 +1227,9 @@ function dropBoatAtFeet(s) {
   toast(s.ui, 'Bag full - boat is on the ground');
 }
 
-export function handleUse(s) {
+export function handleUse(s, tapped) {
+  // F and the big button get off; a tap on a thing still uses it.
+  if (s.player.ride && !tapped) { getOff(s.world, s.player); return; }
   const { world, player, inv, ui, stats } = s;
   // Prefer eat if food selected and no interact
   const hit = nearInteract(world, world.meta, player.x, player.y);
@@ -1242,6 +1260,7 @@ export function handleUse(s) {
     return;
   }
   if (hit && hit.kind === 'bed') {
+    if (player.ride) { toast(ui, 'Get off the donkey to sleep'); return; }
     const r = trySleep(player, world, s.timeOfDay, { x: hit.x, y: hit.y });
     if (r.ok) {
       s.timeOfDay = r.timeOfDay;
@@ -1289,7 +1308,10 @@ export function handleUse(s) {
   if (animal && doAnimal(s, animal)) return;
 
   // Boat
-  if (player.inBoat) {
+  if (player.ride) {
+    const held = selectedSlot(inv);
+    if (held && held.id === 'boat') { toast(ui, 'Get off the donkey first'); return; }
+  } else if (player.inBoat) {
     const left = tryDismountBoat(player, inv);
     if (left) {
       // Cleared here so the shore recovery in gameUpdate can't hand out a second.
@@ -1336,12 +1358,49 @@ const ateWords = (food) => (food.leaves ? 'Drank ' : 'Ate ') + food.name;
 function doAnimal(s, a) {
   const r = useAnimal(s.ents, s.world, a, s.inv, s.player);
   if (!r) return false;
+  if (r.ride) return rideDonkey(s, a);
   if (r.ok) sfxPickup();
   if (r.msg) toast(s.ui, r.msg);
   return true;
 }
 
 /** A tap on an animal: at once when close, and in Kids mode a walk over first. */
+/** Before he moves: getting off with down+jump, and what a rider cannot do. */
+function rideControls(s, dt) {
+  const { world, player, ui, input } = s;
+  const down = input.down || input.stickY > 0.55;
+  const queued = input.kidsQueue && input.kidsQueue.length;
+  if (input.flyToggle && player.canFly) { getOff(world, player); return; }
+  if (down && input.jump && !queued) {
+    getOff(world, player);
+    input.jump = false;
+    player.jumpBuf = 0;
+    return;
+  }
+  s.rideSayT = Math.max(0, (s.rideSayT || 0) - dt);
+  if (s.rideSayT > 0) return;
+  const ix = Math.abs(input.stickX) > 0.2 ? Math.sign(input.stickX) : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  let say = null;
+  if (ix && player.onGround && tooSmall(world, player, ix)) say = 'The donkey does not fit';
+  else if (ix && deepWater(world, player.x + ix * 0.7, player.y)) say = 'The donkey will not go into deep water';
+  else if ((input.up || down) && isClimbable(world, Math.floor(player.x), Math.floor(player.y - 0.5))) say = 'Get off the donkey to climb';
+  if (say) { toast(ui, say); s.rideSayT = 8; }
+}
+
+function rideDonkey(s, a) {
+  const { world, player, ui, input } = s;
+  if (player.ride) return true;
+  if (player.inBoat) toast(ui, 'Get out of the boat first');
+  else if (!mount(world, player, a)) toast(ui, 'The donkey does not fit here');
+  else {
+    clearKidsQueue(input);
+    player.mining = null;
+    sfxPickup();
+    toast(ui, ui.showTouch ? 'Tap Get off to climb down' : 'F to get off');
+  }
+  return true;
+}
+
 function animalTap(s, a) {
   const { player, ui, input, inv, world } = s;
   const gentle = a.tame || animalVerb(a, inv, world.meta.clock) === 'Feed';
@@ -1349,7 +1408,8 @@ function animalTap(s, a) {
     // Hunting takes a weapon: a stray tap must not cost a child the sheep.
     const held = selectedSlot(inv);
     if (held && isWeapon(held.id) && !a.fed) return false;
-    toast(ui, a.kind === 'chicken' ? 'Hold some seeds to feed it' : 'Hold some Wheat to feed it');
+    toast(ui, a.kind === 'chicken' ? 'Hold some seeds to feed it'
+      : a.kind === 'donkey' ? 'Hold a Carrot to feed it' : 'Hold some Wheat to feed it');
     return true;
   }
   if (Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y) < 2.8) return doAnimal(s, a);
@@ -2141,8 +2201,19 @@ function arrive(s, to) {
   const { world, player, ui } = s;
   const spot = arrivalSpot(world, to.x, to.y);
   if (!spot) { toast(ui, BLOCKED); return; }
-  player.x = spot.x;
-  player.y = spot.y;
+  // The donkey comes too if there is room; if not it waits where it was.
+  let at = spot;
+  if (player.ride) {
+    const wide = rideSpot(world, to.x, to.y);
+    if (wide) at = wide;
+    else {
+      getOff(world, player);
+      s.donkeyLeft = true;
+    }
+  }
+  player.x = at.x;
+  player.y = at.y;
+  if (player.ride) Object.assign(player.ride, { x: at.x, y: at.y + 0.01, homeX: at.x, safe: { x: at.x, y: Math.round(at.y) } });
   player.vx = 0;
   player.vy = 0;
   player.fallDist = 0;
@@ -2161,7 +2232,9 @@ function arrive(s, to) {
   flushLight(world);
   snapCameraToPlayer(s);
   const name = listPortals(world).find(p => p.x === to.x && p.y === to.y);
-  if (name) toast(ui, name.name);
+  if (s.donkeyLeft) toast(ui, 'No room for the donkey. It waits behind');
+  else if (name) toast(ui, name.name);
+  s.donkeyLeft = false;
 }
 
 /** Buttons in the portal window act on release over the one pressed. */
