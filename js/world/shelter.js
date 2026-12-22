@@ -4,7 +4,7 @@
  */
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
-import { getTile, wrapX } from './index.js';
+import { getTile, getWall, wrapX } from './index.js';
 
 /**
  * Terrain roof material. Trees/leaves do NOT count — treating them as roofs
@@ -86,6 +86,8 @@ export function isShelteredAir(world, wx, fromY) {
   if (fromY > surf) return true;
   // Terrain roof overhead (dirt/stone/etc., not trees)
   if (!hasRoofAbove(world, wx, fromY)) return false;
+  // Under a roof with a back wall built behind: that is a room.
+  if (getWall(world, wx, fromY)) return true;
   // Roofed, but open to the side within a few steps → an overhang, not a room.
   if (canReachOpenSky(world, wx, fromY, -1)) return false;
   if (canReachOpenSky(world, wx, fromY, 1)) return false;

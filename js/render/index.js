@@ -11,7 +11,7 @@ import {
 } from './hudLayout.js';
 import { hudEffects, drawTray, drawHotbarSlot, drawPips } from './hudDraw.js';
 import {
-  wrapX, wrapDeltaX, getTile, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
+  wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
 } from '../world/index.js';
 import {
   isRoofSolidId, isCaveOpenTile, isShelteredAir, caveAirColor,
@@ -45,8 +45,9 @@ import { makeRegionWatch } from './perf.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
-  getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint,
+  getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall,
 } from './tiles.js';
+import { WALL } from '../content/walls.js';
 import { drawCelestial, drawClouds, drawParallax, drawRain, drawVignette } from './sky.js';
 // The sky lives in sky.js; re-exported so callers and tests keep one import.
 export {
@@ -641,7 +642,7 @@ function staticLayer(world, cam, ts, DW, DH, get) {
     const cvs = document.createElement('canvas');
     _static = {
       cvs, cctx: cvs.getContext('2d'), world: null, shelter: new Map(),
-      tiles: makeRegionWatch(), lit: makeRegionWatch(), tileRev: 0, lightRev: 0,
+      tiles: makeRegionWatch(), walls: makeRegionWatch(), lit: makeRegionWatch(), tileRev: 0, lightRev: 0,
     };
     _static.sheltered = (wx, ty) => {
       const key = ty * 65536 + wx;
@@ -686,7 +687,9 @@ function staticLayer(world, cam, ts, DW, DH, get) {
   // Shelter looks up to the sky and 12 tiles sideways, light a little further.
   const x0 = c.ox - 16;
   const w = c.cols + 32;
-  if (c.tiles(world.tiles, WORLD_W, x0, 0, w, c.oy + c.rows + 12)) {
+  const tilesChanged = c.tiles(world.tiles, WORLD_W, x0, 0, w, c.oy + c.rows + 12);
+  const wallsChanged = !!world.walls && c.walls(world.walls, WORLD_W, x0, 0, w, c.oy + c.rows + 12);
+  if (tilesChanged || wallsChanged) {
     c.tileRev++;
     c.shelter.clear();
     stale = true;
@@ -791,7 +794,8 @@ function paintStaticLayer(c, world, get) {
 
 /**
  * Painted rock behind dug-out cells. Shelter rules decide where; the light
- * field decides how bright.
+ * field decides how bright. A wall the player built wins over the guess and
+ * shows out of doors too.
  */
 function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
   const open = (tx, ty) => isCaveOpenTile(get(tx, ty)) && sheltered(wrapX(tx), ty);
@@ -799,7 +803,11 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
   for (const t of vis) {
     const { id, tx, ty, wx } = t;
     let need;
-    if (isTerrainBlock(id)) {
+    t.wall = getWall(world, wx, ty);
+    if (t.wall) {
+      // A full block hides its wall; rounded corners and trunks let it through.
+      need = !isTerrainBlock(id) || id === BLOCK.WOOD || neighbourMask(get, tx, ty, coversTerrain) !== 0;
+    } else if (isTerrainBlock(id)) {
       // Rounded corners and narrow trunks show what is behind them.
       need = (id === BLOCK.WOOD && sheltered(wx, ty))
         || (neighbourMask(get, tx, ty, coversTerrain) !== 0
@@ -813,6 +821,12 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
 
   for (const t of walled) {
     const { tx, ty, wx, x, y, w, h } = t;
+    // Under ground there is rock, not sky, on the far side of a glass wall.
+    const glass = t.wall === WALL.GLASS;
+    if (t.wall && !(glass && ty > world.surface[wx])) {
+      tctx.drawImage(getBuiltWall(t.wall), x, y, w, h);
+      continue;
+    }
     const wallId = inferCaveWallId(world, wx, ty);
     const patch = getWallPatch(wallId);
     if (patch) {
@@ -824,8 +838,10 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       tctx.fillStyle = 'rgb(' + col.r + ',' + col.g + ',' + col.b + ')';
       tctx.fillRect(x, y, w, h);
     }
+    if (glass) tctx.drawImage(getBuiltWall(WALL.GLASS), x, y, w, h);
   }
 
+  const line = Math.max(1, Math.round(tilePx * 0.07));
   for (const t of walled) {
     const { id, tx, ty, x, y, w, h } = t;
     if (isTerrainBlock(id)) continue;
@@ -835,9 +851,16 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       const nx = tx + SIDE_STEPS[s][0];
       const ny = ty + SIDE_STEPS[s][1];
       const other = get(nx, ny);
-      if (isTerrainBlock(other)) shade |= 1 << s;
-      // Where the wall gives way to daylight, soften the cut.
-      else if (isCaveOpenTile(other) && !sheltered(wrapX(nx), ny)) fade |= 1 << s;
+      if (isTerrainBlock(other) || (t.wall && other === BLOCK.GLASS)) shade |= 1 << s;
+      // Where the wall gives way to daylight, soften the cut. A built wall
+      // ends in a clean outline instead.
+      else if (t.wall) {
+        if (!getWall(world, nx, ny)) {
+          tctx.fillStyle = 'rgba(16,10,8,0.8)';
+          tctx.fillRect(s === 1 ? x + w - line : x, s === 2 ? y + h - line : y,
+            s % 2 ? line : w, s % 2 ? h : line);
+        }
+      } else if (isCaveOpenTile(other) && !sheltered(wrapX(nx), ny) && !getWall(world, nx, ny)) fade |= 1 << s;
     }
     if (shade) tctx.drawImage(getShadowPiece(shade), x, y, w, h);
     if (fade) {
@@ -1512,6 +1535,12 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     // beneath it.
     const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
       && isDoorOpen(world.meta, wx, id === BLOCK.DOOR_TOP ? ty + 1 : ty);
+    // Hung on a back wall there is nothing for a sign's post to stand on.
+    if (id === BLOCK.SIGN && world && getWall(world, wx, ty) && !isSolid(world, wx, ty + 1)) {
+      ctx.beginPath();
+      ctx.rect(sx, sy, ts, ts * 0.64);
+      ctx.clip();
+    }
     drawFurniturePiece(ctx, sx, sy, ts, id, {
       light: shade, doorOpen,
       doorShape: id === BLOCK.DOOR && world && getTile(world, wx, ty - 1) !== BLOCK.DOOR_TOP ? 'short' : null,

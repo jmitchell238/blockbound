@@ -318,6 +318,51 @@ PAINT.boat = paintBoat;
 PAINT.bucket = (g) => paintBucket(g, false);
 PAINT.bucket_water = (g) => paintBucket(g, true);
 
+/**
+ * A back wall item is a piece of room wall (posts, rail and skirting board), so
+ * it cannot be taken for the block it is made from.
+ */
+function paintWall(g, kind) {
+  const [face, seam] = {
+    wood: ['#9a7446', '#5a3d20'], stone: ['#848c9c', '#4a505e'], brick: ['#a8503f', '#5a2a22'],
+    glass: ['#b9e2f7', '#5c86a4'], sand: ['#c7ac68', '#86703c'], dirt: ['#7a5436', '#4a3020'],
+  }[kind];
+  const bar = (x, y, w, h, color) => {
+    shape(g, (c) => { c.rect(x, y, w, h); }, color, 0.035);
+  };
+  g.fillStyle = face;
+  g.fillRect(0.14, 0.14, 0.72, 0.62);
+  g.strokeStyle = seam;
+  g.lineWidth = 0.04;
+  g.beginPath();
+  const seg = (x0, y0, x1, y1) => { g.moveTo(x0, y0); g.lineTo(x1, y1); };
+  if (kind === 'wood') {
+    for (const x of [0.36, 0.5, 0.64]) seg(x, 0.14, x, 0.76);
+  } else if (kind === 'stone' || kind === 'brick') {
+    const rows = kind === 'stone' ? [0.45] : [0.3, 0.45, 0.6];
+    for (const y of rows) seg(0.14, y, 0.86, y);
+    [0.14, ...rows].forEach((y, i) => {
+      for (const x of i % 2 ? [0.36, 0.64] : [0.5]) seg(x, y, x, rows[i] || 0.76);
+    });
+  } else if (kind === 'sand') {
+    for (const y of [0.34, 0.55]) seg(0.14, y, 0.86, y);
+  }
+  g.stroke();
+  if (kind === 'dirt') {
+    g.fillStyle = seam;
+    for (const [x, y] of [[0.3, 0.3], [0.62, 0.25], [0.5, 0.48], [0.72, 0.56], [0.28, 0.62], [0.55, 0.66]]) {
+      g.fillRect(x, y, 0.08, 0.07);
+    }
+  } else if (kind === 'glass') {
+    stroke(g, (c) => { c.moveTo(0.3, 0.45); c.lineTo(0.5, 0.25); c.moveTo(0.36, 0.6); c.lineTo(0.66, 0.3); }, '#ffffff', 0.06);
+  }
+  bar(0.06, 0.08, 0.12, 0.84, '#8a5c30');
+  bar(0.82, 0.08, 0.12, 0.84, '#8a5c30');
+  bar(0.18, 0.08, 0.64, 0.09, '#a8763f');
+  bar(0.18, 0.74, 0.64, 0.16, '#d9a865');
+}
+for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt']) PAINT['wall_' + k] = (g) => paintWall(g, k);
+
 export const ITEM_ART_IDS = Object.keys(PAINT);
 
 export function hasItemArt(id) {

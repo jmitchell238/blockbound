@@ -10,6 +10,8 @@ const ASSETS = [
   './js/main.js',
   './js/core/constants.js',
   './js/core/worldSize.js',
+  './js/content/walls.js',
+  './js/interact/walls.js',
   './js/core/rng.js',
   './js/core/seed.js',
   './js/core/difficulty.js',

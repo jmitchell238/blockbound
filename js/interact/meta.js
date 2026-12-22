@@ -57,7 +57,7 @@ export function removeChest(meta, x, y) {
   delete meta.openDoors[tileKey(x, y)];
 }
 
-/** @param {'floor'|'ceil'|'left'|'right'} facing */
+/** @param {'floor'|'ceil'|'left'|'right'|'wall'} facing */
 export function setTorchFacing(meta, x, y, facing) {
   if (!meta.torchFacing) meta.torchFacing = Object.create(null);
   meta.torchFacing[tileKey(x, y)] = facing || 'floor';

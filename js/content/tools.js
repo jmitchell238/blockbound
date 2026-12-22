@@ -49,6 +49,12 @@ export const ITEM_NAMES = {
   boat: 'Boat',
   bucket: 'Bucket',
   bucket_water: 'Water Bucket',
+  wall_wood: 'Wood Wall',
+  wall_stone: 'Stone Wall',
+  wall_brick: 'Brick Wall',
+  wall_glass: 'Glass Wall',
+  wall_sand: 'Sandstone Wall',
+  wall_dirt: 'Dirt Wall',
 };
 
 export function isWeapon(id) {

@@ -6,6 +6,7 @@
  */
 import { BLOCK } from '../content/blocks.js';
 import { TOOLS, FOOD } from '../content/tools.js';
+import { WALL_ITEMS } from '../content/walls.js';
 import { addItem } from '../inventory/inventory.js';
 
 export const DIFFICULTY_IDS = ['creative', 'easy', 'normal', 'hard'];
@@ -158,6 +159,7 @@ export function creativeCatalog() {
   const extras = [
     'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
     'boat', 'bucket', 'bucket_water',
+    ...WALL_ITEMS,
   ];
   for (const id of extras) {
     if (!out.includes(id)) out.push(id);

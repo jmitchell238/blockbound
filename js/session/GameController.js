@@ -6,8 +6,10 @@ import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/diffi
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { isBlockItem, tileKey, itemName } from '../content/items.js';
+import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
+import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
 import {
-  generateWorldAsync, deserializeWorld, getTile, setTile, flushLight, scheduleGravityNear,
+  generateWorldAsync, deserializeWorld, getTile, getWall, setTile, flushLight, scheduleGravityNear,
   wrapDeltaX, wrapX, isSolid,
 } from '../world/index.js';
 import {
@@ -571,7 +573,12 @@ export function gameUpdate(dt) {
       if (slotNow && isBlockItem(slotNow.id)) placeId = slotNow.id;
       else placeId = null;
     }
-    if (placeId != null && isBlockItem(placeId)) {
+    if (isWallItem(blockId)) {
+      const held = selectedSlot(inv);
+      // Out of that kind: put up whichever wall is in hand instead.
+      const id = countItem(inv, blockId) > 0 || !(held && isWallItem(held.id)) ? blockId : held.id;
+      putWall(s, tx, ty, id);
+    } else if (placeId != null && isBlockItem(placeId)) {
       const placed = tryPlace(player, world, tx, ty, placeId);
       if (placed) {
         if (!player.godMode) consumePlaced(inv, placeId);
@@ -738,7 +745,9 @@ export function gameUpdate(dt) {
 
     const kids = ui.controlMode === 'kids';
 
-    if (kids) {
+    if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
+      // Handled: a wall went up, came down, or was queued.
+    } else if (kids) {
       // ── Kids command staging (Blockheads-style queue) ──
       // Tap far/near anything to queue work; character walks and does it.
       if (mobAtTap && tapDist < 2.8) {
@@ -965,6 +974,7 @@ export function gameUpdate(dt) {
   } else if (touch) {
     ui.prompt = ui.touchAct
       ? ('Tap ' + ui.touchAct.label)
+      : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : (slot && isBlockItem(slot.id)
         ? 'Tap to place · hold to dig · stick to move'
         : 'Stick to move · hold to dig · tap enemies');
@@ -972,6 +982,7 @@ export function gameUpdate(dt) {
     ui.prompt = slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
       : player.inBoat ? 'F · Leave boat'
       : slot && isFood(slot.id) ? 'F · Eat'
+      : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : slot && (slot.id === 'bucket' || slot.id === 'bucket_water') ? 'Tap to use bucket'
       : slot && isAttachableBlock(slot.id) ? 'Tap wall/floor to place · hold to dig'
       : slot && isBlockItem(slot.id) ? 'Tap empty tile to place · hold to dig'
@@ -1093,6 +1104,46 @@ function eatSelected(s) {
   } else toast(ui, ate.reason);
 }
 
+function putWall(s, tx, ty, itemId) {
+  const { world, player, inv, ui } = s;
+  if (!wallInReach(player, tx, ty)) {
+    toast(ui, 'Too far away');
+    return;
+  }
+  const r = applyWall(inv, world, tx, ty, itemId, player.godMode);
+  if (!r.ok) {
+    toast(ui, r.why);
+    return;
+  }
+  if (r.action === 'take') sfxPickup();
+  else sfxPlace();
+  spawnBurst(s.particles, Math.floor(tx) + 0.5, Math.floor(ty) + 0.5, WALL_TYPES[wallKind(itemId)].color, 4);
+  syncEquippedTool(inv);
+}
+
+/** A tap with a wall in hand. False when the tap means something else. */
+function wallTap(s, tx, ty, slot) {
+  if (!slot || !isWallItem(slot.id)) return false;
+  const { world, player, input, ui } = s;
+  const plan = planWallTap(world, tx, ty, slot.id);
+  if (!plan) return false;
+  if (ui.controlMode === 'kids') {
+    // Queued jobs may be about to build the neighbour this one needs.
+    const waiting = !!(input.kidsQueue && input.kidsQueue.length);
+    // Tapping a queued cell again cancels it, even once he has walked close.
+    const queued = waiting && input.kidsQueue.some(a => a.kind === 'place' && a.tx === Math.floor(tx) && a.ty === Math.floor(ty));
+    if (queued || !wallInReach(player, tx, ty) || (plan.action === 'none' && waiting)) {
+      const r = queuePlace(input, tx, ty, slot.id);
+      toast(ui, r === 'cancel' ? 'Canceled build' : r === 'full' ? 'Too many jobs' : 'Will build there');
+      return true;
+    }
+  } else if (!wallInReach(player, tx, ty)) {
+    return true;
+  }
+  putWall(s, tx, ty, slot.id);
+  return true;
+}
+
 /** Hotbar taps, wheel steps and middle-click picks. */
 function updateHotbar(s) {
   const { world, inv, input, ui } = s;
@@ -1124,6 +1175,8 @@ function updateHotbar(s) {
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
       pickToHotbar(inv, [id === BLOCK.DOOR_TOP ? BLOCK.DOOR : id, drops].filter(v => v != null));
+    } else if (!menu && getWall(world, tx, ty)) {
+      pickToHotbar(inv, [WALL_TYPES[getWall(world, tx, ty)].item]);
     }
   }
 }
