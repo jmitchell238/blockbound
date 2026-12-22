@@ -28,14 +28,14 @@ export function placeTreasure(world) {
     .some(t => t === BLOCK.WATER || t === BLOCK.LAVA);
 
   // A floor cell of a cave two or more tiles high.
-  const fits = (x, y) => {
+  const fits = (x, y, near) => {
     if (at(x, y) !== BLOCK.AIR || at(x, y - 1) !== BLOCK.AIR) return false;
     const under = at(x, y + 1);
     if (under !== BLOCK.STONE && under !== BLOCK.DIRT && under !== BLOCK.COAL
       && under !== BLOCK.COPPER && under !== BLOCK.IRON && under !== BLOCK.GOLD) return false;
     for (let dx = -3; dx <= 3; dx++) if (y - surface[wrap(x + dx)] < MIN_DEPTH) return false;
     if (wet(x, y)) return false;
-    return !placed.some(p => Math.abs(p.y - y) < SPACING
+    return !near.some(p => Math.abs(p.y - y) < SPACING
       && Math.min(wrap(p.x - x), wrap(x - p.x)) < SPACING);
   };
 
@@ -45,10 +45,11 @@ export function placeTreasure(world) {
       const x0 = Math.floor(n * w / count);
       const x1 = Math.floor((n + 1) * w / count);
       const spots = [];
+      const near = placed.filter(p => wrap(p.x - x0 + SPACING) < x1 - x0 + SPACING * 2);
       for (let x = x0; x < x1; x++) {
         if (Math.abs(x - spawn) <= SPAWN_CLEAR) continue;
         for (let y = surface[x] + MIN_DEPTH; y < Math.min(MAGMA_Y - 1, WORLD_H - 2); y++) {
-          if (fits(x, y)) spots.push(x, y);
+          if (fits(x, y, near)) spots.push(x, y);
         }
       }
       if (!spots.length) continue;
