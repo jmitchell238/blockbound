@@ -273,10 +273,17 @@ export function drawHairBehind(ctx, C, G, sway) {
       p.arc(cx, cy, r * R, 0, TAU);
     }
     paint(ctx, p, C.hair);
-    curlMarks(ctx, C, CURL_HANG.map(([x, y, r]) => {
+    // A few loose curls marked on it, in one stroke.
+    ctx.strokeStyle = C.hairLo;
+    ctx.lineWidth = 0.013;
+    ctx.beginPath();
+    for (const [x, y] of [[-1.16, 0.78], [-0.98, 1.3], [-1.18, 1.56]]) {
       const k = Math.min(1, (y + 0.3) / 2);
-      return [x + sway.x * k * k / R, y + sway.y * k * k / R, r];
-    }));
+      const cx = x * R + sway.x * k * k, cy = y * R + sway.y * k * k;
+      ctx.moveTo(cx + 0.2 * R, cy);
+      ctx.arc(cx, cy, 0.2 * R, 0, Math.PI * 1.25);
+    }
+    ctx.stroke();
   } else if (style === PONY) {
     const low = G.covered;
     const y = low ? 0.0 : -0.55;

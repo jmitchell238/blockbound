@@ -51,42 +51,36 @@ export function drawSkirt(ctx, C, J, dress, sway, lx) {
   }
   p.closePath();
   paint(ctx, p, C.cloth);
-  // Folds and a shaded side.
-  ctx.save();
-  ctx.clip(p);
+  // Folds, a shaded side and the hem trim, all kept inside without a clip.
+  let left = edge[0], right = edge[0];
+  for (const q of edge) {
+    if (q[1] < hip.y + 0.03) continue;
+    if (q[0] < left[0] || left[1] < hip.y + 0.03) left = q;
+    if (q[0] > right[0] || right[1] < hip.y + 0.03) right = q;
+  }
+  const end = lx > 0 ? right : left;
+  const side = lx > 0 ? 1 : -1;
+  const [sx, sy] = on(side * 0.074, -0.05);
   ctx.strokeStyle = C.clothLo;
   ctx.lineCap = 'round';
-  ctx.lineWidth = 0.016;
+  ctx.lineWidth = 0.02;
   ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(end[0] - side * 0.02, end[1] - 0.018);
   for (const k of [-0.042, 0.038]) {
     const [x0, y0] = on(k * 0.5, -0.04);
     ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(x0 + k * 0.4, y0 + 0.07, hip.x + k * 1.9 + sway.x, low + 0.03);
+    ctx.lineTo(x0 + (left[0] + right[0] - 2 * x0) * 0.25 + k * 0.6, y0 + (low - y0) * 0.8);
   }
   ctx.stroke();
-  ctx.fillStyle = C.clothLo;
-  ctx.beginPath();
-  const side = lx > 0 ? 1 : -1;
-  const [sx, sy] = on(side * 0.075, -0.07);
-  ctx.moveTo(sx, sy);
-  ctx.quadraticCurveTo(sx + side * 0.01, sy + 0.09, sx + side * 0.075 + sway.x, low + 0.05);
-  ctx.lineTo(sx + side * 0.2, low + 0.05);
-  ctx.lineTo(sx + side * 0.2, sy);
-  ctx.fill();
   if (dress) {
     ctx.strokeStyle = C.clothHi;
-    ctx.lineWidth = 0.022;
+    ctx.lineWidth = 0.02;
     ctx.beginPath();
-    for (let i = 1; i <= n; i++) {
-      const a = edge[i - 1], b = edge[i % n];
-      if (a[1] > hip.y + 0.04 && b[1] > hip.y + 0.04) {
-        ctx.moveTo(a[0], a[1] - 0.024);
-        ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.006, b[0], b[1] - 0.024);
-      }
-    }
+    ctx.moveTo(left[0] + 0.018, left[1] - 0.022);
+    ctx.quadraticCurveTo((left[0] + right[0]) / 2, (left[1] + right[1]) / 2 - 0.004, right[0] - 0.018, right[1] - 0.022);
     ctx.stroke();
   }
-  ctx.restore();
 }
 
 /** The hood lies behind the neck; drawn in the torso's own frame, under it. */
@@ -137,11 +131,10 @@ export function drawTopDetail(ctx, C, top, torso) {
     ctx.moveTo(-0.092, -0.062);
     ctx.quadraticCurveTo(0.005, -0.032, 0.096, -0.062);
     ctx.stroke();
-    for (const [x, a] of [[-0.012, 0.35], [0.05, -0.35]]) {
-      const p = new Path2D();
-      ell(p, x, -0.232, 0.032, 0.018, a);
-      paint(ctx, p, '#fdf8ec', LINE * 0.5);
-    }
+    const p = new Path2D();
+    ell(p, -0.012, -0.232, 0.032, 0.018, 0.35);
+    ell(p, 0.05, -0.232, 0.032, 0.018, -0.35);
+    paint(ctx, p, '#fdf8ec', LINE * 0.5);
   }
 }
 

@@ -250,12 +250,26 @@ function drawTorso(ctx, J, lx) {
 
 // ---------------------------------------------------------------- arms, item
 
+/** The forearm below a short sleeve: two strokes, far cheaper than a limb. */
+function bareArm(ctx, at, far) {
+  const a = at(0.2), m = at(0.55), b = at(0.9);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(2 * m.x - (a.x + b.x) / 2, 2 * m.y - (a.y + b.y) / 2, b.x, b.y);
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 0.062 + LINE * 2;
+  ctx.stroke();
+  ctx.strokeStyle = far ? C.skinFar : C.skin;
+  ctx.lineWidth = 0.062;
+  ctx.stroke();
+}
+
 function drawSleeve(ctx, arm, far, lx) {
   const { shoulder: s, elbow: e, hand: h } = arm;
   const at = curve(s, e, h);
   const short = !!(GEAR && GEAR.short);
   const end = short ? 0.28 : 0.87;
-  if (short) limb(ctx, taper(at, 0.9, 0.038, 0.032, 0.03), far ? C.skinFar : C.skin, far ? C.skinFarLo : C.skinLo, lx);
+  if (short) bareArm(ctx, at, far);
   limb(ctx, short ? taper(at, end, 0.051, 0.048, 0.044) : taper(at, end, 0.05, 0.04, 0.035),
     far ? C.shirtFar : C.shirt, far ? C.shirtFarLo : C.shirtLo, lx);
   const w = at(end - 0.01), v = at(end - 0.07);
@@ -742,8 +756,10 @@ function paintBangs(ctx, P, lx) {
 // The still parts of the head are the dearest to draw, so they are kept as
 // sprites at the size they appear on the device. Bounded, oldest out first.
 const SPRITES = new Map();
-const MAX_SPRITES = 48;
-const BOX = { x: -1.65 * R, y: -1.9 * R, w: 3.15 * R, h: 3.1 * R };
+const MAX_SPRITES = 72;
+const BOX = { x: -1.8 * R, y: -1.9 * R, w: 3.3 * R, h: 3.1 * R };
+// Long hair, tails and plaits reach further down and back.
+const HANG = { x: -2.3 * R, y: -1.1 * R, w: 2.9 * R, h: 3.8 * R };
 
 function makeCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -765,18 +781,18 @@ function spriteScale(ctx) {
   return ppu > 0 && ppu <= 720 ? ppu : 0;
 }
 
-function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
+function layer(ctx, name, painter, P, lx, ppu, dx, dy, box = BOX) {
   if (ppu) {
     const key = name + lx + ':' + ppu + (GEAR ? GEAR.spriteKey : '');
     let img = SPRITES.get(key);
     if (img) {
       SPRITES.delete(key);          // re-insert: the map's order is the age
     } else {
-      img = makeCanvas(Math.ceil(BOX.w * ppu), Math.ceil(BOX.h * ppu));
+      img = makeCanvas(Math.ceil(box.w * ppu), Math.ceil(box.h * ppu));
       const g = img && img.getContext('2d');
       if (g) {
         g.scale(ppu, ppu);
-        g.translate(-BOX.x, -BOX.y);
+        g.translate(-box.x, -box.y);
         g.lineJoin = 'round';
         g.lineCap = 'round';
         painter(g, P, lx);
@@ -785,7 +801,7 @@ function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
     }
     if (img) {
       SPRITES.set(key, img);
-      ctx.drawImage(img, BOX.x + dx, BOX.y + dy, img.width / ppu, img.height / ppu);
+      ctx.drawImage(img, box.x + dx, box.y + dy, img.width / ppu, img.height / ppu);
       return;
     }
   }
@@ -807,13 +823,31 @@ function swing(J, a, k) {
   return { x: x * c - y * s, y: x * s + y * c };
 }
 
-/** Long hair, a tail or a plait, down behind his back. */
-function drawHanging(ctx, J) {
+const STILL = { x: 0, y: 0 };
+const paintBehind = (g) => drawHairBehind(g, C, GEAR, STILL);
+const paintFront = (g) => drawHairFront(g, C, GEAR, STILL);
+const paintSpecs = (g) => drawExtra(g, C, 2, false);
+const paintExtra = (g) => drawExtra(g, C, GEAR.extra, GEAR.covered);
+
+/**
+ * A cached picture of hair that hangs, leaned over so its free end swings. The
+ * lean leaves the roots where they are.
+ */
+function swinging(ctx, name, painter, lx, ppu, sway) {
+  ctx.save();
+  ctx.transform(1, 0, sway.x / (2 * R), 1 + sway.y / (2 * R), 0, 0);
+  layer(ctx, name, painter, null, lx, ppu, 0, 0, HANG);
+  ctx.restore();
+}
+
+/** Long hair, a tail or a plait, down behind the back. */
+function drawHanging(ctx, J, lx, cache) {
   const { head } = J;
+  const ppu = cache ? spriteScale(ctx) : 0;
   ctx.save();
   ctx.translate(head.x, head.y);
   ctx.rotate(head.a);
-  drawHairBehind(ctx, C, GEAR, swing(J, head.a, 1.7));
+  swinging(ctx, 'hang', paintBehind, lx, ppu, swing(J, head.a, 1.7));
   ctx.restore();
 }
 
@@ -869,13 +903,13 @@ function drawHead(ctx, J, lx, cache) {
 
   drawMouth(ctx, face);
   const extra = GEAR ? GEAR.extra | 0 : 0;
-  if (extra === 2) drawExtra(ctx, C, extra, false);
+  if (extra === 2) layer(ctx, 'specs', paintSpecs, null, lx, ppu, 0, 0);
   layer(ctx, 'bangs', paintBangs, P, lx, ppu, hx * 0.5, hy * 0.5);
-  if (style) drawHairFront(ctx, C, GEAR, swing(J, head.a, 1.3));
+  if (style) swinging(ctx, 'front', paintFront, lx, ppu, swing(J, head.a, 1.3));
   if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
   if (GEAR && GEAR.lamp) drawLamp(ctx);
   else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
-  if (extra && extra !== 2) drawExtra(ctx, C, extra, GEAR.covered);
+  if (extra && extra !== 2) layer(ctx, 'extra', paintExtra, null, lx, ppu, 0, 0);
   ctx.restore();
 }
 
@@ -1131,7 +1165,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   if (boat) drawOar(ctx, J.far.hand, 0.14, -0.27, true);
   drawSleeve(ctx, J.far, true, lx);
   drawPalm(ctx, J.far, true);
-  if (gear && gear.style) drawHanging(ctx, J);
+  if (gear && gear.style) drawHanging(ctx, J, lx, cache);
   drawLeg(ctx, J.farLeg, true, lx, null);
   // The donkey goes over his far leg and under the near one.
   if (mount) {

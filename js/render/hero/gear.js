@@ -104,7 +104,8 @@ export function heroGear(look, worn) {
       colours: colours(l, legs, boots),
       // What is in the cached head pictures: hair, skin and the shape of the face.
       spriteKey: (l.hair ? ':h' + l.hair : '') + (l.skin ? ':k' + l.skin : '')
-        + (style ? ':t' + style + (covered ? 'c' : '') : '') + (soft ? ':f' : ''),
+        + (style ? ':t' + style + (covered ? 'c' : '') : '') + (soft ? ':f' : '')
+        + (extra ? ':x' + extra + (covered ? 'c' : '') : '') + (l.accent ? ':a' + l.accent : ''),
       style,
       soft,
       top,
