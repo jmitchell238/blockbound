@@ -10,7 +10,7 @@ import {
 } from './lampLight.js';
 import { drawShape } from './shapeArt.js';
 import { isShaped } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling } from '../content/blocks.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, oakOf } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -435,7 +435,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || isLeaves(id) || isGlass(id) || id === BLOCK.LADDER
+  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || isLeaves(id) || isGlass(id) || oakOf(id) === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -922,7 +922,7 @@ function paintStaticLayer(c, world, get, from, flow) {
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => isLeaves(t.id));
   // What the swaying leaves can reach is drawn live, over them; the rest is baked in.
-  c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
+  c.decor = vis.filter(t => isGlass(t.id) || oakOf(t.id) === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
   for (const t of c.decor) t.baked = !leavesNear(get, t.tx, t.ty);
   c.decor = c.decor.filter(t => !t.baked);
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
@@ -1213,12 +1213,12 @@ function drawDecor(tctx, world, decor, get) {
     } else if (BLOCK_META[id].shape) {
       const held = (dx) => { const m = BLOCK_META[get(tx + dx, ty)]; return !!(m && m.solid); };
       drawShape(tctx, id, x, y, w, h, t.wx, ty, held);
-    } else if (id === BLOCK.LADDER) {
+    } else if (oakOf(id) === BLOCK.LADDER) {
       const face = getTileTex(id);
       if (isDrawable(face)) tctx.drawImage(face, x, y, w, h);
     } else {
       // A candle on a shelf stands down on the plank, in the cell below's picture.
-      const drop = id === BLOCK.CANDLE && get(tx, ty + 1) === BLOCK.SHELF ? h * 0.62 : 0;
+      const drop = id === BLOCK.CANDLE && oakOf(get(tx, ty + 1)) === BLOCK.SHELF ? h * 0.62 : 0;
       drawFurniturePiece(tctx, x, y + drop, Math.max(w, h), id, { variant: decorVariant(world, id, t.wx, ty) });
     }
   }
@@ -1638,7 +1638,7 @@ function paintLight(L, otx, oty, day, night, player) {
 export function isTerrainBlock(id) {
   return id === BLOCK.GRASS || id === BLOCK.MOSS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
-    || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || id === BLOCK.PLANKS
+    || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.PLANKS
     || id === BLOCK.BRICK || isLog(id) || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
 }
 
@@ -1861,28 +1861,28 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       mode = (isSolid(world, wx, ty - 1) || isPlatform(getTile(world, wx, ty - 1))) ? 'hang' : 'floor';
     }
     drawLanternSprite(ctx, sx, sy, ts, mode, wx * 5 + (ty || 0));
-  } else if (id === BLOCK.FENCE) {
+  } else if (oakOf(id) === BLOCK.FENCE) {
     const joins = world ? (fenceJoins(world, wx - 1, ty) ? 1 : 0) | (fenceJoins(world, wx + 1, ty) ? 2 : 0) : 3;
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
-  } else if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || isBed(id) || id === BLOCK.CHEST
-      || id === BLOCK.FURNACE || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
-      || id === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
+  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isBed(id) || oakOf(id) === BLOCK.CHEST
+      || id === BLOCK.FURNACE || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
+      || oakOf(id) === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
-    const doorOpen = (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && world && world.meta
-      && isDoorOpen(world.meta, wx, id === BLOCK.DOOR_TOP ? ty + 1 : ty);
+    const doorOpen = (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP) && world && world.meta
+      && isDoorOpen(world.meta, wx, oakOf(id) === BLOCK.DOOR_TOP ? ty + 1 : ty);
     // Hung on a back wall there is nothing for a sign's post to stand on.
-    if (id === BLOCK.SIGN && world && getWall(world, wx, ty) && !isSolid(world, wx, ty + 1)) {
+    if (oakOf(id) === BLOCK.SIGN && world && getWall(world, wx, ty) && !isSolid(world, wx, ty + 1)) {
       ctx.beginPath();
       ctx.rect(sx, sy, ts, ts * 0.64);
       ctx.clip();
     }
-    const treasure = id === BLOCK.CHEST && !!(world && world.meta && world.meta.treasure
+    const treasure = oakOf(id) === BLOCK.CHEST && !!(world && world.meta && world.meta.treasure
       && world.meta.treasure[tileKey(wx, ty)]);
     drawFurniturePiece(ctx, sx, sy, ts, id, {
       // A crystal gives its own light, so it never fades into the dark.
       light: id === BLOCK.HEART_CRYSTAL ? Math.max(0.9, shade) : shade, doorOpen, treasure,
-      doorShape: id === BLOCK.DOOR && world && getTile(world, wx, ty - 1) !== BLOCK.DOOR_TOP ? 'short' : null,
+      doorShape: oakOf(id) === BLOCK.DOOR && world && oakOf(getTile(world, wx, ty - 1)) !== BLOCK.DOOR_TOP ? 'short' : null,
       seed: wx * 3 + (ty || 0), now: performance.now(),
     });
   } else if (isCrop(id)) {
@@ -1962,7 +1962,7 @@ export function drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tile
   for (let ty = startTY; ty < startTY + tilesY; ty++) {
     for (let txi = startTX; txi < startTX + tilesX; txi++) {
       const wx = wrapX(txi);
-      if (getTile(world, wx, ty) !== BLOCK.SIGN) continue;
+      if (oakOf(getTile(world, wx, ty)) !== BLOCK.SIGN) continue;
       const text = getSignText(world.meta, wx, ty);
       if (!text) continue;
       const sx = (txi - cam.x) * ts + W / 2 + ts / 2;
@@ -2299,8 +2299,11 @@ function drawGuide(ctx, ui) {
   if (ui.craftOpen) {
     if (to.recipe) {
       const hits = ui.craftHit || [];
-      at = (ui.craftSelected === to.recipe && hits.find(h => h.kind === 'craft' && h.recipe.id === to.recipe && h.stationOk))
-        || hits.find(h => h.kind === 'select' && h.id === to.recipe && ui.craftSelected !== to.recipe);
+      // Any wood of the thing will do.
+      const kind = (id) => String(id).replace(/_(pine|spruce)$/, '');
+      const chosen = kind(ui.craftSelected) === to.recipe;
+      at = (chosen && hits.find(h => h.kind === 'craft' && kind(h.recipe.id) === to.recipe && h.stationOk))
+        || (!chosen && hits.find(h => h.kind === 'select' && kind(h.id) === to.recipe));
     }
   } else if (!panel) {
     if (to.slot != null) at = hudLayout(W, H, HOTBAR_SIZE).slots[to.slot];
@@ -2313,13 +2316,13 @@ function drawGuide(ctx, ui) {
 /** A fence reaches to another fence or to a full block. */
 function fenceJoins(world, x, y) {
   const t = getTile(world, x, y);
-  return t === BLOCK.FENCE || (isSolid(world, x, y) && !isWalkThrough(t) && !isPlatform(t));
+  return oakOf(t) === BLOCK.FENCE || (isSolid(world, x, y) && !isWalkThrough(t) && !isPlatform(t));
 }
 
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
-  if (id === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
-  if (id === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
+  if (oakOf(id) === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
+  if (oakOf(id) === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))
       && drawFurniturePiece(ctx, x, y, s, id, {})) return;
@@ -2419,6 +2422,7 @@ const MINI_COLORS = (() => {
   set(0xbfe0e4, BLOCK.SNOWY_SPRUCE_LEAVES);
   set(0x2eb060, BLOCK.CACTUS);
   for (const id in BLOCK_META) if (BLOCK_META[id].decor) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
+  for (const id in BLOCK_META) if (BLOCK_META[id].wood) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   return c;
 })();
 let _mini = null;

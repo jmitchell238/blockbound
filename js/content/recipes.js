@@ -1,4 +1,4 @@
-import { BLOCK, COLORS, STAINED, SHAPE_MATS } from './blocks.js';
+import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, inWood, woodOf } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
@@ -10,24 +10,27 @@ export const SMELTS = [
   { in: BLOCK.CLAY, out: BLOCK.BRICK, fuel: BLOCK.COAL, outCount: 1 },
 ];
 
+/** An ingredient that must be just that wood, not any. */
+const OWN = true;
+
 /** Crafting recipes. station: 'hand' | 'workbench' | 'bench2' | 'bench3' | 'furnace' | 'cook' (campfire or furnace).
  * bench2 and bench3 need a Workbench of that level or higher. */
 export const RECIPES = [
-  { id: 'planks', name: 'Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1]], out: [BLOCK.PLANKS, 4] },
+  { id: 'planks', name: 'Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1, OWN]], out: [BLOCK.PLANKS, 4] },
   { id: 'stick', name: 'Sticks ×4', station: 'hand', in: [[BLOCK.PLANKS, 1]], out: ['stick', 4] },
   { id: 'torch', name: 'Torch ×4', station: 'hand', in: [['stick', 1], [BLOCK.COAL, 1]], out: [BLOCK.TORCH, 4] },
   { id: 'lantern', name: 'Lantern', station: 'workbench', in: [['iron_ingot', 1], [BLOCK.TORCH, 1], [BLOCK.GLASS, 1]], out: [BLOCK.LANTERN, 1] },
   { id: 'ladder', name: 'Ladder ×4', station: 'hand', in: [['stick', 3]], out: [BLOCK.LADDER, 4] },
-  { id: 'platform', name: 'Platform ×4', station: 'hand', in: [[BLOCK.PLANKS, 1]], out: [BLOCK.PLATFORM, 4] },
+  { id: 'platform', name: 'Platform ×4', station: 'hand', in: [[BLOCK.PLANKS, 1, OWN]], out: [BLOCK.PLATFORM, 4] },
   { id: 'workbench', name: 'Workbench', station: 'hand', in: [[BLOCK.PLANKS, 4]], out: [BLOCK.WORKBENCH, 1] },
-  { id: 'chest', name: 'Chest', station: 'hand', in: [[BLOCK.PLANKS, 6]], out: [BLOCK.CHEST, 1] },
-  { id: 'door', name: 'Door', station: 'hand', in: [[BLOCK.PLANKS, 6]], out: [BLOCK.DOOR, 1] },
-  { id: 'sign', name: 'Sign ×2', station: 'hand', in: [[BLOCK.PLANKS, 4], ['stick', 1]], out: [BLOCK.SIGN, 2] },
-  { id: 'house_sign', name: 'House Sign', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 1]], out: [BLOCK.HOUSE_SIGN, 1] },
-  { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.FENCE, 4] },
-  { id: 'table', name: 'Table', station: 'hand', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: [BLOCK.TABLE, 1] },
-  { id: 'chair', name: 'Chair', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 2]], out: [BLOCK.CHAIR, 1] },
-  { id: 'shelf', name: 'Shelf ×2', station: 'hand', in: [[BLOCK.PLANKS, 2], ['stick', 1]], out: [BLOCK.SHELF, 2] },
+  { id: 'chest', name: 'Chest', station: 'hand', in: [[BLOCK.PLANKS, 6, OWN]], out: [BLOCK.CHEST, 1] },
+  { id: 'door', name: 'Door', station: 'hand', in: [[BLOCK.PLANKS, 6, OWN]], out: [BLOCK.DOOR, 1] },
+  { id: 'sign', name: 'Sign ×2', station: 'hand', in: [[BLOCK.PLANKS, 4, OWN], ['stick', 1]], out: [BLOCK.SIGN, 2] },
+  { id: 'house_sign', name: 'House Sign', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 1]], out: [BLOCK.HOUSE_SIGN, 1] },
+  { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 2]], out: [BLOCK.FENCE, 4] },
+  { id: 'table', name: 'Table', station: 'hand', in: [[BLOCK.PLANKS, 3, OWN], ['stick', 2]], out: [BLOCK.TABLE, 1] },
+  { id: 'chair', name: 'Chair', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 2]], out: [BLOCK.CHAIR, 1] },
+  { id: 'shelf', name: 'Shelf ×2', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 1]], out: [BLOCK.SHELF, 2] },
   { id: 'plant_pot', name: 'Plant Pot', station: 'hand', in: [[BLOCK.CLAY, 2]], out: [BLOCK.PLANT_POT, 1] },
   { id: 'banner', name: 'Banner', station: 'hand', in: [['wool', 1], ['stick', 1]], out: [BLOCK.BANNER, 1] },
   { id: 'picture', name: 'Picture Frame', station: 'hand', in: [['stick', 4], [BLOCK.LEAVES, 1]], out: [BLOCK.PICTURE, 1] },
@@ -41,7 +44,7 @@ export const RECIPES = [
   ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_tile', name: c.name + ' Tile ×4', station: 'hand',
     in: [[BLOCK.CLAY, 2], [c.from, 1]], out: [BLOCK.RED_TILE + i, 4] })),
   { id: 'campfire', name: 'Campfire', station: 'hand', in: [['stick', 4], [BLOCK.COAL, 1]], out: [BLOCK.CAMPFIRE, 1] },
-  { id: 'bed', name: 'Bed', station: 'workbench', in: [[BLOCK.PLANKS, 3], [BLOCK.LEAVES, 3]], out: [BLOCK.BED, 1] },
+  { id: 'bed', name: 'Bed', station: 'workbench', in: [[BLOCK.PLANKS, 3, OWN], [BLOCK.LEAVES, 3]], out: [BLOCK.BED, 1] },
   { id: 'soft_bed', name: 'Soft Bed', station: 'workbench', in: [['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.SOFT_BED, 1] },
   { id: 'gold_bed', name: 'Gold Bed', station: 'workbench', in: [['gold_ingot', 2], ['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.GOLD_BED, 1] },
   { id: 'furnace', name: 'Furnace', station: 'workbench', in: [[BLOCK.STONE, 8]], out: [BLOCK.FURNACE, 1] },
@@ -86,14 +89,15 @@ export const RECIPES = [
   { id: 'sandstone', name: 'Sandstone', station: 'hand', in: [[BLOCK.SAND, 1]], out: [BLOCK.SANDSTONE, 1] },
   // Two shapes from one block: nothing gained, nothing lost.
   ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_half', name: m.name + ' Half Block ×2', station: 'hand',
-    in: [[m.from, 1]], out: [BLOCK.HALF_WOOD + i, 2] })),
+    in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.HALF_WOOD + i, 2] })),
   ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_slope', name: m.name + ' Slope ×2', station: 'hand',
-    in: [[m.from, 1]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
+    in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
   { id: 'stone_arch', name: 'Stone Arch ×2', station: 'hand', in: [[BLOCK.STONE, 1]], out: [BLOCK.ARCH_STONE, 2] },
   { id: 'brick_arch', name: 'Brick Arch ×2', station: 'hand', in: [[BLOCK.BRICK, 1]], out: [BLOCK.ARCH_BRICK, 2] },
   // One front block makes four back walls, so they unlock with the block.
-  ...Object.values(WALL_TYPES).map(w => (
-    { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1]], out: [w.item, 4] }
+  // The pine and spruce walls are added with the other woods, below.
+  ...Object.values(WALL_TYPES).filter(w => woodOf(w.from) === null || woodOf(w.from) === 'oak').map(w => (
+    { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1, w.from === BLOCK.PLANKS]], out: [w.item, 4] }
   )),
   ...STAINED.map((c, i) => ({ id: c.key.toLowerCase() + '_glass', name: c.name + ' Glass ×2', station: 'bench2',
     in: [[BLOCK.GLASS, 2], [c.from, 1]], out: [BLOCK.RED_GLASS + i, 2] })),
@@ -104,6 +108,27 @@ export const RECIPES = [
   { id: 'gold_sword', name: 'Gold Sword', station: 'bench3', in: [['gold_ingot', 2], ['stick', 1]], out: ['gold_sword', 1] },
   { id: 'firework', name: 'Firework ×4', station: 'bench3', in: [['copper_ingot', 1], [BLOCK.COAL, 1], ['stick', 1]], out: ['firework', 4] },
 ];
+
+// The same things in pine and spruce, each made of its own wood.
+const LOGS = { pine: BLOCK.PINE_WOOD, spruce: BLOCK.SPRUCE_WOOD };
+const IN_EACH_WOOD = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table',
+  'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood'];
+for (const wood of WOODS.slice(1)) {
+  const Wood = wood[0].toUpperCase() + wood.slice(1);
+  const planks = inWood(BLOCK.PLANKS, wood);
+  for (const of of IN_EACH_WOOD) {
+    const r = RECIPES.find(q => q.id === of);
+    const name = r.name.startsWith('Wood ') ? Wood + r.name.slice(4) : Wood + ' ' + r.name;
+    RECIPES.push({
+      id: of + '_' + wood, of, wood, name, station: r.station,
+      // A ladder is all sticks in oak, which would not be made of this wood.
+      in: of === 'planks' ? [[LOGS[wood], 1, OWN]]
+        : of === 'ladder' ? [[planks, 1, OWN], ['stick', 2]]
+          : r.in.map(([id, n, own]) => (id === BLOCK.PLANKS ? [planks, n, OWN] : [id, n, own])),
+      out: [of === 'wall_wood' ? 'wall_' + wood : inWood(r.out[0], wood), r.out[1]],
+    });
+  }
+}
 
 /** Making a bench better. Not in RECIPES: the bench changes where it stands. */
 export const BENCH_UPGRADES = [

@@ -1,5 +1,5 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
-import { SHAPE_MATS, BLOCK, isDecor } from '../content/blocks.js';
+import { SHAPE_MATS, BLOCK, isDecor, oakOf } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
 import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
@@ -250,7 +250,7 @@ export function itemInfo(slot) {
     return use + '. ' + Math.max(1, Math.round(left * 100)) + '% left';
   }
   if (isFood(id) && !BLOCK_USES[id]) return 'Fills ' + Math.round(FOOD[id].hunger / 10) + ' hunger';
-  if (BLOCK_USES[id]) return BLOCK_USES[id];
+  if (BLOCK_USES[oakOf(id)]) return BLOCK_USES[oakOf(id)];
   if (isWallItem(id)) return 'Goes behind things';
   if (isSeed(id)) return 'Tap grass or dirt to plant';
   if (id === 'wheat') return 'Bake it at a campfire';

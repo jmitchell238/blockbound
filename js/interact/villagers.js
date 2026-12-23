@@ -1,5 +1,5 @@
 /** Villagers: who lives where, moving in and out, walking about and trading. Pure. */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, oakOf } from '../content/blocks.js';
 import { shapedNear, surfaceIn } from '../world/shapes.js';
 import { VILLAGERS, BUILDER_BLOCKS, villagerOf } from '../content/villagers.js';
 import { DAY_LEN, WORLD_H } from '../core/constants.js';
@@ -34,7 +34,7 @@ export function forgetSign(meta, x, y) {
 
 /** Every block put down counts toward the Builder, up to what he needs. */
 export function notePlaced(meta, id, x, y) {
-  if (id === BLOCK.HOUSE_SIGN) noteSign(meta, x, y);
+  if (oakOf(id) === BLOCK.HOUSE_SIGN) noteSign(meta, x, y);
   const r = record(meta);
   if ((r.placed | 0) < BUILDER_BLOCKS) r.placed = (r.placed | 0) + 1;
 }
@@ -46,7 +46,7 @@ export function noteCooked(meta, recipe) {
 /** The house round a sign, or a failed report when the sign has gone. */
 export function houseAt(world, x, y) {
   const report = checkHouse(world, x, y);
-  if (getTile(world, x, y) !== BLOCK.HOUSE_SIGN) {
+  if (oakOf(getTile(world, x, y)) !== BLOCK.HOUSE_SIGN) {
     report.ok = false;
     report.checks.unshift({ id: 'sign', label: 'A House Sign', ok: false });
   }
@@ -68,7 +68,7 @@ export function moveIn(world) {
   const next = VILLAGERS.find(v => !residents(meta).some(q => q.kind === v.kind) && v.ready(meta));
   for (const key of Object.keys(r.signs)) {
     const [x, y] = key.split(',').map(Number);
-    if (getTile(world, x, y) !== BLOCK.HOUSE_SIGN) { delete r.signs[key]; continue; }
+    if (oakOf(getTile(world, x, y)) !== BLOCK.HOUSE_SIGN) { delete r.signs[key]; continue; }
     if (!next) continue;
     const report = houseAt(world, x, y);
     if (!report.ok || livesIn(meta, report, x, y)) continue;

@@ -1,4 +1,4 @@
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
 import { FOOD, isFood } from '../content/tools.js';
 import {
   selectedSlot, removeItem, addItem, swapItem,
@@ -10,8 +10,8 @@ import { HEART_HP } from './hearts.js';
 export function isSolidWorld(world, meta, x, y) {
   const t = getTile(world, x, y);
   // Either half of an open door is walk-through; the bottom half holds the state.
-  if (t === BLOCK.DOOR && meta && isDoorOpen(meta, x, y)) return false;
-  if (t === BLOCK.DOOR_TOP && meta && isDoorOpen(meta, x, y + 1)) return false;
+  if (oakOf(t) === BLOCK.DOOR && meta && isDoorOpen(meta, x, y)) return false;
+  if (oakOf(t) === BLOCK.DOOR_TOP && meta && isDoorOpen(meta, x, y + 1)) return false;
   return isSolid(world, x, y);
 }
 
@@ -47,7 +47,7 @@ export function nearInteract(world, meta, px, py) {
         bestD = d;
         // Reaching for either half of a door works the handle. State lives on
         // the bottom half, so always report that cell.
-        const isTop = t === BLOCK.DOOR_TOP;
+        const isTop = oakOf(t) === BLOCK.DOOR_TOP;
         best = { x: wrapX(tx), y: isTop ? ty + 1 : ty, id: t, kind: m.interact };
       }
     }
@@ -88,7 +88,8 @@ function eat(inv, player, id) {
 const SLEEP_FOOD = { [BLOCK.BED]: 15, [BLOCK.SOFT_BED]: 40, [BLOCK.GOLD_BED]: Infinity };
 const SLEEP_EXTRA = { [BLOCK.SOFT_BED]: 'extra food', [BLOCK.GOLD_BED]: 'full food and energy' };
 
-export function trySleep(player, world, timeOfDay, bedPos, bedId = BLOCK.BED) {
+export function trySleep(player, world, timeOfDay, bedPos, bed = BLOCK.BED) {
+  const bedId = oakOf(bed);
   const day = Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
   // A Gold Bed lets him turn in early: from dusk, so there is less waiting for night.
   const early = bedId === BLOCK.GOLD_BED && timeOfDay > 0.5 && day <= 0.7;

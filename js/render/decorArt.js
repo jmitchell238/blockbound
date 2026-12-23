@@ -3,12 +3,12 @@
  * move, so they go into the ground cache. The second argument is the variant
  * from decorVariant.
  */
-import { BLOCK, COLORS } from '../content/blocks.js';
+import { BLOCK, COLORS, oakOf } from '../content/blocks.js';
+import { WOOD, TONES } from './woodTones.js';
 import { getTile } from '../world/index.js';
 import { potItem } from '../interact/decor.js';
 
 const OUT = '#3a2418';
-const WOOD = { light: '#d9a865', base: '#bd8748', shade: '#96652f' };
 const STONE = { light: '#d3d8e0', base: '#b4bbc6', shade: '#868f9f' };
 const LEAF = ['#3d8c3a', '#5cae3c', '#86c95a'];
 
@@ -461,7 +461,8 @@ COLORS.forEach((c, i) => {
 // A board with a little house on it.
 function houseSign(g) {
   box(g, 0.08, 0.14, 0.84, 0.72, 0.1, WOOD.base);
-  box(g, 0.15, 0.21, 0.7, 0.58, 0.06, '#f4e8c8', 0.02);
+  // Oak keeps its cream card; the others show their own board behind the house.
+  box(g, 0.15, 0.21, 0.7, 0.58, 0.06, WOOD === TONES.oak ? '#f4e8c8' : WOOD.board, 0.02);
   g.beginPath();
   g.moveTo(0.23, 0.48); g.lineTo(0.5, 0.26); g.lineTo(0.77, 0.48);
   g.closePath();
@@ -492,7 +493,7 @@ export function decorVariant(world, id, x, y) {
   if (id === BLOCK.BAMBOO) return getTile(world, x, y - 1) !== id ? 1 : 2 + ((x * 5 + y * 3) % 3);
   if (id === BLOCK.LAMP_POST) return 1; // one cell of two, not the icon
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
-  if (id === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;
+  if (oakOf(id) === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;
   if (id === BLOCK.PILLAR) {
     return (getTile(world, x, y - 1) === id ? 1 : 0) | (getTile(world, x, y + 1) === id ? 2 : 0);
   }

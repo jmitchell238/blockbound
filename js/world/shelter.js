@@ -3,7 +3,7 @@
  * Used by the renderer and by tests.
  */
 import { isShaped } from './shapes.js';
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -13,9 +13,9 @@ import { getTile, getWall, wrapX } from './index.js';
  */
 export function isRoofSolidId(id) {
   if (id == null || id === BLOCK.AIR) return false;
-  if (isLeaves(id) || isLog(id) || id === BLOCK.LADDER) return false;
+  if (isLeaves(id) || isLog(id) || oakOf(id) === BLOCK.LADDER) return false;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.WATER) return false;
-  if (isGlass(id) || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
+  if (isGlass(id) || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
   const m = BLOCK_META[id];
   return !!(m && m.solid && !m.thin);
 }
@@ -25,8 +25,8 @@ export function isRoofSolidId(id) {
  */
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
-    || id === BLOCK.LANTERN || id === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || isGlass(id) || isLeaves(id) || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
+    || id === BLOCK.LANTERN || oakOf(id) === BLOCK.LADDER || id === BLOCK.CAMPFIRE
+    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
 }
 
 /**
@@ -105,21 +105,21 @@ export function normalizeWallId(id) {
   if (id === BLOCK.SNOW) return BLOCK.DIRT; // snow surface walls still earthy
   if (id === BLOCK.LAVA || id === BLOCK.MAGMA || id === BLOCK.BEDROCK) return BLOCK.STONE;
   if (id === BLOCK.WATER || isLeaves(id) || isLog(id)) return null;
-  if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.LADDER) return null;
-  if (id === BLOCK.CAMPFIRE || isGlass(id) || id === BLOCK.PLATFORM) return null;
-  if (id === BLOCK.DOOR || isBed(id) || id === BLOCK.CHEST) return null;
+  if (id === BLOCK.TORCH || id === BLOCK.LANTERN || oakOf(id) === BLOCK.LADDER) return null;
+  if (id === BLOCK.CAMPFIRE || isGlass(id) || oakOf(id) === BLOCK.PLATFORM) return null;
+  if (oakOf(id) === BLOCK.DOOR || isBed(id) || oakOf(id) === BLOCK.CHEST) return null;
   if (isBench(id) || id === BLOCK.FURNACE) return null;
   // Terrain / built solids that read as cave walls
   if (id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
-    || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.PLANKS
+    || id === BLOCK.GOLD || id === BLOCK.COPPER || oakOf(id) === BLOCK.PLANKS
     || id === BLOCK.BRICK) {
     return id;
   }
   const m = BLOCK_META[id];
   if (m && m.decor) return null;
   // Furniture stands in front of the wall; it is not what the wall is made of.
-  if (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || (m && m.walkThrough)) return null;
+  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || (m && m.walkThrough)) return null;
   if (m && m.solid && m.color) return id;
   return null;
 }

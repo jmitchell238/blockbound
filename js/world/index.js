@@ -4,7 +4,8 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf } from '../content/blocks.js';
+import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
@@ -121,8 +122,8 @@ export function markLightDirty(world, x, y) {
  */
 export function doorBase(world, x, y) {
   const t = getTile(world, x, y);
-  if (t === BLOCK.DOOR) return { x: wrapX(x), y };
-  if (t === BLOCK.DOOR_TOP) return { x: wrapX(x), y: y + 1 };
+  if (oakOf(t) === BLOCK.DOOR) return { x: wrapX(x), y };
+  if (oakOf(t) === BLOCK.DOOR_TOP) return { x: wrapX(x), y: y + 1 };
   return null;
 }
 
@@ -136,7 +137,7 @@ export function isDoorTileOpen(world, x, y) {
 export function isSolid(world, x, y) {
   const t = getTile(world, x, y);
   // Open doors are walkable — both halves, or the player's head clips the top.
-  if ((t === BLOCK.DOOR || t === BLOCK.DOOR_TOP) && isDoorTileOpen(world, x, y)) {
+  if ((oakOf(t) === BLOCK.DOOR || oakOf(t) === BLOCK.DOOR_TOP) && isDoorTileOpen(world, x, y)) {
     return false;
   }
   const m = BLOCK_META[t];
@@ -486,7 +487,7 @@ function clearSpawnTrees(world, sx) {
 }
 
 export function isLightTransparent(t) {
-  return t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
+  return t === BLOCK.AIR || t === BLOCK.WATER || oakOf(t) === BLOCK.LADDER
     || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t) || isGlass(t)
     || t === BLOCK.HEART_CRYSTAL || isThin(t)
     || isPortal(t) || isCrop(t);
@@ -547,7 +548,7 @@ export function fillSkyColumn(world, x) {
  * Solids block propagation (except glass/doors handled as non-blocking where needed).
  */
 export function lightBlocksPropagation(t) {
-  if (t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
+  if (t === BLOCK.AIR || t === BLOCK.WATER || oakOf(t) === BLOCK.LADDER
       || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t)
       || t === BLOCK.CAMPFIRE || isCrop(t)) {
     return false;
@@ -838,7 +839,7 @@ export function deserializeWorld(data) {
     for (let k = 0; k < data.walls.length; k += 2) {
       const v = data.walls[k];
       const end = Math.min(need, j + data.walls[k + 1]);
-      if (v > 0 && v <= 6) world.walls.fill(v, j, end);
+      if (WALL_TYPES[v]) world.walls.fill(v, j, end);
       j = end;
     }
   }

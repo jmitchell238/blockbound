@@ -76,6 +76,8 @@ export function craftLayout(W, H, jobs = 0) {
     picture: rect(d.x + 8, d.y + 8, 48, 48),
     back: rect(d.x + d.w - 40, d.y + 6, 34, 34),
     ingredientsY: d.y + 64,
+    // Under the words on a wide screen; beside the ingredients on a tall one, which has no rows to spare.
+    woods: f.landscape ? rect(d.x + 8, d.y + 160, d.w - 16, 44) : rect(d.x + 166, d.y + 70, d.w - 174, 44),
     stationY: d.y + 134,
     chestNoteY: d.y + 148,
     minus: rect(d.x + 8, qtyY, 40, 36),

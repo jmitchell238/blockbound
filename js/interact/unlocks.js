@@ -1,6 +1,6 @@
 /** Which recipes the player has discovered, and what to try next. Pure. */
 import { isVillageChest } from '../world/villages.js';
-import { BLOCK, BENCHES, isLog } from '../content/blocks.js';
+import { BLOCK, BENCHES, isLog, oakOf } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 
 const VISIBLE = RECIPES.filter(r => !r.hidden);
@@ -18,6 +18,9 @@ export function unlockedRecipes(known, creative) {
   return creative ? VISIBLE : VISIBLE.filter(r => recipeUnlocked(r, known));
 }
 
+/** The woods of one thing share an id: the oak recipe's. */
+export const familyOf = (recipe) => recipe.of || recipe.id;
+
 function eachSlot(arrays, fn) {
   for (const arr of arrays) {
     if (!arr) continue;
@@ -26,6 +29,8 @@ function eachSlot(arrays, fn) {
       fn(s.id);
       // Any log is Wood to a recipe, so it shows the same ones.
       if (isLog(s.id)) fn(BLOCK.WOOD);
+      // And planks of any wood are Planks.
+      if (oakOf(s.id) === BLOCK.PLANKS) fn(BLOCK.PLANKS);
     }
   }
 }
@@ -66,10 +71,12 @@ export function learnFromInventory(meta, inv) {
     known[id] = 1;
   });
   if (!added) return [];
-  const fresh = added.filter(r => recipeUnlocked(r, known));
+  // Another wood of a thing already on the list is not a new recipe.
+  const had = new Set(VISIBLE.filter(r => !added.includes(r)).map(familyOf));
+  const fresh = added.filter(r => recipeUnlocked(r, known) && !had.has(familyOf(r)));
   if (!meta.fresh) meta.fresh = Object.create(null);
   for (const r of fresh) meta.fresh[r.id] = 1;
-  return fresh;
+  return fresh.filter((r, i) => fresh.findIndex(q => familyOf(q) === familyOf(r)) === i);
 }
 
 export const shortName = (recipe) => recipe.name.replace(/\s*×\d+$/, '');

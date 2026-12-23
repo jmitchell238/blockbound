@@ -42,7 +42,7 @@ function corner(g, mat, box, side, width, dir) {
  */
 export function drawShape(g, id, x, y, w, h, wx = 0, ty = 0, held = null) {
   const meta = BLOCK_META[id];
-  const mat = SHAPE_MATS[meta.mat];
+  const mat = meta.material || SHAPE_MATS[meta.mat];
   if (meta.shape === 'arch') {
     const box = [x, y, w, h, wx, ty];
     const left = held ? held(-1) : true;

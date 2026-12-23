@@ -5,6 +5,7 @@
  */
 import { W, H } from '../core/constants.js';
 import { BLOCK } from '../content/blocks.js';
+import { familyOf } from '../interact/unlocks.js';
 import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
 import { heroGear } from './hero/gear.js';
 import { itemName } from '../content/items.js';
@@ -15,6 +16,7 @@ import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem, countFor } from '../inventor
 import { craftView, recipeFor, chestCount, materialBatches, canFit, missingFor } from '../interact/crafting.js';
 import { STATION_NAMES } from '../interact/stations.js';
 import { nextStep, shortName } from '../interact/unlocks.js';
+import { TONES } from './woodTones.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
@@ -384,7 +386,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     const row = list[n];
     const x = L.area.x + ((n - start) % L.cols) * step;
     const y = L.area.y + Math.floor((n - start) / L.cols) * step;
-    const on = selected && selected.recipe.id === row.recipe.id;
+    const on = selected && familyOf(selected.recipe) === familyOf(row.recipe);
     well(ctx, x, y, L.cell, row.can ? '#24492c' : '#0e1d16', row.can ? GREEN : null);
     ctx.globalAlpha = row.can ? 1 : 0.5;
     drawItemIcon(ctx, x + 6, y + 6, L.cell - 12, row.recipe.out[0]);
@@ -392,6 +394,7 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     drawRarity(ctx, row.recipe.out[0], x + 8, y + L.cell - 9);
     if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
     if (on) outline(ctx, { x: x - 2, y: y - 2, w: L.cell + 4, h: L.cell + 4 }, 9, '#fff', 3);
+    if (row.kinds > 1) woodDots(ctx, x + 5, y + 5);
     if (row.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
     hits.push({ kind: 'select', id: row.recipe.id, x, y, w: L.cell, h: L.cell });
   }
@@ -420,6 +423,33 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     return;
   }
   recipeDetail(ctx, inv, ui, L, view, known);
+}
+
+/** Three little rounds of wood on a tile that comes in more than one. */
+function woodDots(ctx, x, y) {
+  ['oak', 'pine', 'spruce'].forEach((wood, i) => {
+    box(ctx, { x: x + i * 7, y, w: 6, h: 6 }, 3, '#17120e');
+    box(ctx, { x: x + i * 7 + 1, y: y + 1, w: 4, h: 4 }, 2, TONES[wood].base);
+  });
+}
+
+/** The Oak / Pine / Spruce choice for a thing made in more than one wood. */
+function woodChoice(ctx, ui, L, view, recipe) {
+  const r = L.woods;
+  const n = view.woods.length;
+  const w = Math.min(72, (r.w - (n - 1) * 4) / n);
+  view.woods.forEach((row, i) => {
+    const wood = row.recipe.wood || 'oak';
+    const b = { x: r.x + i * (w + 4), y: r.y, w, h: r.h };
+    const on = row.recipe.id === recipe.id;
+    button(ctx, b, '', on ? 'green' : 'slate');
+    box(ctx, { x: b.x + b.w / 2 - 12, y: b.y + 6, w: 24, h: 10 }, 3, '#17120e');
+    box(ctx, { x: b.x + b.w / 2 - 11, y: b.y + 7, w: 22, h: 8 }, 2, TONES[wood].base);
+    words(ctx, wood[0].toUpperCase() + wood.slice(1), b.x + b.w / 2, b.y + b.h - 10, b.w - 6, 13,
+      row.can || on ? '#fff' : '#b9c6be', 'center', 800);
+    if (on) outline(ctx, b, 9, '#fff', 2);
+    ui.craftHit.push({ kind: 'wood', id: row.recipe.id, wood, ...b });
+  });
 }
 
 function recipeDetail(ctx, inv, ui, L, view, known) {
@@ -453,12 +483,12 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
 
   let usesChest = false;
   const slotW = Math.min(76, (d.w - 16) / Math.max(1, recipe.in.length));
-  recipe.in.forEach(([id, n], i) => {
+  recipe.in.forEach(([id, n, exact], i) => {
     const x = d.x + 8 + i * slotW;
     const y = L.ingredientsY;
     const need = n * count;
-    const own = countFor(inv, id);
-    const boxed = chestCount(chests, id);
+    const own = countFor(inv, id, exact);
+    const boxed = chestCount(chests, id, exact);
     if (own < need && boxed > 0) usesChest = true;
     const short = own + boxed < need;
     const jump = recipeFor(id, known, ui.creative);
@@ -470,9 +500,12 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
       // A small "+" says this one can be made too.
       box(ctx, { x: cx + 11, y: y - 4, w: 14, h: 14 }, 7, '#4ca636');
       words(ctx, '+', cx + 18, y + 7, 14, 13, '#fff', 'center', 800);
-      hits.push({ kind: 'ingredient', id: jump.id, x: cx - 22, y, w: 44, h: 58 });
+      hits.push({ kind: 'ingredient', id: exact ? jump.id : familyOf(jump), anyWood: !exact,
+        x: cx - 22, y, w: 44, h: 58 });
     }
   });
+
+  if (view.woods.length) woodChoice(ctx, ui, L, view, recipe);
 
   const need = STATION_NAMES[recipe.station] || '';
   const stationLine = !need ? 'Make it anywhere'
@@ -491,10 +524,10 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
   words(ctx, '×' + count, L.count.x + L.count.w / 2, L.count.y + 23, L.count.w, 16, INK, 'center', 800);
   hits.push({ kind: 'minus', ...L.minus }, { kind: 'plus', ...L.plus }, { kind: 'max', ...L.max });
 
-  const short = recipe.in.find(([id, n]) => countFor(inv, id) + chestCount(chests, id) < n * count);
+  const short = recipe.in.find(([id, n, exact]) => countFor(inv, id, exact) + chestCount(chests, id, exact) < n * count);
   let why = '';
   if (!stationOk) why = 'Needs a ' + need + ' close by';
-  else if (short) why = 'Need ' + (short[1] * count - countFor(inv, short[0]) - chestCount(chests, short[0])) + ' more ' + itemName(short[0]);
+  else if (short) why = 'Need ' + (short[1] * count - countFor(inv, short[0], short[2]) - chestCount(chests, short[0], short[2])) + ' more ' + itemName(short[0]);
   else if (!canFit(inv, chests, recipe, count)) why = 'Your bag is full';
   const r = L.craft;
   if (why) {

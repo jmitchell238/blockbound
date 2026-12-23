@@ -8,7 +8,7 @@ import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, fa
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
-import { isFence, isBed } from '../content/blocks.js';
+import { isFence, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { placePortal } from '../interact/portals.js';
 import { decorSupported } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
@@ -819,7 +819,7 @@ export function isAttachableBlock(blockId) {
   // Signs mount like a torch does: tap the wall you want it on and it goes on
   // the face toward you, so "above the door" and "on this wall" both work.
   return !!(meta.light || meta.climb || meta.mount
-    || blockId === BLOCK.CAMPFIRE || blockId === BLOCK.SIGN);
+    || blockId === BLOCK.CAMPFIRE || oakOf(blockId) === BLOCK.SIGN);
 }
 
 /**
@@ -896,17 +896,17 @@ export function tryPlace(p, world, tx, ty, blockId) {
       (isAttachableBlock(blockId) ? flatTop : isSolid)(world, placeTx, placeTy + 1) ||
       isPlatform(getTile(world, placeTx, placeTy + 1)) ||
       // Stack ladders vertically (climb shafts)
-      (blockId === BLOCK.LADDER && (
-        getTile(world, placeTx, placeTy - 1) === BLOCK.LADDER ||
-        getTile(world, placeTx, placeTy + 1) === BLOCK.LADDER
+      (oakOf(blockId) === BLOCK.LADDER && (
+        oakOf(getTile(world, placeTx, placeTy - 1)) === BLOCK.LADDER ||
+        oakOf(getTile(world, placeTx, placeTy + 1)) === BLOCK.LADDER
       ));
     // Cave "back wall" is visual only (air) — ladders may mount anywhere underground/sheltered.
-    if (!hasSupport && blockId === BLOCK.LADDER
+    if (!hasSupport && oakOf(blockId) === BLOCK.LADDER
         && isShelteredAir(world, wrapX(placeTx), placeTy)) {
       hasSupport = true;
     }
     // Things that hang can hang on a wall the player built.
-    if (!hasSupport && (blockId === BLOCK.LADDER || blockId === BLOCK.TORCH || blockId === BLOCK.SIGN)
+    if (!hasSupport && (oakOf(blockId) === BLOCK.LADDER || blockId === BLOCK.TORCH || oakOf(blockId) === BLOCK.SIGN)
         && getWall(world, placeTx, placeTy)) {
       hasSupport = true;
     }
@@ -915,7 +915,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
 
   // A door is two tiles tall, so it needs headroom and writes both halves. The
   // tap always lands on the bottom half — that is where a child aims.
-  if (blockId === BLOCK.DOOR) {
+  if (oakOf(blockId) === BLOCK.DOOR) {
     const above = getTile(world, placeTx, placeTy - 1);
     if (above !== BLOCK.AIR && above !== BLOCK.WATER) return false;
     if (placeTy - 1 < SKY_LIMIT) return false;
@@ -924,8 +924,8 @@ export function tryPlace(p, world, tx, ty, blockId) {
     const boxD = playerAABB(p);
     if (boxD.right > relD && boxD.left < relD + 1
         && boxD.bottom > placeTy - 1 && boxD.top < placeTy) return false;
-    setTile(world, placeTx, placeTy, BLOCK.DOOR);
-    setTile(world, placeTx, placeTy - 1, BLOCK.DOOR_TOP);
+    setTile(world, placeTx, placeTy, blockId);
+    setTile(world, placeTx, placeTy - 1, inWood(BLOCK.DOOR_TOP, woodOf(blockId)));
     p.placeCooldown = 0.12;
     return { tx: wrapX(placeTx), ty: placeTy };
   }

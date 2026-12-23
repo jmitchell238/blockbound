@@ -1,5 +1,6 @@
 import { BLOCK, BENCHES, isDecor } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
+import { familyOf } from './unlocks.js';
 import { isTool, isFood } from '../content/tools.js';
 import { countItem } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
@@ -47,7 +48,7 @@ const HOME = ['workbench', 'furnace', 'chest', 'bed', 'soft_bed', 'gold_bed', 'c
 export function recipeTabId(r) {
   if (r.id.startsWith('smelt_')) return 'smelt';
   if (isTool(r.out[0]) || r.id === 'boat' || r.id === 'bucket' || r.id === 'firework') return 'tools';
-  if (HOME.includes(r.id)) return 'home';
+  if (HOME.includes(familyOf(r))) return 'home';
   if (isDecor(r.out[0])) return 'decor';
   if (isFood(r.out[0])) return 'food';
   return 'blocks';

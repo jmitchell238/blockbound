@@ -30,7 +30,7 @@ ok(BLOCK.BED === 23 && BLOCK.SOFT_BED === 62 && BLOCK.GOLD_BED === 63, 'ids');
 ok(BEDS.every(isBed) && !isBed(BLOCK.CHEST), 'isBed');
 ok(BEDS.every(id => BLOCK_META[id].walkThrough && BLOCK_META[id].interact === 'bed' && BLOCK_META[id].drops === id), 'all behave as furniture and drop themselves');
 const plain = RECIPES.find(r => r.id === 'bed');
-ok(JSON.stringify(plain.in) === JSON.stringify([[BLOCK.PLANKS, 3], [BLOCK.LEAVES, 3]]) && plain.out[0] === 23, 'old recipe unchanged');
+ok(JSON.stringify(plain.in.map(([id, n]) => [id, n])) === JSON.stringify([[BLOCK.PLANKS, 3], [BLOCK.LEAVES, 3]]) && plain.out[0] === 23, 'old recipe unchanged');
 for (const [id, needs] of [['soft_bed', ['wool', BLOCK.PLANKS]], ['gold_bed', ['gold_ingot', 'wool', BLOCK.PLANKS]]]) {
   const r = RECIPES.find(x => x.id === id);
   ok(r && needs.every(n => r.in.some(i => i[0] === n)) && recipeTabId(r) === 'home', id + ' recipe in Home');

@@ -51,7 +51,7 @@ const total = (v, world) => [v.hotbar, v.bag].flat()
   .reduce((n, s) => n + (s && WALL_ITEMS.includes(s.id) ? s.count : 0), 0) + walls(world);
 
 await section('Items and recipes', () => {
-  ok(WALL_ITEMS.length === 6, 'six kinds of wall');
+  ok(WALL_ITEMS.length === 8, 'eight kinds of wall');
   for (const t of Object.values(WALL_TYPES)) {
     const r = RECIPES.find(x => x.out[0] === t.item);
     ok(r && r.station === 'hand' && r.in.length === 1 && r.in[0][0] === t.from && r.in[0][1] === 1 && r.out[1] === 4,

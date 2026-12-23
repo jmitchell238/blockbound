@@ -6,8 +6,9 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, BLOCK_META, isLeaves, isLog } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
+import { TONES } from './woodTones.js';
 
 export const TILE_PX = 128;
 export const PATCH = 4;
@@ -357,9 +358,15 @@ function rounded(c, x, y, w, h, r) {
   c.closePath();
 }
 
-function paintPlanks(c) {
+const PLANK_TONES = {
+  oak: { gap: '#96652f', boards: ['#bd8748', '#c49050', '#b57f42'], lit: '#d9a865', grain: 'rgba(122,78,34,0.55)', nail: '#6d4520' },
+  pine: { gap: '#8a3c1c', boards: ['#c96430', '#d16c34', '#bc5a2a'], lit: '#e8894a', grain: 'rgba(112,46,18,0.55)', nail: '#6a2c15' },
+  spruce: { gap: '#3a2822', boards: ['#66493d', '#6e5042', '#5d4238'], lit: '#83655a', grain: 'rgba(36,24,20,0.6)', nail: '#2e1e1a' },
+};
+
+function paintPlanks(c, t = PLANK_TONES.oak) {
   const rng = seededRng(53);
-  fill(c, '#96652f');
+  fill(c, t.gap);
   const h = P / 2;
   for (let row = 0; row < PATCH * 2; row++) {
     const y = row * h;
@@ -367,7 +374,7 @@ function paintPlanks(c) {
     const lens = [1.5, 1.25, 1.25];
     for (let i = 0; i < lens.length; i++) {
       const w = lens[i] * P;
-      const tone = ['#bd8748', '#c49050', '#b57f42'][(rng() * 3) | 0];
+      const tone = t.boards[(rng() * 3) | 0];
       const k = rng();
       wrapped(SIZE, SIZE, x + w / 2, y + h / 2, w / 2 + 4, (cx, cy) => {
         const bx = cx - w / 2;
@@ -375,16 +382,16 @@ function paintPlanks(c) {
         c.fillStyle = tone;
         rounded(c, bx + 2, by + 2, w - 4, h - 4, 9);
         c.fill();
-        c.fillStyle = '#d9a865';
+        c.fillStyle = t.lit;
         rounded(c, bx + 6, by + 4, w - 12, 7, 3.5);
         c.fill();
-        c.strokeStyle = 'rgba(122,78,34,0.55)';
+        c.strokeStyle = t.grain;
         c.lineWidth = 3;
         c.beginPath();
         c.moveTo(bx + 18, by + h * 0.5);
         c.bezierCurveTo(bx + w * 0.3, by + h * (0.3 + k * 0.3), bx + w * 0.6, by + h * 0.75, bx + w - 20, by + h * 0.55);
         c.stroke();
-        c.fillStyle = '#6d4520';
+        c.fillStyle = t.nail;
         circle(c, bx + 13, by + h * 0.62, 3.5);
         circle(c, bx + w - 13, by + h * 0.62, 3.5);
       });
@@ -609,7 +616,9 @@ const PAINTERS = {
   [BLOCK.WOOD]: (c) => paintWood(c),
   [BLOCK.PINE_WOOD]: (c) => paintWood(c, PINE_BARK),
   [BLOCK.SPRUCE_WOOD]: (c) => paintWood(c, SPRUCE_BARK),
-  [BLOCK.PLANKS]: paintPlanks,
+  [BLOCK.PLANKS]: (c) => paintPlanks(c),
+  [inWood(BLOCK.PLANKS, 'pine')]: (c) => paintPlanks(c, PLANK_TONES.pine),
+  [inWood(BLOCK.PLANKS, 'spruce')]: (c) => paintPlanks(c, PLANK_TONES.spruce),
   [BLOCK.BRICK]: paintBrick,
   [BLOCK.BEDROCK]: paintBedrock,
   [BLOCK.COAL]: (c) => paintOre(c, 101, ORE_TONES[BLOCK.COAL]),
@@ -726,6 +735,8 @@ const EDGE_STYLES = {
   [BLOCK.SNOW]: { line: '#8aa9cc', rim: 'rgba(255,255,255,1)', radius: 0.26 },
   [BLOCK.CLAY]: { line: '#633f37', rim: 'rgba(214,170,154,0.8)', radius: 0.22 },
   [BLOCK.PLANKS]: { line: '#5e3d18', rim: 'rgba(240,200,130,0.8)', radius: 0.08 },
+  [inWood(BLOCK.PLANKS, 'pine')]: { line: '#571f0c', rim: 'rgba(250,170,115,0.8)', radius: 0.08 },
+  [inWood(BLOCK.PLANKS, 'spruce')]: { line: '#22140f', rim: 'rgba(176,146,130,0.75)', radius: 0.08 },
   [BLOCK.BRICK]: { line: '#6a2a22', rim: 'rgba(240,160,130,0.7)', radius: 0.08 },
   [BLOCK.MAGMA]: { line: '#1e0c0a', rim: null, radius: 0.18 },
   [BLOCK.BEDROCK]: { line: '#0b0b12', rim: null, radius: 0.12 },
@@ -1223,11 +1234,17 @@ export function getBuiltWall(kind) {
       }
     }
   };
-  if (kind === WALL.WOOD) {
+  const boards = {
+    [WALL.WOOD]: ['#66482a', '#72522f', '#3d2915'],
+    [WALL.PINE]: ['#7e3c1c', '#8c4522', '#4a1f0c'],
+    [WALL.SPRUCE]: ['#40302a', '#4a3831', '#22160f'],
+  }[kind];
+  if (boards) {
+    const [dark, lit, seam] = boards;
     for (let i = 0; i < 4; i++) {
-      fill(i % 2 ? '#66482a' : '#72522f', i * 16, 0, 16, 64);
-      fill('#3d2915', i * 16, 0, 2, 64);
-      fill('#3d2915', i * 16 + 7, 8, 3, 3);
+      fill(i % 2 ? dark : lit, i * 16, 0, 16, 64);
+      fill(seam, i * 16, 0, 2, 64);
+      fill(seam, i * 16 + 7, 8, 3, 3);
     }
   } else if (kind === WALL.STONE) {
     courses(2, 32, '#353a46', ['#545a68', '#4d5360']);
@@ -1312,10 +1329,11 @@ function faceWorkbench(c) {
   c.beginPath(); c.moveTo(72, 58); c.lineTo(98, 86); c.stroke();
 }
 
-function faceLadder(c) {
+function faceLadder(c, wood) {
+  const [base, lit] = wood === 'oak' ? ['#a9713f', '#d9a865'] : [TONES[wood].base, TONES[wood].light];
   c.lineCap = 'round';
   const bar = (x0, y0, x1, y1, w) => {
-    for (const [col, lw, o] of [['#3a2418', w + 7, 0], ['#a9713f', w, 0], ['#d9a865', w * 0.3, -w * 0.22]]) {
+    for (const [col, lw, o] of [['#3a2418', w + 7, 0], [base, w, 0], [lit, w * 0.3, -w * 0.22]]) {
       c.strokeStyle = col;
       c.lineWidth = lw;
       c.beginPath();
@@ -1374,7 +1392,7 @@ export function paintFace(id) {
   const c = makeCanvas(P, P);
   const x = c.getContext('2d');
   if (id === BLOCK.WORKBENCH) faceWorkbench(x);
-  else if (id === BLOCK.LADDER) faceLadder(x);
+  else if (oakOf(id) === BLOCK.LADDER) faceLadder(x, woodOf(id));
   else if (id === BLOCK.GLASS) {
     x.drawImage(getGlassPiece(N | E | S | WEST), 0, 0);
     drawGlint(x, 0, 0, P, P, 0);

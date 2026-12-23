@@ -6,7 +6,8 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS, isCrop, isDecor, STAINED } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, STAINED } from '../content/blocks.js';
+import { WOOD, TONES, inTone } from './woodTones.js';
 import { CROP_PAINTERS } from './crops.js';
 import { DECOR_PAINTERS } from './decorArt.js';
 import { paintPortalFrame } from './portalArt.js';
@@ -18,7 +19,6 @@ const LIGHT_STEPS = 8;
 const MAX_ENTRIES = 220;
 const cache = new Map();
 
-const WOOD = { light: '#d9a865', base: '#bd8748', shade: '#96652f', deep: '#653d22' };
 const STONE = { light: '#bcc4d0', base: '#8f98a7', shade: '#687082' };
 const IRON = { light: '#c3cbd6', base: '#7d8796', shade: '#4c5565' };
 
@@ -117,17 +117,19 @@ function paintDoor(g, half, open) {
 }
 
 const BED_LOOKS = {
-  plain: { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, cover: '#e8607a', hi: '#ff9db0', low: '#b83f5c', fold: '#fbe3e8' },
-  soft: { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, cover: '#5a86d8', hi: '#a4c4f4', low: '#3c62a8', fold: '#eaf2ff' },
+  plain: { cover: '#e8607a', hi: '#ff9db0', low: '#b83f5c', fold: '#fbe3e8' },
+  soft: { cover: '#5a86d8', hi: '#a4c4f4', low: '#3c62a8', fold: '#eaf2ff' },
   gold: { frame: '#f2b422', lit: '#fff1a8', rail: '#c8881a', cover: '#8a4ac0', hi: '#c090e8', low: '#62308c', fold: '#ffe27a' },
 };
 
 function paintBed(g, kind) {
-  const k = BED_LOOKS[kind] || BED_LOOKS.plain;
+  const k = { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, ...(BED_LOOKS[kind] || BED_LOOKS.plain) };
+  // A pine or spruce one is bulkier, so its wood shows from across the room.
+  const bulk = kind === 'timber' ? 0.06 : 0;
   // headboard and foot board
-  box(g, 0.02, 0.24, 0.15, 0.74, 0.07, k.frame);
-  seg(g, 0.06, 0.32, 0.06, 0.86, k.lit, 0.03);
-  box(g, 0.87, 0.5, 0.11, 0.48, 0.05, k.frame);
+  box(g, 0.02, 0.24 - bulk, 0.15 + bulk / 2, 0.74 + bulk, 0.07, k.frame);
+  seg(g, 0.06, 0.32 - bulk, 0.06, 0.86, k.lit, 0.03);
+  box(g, 0.87 - bulk / 2, 0.5 - bulk, 0.11 + bulk / 2, 0.48 + bulk, 0.05, k.frame);
   // base rail
   box(g, 0.13, 0.76, 0.78, 0.13, 0.03, k.rail);
   // mattress
@@ -150,6 +152,11 @@ function paintBed(g, kind) {
     dot(g, 0.095, 0.21, 0.08, '#ffd84a', 0.03);
     dot(g, 0.925, 0.47, 0.065, '#ffd84a', 0.03);
     dot(g, 0.68, 0.64, 0.055, '#ffd84a', 0.02);
+  } else if (kind === 'timber') {
+    // a plank side board in front of the mattress
+    box(g, 0.14, 0.72, 0.76, 0.2, 0.03, k.frame);
+    seg(g, 0.18, 0.765, 0.84, 0.765, k.lit, 0.03);
+    seg(g, 0.18, 0.855, 0.84, 0.855, WOOD.shade, 0.025);
   }
 }
 
@@ -157,10 +164,10 @@ function paintBed(g, kind) {
 function paintChest(g, treasure) {
   const band = treasure ? '#f2b422' : IRON.base;
   const stud = treasure ? '#fff1a8' : IRON.light;
-  const body = '#bd8748';
+  const body = WOOD.base;
   box(g, 0.08, 0.5, 0.84, 0.46, 0.06, body);
   shape(g, (c) => { c.moveTo(0.08, 0.54); c.lineTo(0.08, 0.45); c.bezierCurveTo(0.1, 0.18, 0.9, 0.18, 0.92, 0.45); c.lineTo(0.92, 0.54); c.closePath(); }, WOOD.light);
-  seg(g, 0.2, 0.34, 0.45, 0.28, '#f2cf94', 0.04);
+  seg(g, 0.2, 0.34, 0.45, 0.28, WOOD.hi, 0.04);
   seg(g, 0.14, 0.73, 0.86, 0.73, WOOD.shade, 0.022);
   seg(g, 0.13, 0.91, 0.87, 0.91, WOOD.shade, 0.05);
   // iron bands
@@ -276,10 +283,10 @@ function paintSign(g) {
   box(g, 0.43, 0.55, 0.14, 0.45, 0.03, WOOD.shade);
   seg(g, 0.47, 0.68, 0.47, 0.96, WOOD.base, 0.025);
   box(g, 0.05, 0.11, 0.9, 0.52, 0.08, WOOD.base);
-  box(g, 0.1, 0.16, 0.8, 0.42, 0.05, '#e0b878', 0.018);
-  seg(g, 0.16, 0.22, 0.6, 0.22, '#f2d29a', 0.025);
-  seg(g, 0.2, 0.37, 0.52, 0.37, '#c99c5c', 0.018);
-  seg(g, 0.56, 0.47, 0.82, 0.47, '#c99c5c', 0.018);
+  box(g, 0.1, 0.16, 0.8, 0.42, 0.05, WOOD.board, 0.018);
+  seg(g, 0.16, 0.22, 0.6, 0.22, WOOD.boardHi, 0.025);
+  seg(g, 0.2, 0.37, 0.52, 0.37, WOOD.boardLine, 0.018);
+  seg(g, 0.56, 0.47, 0.82, 0.47, WOOD.boardLine, 0.018);
   for (const [x, y] of [[0.135, 0.195], [0.865, 0.195], [0.135, 0.545], [0.865, 0.545]]) dot(g, x, y, 0.02, IRON.shade, 0);
 }
 
@@ -379,6 +386,14 @@ for (let i = 0; i < PORTAL_CELLS; i++) {
 Object.assign(PAINTERS, CROP_PAINTERS);
 // Their second argument is the variant: joins, or what is in a pot.
 Object.assign(PAINTERS, DECOR_PAINTERS);
+
+// Pine and spruce: the oak painter in that wood's colors.
+for (const wood of WOODS.slice(1)) {
+  for (const oak of WOODEN) {
+    const paint = oak === BLOCK.BED ? (g) => paintBed(g, 'timber') : PAINTERS[oak];
+    if (paint) PAINTERS[inWood(oak, wood)] = (g, arg) => inTone(wood, () => paint(g, arg));
+  }
+}
 
 export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
 
@@ -513,12 +528,13 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
   const o = opts || {};
   const light = Number.isFinite(o.light) ? Math.max(0, Math.min(1, o.light)) : 1;
   const bucket = Math.round(light * LIGHT_STEPS);
+  const oak = oakOf(id);
   // With no variant it is an icon or a drop: a flat rug would not show there.
   const open = isDecor(id) ? o.variant ?? (id === BLOCK.RUG ? 4 : 0)
     : isCrop(id) ? o.stage | 0
-    : id === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
-    : id === BLOCK.CHEST ? !!o.treasure
-    : (id === BLOCK.DOOR || id === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
+    : oak === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
+    : oak === BLOCK.CHEST ? !!o.treasure
+    : (oak === BLOCK.DOOR || oak === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
   const c = cachedPiece(id, open, px, bucket);
   if (c) {

@@ -1,5 +1,5 @@
 /** Putting up and taking down back walls. Pure; every path keeps the item total. */
-import { BLOCK, BLOCK_META, isPlatform, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, oakOf } from '../content/blocks.js';
 import { WALL_TYPES, wallKind } from '../content/walls.js';
 import { SKY_LIMIT, MAGMA_Y, REACH } from '../core/constants.js';
 import { getTile, getWall, setWall, isSolid, wrapDeltaX } from '../world/index.js';
@@ -24,7 +24,8 @@ export function planWallTap(world, tx, ty, itemId) {
   tx = Math.floor(tx);
   const id = getTile(world, tx, ty);
   const meta = BLOCK_META[id];
-  const behind = isWalkThrough(id) || isPlatform(id) || id === BLOCK.DOOR || id === BLOCK.DOOR_TOP || id === BLOCK.PILLAR
+  const behind = isWalkThrough(id) || isPlatform(id) || oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP
+    || id === BLOCK.PILLAR
     || !!(meta && meta.shape);
   if (meta && meta.solid && !behind) return null;
   const usable = !!(meta && meta.interact);
