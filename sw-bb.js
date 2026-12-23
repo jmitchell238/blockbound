@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.143';
+const CACHE = 'blockbound-1.9.144';
 
 const ASSETS = [
   './',
@@ -21,6 +21,7 @@ const ASSETS = [
   './js/render/debugOverlay.js',
   './js/interact/explored.js',
   './js/render/mapView.js',
+  './js/render/minimapMarks.js',
   './js/render/mapPaint.js',
   './js/render/bigMap.js',
   './js/interact/decor.js',

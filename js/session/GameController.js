@@ -1202,7 +1202,6 @@ export function gameUpdate(dt) {
   const slot = selectedSlot(inv);
   const touch = !!ui.showTouch;
   const kids = ui.controlMode === 'kids';
-  const qn = (input.kidsQueue && input.kidsQueue.length) || 0;
   const hostileNear = isHostileNearPlayer(ents, player, 2.8);
 
   // Context button for pure touch: Use / Eat / Hit / Boat
@@ -1259,11 +1258,8 @@ export function gameUpdate(dt) {
     // Only say something when there IS something to say. The idle "tap to walk"
     // line sat permanently across the middle of the play area and repeated the
     // KIDS MODE chip word for word.
-    ui.prompt = qn
-      ? (qn + ' job' + (qn > 1 ? 's' : '') + ' · big button = use/eat · drag to look')
-      : (ui.touchAct
-        ? ('Tap ' + ui.touchAct.label + ' button · or tap the world')
-        : null);
+    // Queued jobs say nothing here: the line covered him and the block, and the marks show them.
+    ui.prompt = ui.touchAct ? ('Tap ' + ui.touchAct.label + ' button · or tap the world') : null;
   } else if (player.ride) {
     ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
   } else if (chat) {

@@ -111,11 +111,17 @@ console.log('The house check');
 
   w = flat();
   for (let x = 200; x < 320; x++) for (let y = FLOOR + 1; y < FLOOR + 6; y++) set(w, x, y, BLOCK.AIR);
-  let t = performance.now();
   r = H.checkHouse(w, 250, FLOOR + 3);
   ok(r.huge && !r.ok && r.checks[0].label.startsWith('Close every hole'), 'a huge cave gets a plain answer');
   ok(H.checkHouse(w, 250, 20).huge && H.checkHouse(w, 250, 2).huge, 'open sky too');
-  ok(performance.now() - t < 100, 'and quickly (' + (performance.now() - t).toFixed(1) + ' ms for three)');
+  // A busy computer can stall any one try, so the best of five is the true cost.
+  let ms = Infinity;
+  for (let k = 0; k < 5; k++) {
+    const t = performance.now();
+    for (const y of [FLOOR + 3, 20, 2]) H.checkHouse(w, 250, y);
+    ms = Math.min(ms, performance.now() - t);
+  }
+  ok(ms < 40, 'and quickly (' + ms.toFixed(1) + ' ms for three)');
 }
 
 const ready = (world) => {

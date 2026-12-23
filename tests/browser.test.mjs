@@ -343,7 +343,7 @@ const textSpills = (page) => page.evaluate(async () => {
   };
   try {
     for (const t of [
-      'Tap Chest button · or tap the world', '1 job · big button = use/eat · drag to look',
+      'Tap Chest button · or tap the world',
       'A very long message that could never fit in one line on any phone, however the words are arranged',
     ]) {
       where = 'pill';

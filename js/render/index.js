@@ -67,6 +67,7 @@ import { drawFolk } from './folkDraw.js';
 import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDraw.js';
 import { drawPlayQueue, drawWorkRing } from './queueDraw.js';
 import { isWholePortal } from '../interact/portals.js';
+import { MINI_KINDS, minimapPlaces, minimapMarks, ARROW, TAG_R } from './minimapMarks.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile, edgeTilesMade,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
@@ -2500,17 +2501,57 @@ export function minimapPixels(world, x0, y0, w, h, data) {
   return data;
 }
 
-/** A little house. */
-function drawVillageMark(ctx, x, y) {
+/** A kind's picture from MINI_KINDS, `k` times its full size. */
+function drawPlaceIcon(ctx, kind, x, y, k = 1) {
+  const look = MINI_KINDS.find(q => q.kind === kind);
   ctx.beginPath();
-  ctx.moveTo(x, y - 5); ctx.lineTo(x + 5.5, y); ctx.lineTo(x + 3.5, y); ctx.lineTo(x + 3.5, y + 4.5);
-  ctx.lineTo(x - 3.5, y + 4.5); ctx.lineTo(x - 3.5, y); ctx.lineTo(x - 5.5, y);
+  look.shape.forEach(([a, b], i) => (i ? ctx.lineTo(x + a * k, y + b * k) : ctx.moveTo(x + a * k, y + b * k)));
   ctx.closePath();
-  ctx.fillStyle = '#ff9a4a';
+  ctx.fillStyle = look.fill;
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.2 * k;
+  ctx.stroke();
+}
+
+/** One mark from minimapMarks: a bare icon, or a round badge with its count and arrow. */
+function drawPlaceMark(ctx, m, x, y) {
+  if (m.type === 'icon') return drawPlaceIcon(ctx, m.kind, x, y);
+  ctx.beginPath();
+  ctx.arc(x, y, m.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#12261c';
   ctx.fill();
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1.2;
   ctx.stroke();
+  drawPlaceIcon(ctx, m.kind, x, y, m.far ? 0.7 : 0.95);
+  if (m.arrow) {
+    const [ax, ay] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[m.arrow];
+    const tip = m.r + ARROW;
+    const base = m.r - 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x + ax * tip, y + ay * tip);
+    ctx.lineTo(x + ax * base - ay * 5, y + ay * base + ax * 5);
+    ctx.lineTo(x + ax * base + ay * 5, y + ay * base - ax * 5);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd83a';
+    ctx.fill();
+    ctx.strokeStyle = '#08170f';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  if (!m.tag) return;
+  const tx = x + m.tag.x;
+  const ty = y + m.tag.y;
+  ctx.beginPath();
+  ctx.arc(tx, ty, TAG_R, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.fillStyle = '#12261c';
+  ctx.font = '800 8px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(m.count), tx, ty + 0.5, TAG_R * 2);
 }
 
 export function drawMinimap(ctx, world, player, cam, folk) {
@@ -2555,38 +2596,6 @@ export function drawMinimap(ctx, world, player, cam, folk) {
   ctx.drawImage(_mini.canvas, mx - (originX - x0) * px, my - (originY - y0) * py, w * px, h * py);
   ctx.restore();
 
-  // Portals are bright marks; one off the edge of the map stays pinned to it.
-  const portals = (world.meta && world.meta.portals) || {};
-  for (const key in portals) {
-    const [bx, by] = key.split(',').map(Number);
-    if (!isWholePortal(world, bx, by)) continue;
-    const dx = wrapDeltaX(player.x, bx + 1) * px;
-    const dy = (by - 0.5 - player.y) * py;
-    const x = mx + mw / 2 + Math.max(-mw / 2 + 4, Math.min(mw / 2 - 4, dx));
-    const y = my + mh / 2 + Math.max(-mh / 2 + 4, Math.min(mh / 2 - 4, dy));
-    ctx.beginPath();
-    ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y);
-    ctx.closePath();
-    ctx.fillStyle = '#e27bff';
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-  }
-
-  // Villages he has found; off the map, only the nearest stays pinned to its edge.
-  const villages = ((world.meta && world.meta.villages) || []).filter(v => v.found);
-  const off = (v) => Math.abs(wrapDeltaX(player.x, v.cx + 0.5));
-  const nearest = villages.reduce((a, v) => (!a || off(v) < off(a) ? v : a), null);
-  for (const v of villages) {
-    if (v !== nearest && off(v) > MINI_X / 2) continue;
-    const dx = wrapDeltaX(player.x, v.cx + 0.5) * px;
-    const dy = (v.g - 7 - player.y) * py;
-    const x = mx + mw / 2 + Math.max(-mw / 2 + 5, Math.min(mw / 2 - 5, dx));
-    const y = my + mh / 2 + Math.max(-mh / 2 + 5, Math.min(mh / 2 - 5, dy));
-    drawVillageMark(ctx, x, y);
-  }
-
   // Villagers, only those the map covers.
   for (const v of folk || []) {
     const dx = wrapDeltaX(player.x, v.x) * px;
@@ -2596,8 +2605,11 @@ export function drawMinimap(ctx, world, player, cam, folk) {
     ctx.fillRect(mx + mw / 2 + dx - 2, my + mh / 2 + dy - 2, 4, 4);
   }
 
-  // Player blip
-  ctx.fillStyle = '#fff';
+  // Portals and villages, over the villagers.
+  ctx.save();
+  const size = { w: mw, h: mh, tilesX: MINI_X, tilesY: MINI_Y };
+  for (const m of minimapMarks(minimapPlaces(world), player, size)) drawPlaceMark(ctx, m, mx + m.x, my + m.y);
+  ctx.restore();
 
   // Two corners: this map opens up.
   ctx.save();
@@ -2610,7 +2622,11 @@ export function drawMinimap(ctx, world, player, cam, folk) {
   ctx.moveTo(r.x + 5, r.y + 12); ctx.lineTo(r.x + 5, r.y + 5); ctx.lineTo(r.x + 12, r.y + 5);
   ctx.stroke();
   ctx.restore();
-  ctx.fillRect(mx + mw / 2 - 2, my + mh / 2 - 2, 4, 4);
+  // Him, last so he is on top, dark edged to show over snow and badges.
+  ctx.fillStyle = '#08170f';
+  ctx.fillRect(mx + mw / 2 - 4, my + mh / 2 - 4, 8, 8);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(mx + mw / 2 - 2.5, my + mh / 2 - 2.5, 5, 5);
   ctx.strokeStyle = '#7dffa0';
   ctx.strokeRect(mx - 4.5, my - 4.5, mw + 8, mh + 8);
 }
