@@ -3,7 +3,7 @@ import {
   WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
-import { makeRng, valueNoise1D, valueNoise2D } from '../core/rng.js';
+import { makeRng, valueNoise1D, noiseField2D } from '../core/rng.js';
 import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass } from '../content/blocks.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -277,6 +277,65 @@ export function isHazard(world, x, y) {
   return !!(BLOCK_META[t] && BLOCK_META[t].hazard);
 }
 
+/** Ground, ore, water and the molten floor, column by column from x0 to x1. */
+function columnFiller(world, rng, seed) {
+  const w = WORLD_W;
+  const { tiles } = world;
+  const ore = noiseField2D(seed + 50, 6, w, WORLD_H);
+  const sea = SURFACE_Y + 8;
+  return (x) => {
+    const surface = world.surface[x];
+    const bio = world.biome[x];
+    for (let y = 0, i = x; y < WORLD_H; y++, i += w) {
+      let id = BLOCK.AIR;
+      if (y >= WORLD_H - 2) {
+        id = BLOCK.BEDROCK;
+      } else if (y === MAGMA_Y) {
+        // One hardened layer caps the molten rock beneath it.
+        id = BLOCK.MAGMA;
+      } else if (y > MAGMA_Y) {
+        id = BLOCK.LAVA;
+      } else if (y > surface) {
+        const depth = y - surface;
+        if (depth === 1) {
+          id = bio === 1 ? BLOCK.SAND : bio === 2 ? BLOCK.SNOW : BLOCK.GRASS;
+        } else if (depth < 5 + (bio === 1 ? 3 : 0)) {
+          id = bio === 1 ? BLOCK.SAND : BLOCK.DIRT;
+          if (bio !== 1 && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
+        } else {
+          id = BLOCK.STONE;
+          if (depth > 10) {
+            const oreN = ore(x, y);
+            if (oreN > 0.78 && rng() < 0.35) id = BLOCK.COAL;
+            else if (depth > 18 && oreN > 0.82 && rng() < 0.22) id = BLOCK.COPPER;
+            else if (depth > 28 && oreN > 0.86 && rng() < 0.16) id = BLOCK.IRON;
+            else if (depth > 40 && oreN > 0.9 && rng() < 0.1) id = BLOCK.GOLD;
+          }
+        }
+      } else if (y > sea && surface > sea - 1) {
+        id = BLOCK.WATER;
+      }
+      tiles[i] = id;
+    }
+  };
+}
+
+function caveCarver(world, seed) {
+  const w = WORLD_W;
+  const { tiles } = world;
+  const big = noiseField2D(seed + 200, 10, w, WORLD_H);
+  const small = noiseField2D(seed + 300, 5, w, WORLD_H);
+  return (x) => {
+    // Nothing within 6 rows of the ground is carved.
+    for (let y = Math.max(SURFACE_Y + 4, world.surface[x] + 7); y < MAGMA_Y - 2; y++) {
+      const i = x + y * w;
+      const t = tiles[i];
+      if (t === BLOCK.BEDROCK || t === BLOCK.LAVA || t === BLOCK.MAGMA || t === BLOCK.AIR || t === BLOCK.WATER) continue;
+      if (big(x, y) > 0.58 && small(x, y) > 0.42) tiles[i] = BLOCK.AIR;
+    }
+  };
+}
+
 /**
  * Generate a full wrapping world. Optional onProgress(0..1) for UI.
  * Strip-based so huge (16k) worlds don't feel like a permanent freeze.
@@ -324,65 +383,18 @@ export function generateWorld(seed, onProgress) {
 
   // —— Fill columns (strip progress) ——
   const strip = Math.max(256, Math.min(1024, Math.floor(WORLD_W / 16)));
+  const fill = columnFiller(world, rng, seed);
   for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
     const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) {
-      const surface = world.surface[x];
-      const bio = world.biome[x];
-      for (let y = 0; y < WORLD_H; y++) {
-        let id = BLOCK.AIR;
-        if (y >= WORLD_H - 2) {
-          id = BLOCK.BEDROCK;
-        } else if (y === MAGMA_Y) {
-          // One hardened layer caps the molten rock beneath it.
-          id = BLOCK.MAGMA;
-        } else if (y > MAGMA_Y) {
-          id = BLOCK.LAVA;
-        } else if (y > surface) {
-          const depth = y - surface;
-          if (depth === 1) {
-            if (bio === 1) id = BLOCK.SAND;
-            else if (bio === 2) id = BLOCK.SNOW;
-            else id = BLOCK.GRASS;
-          } else if (depth < 5 + (bio === 1 ? 3 : 0)) {
-            if (bio === 1) id = BLOCK.SAND;
-            else if (bio === 2 && depth < 3) id = BLOCK.DIRT;
-            else id = BLOCK.DIRT;
-            if (bio !== 1 && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
-          } else {
-            id = BLOCK.STONE;
-            const oreN = valueNoise2D(x, y, seed + 50, 6);
-            if (depth > 10 && oreN > 0.78 && rng() < 0.35) id = BLOCK.COAL;
-            else if (depth > 18 && oreN > 0.82 && rng() < 0.22) id = BLOCK.COPPER;
-            else if (depth > 28 && oreN > 0.86 && rng() < 0.16) id = BLOCK.IRON;
-            else if (depth > 40 && oreN > 0.9 && rng() < 0.1) id = BLOCK.GOLD;
-          }
-        } else {
-          const sea = SURFACE_Y + 8;
-          if (y > sea && surface > sea - 1) id = BLOCK.WATER;
-          else id = BLOCK.AIR;
-        }
-        world.tiles[idx(x, y)] = id;
-      }
-    }
+    for (let x = x0; x < x1; x++) fill(x);
     report(0.12 + 0.45 * (x1 / WORLD_W));
   }
 
   // —— Caves ——
+  const carve = caveCarver(world, seed);
   for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
     const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) {
-      for (let y = SURFACE_Y + 4; y < MAGMA_Y - 2; y++) {
-        const t = world.tiles[idx(x, y)];
-        if (t === BLOCK.BEDROCK || t === BLOCK.LAVA || t === BLOCK.MAGMA || t === BLOCK.AIR || t === BLOCK.WATER) continue;
-        const n = valueNoise2D(x, y, seed + 200, 10);
-        const n2 = valueNoise2D(x, y, seed + 300, 5);
-        const depth = y - world.surface[x];
-        if (depth > 6 && n > 0.58 && n2 > 0.42) {
-          world.tiles[idx(x, y)] = BLOCK.AIR;
-        }
-      }
-    }
+    for (let x = x0; x < x1; x++) carve(x);
     report(0.57 + 0.18 * (x1 / WORLD_W));
   }
 
@@ -454,6 +466,9 @@ export function generateWorld(seed, onProgress) {
   return world;
 }
 
+/** Longest run of world making between two chances to paint. */
+const WORK_MS = 14;
+
 export function _yieldFrame() {
   return new Promise(resolve => {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
@@ -478,7 +493,14 @@ export async function generateWorldAsync(seed, onProgress) {
   const s2 = Math.max(18, WORLD_W / 220);
   const s3 = Math.max(8, WORLD_W / 480);
   const biomeScale = Math.max(64, WORLD_W / 64);
-  const strip = Math.max(256, Math.min(512, Math.floor(WORLD_W / 32)));
+  // Work for a few frames' worth of time, then let the progress bar paint.
+  let since = performance.now();
+  const due = () => performance.now() - since >= WORK_MS;
+  const rest = async (p) => {
+    report(p);
+    await _yieldFrame();
+    since = performance.now();
+  };
 
   for (let x = 0; x < WORLD_W; x++) {
     const n1 = valueNoise1D(x, seed, s1);
@@ -500,57 +522,18 @@ export async function generateWorldAsync(seed, onProgress) {
     }
     world.surface.set(next);
   }
-  report(0.1);
-  await _yieldFrame();
+  await rest(0.1);
 
-  for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
-    const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) {
-      const surface = world.surface[x];
-      const bio = world.biome[x];
-      for (let y = 0; y < WORLD_H; y++) {
-        let id = BLOCK.AIR;
-        if (y >= WORLD_H - 2) id = BLOCK.BEDROCK;
-        else if (y === MAGMA_Y) id = BLOCK.MAGMA;
-        else if (y > MAGMA_Y) id = BLOCK.LAVA;
-        else if (y > surface) {
-          const depth = y - surface;
-          if (depth === 1) id = bio === 1 ? BLOCK.SAND : bio === 2 ? BLOCK.SNOW : BLOCK.GRASS;
-          else if (depth < 5 + (bio === 1 ? 3 : 0)) {
-            id = bio === 1 ? BLOCK.SAND : BLOCK.DIRT;
-            if (bio !== 1 && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
-          } else {
-            id = BLOCK.STONE;
-            const oreN = valueNoise2D(x, y, seed + 50, 6);
-            if (depth > 10 && oreN > 0.78 && rng() < 0.35) id = BLOCK.COAL;
-            else if (depth > 18 && oreN > 0.82 && rng() < 0.22) id = BLOCK.COPPER;
-            else if (depth > 28 && oreN > 0.86 && rng() < 0.16) id = BLOCK.IRON;
-            else if (depth > 40 && oreN > 0.9 && rng() < 0.1) id = BLOCK.GOLD;
-          }
-        } else {
-          const sea = SURFACE_Y + 8;
-          if (y > sea && surface > sea - 1) id = BLOCK.WATER;
-        }
-        world.tiles[idx(x, y)] = id;
-      }
-    }
-    report(0.1 + 0.5 * (x1 / WORLD_W));
-    await _yieldFrame();
+  const fill = columnFiller(world, rng, seed);
+  for (let x = 0; x < WORLD_W; x++) {
+    fill(x);
+    if (due()) await rest(0.1 + 0.5 * ((x + 1) / WORLD_W));
   }
 
-  for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
-    const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) {
-      for (let y = SURFACE_Y + 4; y < MAGMA_Y - 2; y++) {
-        const t = world.tiles[idx(x, y)];
-        if (t === BLOCK.BEDROCK || t === BLOCK.LAVA || t === BLOCK.MAGMA || t === BLOCK.AIR || t === BLOCK.WATER) continue;
-        const n = valueNoise2D(x, y, seed + 200, 10);
-        const n2 = valueNoise2D(x, y, seed + 300, 5);
-        if ((y - world.surface[x]) > 6 && n > 0.58 && n2 > 0.42) world.tiles[idx(x, y)] = BLOCK.AIR;
-      }
-    }
-    report(0.6 + 0.15 * (x1 / WORLD_W));
-    await _yieldFrame();
+  const carve = caveCarver(world, seed);
+  for (let x = 0; x < WORLD_W; x++) {
+    carve(x);
+    if (due()) await rest(0.6 + 0.15 * ((x + 1) / WORLD_W));
   }
 
   // trees + cacti (reuse sync logic via second pass helpers)
@@ -586,10 +569,7 @@ export async function generateWorldAsync(seed, onProgress) {
         }
       }
     }
-    if (x % strip === 0) {
-      report(0.75 + 0.1 * (x / WORLD_W));
-      await _yieldFrame();
-    }
+    if (due()) await rest(0.75 + 0.1 * (x / WORLD_W));
   }
 
   for (let x = 0; x < WORLD_W; x++) {
@@ -605,12 +585,14 @@ export async function generateWorldAsync(seed, onProgress) {
 
   ensureSpawn(world, Math.floor(WORLD_W / 2));
   placeVillages(world);
+  if (due()) await rest(0.88);
   placeTreasure(world);
-  report(0.92);
-  await _yieldFrame();
+  if (due()) await rest(0.92);
   recomputeSkyLight(world);
-  await _yieldFrame();
+  if (due()) await rest(0.95);
   floodLightAll(world);
+  // The first picture of the world is slow to paint; do not add this to it.
+  if (due()) await rest(0.98);
   report(1);
   world.dirtyLight = false;
   world.lightDirtyCols = null;
@@ -679,9 +661,25 @@ export function emitLight(t) {
 /** Full-column sky light for whole world (gen / load). O(W×H), one pass. */
 export function recomputeSkyLight(world) {
   const L = world.light;
-  L.fill(0);
-  for (let x = 0; x < WORLD_W; x++) {
-    fillSkyColumn(world, x);
+  const T = world.tiles;
+  const w = WORLD_W;
+  // What fillSkyColumn asks of a tile, looked up once per kind.
+  const clear = new Uint8Array(256);
+  const dim = new Uint8Array(256);
+  const emit = new Uint8Array(256);
+  for (let t = 0; t < 256; t++) {
+    clear[t] = isLightTransparent(t) ? 1 : 0;
+    dim[t] = t === BLOCK.LEAVES ? 2 : t === BLOCK.WATER ? 1 : 0;
+    emit[t] = emitLight(t);
+  }
+  const sky = new Uint8Array(w).fill(15);
+  for (let y = 0, i = 0; y < WORLD_H; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      const t = T[i];
+      const s = !clear[t] ? 0 : sky[x] > dim[t] ? sky[x] - dim[t] : 0;
+      sky[x] = s;
+      L[i] = s > emit[t] ? s : emit[t];
+    }
   }
 }
 
@@ -987,9 +985,11 @@ export function deserializeWorld(data) {
   let i = 0;
   const need = WORLD_W * WORLD_H;
   for (let k = 0; k < data.rle.length; k += 2) {
-    const id = data.rle[k];
     const count = data.rle[k + 1];
-    for (let c = 0; c < count && i < need; c++) world.tiles[i++] = id;
+    if (!(count > 0)) continue;
+    const end = Math.min(need, i + count);
+    world.tiles.fill(data.rle[k], i, end);
+    i = end;
   }
   if (i !== need) return null;
   if (Array.isArray(data.walls)) {

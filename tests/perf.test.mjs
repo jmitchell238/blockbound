@@ -123,5 +123,35 @@ ok(A.chunkCacheSize() <= A.MAX_CHUNKS, `picture store stays bounded (${A.chunkCa
 performance.now = realNow;
 delete globalThis.OffscreenCanvas;
 
+// ── World making ──
+const { valueNoise2D, noiseField2D } = await import('../js/core/rng.js');
+let same = true;
+for (const [seed, scale] of [[57, 6], [4294967295 + 200, 10], [-5 + 300, 5]]) {
+  const field = noiseField2D(seed, scale, 301, 128);
+  for (let x = 0; x < 301; x++) {
+    for (let y = 0; y < 128; y++) if (field(x, y) !== valueNoise2D(x, y, seed, scale)) same = false;
+  }
+}
+ok(same, 'the cached noise gives exactly the plain noise');
+
+const World = await import('../js/world/index.js');
+const { applyWorldSize } = await import('../js/core/worldSize.js');
+applyWorldSize(1024);
+const land = World.generateWorld(11);
+World.recomputeSkyLight(land);
+const rows = land.light.slice();
+land.light.fill(0);
+for (let x = 0; x < land.w; x++) World.fillSkyColumn(land, x);
+ok(rows.every((v, i) => v === land.light[i]), 'sky light for the whole map is the sky light of every column');
+
+applyWorldSize(4096);
+let frames = 0;
+globalThis.requestAnimationFrame = (f) => { frames++; setImmediate(f); };
+const shown = [];
+await World.generateWorldAsync(11, (p) => shown.push(p));
+delete globalThis.requestAnimationFrame;
+ok(frames > 2 && shown.length > 2, `a big world lets the screen paint while it is made (${frames} times)`);
+ok(shown[shown.length - 1] === 1 && shown.every((p, i) => !i || p >= shown[i - 1]), 'and the progress bar only moves forward, to full');
+
 if (failed) { console.error('perf tests failed: ' + failed); process.exit(1); }
 console.log('perf tests passed');
