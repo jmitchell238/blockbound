@@ -1,7 +1,6 @@
-/** Skirts, tops and the little extras. */
-import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
+/** Skirts and tops. */
+import { LINE, OUT, ell, paint } from './ink.js';
 import { drawFancySkirt, drawGarmentTop, hull } from './garments.js';
-import { drawHeadExtra } from './accessories.js';
 
 /** The top a Bamboo Forest villager wears. Not one of the choices, so no number. */
 export const ROBE = 'robe';
@@ -143,54 +142,4 @@ export function drawTopDetail(ctx, C, top, torso) {
     ell(p, 0.05, -0.232, 0.032, 0.018, -0.35);
     paint(ctx, p, '#fdf8ec', LINE * 0.5);
   } else drawGarmentTop(ctx, C, top, torso);
-}
-
-/** Bow, glasses or flower, in head units. */
-export function drawExtra(ctx, C, extra, covered) {
-  if (extra > 3) return drawHeadExtra(ctx, C, extra, covered);
-  if (extra === 2) {
-    ctx.strokeStyle = '#2c3742';
-    ctx.lineWidth = 0.016;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const [x, y, rx, ry] of [[0.2, 0.19, 0.27, 0.31], [0.74, 0.18, 0.19, 0.29]]) {
-      ctx.moveTo((x + rx) * R, y * R);
-      ctx.ellipse(x * R, y * R, rx * R, ry * R, 0, 0, TAU);
-    }
-    ctx.moveTo(0.47 * R, 0.14 * R);
-    ctx.quadraticCurveTo(0.52 * R, 0.07 * R, 0.57 * R, 0.14 * R);
-    ctx.moveTo(-0.07 * R, 0.16 * R);
-    ctx.lineTo(-0.5 * R, 0.24 * R);
-    ctx.stroke();
-    return;
-  }
-  if (extra === 1) {
-    const [x, y] = covered ? [-1.12, 0.1] : [-0.26, -1.22];
-    ctx.save();
-    ctx.translate(x * R, y * R);
-    ctx.rotate(covered ? -1.1 : -0.2);
-    ctx.scale(0.82, 0.82);
-    for (const s of [-1, 1]) {
-      paint(ctx, headShape((M, Q) => {
-        M(0, 0); Q(s * 0.4, -0.5, s * 0.66, -0.3); Q(s * 0.76, 0, s * 0.62, 0.3); Q(s * 0.36, 0.42, 0, 0);
-      }), C.accent, LINE * 0.8);
-      headLine(ctx, C.accentLo, 0.012, (M, Q) => { M(s * 0.14, 0); Q(s * 0.3, -0.06, s * 0.46, -0.12); });
-    }
-    const knot = new Path2D();
-    ell(knot, 0, 0, 0.16 * R, 0.18 * R);
-    paint(ctx, knot, C.accent, LINE * 0.7);
-    ctx.restore();
-    return;
-  }
-  const [x, y] = covered ? [-0.9, 0.0] : [-0.7, -0.66];
-  const petals = new Path2D();
-  for (let i = 0; i < 5; i++) {
-    const a = i * TAU / 5 - 0.3;
-    ell(petals, (x + Math.cos(a) * 0.23) * R, (y + Math.sin(a) * 0.23) * R, 0.19 * R, 0.19 * R);
-  }
-  paint(ctx, petals, C.accent, LINE * 0.8);
-  const heart = new Path2D();
-  ell(heart, x * R, y * R, 0.14 * R, 0.14 * R);
-  paint(ctx, heart, '#ffe066', LINE * 0.5);
-  ctx.strokeStyle = OUT;
 }

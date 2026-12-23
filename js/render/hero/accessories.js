@@ -1,12 +1,11 @@
 /**
- * Shoe styles, the newer extras and the newer hats. Shoes are drawn in the
- * foot's frame, head things in head units, the rest in the torso's frame.
+ * Shoe styles and the newer hats. Shoes are drawn in the foot's frame, hats in
+ * head units.
  */
 import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
 
 // Choices in interact/look.js.
 export const FLATS = 1, SNEAKERS = 2, SANDALS = 3, RAINBOOTS = 4;
-export const HEADBAND = 4, CLIPS = 5, TIARA = 6, CAT_EARS = 7, NECKLACE = 8, SCARF = 9, WINGS = 10, PACK = 11;
 
 const path = (build) => { const p = new Path2D(); build(p); return p; };
 
@@ -169,8 +168,6 @@ export function rainShaft(ctx, C, at, far) {
   ctx.restore();
 }
 
-// ---------------------------------------------------------------- head things
-
 function flowerAt(ctx, x, y, r, color) {
   const petals = new Path2D();
   for (let i = 0; i < 5; i++) {
@@ -182,171 +179,6 @@ function flowerAt(ctx, x, y, r, color) {
   ctx.beginPath();
   ctx.arc(x * R, y * R, r * 0.62 * R, 0, TAU);
   ctx.fill();
-}
-
-/** Headband, clips, tiara or cat ears. With a hat on they sit where it lets them. */
-export function drawHeadExtra(ctx, C, extra, covered) {
-  ctx.lineCap = 'round';
-  if (extra === HEADBAND) {
-    // Over the head from ear to crown; under a hat only its end shows.
-    const band = (M, Q) => {
-      if (covered) { M(-0.86, -0.5); Q(-0.86, -0.1, -0.64, 0.16); }
-      else { M(-0.66, 0.08); Q(-0.62, -1.06, 0.5, -1.2); }
-    };
-    headLine(ctx, OUT, 0.074, band);
-    headLine(ctx, C.accent, 0.054, band);
-    if (!covered) {
-      for (const [x, y] of [[-0.6, -0.34], [-0.4, -0.76], [-0.08, -1.04], [0.3, -1.16]]) {
-        paint(ctx, path((p) => ell(p, x * R, y * R, 0.075 * R, 0.075 * R)), '#fdf8ec', 0);
-      }
-    }
-  } else if (extra === CLIPS) {
-    const list = covered
-      ? [[-0.76, -0.34, 0.5, C.accent], [-0.82, -0.06, 0.3, '#ffd84a']]
-      : [[-0.7, -0.52, -0.5, C.accent], [-0.56, -0.78, -0.62, '#ffd84a'], [-0.36, -0.98, -0.72, '#5fd0ee']];
-    for (const [x, y, a, color] of list) {
-      paint(ctx, path((p) => ell(p, x * R, y * R, 0.27 * R, 0.095 * R, a)), color, LINE * 0.75);
-      headLine(ctx, '#ffffff', 0.008, (M, Q) => { M(x - 0.1, y - 0.1 * a); Q(x, y - 0.02, x + 0.08, y + 0.06 * a); });
-    }
-  } else if (extra === TIARA) {
-    ctx.save();
-    ctx.translate(0.2 * R, (covered ? -1.0 : -1.08) * R);
-    ctx.rotate(0.08);
-    paint(ctx, headShape((M, Q) => {
-      M(-0.66, 0.06); Q(-0.52, -0.16, -0.4, -0.34); Q(-0.32, -0.14, -0.22, -0.16); Q(-0.08, -0.36, 0.02, -0.64);
-      Q(0.12, -0.36, 0.26, -0.16); Q(0.36, -0.14, 0.44, -0.34); Q(0.54, -0.16, 0.7, 0.06);
-      Q(0.02, -0.14, -0.66, 0.06);
-    }), '#ffd33a', LINE * 0.75);
-    for (const [x, y, r, color] of [[0.02, -0.22, 0.11, C.accent], [-0.4, -0.34, 0.07, '#7fe0f5'], [0.44, -0.34, 0.07, '#7fe0f5'],
-      [0.02, -0.66, 0.07, '#ffffff']]) {
-      paint(ctx, path((p) => ell(p, x * R, y * R, r * R, r * R)), color, LINE * 0.5);
-    }
-    ctx.restore();
-  } else if (extra === CAT_EARS) {
-    const lift = covered ? -0.05 : 0;
-    if (!covered) {
-      const band = (M, Q) => { M(-0.8, -0.62); Q(-0.1, -1.42, 0.82, -0.96); };
-      headLine(ctx, OUT, 0.048, band);
-      headLine(ctx, '#3a3440', 0.03, band);
-    }
-    for (const [x, y, a] of [[-0.6, -1.1 + lift, -0.42], [0.56, -1.18 + lift, 0.3]]) {
-      ctx.save();
-      ctx.translate(x * R, y * R);
-      ctx.rotate(a);
-      paint(ctx, headShape((M, Q) => {
-        M(-0.42, 0.14); Q(-0.34, -0.42, 0.0, -0.74); Q(0.34, -0.42, 0.42, 0.14); Q(0, -0.02, -0.42, 0.14);
-      }), '#3a3440', LINE * 0.8);
-      ctx.fillStyle = C.accent;
-      ctx.fill(headShape((M, Q) => {
-        M(-0.2, 0.0); Q(-0.18, -0.28, 0.0, -0.48); Q(0.18, -0.28, 0.2, 0.0); Q(0, -0.1, -0.2, 0.0);
-      }));
-      ctx.restore();
-    }
-  }
-}
-
-// ---------------------------------------------------------------- body things
-
-/** Wings, behind everything on him. They beat when he is off the ground. */
-export function drawWings(ctx, C, beat) {
-  for (const [x, y, rx, ry, a] of [[-0.17, -0.285, 0.15, 0.092, 0.62], [-0.16, -0.12, 0.1, 0.066, -0.5]]) {
-    ctx.save();
-    ctx.translate(-0.05, -0.17);
-    ctx.scale(1 - beat * 0.3, 1);
-    ctx.rotate(beat * (y < -0.2 ? 0.2 : -0.12));
-    ctx.translate(0.05, 0.17);
-    paint(ctx, path((p) => ell(p, x, y, rx, ry, a)), C.accent);
-    ctx.fillStyle = C.accentHi;
-    ctx.fill(path((p) => ell(p, x - 0.012, y - 0.008, rx * 0.64, ry * 0.6, a)));
-    ctx.fillStyle = '#ffffff';
-    ctx.fill(path((p) => {
-      ell(p, x - rx * 0.55, y - ry * (y < -0.2 ? 0.55 : -0.3), 0.017, 0.017);
-      ell(p, x - rx * 0.1, y - ry * 0.1, 0.01, 0.01);
-    }));
-    ctx.restore();
-  }
-}
-
-/** A small round backpack; the strap goes on later, over the shirt. */
-export function drawPack(ctx, C) {
-  paint(ctx, path((p) => {
-    p.moveTo(-0.07, -0.245);
-    p.bezierCurveTo(-0.18, -0.285, -0.278, -0.22, -0.262, -0.11);
-    p.bezierCurveTo(-0.255, -0.002, -0.16, 0.005, -0.07, -0.03);
-    p.closePath();
-  }), C.accent);
-  paint(ctx, path((p) => {
-    p.moveTo(-0.1, -0.13);
-    p.quadraticCurveTo(-0.23, -0.158, -0.244, -0.095);
-    p.quadraticCurveTo(-0.238, -0.025, -0.1, -0.038);
-    p.closePath();
-  }), C.accentLo, LINE * 0.6);
-  ctx.strokeStyle = C.accentHi;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 0.02;
-  ctx.beginPath();
-  ctx.moveTo(-0.232, -0.168);
-  ctx.quadraticCurveTo(-0.214, -0.238, -0.13, -0.247);
-  ctx.stroke();
-  ctx.fillStyle = '#ffd84a';
-  ctx.beginPath();
-  ctx.arc(-0.205, -0.09, 0.018, 0, TAU);
-  ctx.fill();
-}
-
-/** What shows on the front: necklace, scarf or the backpack's strap. */
-export function drawNeck(ctx, C, extra, sway) {
-  ctx.lineCap = 'round';
-  if (extra === NECKLACE) {
-    const beads = [[-0.034, -0.226], [-0.014, -0.198], [0.012, -0.18], [0.04, -0.174], [0.067, -0.185],
-      [0.084, -0.208], [0.09, -0.236]];
-    for (let i = 0; i < beads.length; i++) {
-      paint(ctx, path((p) => ell(p, beads[i][0], beads[i][1], 0.017, 0.017)), i % 2 ? '#fdf8ec' : C.accent, LINE * 0.45);
-    }
-    paint(ctx, path((p) => ell(p, 0.042, -0.138, 0.028, 0.032)), C.accent, LINE * 0.6);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0.033, -0.149, 0.008, 0, TAU);
-    ctx.fill();
-  } else if (extra === SCARF) {
-    const dx = sway.x, dy = sway.y * 0.5;
-    paint(ctx, path((p) => {
-      p.moveTo(0.022, -0.23);
-      p.quadraticCurveTo(0.012 + dx, -0.14, 0.018 + dx, -0.05 + dy);
-      p.lineTo(0.084 + dx, -0.048 + dy);
-      p.quadraticCurveTo(0.082 + dx * 0.5, -0.14, 0.076, -0.222);
-      p.closePath();
-    }), C.accent, LINE * 0.8);
-    ctx.strokeStyle = '#fdf8ec';
-    ctx.lineWidth = 0.014;
-    ctx.beginPath();
-    ctx.moveTo(0.022 + dx, -0.08 + dy);
-    ctx.lineTo(0.08 + dx, -0.078 + dy);
-    ctx.stroke();
-    paint(ctx, path((p) => {
-      p.moveTo(-0.085, -0.268);
-      p.quadraticCurveTo(0.012, -0.236, 0.1, -0.266);
-      p.quadraticCurveTo(0.112, -0.226, 0.082, -0.214);
-      p.quadraticCurveTo(0.012, -0.184, -0.062, -0.214);
-      p.quadraticCurveTo(-0.1, -0.23, -0.085, -0.268);
-      p.closePath();
-    }), C.accent, LINE * 0.8);
-    ctx.strokeStyle = C.accentLo;
-    ctx.lineWidth = 0.012;
-    ctx.beginPath();
-    ctx.moveTo(-0.066, -0.232);
-    ctx.quadraticCurveTo(0.012, -0.204, 0.086, -0.234);
-    ctx.stroke();
-  } else if (extra === PACK) {
-    for (const [color, width] of [[OUT, 0.028 + LINE], [C.accentLo, 0.028]]) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(-0.02, -0.262);
-      ctx.bezierCurveTo(0.052, -0.21, 0.04, -0.09, -0.09, -0.072);
-      ctx.stroke();
-    }
-  }
 }
 
 // ---------------------------------------------------------------------- hats

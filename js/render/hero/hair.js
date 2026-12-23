@@ -6,6 +6,9 @@
 import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
 
 export const MESSY = 0, NEAT = 1, CURLY = 2, CURLS = 3, LONG = 4, PONY = 5, BRAIDS = 6, BUN = 7, BUZZ = 8;
+export const SPIKY = 9, SWEEP = 10, SHAGGY = 11, MOHAWK = 12, AFRO = 13;
+export const BOB = 14, PIGTAILS = 15, SIDE_BRAID = 16, HALF_UP = 17, BUNS = 18, SHORT_CURLS = 19;
+const CURLED = [CURLY, CURLS, AFRO, SHORT_CURLS];
 
 /** Round blobs as one mass: stroked first, then filled over the inner lines. */
 function puffs(list, path = new Path2D()) {
@@ -71,14 +74,132 @@ const CURTAIN = () => headShape((M, Q, B) => {
   Q(-0.98, 0.42, -0.72, 0.36);
 });
 
+// ---------------------------------------------------------------- the later styles
+
+const AFRO_BACK = [[-0.2, -0.62, 1.16], [-1.0, -1.12, 0.46], [-0.42, -1.55, 0.48], [0.3, -1.52, 0.46],
+  [0.86, -1.08, 0.42], [-1.36, -0.52, 0.42], [-1.24, 0.12, 0.38], [-0.82, 0.45, 0.32], [1.02, -0.62, 0.3]];
+const AFRO_FRONT = [[-0.7, -0.74, 0.34], [-0.3, -0.98, 0.36], [0.14, -1.0, 0.36], [0.56, -0.9, 0.32],
+  [0.9, -0.68, 0.24], [-0.92, -0.34, 0.27], [-0.92, 0.04, 0.2]];
+const SHORT_BACK = [...CURL_BACK, [-1.1, 0.5, 0.36], [-0.82, 0.86, 0.34], [-0.42, 0.98, 0.3], [1.02, -0.32, 0.24]];
+const SHORT_FRONT = [...CURL_FRONT, [-0.9, 0.38, 0.23], [-0.74, 0.7, 0.24]];
+
+/** Curls as [back blobs, front blobs] for the styles made of them. */
+const CURLS_OF = {
+  [CURLY]: [CURL_BACK, CURL_FRONT], [CURLS]: [CURL_BACK, CURL_FRONT],
+  [AFRO]: [AFRO_BACK, AFRO_FRONT], [SHORT_CURLS]: [SHORT_BACK, SHORT_FRONT],
+};
+
+/** Path calls in head units: move, then curves, each written as one short list. */
+const trace = (list) => headShape((M, Q, B) => {
+  M(...list[0]);
+  // Two numbers are a straight line: the points of a ragged edge.
+  for (const c of list.slice(1)) {
+    if (c.length === 6) B(...c);
+    else Q(...(c.length === 2 ? [...c, ...c] : c));
+  }
+});
+
+const gloss = (x, y, k = 1) => trace([[x - 0.52 * k, y + 0.34], [x - 0.18 * k, y - 0.06, x + 0.52 * k, y - 0.04],
+  [x + 0.08 * k, y + 0.1, x - 0.12 * k, y + 0.2], [x - 0.32 * k, y + 0.22, x - 0.52 * k, y + 0.34]]);
+
+/** Straight-edged run of points: the ragged and spiky shapes. */
+const jag = (list) => {
+  const p = new Path2D();
+  list.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x * R, y * R));
+  p.closePath();
+  return p;
+};
+
+/** Which strand lines to draw: each is [x, y, cx, cy, ex, ey]. */
+const STRANDS = {
+  [SPIKY]: [[-0.5, -0.8, -0.7, -1.1, -1.05, -1.2], [-0.05, -0.85, -0.1, -1.2, -0.35, -1.45],
+    [0.45, -0.82, 0.5, -1.15, 0.35, -1.38]],
+  [SWEEP]: [[-0.62, -0.62, -0.2, -1.4, 0.78, -1.32], [-0.5, -0.5, 0.1, -0.98, 0.98, -0.82],
+    [-0.62, -0.62, -0.98, -0.7, -1.0, -0.2]],
+  [SHAGGY]: [[0.1, -1.05, -0.2, -0.75, -0.34, -0.3], [0.2, -1.05, 0.42, -0.8, 0.46, -0.36],
+    [-0.4, -1.05, -0.8, -0.7, -0.82, -0.05], [0.35, -1.08, 0.82, -0.9, 0.9, -0.4]],
+  [BOB]: [[-0.1, -1.18, -0.9, -0.8, -0.92, 0.62], [0.05, -1.1, 0.3, -0.9, 0.34, -0.56],
+    [-0.25, -1.1, -0.5, -0.8, -0.46, -0.52]],
+  [PIGTAILS]: [[0.1, -1.2, -0.1, -0.85, -0.56, -0.56], [0.14, -1.2, 0.5, -0.9, 0.82, -0.46],
+    [-0.3, -1.18, -0.85, -0.9, -0.95, -0.25]],
+  [SIDE_BRAID]: [[0.3, -1.14, -0.2, -0.72, -0.72, -0.4], [-0.1, -1.24, -0.95, -0.9, -0.98, 0.2],
+    [0.46, -1.08, 0.66, -0.8, 0.92, -0.42]],
+  [HALF_UP]: [[0.16, -0.86, -0.2, -1.22, -0.72, -1.05], [0.18, -0.84, 0.44, -0.62, 0.86, -0.46],
+    [-0.55, -0.45, -0.8, -0.7, -0.82, -0.95]],
+  [BUNS]: [[0.14, -0.86, 0.02, -1.08, 0.3, -1.28], [0.12, -0.85, -0.3, -1.1, -0.72, -1.02],
+    [0.18, -0.84, 0.44, -0.62, 0.86, -0.46]],
+};
+
+function later(style) {
+  if (style === SPIKY) {
+    return {
+      back: jag([[0.98, -0.45], [1.3, -0.96], [0.96, -1.02], [0.98, -1.52], [0.5, -1.3], [0.24, -1.76], [-0.1, -1.36],
+        [-0.62, -1.66], [-0.7, -1.22], [-1.26, -1.28], [-1.08, -0.82], [-1.46, -0.56], [-1.12, -0.3], [-1.28, 0.12],
+        [-0.98, 0.1], [-0.92, 0.46], [-0.4, 0.3], [0.3, -0.2]]),
+      front: jag([[-0.66, 0.2], [-0.56, -0.3], [-0.4, -0.52], [-0.12, -0.44], [0.0, -0.74], [0.24, -0.5], [0.46, -0.78],
+        [0.62, -0.5], [0.9, -0.66], [1.06, -0.36], [1.12, -0.86], [0.86, -1.02], [0.9, -1.28], [0.48, -1.12],
+        [0.3, -1.46], [0.02, -1.16], [-0.44, -1.36], [-0.56, -1.02], [-1.02, -0.96], [-0.96, -0.52], [-1.08, -0.1],
+        [-0.86, 0.06]]),
+      shine: gloss(-0.2, -1.04, 0.8),
+    };
+  }
+  if (style === SWEEP) {
+    return {
+      back: cap(0.5),
+      front: trace([[-0.72, 0.26], [-0.5, 0.0, -0.6, -0.42], [-0.1, -0.62, 0.3, -0.52], [0.78, -0.4, 1.1, -0.34],
+        [1.3, -0.62, 1.26, -0.9], [1.5, -1.5, 0.82, -1.66, 0.3, -1.62], [-0.3, -1.56, -0.5, -1.3],
+        [-1.0, -1.18, -1.14, -0.6], [-1.18, -0.05, -0.92, 0.24], [-0.82, 0.3, -0.72, 0.26]]),
+      shine: gloss(0.3, -1.42, 0.9),
+    };
+  }
+  if (style === SHAGGY) {
+    return {
+      back: trace([[1.02, -0.42], [1.2, -1.0, 0.62, -1.44, 0.0, -1.44], [-0.86, -1.44, -1.34, -0.82, -1.3, -0.04],
+        [-1.26, 0.28], [-1.56, 0.66], [-1.18, 0.6], [-1.22, 1.04], [-0.88, 0.8], [-0.7, 1.14], [-0.52, 0.7], [-0.26, 0.6],
+        [-0.2, 0.2, 0.3, -0.2]]),
+      front: trace([[-0.72, 0.64], [-0.6, 0.22], [-0.42, 0.34], [-0.5, -0.06], [-0.46, -0.34], [-0.36, -0.08],
+        [-0.14, -0.36], [0.06, -0.12], [0.2, -0.46], [0.42, -0.16], [0.56, -0.5], [0.82, -0.18], [0.88, -0.48],
+        [1.14, -0.28], [1.24, -0.86, 0.72, -1.36, 0.0, -1.36], [-0.78, -1.36, -1.18, -0.8, -1.14, -0.04],
+        [-1.1, 0.34], [-1.24, 0.7], [-0.96, 0.52]]),
+      shine: gloss(-0.14, -1.12),
+    };
+  }
+  if (style === MOHAWK) {
+    // A narrow crest along the middle of the head, brow to nape.
+    return {
+      back: null,
+      front: trace([[0.86, -0.72], [1.16, -1.56], [0.72, -1.36], [0.56, -1.96], [0.2, -1.52], [-0.14, -2.08],
+        [-0.34, -1.54], [-0.88, -1.92], [-0.88, -1.34], [-1.46, -1.42], [-1.18, -0.92], [-1.6, -0.6], [-1.02, -0.26],
+        [-1.0, -0.82, -0.5, -0.98], [0.1, -1.18, 0.86, -0.72]]),
+      shine: gloss(-0.06, -1.3, 0.55),
+    };
+  }
+  if (style === BOB) {
+    return {
+      back: trace([[1.04, -0.4], [1.2, -1.04, 0.62, -1.38, 0.0, -1.38], [-0.9, -1.4, -1.4, -0.76, -1.36, 0.0],
+        [-1.34, 0.5, -1.56, 0.86], [-1.34, 1.14, -0.86, 1.1], [-0.56, 1.06, -0.34, 0.86], [-0.3, 0.2, 0.3, -0.2]]),
+      front: trace([[-0.56, 0.98], [-0.34, 0.62, -0.44, 0.1], [-0.52, -0.3, -0.34, -0.5], [0.1, -0.4, 0.5, -0.46],
+        [0.86, -0.46, 1.1, -0.3], [1.22, -1.04, 0.56, -1.36, 0.0, -1.36], [-0.84, -1.36, -1.26, -0.74, -1.22, 0.0],
+        [-1.2, 0.5, -1.36, 0.86], [-1.16, 1.1, -0.56, 0.98]]),
+      shine: gloss(-0.1, -1.14),
+    };
+  }
+  // The girls' styles that start from the parted fringe.
+  return {
+    back: cap(style === HALF_UP ? 0.9 : style === SIDE_BRAID ? 0.7 : 0.52),
+    front: CURTAIN(),
+    shine: gloss(-0.18, -1.08),
+  };
+}
+
 const PATHS = new Map();
 
 /** {back, front, fringe (the inked lower edge), shine} for a style. */
 function shapes(style) {
   let s = PATHS.get(style);
   if (s) return s;
-  if (style === CURLY || style === CURLS) {
-    s = { back: puffs(CURL_BACK), front: puffs(CURL_FRONT) };
+  if (CURLS_OF[style]) {
+    s = { back: puffs(CURLS_OF[style][0]), front: puffs(CURLS_OF[style][1]) };
   } else if (style === BUZZ) {
     // Cropped close: it lies on the head itself, with nothing behind.
     s = {
@@ -94,6 +215,8 @@ function shapes(style) {
         Q(0.5, -0.68, 0.94, -0.48);
       }),
     };
+  } else if (style > BUZZ) {
+    s = later(style);
   } else {
     const long = style === LONG;
     s = {
@@ -131,19 +254,36 @@ export function paintStyleBack(ctx, C, G, lx) {
     ctx.arc((x + 0.06) * R, y * R, r * 0.3 * R, 6.0, 9.4);
     ctx.stroke();
   }
+  if (style === BUNS) {
+    // Behind the crown, so each sits in the hair; a hat pushes them down low.
+    const list = covered ? [[-1.16, 0.3, 0.4]] : [[-0.86, -1.22, 0.5], [0.62, -1.34, 0.42]];
+    for (const [x, y, r] of list) {
+      paint(ctx, puffs([[x, y, r]]), C.hair);
+      headLine(ctx, C.hairLo, 0.014, (M, Q) => {
+        M(x - r * 0.55, y - r * 0.1); Q(x - r * 0.1, y - r * 0.8, x + r * 0.5, y - r * 0.2);
+        M(x - r * 0.2, y + r * 0.1); Q(x + r * 0.1, y - r * 0.3, x + r * 0.3, y + r * 0.15);
+      });
+      headLine(ctx, C.hairHi, 0.016, (M, Q) => { M(x - r * 0.6, y - r * 0.45); Q(x - r * 0.2, y - r * 0.82, x + r * 0.15, y - r * 0.7); });
+    }
+  }
   if (s.back) paint(ctx, s.back, C.hair);
-  if (style === CURLY || style === CURLS) curlMarks(ctx, C, CURL_BACK);
+  if (CURLS_OF[style]) curlMarks(ctx, C, CURLS_OF[style][0]);
   else if (s.back) {
     headLine(ctx, C.hairLo, 0.02, (M, Q) => {
       M(-1.0 * lx - 0.1, -0.5); Q(-1.14 * lx - 0.05, 0.0, -0.9 * lx - 0.1, 0.44);
     });
+  }
+  if (style === BUNS && !covered) {
+    for (const [x, y, a] of [[-0.66, -1.02, -0.7], [0.5, -1.14, 0.3]]) {
+      paint(ctx, path((p) => ell(p, x * R, y * R, 0.26 * R, 0.09 * R, a)), C.accent, LINE * 0.6);
+    }
   }
   ctx.restore();
 }
 
 /** The soft shadow the hair throws on the forehead; part of the face picture. */
 export function paintHairShadow(ctx, G, face) {
-  if (G.style === BUZZ) return;
+  if (G.style === BUZZ || G.style === MOHAWK) return;
   ctx.save();
   ctx.clip(face);
   ctx.translate(0, 0.11 * R);
@@ -157,14 +297,35 @@ export function paintStyleFront(ctx, C, G, lx) {
   const s = shapes(style);
   ctx.save();
   underHat(ctx, covered, -0.62);
+  if (style === MOHAWK) {
+    // Shaved at the sides, so the crest is all there is of it.
+    ctx.globalAlpha = 0.42;
+    paint(ctx, shapes(BUZZ).front, C.hair, 0);
+    ctx.globalAlpha = 1;
+  }
   if (style === BUZZ) {
     ctx.globalAlpha = 0.86;
     paint(ctx, s.front, C.hair, 0);
     ctx.globalAlpha = 1;
     headLine(ctx, C.hairHi, 0.014, (M, Q) => { M(-0.5, -0.86); Q(-0.1, -1.0, 0.36, -0.9); });
-  } else if (style === CURLY || style === CURLS) {
+  } else if (CURLS_OF[style]) {
     paint(ctx, s.front, C.hair, LINE * 0.85);
-    curlMarks(ctx, C, CURL_FRONT);
+    curlMarks(ctx, C, CURLS_OF[style][1]);
+  } else if (style === MOHAWK) {
+    paint(ctx, s.front, C.hair, LINE * 0.85);
+    ctx.fillStyle = C.hairHi;
+    ctx.fill(s.shine);
+    headLine(ctx, C.hairLo, 0.015, (M, Q) => {
+      for (const [x, y, ex, ey] of [[0.6, -0.98, 0.84, -1.36], [0.14, -1.14, 0.42, -1.66], [-0.3, -1.14, -0.2, -1.76],
+        [-0.7, -0.98, -0.8, -1.6], [-0.94, -0.66, -1.22, -1.2]]) { M(x, y); Q((x + ex) / 2 + 0.08, (y + ey) / 2, ex, ey); }
+    });
+  } else if (STRANDS[style]) {
+    paint(ctx, s.front, C.hair, LINE * 0.85);
+    ctx.fillStyle = C.hairHi;
+    ctx.fill(s.shine);
+    headLine(ctx, C.hairLo, 0.013, (M, Q) => {
+      for (const [x, y, cx, cy, ex, ey] of STRANDS[style]) { M(x, y); Q(cx, cy, ex, ey); }
+    });
   } else {
     paint(ctx, s.front, C.hair, LINE * 0.85);
     ctx.fillStyle = C.hairHi;
@@ -331,6 +492,9 @@ const NEAR_PLAIT = { a: [-0.88, 0.36], b: [-1.05, 1.1], c: [-0.74, 1.72], wide: 
 /** Its match on the other side, mostly hidden: it shows past the chin. */
 const FAR_PLAIT = { a: [0.62, 0.4], b: [1.08, 1.0], c: [0.98, 1.7], wide: 0.28, thin: 0.19, first: 1 };
 
+/** One thick plait, brought forward over the shoulder. */
+const SIDE_PLAIT = { a: [-0.86, 0.34], b: [-0.92, 1.42], c: [-0.2, 1.94], wide: 0.42, thin: 0.25 };
+
 /** The hair drawn back into the top of the near plait, so it grows from the head. */
 function gather(ctx, C) {
   const p = new Path2D();
@@ -358,6 +522,8 @@ function shineLine(ctx, C, sway, x, y, cx, cy, ex, ey) {
   ctx.quadraticCurveTo(cx * R + sway.x * 0.3, cy * R + sway.y * 0.3, ex * R + sway.x * 0.75, ey * R + sway.y * 0.75);
   ctx.stroke();
 }
+
+const path = (build) => { const p = new Path2D(); build(p); return p; };
 
 const CURL_HANG = [[-0.98, 0.3, 0.42], [-1.14, 0.78, 0.4], [-0.66, 0.72, 0.44], [-1.02, 1.26, 0.36],
   [-0.56, 1.22, 0.38], [-1.22, 1.6, 0.26], [-0.78, 1.66, 0.3]];
@@ -418,6 +584,26 @@ export function drawHairBehind(ctx, C, G, sway, lx = 1) {
     shineLine(ctx, C, sway, -1.4, y - 0.14, -1.86, y + 0.4, -1.7, y + 1.5);
   } else if (style === BRAIDS) {
     braid(ctx, C, lx, FAR_PLAIT);
+  } else if (style === HALF_UP) {
+    paint(ctx, lock(sway, (M, Q) => {
+      M(-0.7, -0.6);
+      Q(-1.36, -0.1, -1.3, 0.6);
+      Q(-1.24, 1.2, -1.52, 1.56);
+      Q(-1.1, 1.9, -0.76, 1.6);
+      Q(-0.42, 1.84, -0.14, 1.5);
+      Q(-0.3, 0.9, 0.1, 0.4);
+    }), C.hair);
+    shineLine(ctx, C, sway, -1.02, 0.4, -1.12, 1.0, -1.2, 1.5);
+  } else if (style === PIGTAILS) {
+    // The far tail shows past the face.
+    paint(ctx, lock(sway, (M, Q) => {
+      M(0.72, -0.62);
+      Q(1.78, -0.72, 1.7, 0.3);
+      Q(1.6, 1.0, 1.92, 1.42);
+      Q(1.26, 1.62, 1.02, 1.04);
+      Q(0.86, 0.3, 0.6, 0.1);
+    }), C.hair);
+    shineLine(ctx, C, sway, 1.22, -0.36, 1.56, 0.0, 1.46, 0.8);
   }
 }
 
@@ -443,5 +629,32 @@ export function drawHairFront(ctx, C, G, sway, lx = 1) {
   } else if (style === BRAIDS) {
     gather(ctx, C);
     braid(ctx, C, lx, NEAR_PLAIT);
+  } else if (style === SIDE_BRAID) {
+    gather(ctx, C);
+    braid(ctx, C, lx, SIDE_PLAIT);
+  } else if (style === PIGTAILS) {
+    const y = G.covered ? 0.18 : -0.34;
+    paint(ctx, lock(sway, (M, Q) => {
+      M(-0.86, y - 0.2);
+      Q(-1.84, y - 0.46, -1.92, y + 0.46);
+      Q(-1.92, y + 1.2, -2.16, y + 1.66);
+      Q(-1.5, y + 1.9, -1.2, y + 1.3);
+      Q(-0.92, y + 0.6, -0.8, y + 0.22);
+    }), C.hair);
+    shineLine(ctx, C, sway, -1.3, y - 0.1, -1.72, y + 0.3, -1.66, y + 1.2);
+    shineLine(ctx, C, sway, -1.06, y + 0.3, -1.4, y + 0.8, -1.42, y + 1.3);
+    paint(ctx, path((p) => ell(p, -0.92 * R, y * R, 0.13 * R, 0.27 * R, 0.55)), C.accent, LINE * 0.7);
+  } else if (style === HALF_UP) {
+    // The top half, tied in a short tail at the back of the crown.
+    const [x, y] = G.covered ? [-1.06, -0.06] : [-0.94, -0.76];
+    paint(ctx, lock(sway, (M, Q) => {
+      M(x + 0.04, y - 0.14);
+      Q(x - 0.56, y - 0.22, x - 0.6, y + 0.36);
+      Q(x - 0.54, y + 0.74, x - 0.74, y + 1.0);
+      Q(x - 0.24, y + 0.96, x - 0.12, y + 0.6);
+      Q(x + 0.02, y + 0.3, x + 0.14, y + 0.12);
+    }), C.hair, LINE * 0.8);
+    shineLine(ctx, C, sway, x - 0.2, y - 0.04, x - 0.46, y + 0.2, x - 0.44, y + 0.66);
+    paint(ctx, path((p) => ell(p, x * R, y * R, 0.13 * R, 0.24 * R, 0.55)), C.accent, LINE * 0.7);
   }
 }

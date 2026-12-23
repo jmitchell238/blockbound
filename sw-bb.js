@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.138';
+const CACHE = 'blockbound-1.9.139';
 
 const ASSETS = [
   './',
@@ -32,12 +32,14 @@ const ASSETS = [
   './js/interact/look.js',
   './js/save/characters.js',
   './js/ui/charactersScreen.js',
+  './js/ui/colorPicker.js',
   './js/ui/heroPicture.js',
   './js/render/hero/ink.js',
   './js/render/hero/hair.js',
   './js/render/hero/outfit.js',
   './js/render/hero/garments.js',
   './js/render/hero/accessories.js',
+  './js/render/hero/extras.js',
   './js/core/rng.js',
   './js/core/seed.js',
   './js/core/difficulty.js',

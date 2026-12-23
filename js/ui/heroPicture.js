@@ -25,9 +25,15 @@ function fit(canvas) {
 /** How close to look: [height per canvas side, shift right, where the feet go]. */
 const CROPS = {
   hair: [1.35, 0.035, 0.44, 0.775],
+  // The head with room for ears and hats, down past the neck: what most tiles
+  // show.
+  bust: [1.38, 0.03, 0.53, 0.775],
+  // The same size, looking a little lower for what goes round the neck.
+  neck: [1.38, 0.03, 0.47, 0.73],
+  // Far enough out for wings, packs and capes.
+  back: [1.0, 0.06, 0.52, 0.54],
   head: [1.85, 0.01, 0.54, 0.775],
   torso: [1.75, 0, 0.5, 0.5],
-  chest: [2.2, -0.01, 0.52, 0.53],
   legs: [1.75, -0.01, 0.5, 0.27],
   feet: [3.1, -0.02, 0.56, 0.07],
 };

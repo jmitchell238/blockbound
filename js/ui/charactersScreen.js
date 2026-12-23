@@ -5,9 +5,11 @@
 import { library, saveLibrary } from '../save/save.js';
 import * as C from '../save/characters.js';
 import {
-  BOY, BOTTOM_NAMES, DRESSES, DYED_HATS, EXTRA_NAMES, FACE_NAMES, GIRL, HAT_NAMES, SHOE_NAMES, STYLE_NAMES,
-  SWATCHES, SWATCH_ORDER, TOPS, TOP_NAMES, accentUses, cleanLook, isDress, setLook, surpriseLook, usesAccent,
+  BOY, BOTTOM_NAMES, DRESSES, DYED_HATS, DYES, EXTRA_NAMES, HAT_NAMES, PLACES, SHOE_NAMES, STYLE_NAMES,
+  SWATCHES, SWATCH_ORDER, TOPS, TOP_NAMES, accentUses, cleanLook, colorOf, extraColor, isDress, offered, setLook,
+  surpriseLook, switchFace,
 } from '../interact/look.js';
+import { pickColor } from './colorPicker.js';
 import { makeModel, paintLook } from './heroPicture.js';
 
 /** Look changes the editor can step back through. */
@@ -20,41 +22,60 @@ const COLOUR_WORDS = {
   hatColour: 'Hat color', accent: 'Color',
 };
 
-/** How close each extra's picture looks. */
-const EXTRA_CROPS = ['head', 'hair', 'head', 'hair', 'hair', 'hair', 'hair', 'hair', 'chest', 'chest', 'body', 'body'];
+/** How close each place's pictures look. */
+const PLACE_CROPS = { xface: 'bust', xhair: 'bust', xneck: 'neck', xback: 'back', xwrist: 'torso' };
+/** Head things a hat leaves no room for: headband, tiara, bandana. */
+const UNDER_HATS = [4, 6, 15];
 
-const second = (when) => ({ colour: 'accent', label: 'Second color', when });
-const tops = (title, only) => ({ key: 'top', names: TOP_NAMES, crop: only === DRESSES ? 'body' : 'torso', only, title });
+const second = (when, label = 'Second color') => ({ colour: 'accent', label, when });
+const tops = (title, only) => ({
+  key: 'top', names: TOP_NAMES, kind: 'top', crop: only === DRESSES ? 'body' : 'torso', only, title,
+});
 
 /** A color that comes and goes with a choice sits after that choice, so no tile jumps. */
 function topRows(look) {
   const rows = [tops('Tops', TOPS), tops('Dresses', DRESSES)];
-  // Dresses come first for a girl.
+  // Dresses come first for a girl; a boy has none, unless he is wearing one.
   if (look.face) rows.reverse();
+  else if (!isDress(look.top)) rows.pop();
   if (accentUses(look).top) {
     rows.splice(rows.findIndex(r => r.only.includes(look.top | 0)) + 1, 0, second(() => true));
   }
   return [{ colour: 'shirt' }, ...rows];
 }
 
+/** One group to a place; the color boxes of the thing worn there come after it. */
+function extraRows(look) {
+  return PLACES.flatMap((place) => {
+    const v = look[place.key];
+    const hidden = UNDER_HATS.includes(v) && look.hat;
+    const rows = [{
+      key: place.key, names: EXTRA_NAMES, kind: 'extra', only: place.items, crop: PLACE_CROPS[place.key], toggle: true,
+      title: hidden ? place.label + ' (hidden under the hat)' : place.label,
+    }];
+    if (v) rows.push({ colour: place.dye, label: EXTRA_NAMES[v] + ' color', place });
+    return rows;
+  });
+}
+
 const TABS = [
   { id: 'skin', label: 'Skin', rows: [{ colour: 'skin' }] },
-  { id: 'hair', label: 'Hair', rows: [{ colour: 'hair' }, { key: 'style', names: STYLE_NAMES, crop: 'hair' }] },
-  { id: 'eyes', label: 'Eyes', rows: [{ colour: 'eyes' }, { key: 'face', names: FACE_NAMES, crop: 'head' }] },
+  { id: 'hair', label: 'Hair', rows: [{ colour: 'hair' }, { key: 'style', names: STYLE_NAMES, kind: 'style', crop: 'bust' },
+    second((l) => accentUses(l).hair, 'Hair tie color')] },
+  { id: 'eyes', label: 'Eyes', rows: [{ colour: 'eyes' }] },
   { id: 'top', label: 'Top', rows: topRows },
-  { id: 'bottom', label: 'Legs', rows: [{ colour: 'trousers' }, { key: 'bottom', names: BOTTOM_NAMES, crop: 'legs' },
+  { id: 'bottom', label: 'Legs', rows: [{ colour: 'trousers' }, { key: 'bottom', names: BOTTOM_NAMES, kind: 'bottom', crop: 'legs' },
     second((l) => accentUses(l).bottom)] },
-  { id: 'shoes', label: 'Shoes', rows: [{ colour: 'boots' }, { key: 'shoe', names: SHOE_NAMES, crop: 'feet' }] },
-  { id: 'hat', label: 'Hat', rows: [{ key: 'hat', names: HAT_NAMES, crop: 'hair' },
+  { id: 'shoes', label: 'Shoes', rows: [{ colour: 'boots' }, { key: 'shoe', names: SHOE_NAMES, kind: 'shoe', crop: 'feet' }] },
+  { id: 'hat', label: 'Hat', rows: [{ key: 'hat', names: HAT_NAMES, kind: 'hat', crop: 'bust' },
     { colour: 'hatColour', when: (l) => DYED_HATS.includes(l.hat) }] },
-  { id: 'extra', label: 'Extra', rows: [{ key: 'extra', names: EXTRA_NAMES, crops: EXTRA_CROPS },
-    { colour: 'accent', when: usesAccent }] },
+  { id: 'extra', label: 'Extras', rows: extraRows },
 ];
 
 /** The look a tile shows: whatever would hide the thing on offer comes off. */
 function tried(look, key, v) {
   // A hat would hide what tells one hair style, or head thing, from another.
-  if (key === 'style' || key === 'extra') return setLook(setLook(look, 'hat', 0), key, v);
+  if (key === 'style' || PLACES.some(p => p.key === key)) return setLook(setLook(look, 'hat', 0), key, v);
   let worn = look;
   if ((key === 'bottom' || key === 'shoe') && isDress(worn && worn.top)) worn = setLook(worn, 'top', 0);
   // Shoes show best under shorts.
@@ -95,6 +116,8 @@ export function makeWardrobe({ root, onChange }) {
   let keep = null;              // the tile just tapped, to hold in place
   let moving = null;            // the large preview
   let clock = 0, last = 0, stale = false;
+  /** What each look wore as a boy and as a girl, while the game is open. */
+  const memos = new Map();
 
   const me = () => C.currentPlayer(library);
   const changed = () => { saveLibrary(); onChange(); };
@@ -121,6 +144,8 @@ export function makeWardrobe({ root, onChange }) {
   // ---- dialogs: the game's own, never the browser's
 
   function closeDialog() {
+    // A color only being tried out is not kept.
+    if (edit) edit.trial = null;
     dialog.classList.add('hidden');
     dialog.textContent = '';
   }
@@ -361,25 +386,56 @@ export function makeWardrobe({ root, onChange }) {
     return row;
   }
 
+  /** The game's own picker, for any color at all. */
+  function anyColor(key, title, start) {
+    closeDialog();
+    const trial = (hex) => setLook(edit.look, key, hex);
+    const picker = pickColor({
+      el, button, title, start,
+      onChange: (hex) => { edit.trial = trial(hex); },
+      back: closeDialog,
+      done: (hex) => { closeDialog(); setDraft(trial(hex)); },
+    });
+    dialog.append(picker.box);
+    dialog.classList.remove('hidden');
+    edit.picker = picker;
+    picker.start();
+  }
+
   function options() {
     const box = el('div', 'ward-options');
     const look = edit.look || {};
     const tab = TABS.find(t => t.id === edit.tab) || TABS[0];
+    const face = look.face ? 1 : 0;
     for (const row of typeof tab.rows === 'function' ? tab.rows(look) : tab.rows) {
       const key = row.colour || row.key;
-      const list = row.colour ? SWATCHES[key] : row.names;
+      const dye = row.place ? 'accent' : key;
+      const list = row.colour ? SWATCHES[dye] : row.names;
       // A color that nothing is using would only puzzle.
       if (row.when && !row.when(look)) continue;
-      if (row.colour) box.append(el('div', 'ward-label', row.label || COLOUR_WORDS[key]));
-      else if (row.title) box.append(el('div', 'ward-label', row.title));
+      const label = row.label || COLOUR_WORDS[key];
+      const heading = row.colour ? label : row.title;
+      let head = null;
+      if (heading) box.append(head = el('div', 'ward-label', heading));
       const grid = el('div', row.colour ? 'ward-colours' : 'ward-pictures');
-      const order = row.only || (row.colour && SWATCH_ORDER[key]) || list.map((_, v) => v);
+      const worn = look[key] || 0;
+      let order;
+      if (row.colour) order = SWATCH_ORDER[key] || list.map((_, v) => v);
+      else {
+        // Their own list, and whatever they already have on: nothing is taken away.
+        const mine = offered(row.kind, face);
+        order = row.only ? mine.filter(v => row.only.includes(v)) : mine;
+        if (worn && !order.includes(worn) && (!row.only || row.only.includes(worn))) order = [...order, worn];
+        if (!order.length) continue;
+      }
+      // The color showing now, as #rrggbb.
+      const now = !row.colour ? null : row.place ? extraColor(look, row.place) : colorOf(look, key);
       for (const v of order) {
         const item = list[v];
-        const on = (look[key] || 0) === v;
+        const on = row.colour ? now === item : worn === v;
         const b = button((row.colour ? 'ward-colour' : 'ward-option') + (on ? ' chosen' : ''), '',
           () => {
-            const next = setLook(edit.look, key, v);
+            const next = setLook(edit.look, key, row.toggle && on ? 0 : v);
             // Trousers and skirts cannot be seen under a dress, so it comes off.
             const under = (key === 'bottom' || key === 'trousers') && isDress(look.top);
             keep = { key, v, top: b.offsetTop };
@@ -391,14 +447,25 @@ export function makeWardrobe({ root, onChange }) {
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         if (row.colour) {
           b.style.background = item;
-          b.setAttribute('aria-label', (row.label || COLOUR_WORDS[key]) + ' ' + (v + 1));
+          b.setAttribute('aria-label', label + ' ' + (v + 1));
         } else {
-          const crop = row.crops ? row.crops[v] : row.crop;
-          b.append(picture('ward-thumb', tried(edit.look, key, v), crop), el('span', null, item));
+          b.append(picture('ward-thumb', tried(edit.look, key, v), row.crop), el('span', null, item));
         }
         grid.append(b);
       }
       box.append(grid);
+      // Beside the heading, so it is in sight without going past all the boxes.
+      if (row.colour && (row.place || DYES.includes(key))) {
+        const own = !list.includes(now);
+        const any = button('secondary ward-any' + (own ? ' chosen' : ''), '',
+          () => anyColor(key, label, now));
+        const chip = el('span', 'ward-chipcolor');
+        if (own) chip.style.background = now;
+        any.append(chip, el('span', null, 'Pick any color'));
+        any.dataset.key = key;
+        head.className = 'ward-label ward-colorhead';
+        head.append(any);
+      }
     }
     return box;
   }
@@ -431,11 +498,16 @@ export function makeWardrobe({ root, onChange }) {
     const face = (edit.look && edit.look.face) || 0;
     const armour = edit.look && edit.look.hideArmour;
     const preset = (look) => setDraft({ ...look, hideArmour: armour });
+    const swap = (to) => {
+      const who = (edit.newPlayer || me().id) + ':' + edit.slot;
+      if (!memos.has(who)) memos.set(who, {});
+      setDraft(switchFace(edit.look, to, memos.get(who)));
+    };
     const back = button('secondary ward-undo', 'Undo', undo);
     back.disabled = !edit.past.length;
     quick.append(
-      button('secondary ward-boy' + (face ? '' : ' chosen'), 'Boy', () => preset(BOY)),
-      button('secondary ward-girl' + (face ? ' chosen' : ''), 'Girl', () => preset(GIRL)),
+      button('secondary ward-boy' + (face ? '' : ' chosen'), 'Boy', () => swap(0)),
+      button('secondary ward-girl' + (face ? ' chosen' : ''), 'Girl', () => swap(1)),
       button('secondary ward-surprise', 'Surprise me', () => preset(surpriseLook(face))),
       back,
     );
@@ -498,7 +570,7 @@ export function makeWardrobe({ root, onChange }) {
       const same = keep && keep.top != null && list.querySelector(`[data-key="${keep.key}"][data-v="${keep.v}"]`);
       if (same) list.scrollTop = at + same.offsetTop - keep.top;
     }
-    moving = { c: big, model, look: () => edit.look };
+    moving = { c: big, model, look: () => edit.trial || edit.look };
   }
 
   // ----
@@ -551,6 +623,8 @@ export function makeWardrobe({ root, onChange }) {
       // Stands a while, then takes a few steps.
       moving.model.vx = clock % 6 > 3.6 ? 3.6 : 0;
       paintLook(moving.c, moving.look(), 'body', moving.model, dt);
+      const picking = edit && edit.picker;
+      if (picking && !dialog.classList.contains('hidden')) paintLook(picking.preview, edit.trial || edit.look, 'bust');
     },
     repaint() { stale = true; },
   };
