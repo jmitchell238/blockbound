@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.137" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.138" />
   <script>
     (function () {
-      var BUILD = '1.9.137';
+      var BUILD = '1.9.138';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -31,6 +31,11 @@
   <!-- modulepreload: written by scripts/preload-modules.mjs -->
   <link rel="modulepreload" href="js/audio/audio.js" />
   <link rel="modulepreload" href="js/content/blocks.js" />
+  <link rel="modulepreload" href="js/content/builds/castles.js" />
+  <link rel="modulepreload" href="js/content/builds/fun.js" />
+  <link rel="modulepreload" href="js/content/builds/houses.js" />
+  <link rel="modulepreload" href="js/content/builds/kit.js" />
+  <link rel="modulepreload" href="js/content/builds/treehouses.js" />
   <link rel="modulepreload" href="js/content/catalog.js" />
   <link rel="modulepreload" href="js/content/cheats.js" />
   <link rel="modulepreload" href="js/content/crops.js" />
@@ -39,13 +44,6 @@
   <link rel="modulepreload" href="js/content/loot.js" />
   <link rel="modulepreload" href="js/content/milestones.js" />
   <link rel="modulepreload" href="js/content/prefabs.js" />
-  <link rel="modulepreload" href="js/content/builds/kit.js" />
-  <link rel="modulepreload" href="js/content/builds/treehouses.js" />
-  <link rel="modulepreload" href="js/content/builds/houses.js" />
-  <link rel="modulepreload" href="js/content/builds/castles.js" />
-  <link rel="modulepreload" href="js/content/builds/fun.js" />
-  <link rel="modulepreload" href="js/render/buildPicture.js" />
-  <link rel="modulepreload" href="js/ui/buildMenu.js" />
   <link rel="modulepreload" href="js/content/rarity.js" />
   <link rel="modulepreload" href="js/content/recipes.js" />
   <link rel="modulepreload" href="js/content/spawneggs.js" />
@@ -98,6 +96,7 @@
   <link rel="modulepreload" href="js/particles/particles.js" />
   <link rel="modulepreload" href="js/player/index.js" />
   <link rel="modulepreload" href="js/render/bigMap.js" />
+  <link rel="modulepreload" href="js/render/buildPicture.js" />
   <link rel="modulepreload" href="js/render/chestLayout.js" />
   <link rel="modulepreload" href="js/render/crops.js" />
   <link rel="modulepreload" href="js/render/decorArt.js" />
@@ -151,6 +150,7 @@
   <link rel="modulepreload" href="js/systems/survival.js" />
   <link rel="modulepreload" href="js/systems/weather.js" />
   <link rel="modulepreload" href="js/textures/textures.js" />
+  <link rel="modulepreload" href="js/ui/buildMenu.js" />
   <link rel="modulepreload" href="js/ui/charactersScreen.js" />
   <link rel="modulepreload" href="js/ui/controlsPage.js" />
   <link rel="modulepreload" href="js/ui/heroPicture.js" />
@@ -427,6 +427,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.137"></script>
+  <script type="module" src="js/main.js?v=1.9.138"></script>
 </body>
 </html>

@@ -426,8 +426,15 @@ console.log('\nin the game: a Creative world, and sleeping');
   const hp = s.player.hp;
   const from = s.ents.hostiles.map(h => h.x);
   s.player.x = x0 - 3.5;
-  steps(60);
-  ok(s.ents.hostiles.length === 3 && s.ents.hostiles.every((h, i) => h.x !== from[i]), 'three mobs about and moving');
+  // Watched all along: one may be pausing at the very end.
+  const about = s.ents.hostiles.slice();
+  const moved = new Set();
+  for (let i = 0; i < 60; i++) {
+    steps(1);
+    about.forEach((h, n) => { if (h.x !== from[n]) moved.add(h); });
+  }
+  ok(about.length === 3 && about.every(h => s.ents.hostiles.includes(h)) && moved.size === 3,
+    `three mobs about and moving (${s.ents.hostiles.length} there, ${moved.size} moved)`);
   ok(s.player.hp === hp && !s.player.dead, 'and he is not hurt (Creative cannot be hurt)');
   W.setTile(s.world, Math.floor(s.player.x) + 1, g - 1, BLOCK.BED);
   s.timeOfDay = 0;
