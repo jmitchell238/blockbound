@@ -756,7 +756,7 @@ function paintBangs(ctx, P, lx) {
 // The still parts of the head are the dearest to draw, so they are kept as
 // sprites at the size they appear on the device. Bounded, oldest out first.
 const SPRITES = new Map();
-const MAX_SPRITES = 72;
+const MAX_SPRITES = 48;
 const BOX = { x: -1.8 * R, y: -1.9 * R, w: 3.3 * R, h: 3.1 * R };
 // Long hair, tails and plaits reach further down and back.
 const HANG = { x: -2.3 * R, y: -1.1 * R, w: 2.9 * R, h: 3.8 * R };
