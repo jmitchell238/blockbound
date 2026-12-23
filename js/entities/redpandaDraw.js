@@ -1,291 +1,268 @@
 /**
- * The red panda, in creature units (100 = hitbox height, feet at the origin,
- * facing +x) like the animals in animalDraw.js. It stands, sits, munches bamboo
- * and curls up to nap.
+ * The red panda from painted art: a puppet for standing and walking, whole
+ * pictures for everything else. Creature units (100 = hitbox height, feet at
+ * the origin, facing +x); inside, "sheet units" are pixels of the pose pictures.
  */
-import { part, limb, line, fillPath, oval, eye, creatureSpace, drawMobShadow, OUTLINE } from './draw.js';
-import { chunk, pose, leg, collar, hearts } from './animalDraw.js';
+import { fillPath, part, oval, footAt, vitals, creatureSpace, drawMobShadow } from './draw.js';
+import { pose as animalPose, collar, hearts, chunk } from './animalDraw.js';
+import { wrapDeltaX } from '../world/index.js';
+import { BOXES, blit, pandaArtReady } from './redpandaArt.js';
+import { drawPlainPanda, zzz } from './redpandaPlain.js';
 
-const COAT = '#d05a26';
-const SHADE = '#a63f18';
-const DARK = '#43261f';
-const DARKER = '#2e1915';
-const WHITE = '#fdf4e6';
-const CREAM = '#eba866';
-const TEAR = '#8c2c12';
+/** Creature units to one sheet pixel. One number for every pose, so it never grows or shrinks. */
+export const K = 0.56;
+
+// Whole pictures: `ax` is the column that stands over the feet, the bottom row
+// is the ground. `collar` is [x, y, rx, ry, turn] in the picture; where paws or
+// bamboo are in the way, a `bow` by the ear marks a friend instead.
+export const POSES = {
+  sit: { ax: 86, shadow: 92, collar: [97, 131, 28, 10, 0] },
+  sitShut: { ax: 86, shadow: 92, collar: [97, 131, 28, 10, 0] },
+  munch: { ax: 86, shadow: 92, bow: [57, 37, -0.5] },
+  munchShut: { ax: 86, shadow: 92, bow: [57, 37, -0.5] },
+  petted: { ax: 80, shadow: 92, collar: [80, 134, 26, 9, -0.22] },
+  nap: { ax: 115, shadow: 110, bow: [112, 47, -0.45] },
+  wave: { ax: 122, shadow: 74, bow: [88, 44, -0.5] },
+  back: { ax: 112, shadow: 84, collar: [146, 122, 25, 9, -0.15] },
+  leap: { ax: 124, shadow: 80, collar: [184, 122, 20, 9, -0.3] },
+};
+
+// ─── The walk ───────────────────────────────────────────────────────────────
+
+export const STRIDE = 46;   // how far a paw travels on the ground, sheet units
+export const DUTY = 0.64;   // the share of a step it is down
+export const LIFT = 13;
+export const CYCLE = STRIDE / DUTY;   // ground covered by one full step
+const HIP = 52;
+
+// Far legs first. `off` is the leg's place in the four beat walk:
+// near hind, near fore, far hind, far fore.
+export const LEGS = [
+  { name: 'hindleg', x: -10, y: -4, off: 0.5, ax: 90, sx: 0.25, sy: 0.24, far: true },
+  { name: 'foreleg', x: 46, y: -4, off: 0.25, ax: 85, sx: 0.25, sy: 0.24, far: true },
+  { name: 'hindleg', x: -42, y: 0, off: 0, ax: 90, sx: 0.26, sy: 0.25 },
+  { name: 'foreleg', x: 22, y: 0, off: 0.75, ax: 85, sx: 0.26, sy: 0.25 },
+];
+
+/** Sheet units walked for this many tiles. */
+export const toSheet = (tiles, h) => tiles * (100 / (K * h));
+
+/** Where a paw is: [ahead of its rest, above it (negative)]. */
+export const paw = (dist, off) => footAt(dist / CYCLE + off, STRIDE, LIFT, DUTY);
+
+// ─── What to show ───────────────────────────────────────────────────────────
+
+/** The picture for this moment: 'walk' and 'stand' are the puppet. */
+export function pickPose(m, t, air) {
+  if (air) return 'leap';
+  if (m.moving) return 'walk';
+  if (m.state === 'eat') return 'munch';
+  if (m.loveT > 0) return 'petted';
+  if (m.state === 'nap' || m.state === 'munch' || m.state === 'sit') return m.state;
+  if (m.tame && t % 19 < 1.8) return 'wave';
+  return t % 13 > 10.6 ? 'back' : 'stand';
+}
+
+// Timing for the drawing only; kept off the animal, so it is never saved.
+const SEEN = new WeakMap();
+
+function track(m, now) {
+  let s = SEEN.get(m);
+  if (!s) {
+    s = { x: m.x, y: m.y, now, dist: 0, amp: m.moving ? 1 : 0, fall: 0, pose: '', since: -1e9 };
+    SEEN.set(m, s);
+  }
+  const dt = Math.min(0.1, (now - s.now) / 1000);
+  const dx = Math.abs(wrapDeltaX(s.x, m.x));
+  if (dx < 1) s.dist += toSheet(dx, m.h);
+  if (dt > 0) {
+    s.fall = (m.y - s.y) / dt > 3 ? 0.08 : Math.max(0, s.fall - dt);
+    s.amp = Math.max(0, Math.min(1, s.amp + (m.moving ? dt : -dt) * 7));
+    s.now = now;
+    s.y = m.y;
+  }
+  s.x = m.x;
+  return s;
+}
+
+// ─── Drawing ────────────────────────────────────────────────────────────────
 
 export function drawRedPanda(ctx, m, ts) {
-  const p = pose(m);
-  const s = m.state;
-  const nap = s === 'nap' && !p.walking;
-  const munch = (s === 'munch' || s === 'eat') && !p.walking;
-  const sit = (s === 'sit' || munch) && !p.walking;
+  if (!pandaArtReady()) { drawPlainPanda(ctx, m, ts); return; }
+  const v = vitals(m);
+  const now = performance.now();
+  const s = track(m, now);
+  let name = pickPose(m, v.t, m.hopT > 0 || s.fall > 0);
+  if (name === 'stand' && s.amp > 0) name = 'walk';
+  // eyes and chewing are the same pose, so they do not squash
+  if (s.pose && s.pose !== name && !(isPuppet(name) && isPuppet(s.pose))) s.since = now;
+  s.pose = name;
+
   ctx.save();
   creatureSpace(ctx, m, ts, 100);
-  drawMobShadow(ctx, nap ? 104 : sit ? 90 : 100);
-  ctx.translate(0, -p.hop);
-  if (nap) napping(ctx, m, p);
-  else if (sit) sitting(ctx, m, p, munch);
-  else standing(ctx, m, p);
-  hearts(ctx, m, 112);
+  drawMobShadow(ctx, isPuppet(name) ? 100 : POSES[name].shadow);
+  ctx.translate(0, -animalPose(m).hop);
+  const flash = m.hurtT > 0 ? (Math.sin(now / 35) > 0 ? 0.75 : 0.25) : 0;
+  // a short soft squash, so a new pose does not pop
+  const k = (now - s.since) / 150;
+  const squash = k >= 0 && k < 1 ? Math.sin(Math.PI * k) : 0;
+  ctx.save();
+  if (squash) ctx.scale(1 + 0.05 * squash, 1 - 0.08 * squash);
+  // screen pixels to one sheet pixel, taken before anything moves or breathes
+  const at = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+  const res = at ? Math.hypot(at.a, at.b) * K : 1;
+  if (isPuppet(name)) puppet(ctx, m, v, s, res, flash);
+  else picture(ctx, m, v, name, res, flash);
+  ctx.restore();
+  hearts(ctx, m, 122);
   ctx.restore();
 }
 
-// ─── Poses ──────────────────────────────────────────────────────────────────
+const isPuppet = (name) => name === 'walk' || name === 'stand';
 
-function standing(ctx, m, p) {
-  leg(ctx, p, -20, -30, 0.5, 13, DARKER);
-  leg(ctx, p, 24, -30, 0, 13, DARKER);
+/** Draw part `name` so that its point (ax, ay) lands on (x, y). */
+function place(ctx, name, ax, ay, x, y, sx, sy, res, flash, variant, turn) {
   ctx.save();
-  ctx.translate(0, -p.bob);
-  // the tail sways behind him
-  ctx.save();
-  ctx.translate(-32, -44);
-  ctx.rotate(Math.sin(p.walking ? p.phase * Math.PI * 2 : p.t * 1.6) * 0.09);
-  chunk(ctx, m, 'pandaTail', -78, -52, 92, 72, standTail);
-  ctx.restore();
-  ctx.restore();
-  leg(ctx, p, -30, -30, 0, 14, DARK);
-  leg(ctx, p, 14, -30, 0.5, 14, DARK);
-  ctx.save();
-  ctx.translate(0, -p.bob);
-  chunk(ctx, m, 'panda', -50, -74, 92, 62, standBody);
-  if (m.tame) collar(ctx, m, 24, -42, 17, 9, -0.35);
-  // Now and then he looks back over his shoulder.
-  const look = p.walking ? 0 : Math.sin(p.t * 0.55);
-  ctx.translate(28, -61);
-  if (look < -0.82) ctx.scale(-1, 1);
-  ctx.rotate(p.walking ? Math.sin(p.phase * Math.PI * 4) * 0.03 : Math.sin(p.t * 1.1) * 0.09);
-  head(ctx, m, p.blink, false);
-  ctx.restore();
-}
-
-function sitting(ctx, m, p, munch) {
-  const chew = munch ? Math.sin(p.t * 11) : 0;
-  chunk(ctx, m, 'pandaSit', -38, -76, 76, 78, sitBody);
-  ctx.save();
-  ctx.translate(0, -p.breath * 0.8);
-  if (m.tame) collar(ctx, m, 4, -52, 18, 9, 0);
-  ctx.save();
-  ctx.translate(3, -74 + chew * 1.2);
-  ctx.rotate(munch ? 0.08 + chew * 0.03 : Math.sin(p.t * 0.8) * 0.12);
-  head(ctx, m, p.blink || (munch && Math.sin(p.t * 0.9) > 0.55), false);
-  ctx.restore();
-  if (munch) {
-    chunk(ctx, m, 'pandaSprig', -24, -92, 94, 80, sprig);
-    // two paws round the cane
-    for (const [ax, hx, hy] of [[-17, -2, -40], [19, 20, -48]]) {
-      limb(ctx, [[ax, -44], [(ax + hx) / 2 + (ax < 0 ? -3 : 7), -32], [hx, hy]], 11, DARK);
-      part(ctx, (c) => oval(c, hx, hy, 7, 6.5), DARK, DARKER);
-    }
-    for (let i = 0; i < 2; i++) {
-      const f = (p.t * 0.8 + i * 0.5) % 1;
-      fillPath(ctx, (c) => oval(c, 16 + f * 14 + i * 5, -52 + f * 34, 3.4, 1.7, f * 5), '#8fc94a');
-    }
-  } else {
-    for (const [ax, hx] of [[-14, -8], [16, 14]]) {
-      limb(ctx, [[ax, -40], [hx, -13]], 12, DARK);
-      part(ctx, (c) => oval(c, hx + 2, -10, 8, 6), DARK, DARKER);
-    }
+  ctx.translate(x, y);
+  if (turn) ctx.rotate(turn);
+  ctx.scale(sx, sy);
+  const r = res * Math.max(sx, sy);
+  blit(ctx, name, -ax, -ay, r, variant);
+  if (flash) {
+    ctx.globalAlpha = flash;
+    blit(ctx, name, -ax, -ay, r, 'hurt');
   }
   ctx.restore();
-  // The tail comes round in front of his feet.
+}
+
+function puppet(ctx, m, v, s, res, flash) {
+  const amp = s.amp;
+  const ph = s.dist / CYCLE;
+  const still = 1 - amp;
+  // two soft bobs to a step, or slow breathing
+  const bob = amp * (1 - Math.cos(ph * Math.PI * 4)) * 1.3 + still * (v.breath + 1) * 0.6;
+  const sway = amp * Math.sin(ph * Math.PI * 2 - 1.6) * 0.085 + still * Math.sin(v.t * 1.5) * 0.09;
+
   ctx.save();
-  ctx.translate(Math.sin(p.t * 1.3) * 1.2, 0);
-  chunk(ctx, m, 'pandaSitTail', -64, -46, 116, 58, sitTail);
+  ctx.scale(K, K);
+  place(ctx, 'tail', 250, 250, -36, -62 - bob, 0.38, 0.4, res, flash, '', 0.08 + sway);
+  LEGS.filter(l => l.far).forEach(l => leg(ctx, l, s, bob, res, flash));
+  const swell = still * v.breath * 0.012;
+  place(ctx, 'body', 155, 108, 5, -56 - bob, 0.42 * (1 - swell), 0.36 * (1 + swell), res, flash, '',
+    amp * Math.sin(ph * Math.PI * 4) * 0.012);
+  LEGS.filter(l => !l.far).forEach(l => leg(ctx, l, s, bob, res, flash));
+  ctx.restore();
+
+  const hx = 49;
+  const hy = -112 - bob * 0.45;
+  if (m.tame) collar(ctx, m, 39 * K, (hy + 51) * K, 21 * K * 1.4, 11 * K * 1.3, -0.12);
+  const happy = m.tame && v.t % 7 < 1.3;
+  const face = v.blink || m.loveT > 0 ? 'headShut' : happy && still > 0.5 ? 'headOpen' : 'head';
+  // the head stays level while walking, and tips now and then at rest
+  const tilt = still * (Math.sin(v.t * 0.7) ** 3) * 0.09;
+  ctx.save();
+  ctx.scale(K, K);
+  // turned about the neck
+  ctx.translate(hx - 20, hy + 45);
+  ctx.rotate(tilt);
+  place(ctx, face, 150, 135, 20, -45, 0.445, 0.445, res, flash);
   ctx.restore();
 }
 
-function napping(ctx, m, p) {
-  const breath = p.breath * 1.3;
+/**
+ * A leg swings from the hip. It leans part of the way and is sheared the rest,
+ * so the paw stays flat and lands exactly where the walk wants it.
+ */
+function leg(ctx, l, s, bob, res, flash) {
+  const [sx, sy] = s.amp > 0 ? paw(s.dist, l.off) : [0, 0];
+  const fx = sx * s.amp;
+  const lift = -sy * s.amp;
+  const up = lift / LIFT;
+  const hipY = l.y - HIP - bob;
+  const tall = HIP + bob;
+  const fore = l.name === 'foreleg';
+  const turn = -0.55 * Math.atan2(fx, tall) + up * (fore ? 0.12 : 0.3);
+  const rx = -HIP * Math.sin(turn);
+  const ry = HIP * Math.cos(turn);
   ctx.save();
-  ctx.translate(0, -breath * 0.5);
-  chunk(ctx, m, 'pandaNap', -52, -68, 100, 70, napBody);
+  ctx.translate(l.x, hipY);
+  ctx.transform(1, 0, (fx - rx) / ry, (tall - lift) / ry, 0, 0);
+  ctx.rotate(turn);
+  const variant = l.far ? 'far' : '';
+  // the front paw curls while it is well off the ground
+  if (fore && up > 0.6) {
+    place(ctx, 'forelegBent', 66, 0, -4, HIP - 269 * l.sy + 1, l.sx * 1.04, l.sy * 1.04, res, flash, variant);
+  } else {
+    place(ctx, l.name, l.ax, BOXES[l.name][3], 0, HIP, l.sx, l.sy, res, flash, variant);
+  }
   ctx.restore();
+}
+
+const MUNCH_NECK = 122;
+
+function picture(ctx, m, v, pose, res, flash) {
+  let name = pose;
+  const munch = pose === 'munch';
+  if (pose === 'sit' && v.blink) name = 'sitShut';
+  if (munch && (v.blink || Math.sin(v.t * 0.9) > 0.55)) name = 'munchShut';
+  const P = POSES[name];
+  const h = BOXES[name][3];
+  // breathing: a small stretch from the feet
+  const swell = pose === 'leap' || pose === 'wave' ? 0 : v.breath * (pose === 'nap' ? 0.022 : 0.012);
+  const sway = pose === 'petted' ? Math.sin(v.t * 5) * 0.035 : pose === 'wave' ? Math.sin(v.t * 7) * 0.045 : 0;
   ctx.save();
-  ctx.translate(19, -28 - breath * 0.4);
-  ctx.rotate(0.2);
-  ctx.scale(0.93, 0.93);
-  head(ctx, m, true, true);
-  ctx.restore();
-  chunk(ctx, m, 'pandaNapTail', -62, -36, 112, 46, napTail);
-  // little sleeping z's
-  for (let i = 0; i < 3; i++) {
-    const f = (p.t * 0.32 + i / 3) % 1;
-    const x = 40 + f * 20 + Math.sin(f * 7) * 4;
-    const y = -58 - f * 44;
-    const r = 3.5 + f * 4;
-    const z = (c) => { c.moveTo(x - r, y - r); c.lineTo(x + r, y - r); c.lineTo(x - r, y + r); c.lineTo(x + r, y + r); };
-    ctx.globalAlpha = Math.min(1, (1 - f) * 1.8);
-    line(ctx, z, OUTLINE, 5);
-    line(ctx, z, '#ffffff', 2.4);
+  ctx.scale(K, K);
+  if (sway) ctx.rotate(sway);
+  ctx.scale(1 - swell * 0.4, 1 + swell);
+  const x = -P.ax;
+  const paint = (variant) => {
+    if (!munch) { blit(ctx, name, x, -h, res, variant); return; }
+    // chewing: the head alone dips a touch
+    const chew = 1 - Math.abs(Math.sin(v.t * 11)) * 0.022;
+    blit(ctx, name, x, -h, res, variant, MUNCH_NECK, h);
+    ctx.save();
+    ctx.translate(0, MUNCH_NECK - h);
+    ctx.scale(1, chew);
+    blit(ctx, name, x, -MUNCH_NECK, res, variant, 0, MUNCH_NECK + 1);
+    ctx.restore();
+  };
+  paint('');
+  if (flash) {
+    ctx.globalAlpha = flash;
+    paint('hurt');
     ctx.globalAlpha = 1;
   }
-}
-
-// ─── Parts ──────────────────────────────────────────────────────────────────
-
-/** A bushy ringed tail along a curve of three points, fat in the middle. */
-function tail(ctx, a, b, c, fat) {
-  const N = 26;
-  const at = (i) => {
-    const t = i / N;
-    const u = 1 - t;
-    return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1],
-      fat * (0.62 + 0.38 * Math.sin(Math.PI * (0.18 + t * 0.74)))];
-  };
-  for (let i = 0; i <= N; i++) {
-    const [x, y, r] = at(i);
-    fillPath(ctx, (k) => oval(k, x, y, r + 2.6, r + 2.6), OUTLINE);
+  if (m.tame) {
+    ctx.scale(1 / K, 1 / K);
+    if (P.collar) {
+      const [cx, cy, rx, ry, turn] = P.collar;
+      collar(ctx, m, (x + cx) * K, (cy - h) * K, rx * K, ry * K, turn);
+    } else bow(ctx, m, (x + P.bow[0]) * K, (P.bow[1] - h) * K, P.bow[2]);
   }
-  // Ring by ring from the root, so each edge curves round like fur.
-  for (let i = 0; i <= N; i++) {
-    const [x, y, r] = at(i);
-    const band = Math.floor((i + 1) / 4);
-    const color = i > N - 4 ? DARKER : band % 2 ? CREAM : COAT;
-    fillPath(ctx, (k) => oval(k, x, y, r, r), color);
-  }
-  // a soft light along the top of the fur
-  ctx.globalAlpha = 0.28;
-  line(ctx, (k) => { k.moveTo(a[0], a[1] - fat * 0.45); k.quadraticCurveTo(b[0], b[1] - fat * 0.5, c[0], c[1] - fat * 0.35); }, '#ffe2bc', fat * 0.34);
-  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  if (munch) leaves(ctx, v.t, (x + 122) * K, (112 - h) * K);
+  if (pose === 'nap') zzz(ctx, v.t, 18, -90);
 }
 
-function standTail(ctx) {
-  tail(ctx, [0, 2], [-44, 14], [-58, -30], 15);
-}
-
-function standBody(ctx) {
-  const shape = (c) => {
-    c.moveTo(-40, -44);
-    c.bezierCurveTo(-42, -66, -18, -70, 4, -66);
-    c.bezierCurveTo(26, -66, 36, -52, 34, -40);
-    c.bezierCurveTo(32, -22, 8, -17, -12, -19);
-    c.bezierCurveTo(-32, -19, -39, -30, -40, -44);
-    c.closePath();
-  };
-  part(ctx, shape, COAT, SHADE, (c) => {
-    fillPath(c, (k) => oval(k, -1, -18, 40, 14, -0.05), DARK);
-    line(c, (k) => { k.moveTo(-27, -57); k.quadraticCurveTo(-12, -64, 5, -60); }, '#e8803f', 4);
-  });
-}
-
-function sitBody(ctx) {
-  // haunches, chest, then the dark tummy
-  part(ctx, (c) => oval(c, -19, -20, 17, 19), COAT, SHADE);
-  part(ctx, (c) => {
-    c.moveTo(-24, -14);
-    c.bezierCurveTo(-30, -48, -18, -66, 4, -66);
-    c.bezierCurveTo(26, -66, 32, -44, 28, -14);
-    c.quadraticCurveTo(2, -2, -24, -14);
-    c.closePath();
-  }, COAT, SHADE, (c) => fillPath(c, (k) => oval(k, 6, -20, 19, 34), DARK));
-  for (const x of [-14, 22]) {
-    part(ctx, (c) => oval(c, x, -7, 12, 8.5), DARK, DARKER);
-    fillPath(ctx, (c) => oval(c, x + 3, -6, 4.5, 3.4), '#8a5a4c');
-  }
-}
-
-function sitTail(ctx) {
-  tail(ctx, [-26, -18], [-8, -3], [38, -13], 11.5);
-}
-
-function napBody(ctx) {
-  part(ctx, (c) => {
-    c.moveTo(-44, -16);
-    c.bezierCurveTo(-50, -54, -20, -66, 4, -58);
-    c.bezierCurveTo(34, -54, 44, -34, 38, -12);
-    c.bezierCurveTo(20, 2, -36, 2, -44, -16);
-    c.closePath();
-  }, COAT, SHADE, (c) => {
-    fillPath(c, (k) => oval(k, -6, -2, 36, 13), DARK);
-    line(c, (k) => { k.moveTo(-32, -44); k.quadraticCurveTo(-18, -56, 0, -52); }, '#e8803f', 4.5);
-    line(c, (k) => { k.moveTo(-28, -14); k.quadraticCurveTo(-30, -36, -10, -40); }, SHADE, 3);
-  });
-}
-
-function napTail(ctx) {
-  tail(ctx, [-40, -22], [-16, 0], [36, -14], 12);
-}
-
-/** A cane of bamboo held across the mouth. */
-function sprig(ctx) {
-  limb(ctx, [[-16, -30], [36, -58]], 7, '#8cbc48');
-  line(ctx, (c) => { c.moveTo(-10, -35); c.lineTo(28, -55); }, '#c4e27a', 2.2);
-  for (const [x, y] of [[-3, -37], [22, -50]]) line(ctx, (c) => { c.moveTo(x - 3, y - 5); c.lineTo(x + 3, y + 5); }, '#3f6a2a', 2.6);
-  for (const [x, y, a, col] of [[45, -66, -0.55, '#7cb844'], [46, -55, 0.25, '#5c9a38'], [37, -70, -1.5, '#9ccc58']]) {
-    part(ctx, (c) => oval(c, x, y, 13, 5, a), col, '#4a8030');
-  }
-}
-
-/** A big round face turned a little toward where he is going. */
-function head(ctx, m, shut, asleep) {
-  chunk(ctx, m, 'pandaHead' + +shut + +asleep, -38, -40, 80, 70, (g) => face(g, shut, asleep));
-}
-
-function face(ctx, shut, asleep) {
-  // ears: white all round, russet deep inside
-  for (const [side, x] of [[-1, -18], [1, 19]]) {
-    const ear = (c) => {
-      c.moveTo(x - side * 11, -18);
-      c.quadraticCurveTo(x + side * 6, -38, x + side * 14, -32);
-      c.quadraticCurveTo(x + side * 17, -18, x + side * 10, -6);
-      c.closePath();
-    };
-    part(ctx, ear, WHITE, '#e6d6c2');
-    fillPath(ctx, (c) => {
-      c.moveTo(x - side * 3, -18);
-      c.quadraticCurveTo(x + side * 6, -30, x + side * 10, -27);
-      c.quadraticCurveTo(x + side * 11, -20, x + side * 7, -13);
-      c.closePath();
-    }, '#8f3318');
-  }
-  // a wide head with tufty cheeks
-  const skull = (c) => {
-    c.moveTo(1, -24);
-    c.bezierCurveTo(20, -24, 30, -12, 30, 2);
-    c.lineTo(35, 9);
-    c.lineTo(27, 11);
-    c.lineTo(29, 17);
-    c.quadraticCurveTo(16, 26, 3, 26);
-    c.quadraticCurveTo(-13, 26, -24, 19);
-    c.lineTo(-30, 18);
-    c.lineTo(-27, 12);
-    c.lineTo(-34, 9);
-    c.lineTo(-29, 2);
-    c.bezierCurveTo(-29, -12, -18, -24, 1, -24);
-    c.closePath();
-  };
-  part(ctx, skull, COAT, SHADE, (c) => {
-    // white cheeks
-    fillPath(c, (k) => { oval(k, -23, 13, 13, 11, 0.45); oval(k, 28, 12, 11, 10, -0.45); }, WHITE);
-    // white muzzle
-    fillPath(c, (k) => oval(k, 5, 14, 14.5, 12), WHITE);
-    // tear marks from the eyes down
-    line(c, (k) => { k.moveTo(-10, 2); k.quadraticCurveTo(-13, 12, -18, 20); }, TEAR, 6);
-    line(c, (k) => { k.moveTo(16, 2); k.quadraticCurveTo(19, 11, 23, 19); }, TEAR, 6);
-  });
-  // white brows
-  fillPath(ctx, (c) => { oval(c, -11, -12, 6.5, 4.4, -0.35); oval(c, 16, -12, 6, 4.4, 0.35); }, WHITE);
-  if (shut) {
-    for (const x of [-9, 15]) {
-      line(ctx, (c) => { c.moveTo(x - 5, -1); c.quadraticCurveTo(x, asleep ? 4 : -5, x + 5, -1); }, DARKER, 2.8);
+/** A red ribbon with a gold bead, for the poses a collar would not sit on. */
+function bow(ctx, m, x, y, turn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  chunk(ctx, m, 'pandaBow', -16, -12, 32, 28, (g) => {
+    for (const d of [-1, 1]) {
+      part(g, (c) => { c.moveTo(0, 0); c.lineTo(d * 12, -7); c.quadraticCurveTo(d * 15, 0, d * 12, 7); c.closePath(); }, '#e2434b', '#b8262f');
     }
-  } else {
-    eye(ctx, -9, -1, 5, false);
-    eye(ctx, 15, -1, 4.8, false);
+    part(g, (c) => oval(c, 0, 0, 4.2, 4.2), '#ffd24a', '#d99a1e');
+  });
+  ctx.restore();
+}
+
+/** Crumbs of bamboo leaf falling from the mouth. */
+function leaves(ctx, t, x, y) {
+  for (let i = 0; i < 2; i++) {
+    const f = (t * 0.8 + i * 0.5) % 1;
+    fillPath(ctx, (c) => oval(c, x + f * 14 + i * 5, y + f * -y * 0.9, 3.4, 1.7, f * 5), '#8fc94a');
   }
-  // nose and a little smile
-  fillPath(ctx, (c) => {
-    c.moveTo(1, 7);
-    c.quadraticCurveTo(6, 4.5, 11, 7);
-    c.quadraticCurveTo(10, 12, 6, 12.5);
-    c.quadraticCurveTo(2, 12, 1, 7);
-  }, DARKER);
-  fillPath(ctx, (c) => oval(c, 4, 7.6, 1.6, 1), '#a8847a');
-  line(ctx, (c) => {
-    c.moveTo(6, 12.5); c.lineTo(6, 15.5);
-    c.moveTo(0, 16.5); c.quadraticCurveTo(3, 19, 6, 15.5); c.quadraticCurveTo(9, 19, 12, 16.5);
-  }, DARKER, 2);
-  if (!asleep) fillPath(ctx, (c) => { oval(c, -21, 8, 4.5, 3); oval(c, 26, 7, 3.8, 2.8); }, 'rgba(240,110,100,0.42)');
 }

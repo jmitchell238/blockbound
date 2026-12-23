@@ -51,6 +51,8 @@ const ASSETS = [
   './js/world/villages.js',
   './js/world/land.js',
   './js/entities/redpandaDraw.js',
+  './js/entities/redpandaArt.js',
+  './js/entities/redpandaPlain.js',
   './js/entities/spawn.js',
   './js/content/spawneggs.js',
   './js/render/spawnEggArt.js',
@@ -148,6 +150,7 @@ const ASSETS = [
   './apple-touch-icon.png',
   './art/cover.jpg',
   './art/buttons.webp',
+  './art/redpanda.webp',
 ];
 
 function precacheAll(cache) {
