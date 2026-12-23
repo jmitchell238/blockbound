@@ -483,11 +483,12 @@ export function addHurt(P, w) {
   return P;
 }
 
-/** Holding something brings the near arm up where it can be seen. */
+/** Holding something brings the near arm up where it can be seen, and the far one back out of its way. */
 export function addCarry(P, w, kind) {
   const block = kind === 'block';
   P.naA = lerp(P.naA, (block ? 0.55 : 0.3) + P.naA * 0.35, w);
   P.naB = lerp(P.naB, block ? 1.15 : 0.95, w);
+  P.faA = lerp(P.faA, P.faA * 0.6 - 0.3, w);
   return P;
 }
 

@@ -340,6 +340,49 @@ for (const [want, over] of cases) {
   ok(headCacheSize() <= 48, `sprite cache stays bounded (${headCacheSize()})`);
 }
 
+// --- a held thing goes through a whole hand, joined to the sleeve ---
+{
+  const log = [];
+  let style = '';
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k === 'getTransform' ? () => ({ a: 96, b: 0 }) : k in t ? t[k]
+      : k === 'fill' ? () => { log.push(style); } : () => ({ addColorStop() {} })),
+    set: (t, k, v) => { if (k === 'fillStyle') style = v; t[k] = v; return true; },
+  });
+  const { paintHero } = await import('../js/render/hero/draw.js');
+  const skin = '#f8c9a1';
+  let whole = true;
+  for (const clip of ['idle', 'walk', 'run', 'mine', 'attack']) {
+    for (const kind of ['tool', 'weapon', 'block', 'item']) {
+      log.length = 0;
+      const item = { draw: () => log.push('item'), gripX: 0.2, gripY: 0.8, size: 30, kind };
+      paintHero(ctx, sample(clip, 0.4), { item, h: 100, cache: false });
+      const after = log.slice(log.indexOf('item') + 1);
+      // the sleeve, then the hand, and nothing over the hand
+      if (!log.includes('item') || after.lastIndexOf(skin) !== after.length - 1 || after.length < 2) { whole = false; console.log('   ', clip, kind, after); }
+    }
+  }
+  ok(whole, 'the sleeve and a whole hand are painted over whatever is held');
+}
+
+// --- an axe is held edge down: its picture has the edge above the handle, so it is turned over along the handle ---
+{
+  const { heldItem } = await import('../js/render/index.js');
+  const turned = (id) => {
+    let m = null;
+    const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'transform' ? (...a) => { m ||= a; } : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
+    const item = heldItem({ hotbar: [{ id, count: 1 }], selected: 0 }, 100);
+    try { item.draw(ctx, 1); } catch { /* only the turn matters here */ }
+    if (!m) return null;
+    const at = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    return { grip: at(item.gripX, item.gripY), was: [item.gripX, item.gripY], edge: at(0.3, 0.2) };
+  };
+  const axes = ['wood_axe', 'stone_axe', 'iron_axe'].map(turned);
+  ok(axes.every(a => a && Math.hypot(a.grip[0] - a.was[0], a.grip[1] - a.was[1]) < 0.01), 'an axe turns over without leaving the hand');
+  ok(axes.every(a => a && a.edge[0] + a.edge[1] > 1), 'its edge is under the handle');
+  ok(['stone_pick', 'iron_sword', 'iron_shovel'].every(id => !turned(id)), 'the other tools are held as drawn');
+}
+
 ok(samplePose('idle', 0) && blendPose(samplePose('idle', 0), samplePose('jump', 0), 0).rootY === samplePose('idle', 0).rootY,
   'blend at 0 is the first pose');
 
