@@ -43,9 +43,9 @@ turns room data and taps into tile changes.
 | `js/content/blocks.js` | four new ids at the end: `SHRINE_WALL`, `SHRINE_DOOR`, `VINE` (climb), `ROOT` (solid). `mine: 99`, no drops, in no creative, craft, give or auto lists |
 | `js/shrine/shrines.js` | data: `SHRINES = { forest: { name, tool, physics, light, wall, rooms: [...] } }` |
 | `js/shrine/rooms.js` | pure: rooms to a world; positions of parts |
-| `js/shrine/engine.js` | pure: lights, growing, buttons, blocks, doors, room progress |
+| `js/shrine/engine.js` | pure: lights, growing, doors, room progress |
 | `js/shrine/session.js` | enter, leave, update; the only file that knows both sessions |
-| `js/render/shrineDraw.js` | staff, sprouts, light beams, plants, doors, buttons, blocks, room name |
+| `js/render/shrineDraw.js` | staff, sprouts, light beams, plants, doors, room name |
 | `js/session/GameController.js` | one early branch in `gameUpdate` and in `gameRender`; swapping the session |
 | `js/ui/debugMenu.js`, `js/content/debug.js` | tab "Shrines": enter at any room, "solve this room" |
 | `tests/shrine.test.mjs`, `tests/shrinerooms.test.mjs` | groundwork; rooms |
@@ -76,7 +76,7 @@ turns room data and taps into tile changes.
 **Consumes:** Task 1. **Pure.**
 **Produces:**
 - `makeEngine(world, room, tool)`, `tapSprout(engine, id, from) -> 'lit' | 'dark' | 'blocked'`, `resetRoom(engine)`, `stepEngine(engine, dt, body)`; `engine.lit: string[]` (oldest first, at most 2).
-- Sprout part: `{ type: 'sprout', id, x, y, grows: 'vine' | 'root', dir: 'up' | 'down' | 'left' | 'right', len }`. `block` and `button` are Task 5's.
+- Sprout part: `{ type: 'sprout', id, x, y, grows: 'vine' | 'root', dir: 'up' | 'down' | 'left' | 'right', len }`. Blocks and buttons come with room 4, not now.
 - A plant grows or shrinks one tile every 0.12 s from its sprout, and stops at anything solid.
 - `clearLine(world, from, to) -> boolean`: walls, leaves and grown roots block it; range 14 tiles.
 
@@ -94,7 +94,7 @@ turns room data and taps into tile changes.
 
 ### Task 5: Rooms 1-3
 Jump is a little over 2 tiles high. Ledges to need a vine are at least 5 high; pits to need a root are at least 9 wide.
-1. **First Light.** The staff stands on a pedestal; walking into it takes it. One sprout grows a vine up a 6-high cliff to the door. Another sprout is not here: one idea only.
+1. **First Light.** The staff stands on a pedestal; walking into it takes it. One sprout grows a vine up a 6-high cliff to the door. One idea only.
 2. **The Gap.** A root bridge over a 9-wide pit. Beyond it a corridor is shut by a root that is already lit when you arrive: take its light away to get by.
 3. **Only Two.** Bridge A over a pit to an island, vine B up the island's cliff, bridge C from the top. C's sprout can be seen only from the island. Two lights, three plants: you must let A go.
 After room 3 a closed door says "More rooms are coming", with Leave.
