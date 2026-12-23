@@ -337,7 +337,7 @@ for (const [want, over] of cases) {
   paintHero(ctx, sample('walk', 0.3));
   ok(built === 3 && ctx.images === 6, `head layers are built once and reused (${built} built, ${ctx.images} blits)`);
   for (let v = 40; v <= 600; v += 16) { scale.v = v; paintHero(ctx, sample('idle', 0)); }
-  ok(headCacheSize() <= 24, `sprite cache stays bounded (${headCacheSize()})`);
+  ok(headCacheSize() <= 48, `sprite cache stays bounded (${headCacheSize()})`);
 }
 
 ok(samplePose('idle', 0) && blendPose(samplePose('idle', 0), samplePose('jump', 0), 0).rootY === samplePose('idle', 0).rootY,

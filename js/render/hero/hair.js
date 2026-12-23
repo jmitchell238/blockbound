@@ -1,0 +1,326 @@
+/**
+ * Hair styles other than the hero's own messy crop. Head units: the face is
+ * about 1 round, +x forward. The still parts are painted into the cached head
+ * pictures; the parts that hang are drawn each frame and swing.
+ */
+import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
+
+export const MESSY = 0, NEAT = 1, CURLY = 2, CURLS = 3, LONG = 4, PONY = 5, BRAIDS = 6, BUN = 7, BUZZ = 8;
+
+/** Round blobs as one mass: stroked first, then filled over the inner lines. */
+function puffs(list, path = new Path2D()) {
+  for (const [x, y, r] of list) {
+    path.moveTo((x + r) * R, y * R);
+    path.arc(x * R, y * R, r * R, 0, TAU);
+  }
+  return path;
+}
+
+function curlMarks(ctx, C, list) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = C.hairLo;
+  ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  for (const [x, y, r] of list) {
+    ctx.moveTo((x + r * 0.55) * R, y * R);
+    ctx.arc(x * R, y * R, r * 0.55 * R, 0, Math.PI * 1.25);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = C.hairHi;
+  ctx.beginPath();
+  for (const [x, y, r] of list) {
+    if (y > -0.6) continue;
+    ctx.moveTo(x * R - r * R * 0.6, y * R - r * R * 0.2);
+    ctx.arc(x * R, y * R, r * 0.62 * R, Math.PI * 1.1, Math.PI * 1.55);
+  }
+  ctx.stroke();
+}
+
+const CURL_BACK = [[-0.15, -1.08, 0.46], [0.45, -1.02, 0.38], [-0.7, -0.9, 0.44], [-1.02, -0.45, 0.4],
+  [-1.08, 0.08, 0.36], [-0.86, 0.45, 0.3], [0.85, -0.74, 0.3], [-0.5, -0.5, 0.6]];
+const CURL_FRONT = [[-0.62, -0.78, 0.33], [-0.18, -0.95, 0.36], [0.3, -0.91, 0.32], [0.7, -0.74, 0.27],
+  [0.95, -0.52, 0.19], [-0.83, -0.38, 0.25], [-0.82, 0.02, 0.19]];
+
+/** A smooth crown from the far temple over the top and down to the nape. */
+const cap = (nape) => headShape((M, Q, B) => {
+  M(1.02, -0.4);
+  B(1.18, -1.0, 0.55, -1.3, 0, -1.3);
+  B(-0.82, -1.32, -1.2, -0.7, -1.11, 0.05);
+  Q(-1.08, nape * 0.7, -0.74, nape);
+  Q(-0.4, nape * 0.7, -0.3, 0.3);
+  Q(0.3, -0.2, 1.02, -0.4);
+});
+
+const SWOOP = () => headShape((M, Q, B) => {
+  M(-0.74, 0.28);
+  Q(-0.56, 0.0, -0.58, -0.3);
+  Q(-0.1, -0.26, 0.3, -0.62);
+  Q(0.55, -0.36, 1.06, -0.3);
+  B(1.18, -1.0, 0.55, -1.3, 0, -1.3);
+  B(-0.8, -1.3, -1.14, -0.8, -1.08, -0.2);
+  Q(-1.04, 0.14, -0.74, 0.28);
+});
+
+const CURTAIN = () => headShape((M, Q, B) => {
+  M(-0.72, 0.36);
+  Q(-0.5, 0.0, -0.52, -0.34);
+  Q(-0.16, -0.36, 0.16, -0.82);
+  Q(0.36, -0.36, 1.04, -0.16);
+  B(1.2, -1.0, 0.55, -1.34, 0, -1.34);
+  B(-0.9, -1.34, -1.24, -0.6, -1.12, 0.1);
+  Q(-0.98, 0.42, -0.72, 0.36);
+});
+
+const PATHS = new Map();
+
+/** {back, front, fringe (the inked lower edge), shine} for a style. */
+function shapes(style) {
+  let s = PATHS.get(style);
+  if (s) return s;
+  if (style === CURLY || style === CURLS) {
+    s = { back: puffs(CURL_BACK), front: puffs(CURL_FRONT) };
+  } else if (style === BUZZ) {
+    // Cropped close: it lies on the head itself, with nothing behind.
+    s = {
+      back: null,
+      front: headShape((M, Q, B) => {
+        M(0.94, -0.48);
+        B(0.74, -0.9, 0.44, -1.04, 0, -1.04);
+        B(-0.7, -1.05, -1.04, -0.6, -1.01, -0.05);
+        Q(-0.99, 0.24, -0.86, 0.46);
+        Q(-0.66, 0.42, -0.7, 0.08);
+        Q(-0.78, -0.2, -0.48, -0.3);
+        Q(-0.36, -0.66, 0.0, -0.66);
+        Q(0.5, -0.68, 0.94, -0.48);
+      }),
+    };
+  } else {
+    const long = style === LONG;
+    s = {
+      back: cap(long ? 0.95 : style === NEAT ? 0.55 : 0.62),
+      front: style === NEAT ? SWOOP() : CURTAIN(),
+      shine: headShape((M, Q) => {
+        M(-0.7, -0.76); Q(-0.36, -1.16, 0.34, -1.14); Q(-0.1, -1.0, -0.3, -0.9); Q(-0.5, -0.88, -0.7, -0.76);
+      }),
+    };
+  }
+  PATHS.set(style, s);
+  return s;
+}
+
+/** With a hat on, nothing may stick out above its edge. */
+function underHat(ctx, covered, top) {
+  if (!covered) return;
+  ctx.beginPath();
+  ctx.rect(-3 * R, top * R, 6 * R, 5 * R);
+  ctx.clip();
+}
+
+export function paintStyleBack(ctx, C, G, lx) {
+  const { style, covered } = G;
+  const s = shapes(style);
+  ctx.save();
+  underHat(ctx, covered, -0.74);
+  if (style === BUN) {
+    const [x, y, r] = covered ? [-1.16, 0.34, 0.42] : [-1.02, -1.02, 0.56];
+    paint(ctx, puffs([[x, y, r]]), C.hair);
+    ctx.strokeStyle = C.hairLo;
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.arc(x * R, y * R, r * 0.62 * R, 2.4, 6.0);
+    ctx.arc((x + 0.06) * R, y * R, r * 0.3 * R, 6.0, 9.4);
+    ctx.stroke();
+  }
+  if (s.back) paint(ctx, s.back, C.hair);
+  if (style === CURLY || style === CURLS) curlMarks(ctx, C, CURL_BACK);
+  else if (s.back) {
+    headLine(ctx, C.hairLo, 0.02, (M, Q) => {
+      M(-1.0 * lx - 0.1, -0.5); Q(-1.14 * lx - 0.05, 0.0, -0.9 * lx - 0.1, 0.44);
+    });
+  }
+  ctx.restore();
+}
+
+/** The soft shadow the hair throws on the forehead; part of the face picture. */
+export function paintHairShadow(ctx, G, face) {
+  if (G.style === BUZZ) return;
+  ctx.save();
+  ctx.clip(face);
+  ctx.translate(0, 0.11 * R);
+  ctx.fillStyle = 'rgba(150,70,44,0.26)';
+  ctx.fill(shapes(G.style).front);
+  ctx.restore();
+}
+
+export function paintStyleFront(ctx, C, G, lx) {
+  const { style, covered } = G;
+  const s = shapes(style);
+  ctx.save();
+  underHat(ctx, covered, -0.62);
+  if (style === BUZZ) {
+    ctx.globalAlpha = 0.86;
+    paint(ctx, s.front, C.hair, 0);
+    ctx.globalAlpha = 1;
+    headLine(ctx, C.hairHi, 0.014, (M, Q) => { M(-0.5, -0.86); Q(-0.1, -1.0, 0.36, -0.9); });
+  } else if (style === CURLY || style === CURLS) {
+    paint(ctx, s.front, C.hair, LINE * 0.85);
+    curlMarks(ctx, C, CURL_FRONT);
+  } else {
+    paint(ctx, s.front, C.hair, LINE * 0.85);
+    ctx.fillStyle = C.hairHi;
+    ctx.fill(s.shine);
+    headLine(ctx, C.hairLo, 0.013, (M, Q) => {
+      if (style === NEAT) {
+        M(0.3, -0.62); Q(0.0, -1.0, -0.5, -1.02);
+        M(0.5, -0.56); Q(0.62, -0.86, 0.4, -1.08);
+        M(-0.62, -0.3); Q(-0.8, -0.6, -0.66, -0.86);
+      } else {
+        M(0.16, -0.82); Q(-0.14, -0.62, -0.66, -0.56);
+        M(0.18, -0.84); Q(0.44, -0.62, 0.86, -0.46);
+        M(0.14, -0.86); Q(0.1, -1.1, -0.2, -1.24);
+      }
+    });
+    if (style !== NEAT && style !== LONG) {
+      headLine(ctx, C.hairLo, 0.012, (M, Q) => { M(-0.9, -0.1); Q(-0.86, -0.7, -0.3, -1.1); });
+    }
+  }
+  ctx.restore();
+}
+
+const at = (x, y) => [x * R, y * R];
+
+/** A hanging lock: `pts` is the outline, and each point swings by how low it is. */
+function lock(sway, build) {
+  const p = new Path2D();
+  const sw = (x, y) => {
+    const k = Math.max(0, Math.min(1, (y + 0.3) / 2));
+    return [x * R + sway.x * k * k, y * R + sway.y * k * k];
+  };
+  build(
+    (x, y) => p.moveTo(...sw(x, y)),
+    (a, b, x, y) => p.quadraticCurveTo(...sw(a, b), ...sw(x, y)),
+  );
+  p.closePath();
+  return p;
+}
+
+/** A plait of overlapping beads ending in a tuft, hung from (x, y). */
+function braid(ctx, C, sway, x, y, len, n) {
+  const p = new Path2D();
+  const where = (t) => {
+    const k = t * t;
+    return [(x - 0.12 * Math.sin(t * 2.6)) * R + sway.x * k, (y + len * t) * R + sway.y * k];
+  };
+  for (let i = 0; i < n; i++) {
+    const [bx, by] = where(i / n);
+    ell(p, bx, by, (0.26 - i * 0.012) * R, (0.19) * R, i % 2 ? 0.6 : -0.6);
+  }
+  paint(ctx, p, C.hair, LINE * 0.85);
+  const [tx, ty] = where(1);
+  const tuft = new Path2D();
+  tuft.moveTo(tx - 0.13 * R, ty - 0.08 * R);
+  tuft.quadraticCurveTo(tx - 0.3 * R, ty + 0.38 * R, tx - 0.04 * R, ty + 0.5 * R);
+  tuft.quadraticCurveTo(tx + 0.26 * R, ty + 0.3 * R, tx + 0.13 * R, ty - 0.08 * R);
+  tuft.closePath();
+  paint(ctx, tuft, C.hair, LINE * 0.75);
+  const tie = new Path2D();
+  ell(tie, tx, ty - 0.08 * R, 0.17 * R, 0.1 * R);
+  paint(ctx, tie, C.accent, LINE * 0.6);
+}
+
+function shineLine(ctx, C, sway, x, y, cx, cy, ex, ey) {
+  ctx.strokeStyle = C.hairHi;
+  ctx.lineWidth = 0.016;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(...at(x, y));
+  ctx.quadraticCurveTo(cx * R + sway.x * 0.3, cy * R + sway.y * 0.3, ex * R + sway.x * 0.75, ey * R + sway.y * 0.75);
+  ctx.stroke();
+}
+
+const CURL_HANG = [[-0.98, 0.3, 0.42], [-1.14, 0.78, 0.4], [-0.66, 0.72, 0.44], [-1.02, 1.26, 0.36],
+  [-0.56, 1.22, 0.38], [-1.22, 1.6, 0.26], [-0.78, 1.66, 0.3]];
+
+/**
+ * What hangs behind his back, in head space. `sway` moves the free ends.
+ */
+export function drawHairBehind(ctx, C, G, sway) {
+  const { style } = G;
+  if (style === LONG) {
+    paint(ctx, lock(sway, (M, Q) => {
+      M(-0.7, -0.8);
+      Q(-1.4, -0.2, -1.4, 0.7);
+      Q(-1.38, 1.5, -1.72, 1.98);
+      Q(-1.3, 2.36, -0.94, 2.08);
+      Q(-0.62, 2.36, -0.26, 1.98);
+      Q(-0.3, 1.2, 0.1, 0.5);
+    }), C.hair);
+    ctx.fillStyle = C.hairLo;
+    ctx.fill(lock(sway, (M, Q) => {
+      M(-0.86, 0.4);
+      Q(-1.0, 1.3, -1.02, 2.04);
+      Q(-0.66, 2.3, -0.32, 1.96);
+      Q(-0.36, 1.1, -0.3, 0.4);
+    }));
+    shineLine(ctx, C, sway, -1.02, 0.5, -1.16, 1.2, -1.28, 1.86);
+    shineLine(ctx, C, sway, -1.2, 0.9, -1.24, 1.5, -1.5, 1.94);
+  } else if (style === CURLS) {
+    const p = new Path2D();
+    for (const [x, y, r] of CURL_HANG) {
+      const k = Math.min(1, (y + 0.3) / 2);
+      const cx = x * R + sway.x * k * k, cy = y * R + sway.y * k * k;
+      p.moveTo(cx + r * R, cy);
+      p.arc(cx, cy, r * R, 0, TAU);
+    }
+    paint(ctx, p, C.hair);
+    // A few loose curls marked on it, in one stroke.
+    ctx.strokeStyle = C.hairLo;
+    ctx.lineWidth = 0.013;
+    ctx.beginPath();
+    for (const [x, y] of [[-1.16, 0.78], [-0.98, 1.3], [-1.18, 1.56]]) {
+      const k = Math.min(1, (y + 0.3) / 2);
+      const cx = x * R + sway.x * k * k, cy = y * R + sway.y * k * k;
+      ctx.moveTo(cx + 0.2 * R, cy);
+      ctx.arc(cx, cy, 0.2 * R, 0, Math.PI * 1.25);
+    }
+    ctx.stroke();
+  } else if (style === PONY) {
+    const low = G.covered;
+    const y = low ? 0.0 : -0.55;
+    paint(ctx, lock(sway, (M, Q) => {
+      M(-0.9, y - 0.2);
+      Q(-1.8, y - 0.55, -1.98, y + 0.45);
+      Q(-2.08, y + 1.3, -1.66, y + 2.2);
+      Q(-1.5, y + 1.72, -1.28, y + 1.7);
+      Q(-1.14, y + 0.7, -0.86, y + 0.24);
+    }), C.hair);
+    shineLine(ctx, C, sway, -1.4, y - 0.14, -1.86, y + 0.4, -1.7, y + 1.5);
+  } else if (style === BRAIDS) {
+    braid(ctx, C, sway, -1.06, 0.35, 1.45, 6);
+  }
+}
+
+/** What hangs in front of the shoulder, and ties, over the finished head. */
+export function drawHairFront(ctx, C, G, sway) {
+  const { style } = G;
+  if (style === LONG) {
+    paint(ctx, lock(sway, (M, Q) => {
+      M(-0.6, -0.5);
+      Q(-0.98, 0.3, -0.84, 1.0);
+      Q(-0.78, 1.5, -0.5, 1.72);
+      Q(-0.3, 1.46, -0.42, 1.0);
+      Q(-0.66, 0.3, -0.46, -0.36);
+    }), C.hair, LINE * 0.8);
+  } else if (style === CURLS) {
+    const k = sway.x * 0.5;
+    paint(ctx, puffs([[-0.82 + k / R, 0.5, 0.22], [-0.7 + k / R, 0.82, 0.19]]), C.hair, LINE * 0.8);
+  } else if (style === PONY) {
+    const [x, y] = G.covered ? [-1.04, -0.02] : [-1.02, -0.62];
+    const tie = new Path2D();
+    ell(tie, x * R, y * R, 0.14 * R, 0.27 * R, 0.5);
+    paint(ctx, tie, C.accent, LINE * 0.7);
+  } else if (style === BRAIDS) {
+    braid(ctx, C, sway, -0.68, 0.52, 1.28, 5);
+    ctx.strokeStyle = OUT;
+  }
+}

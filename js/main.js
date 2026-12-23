@@ -18,13 +18,17 @@ import { makeQualityGovernor } from './render/perf.js';
 import { placeChrome, faceButton, setWord, syncKeyBadges, ICONS } from './ui/playChrome.js';
 import { makeControlsPage } from './ui/controlsPage.js';
 import { drawTitleScene } from './render/titleScene.js';
+import { makeWardrobe } from './ui/charactersScreen.js';
+import { paintLook } from './ui/heroPicture.js';
+import { chosenChar, chosenLook, currentPlayer, playerById } from './save/characters.js';
+import { saveSession } from './systems/autosave.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
   formatSeedDisplay, persistSession, setControlMode, getControlMode, preferKidsOnTouch,
   getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, getCheat, setCheat, isCheatActive,
-  getGraphics, setGraphics, GRAPHICS_MODES, getKeys, getAutoTool, setAutoTool,
+  getGraphics, setGraphics, GRAPHICS_MODES, getKeys, getAutoTool, setAutoTool, library,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
@@ -86,6 +90,8 @@ let screenName = 'title';
 
 /** While a world is being made or read the menu picture holds still, so the work gets the time. */
 let openingWorld = false;
+/** The characters screens; made in wireUI. */
+let wardrobe = null;
 /** Resizing empties the canvas, so the held picture has to be painted again. */
 let canvasEmpty = true;
 
@@ -198,6 +204,8 @@ function resizeCanvas() {
   cv.width = back.width;
   cv.height = back.height;
   canvasEmpty = true;
+  paintWho();
+  if (wardrobe) wardrobe.repaint();
   const sx = back.width / W;
   const sy = back.height / H;
   setRenderScale(sx, sy);
@@ -650,7 +658,8 @@ function renderWorldList() {
     metaEl.className = 'world-card-meta';
     // size + last played only — no seed on the card
     const summary = worldSummaryLine(w);
-    metaEl.textContent = summary.split(' · ').slice(1).join(' · ') || '';
+    const lastBy = playerById(library, w.lastBy);
+    metaEl.textContent = [...summary.split(' · ').slice(1), lastBy && lastBy.name].filter(Boolean).join(' · ');
 
     body.appendChild(nameEl);
     body.appendChild(modeEl);
@@ -797,11 +806,46 @@ function setGenProgress(p) {
   if (pct) pct.textContent = (v * 100).toFixed(0) + '% · ' + WORLD_W.toLocaleString() + ' wide';
 }
 
+/** The buttons that say who is playing, on the title and world screens. */
+function paintWho() {
+  const player = currentPlayer(library);
+  const c = chosenChar(player);
+  if (!c) return;
+  for (const btn of document.querySelectorAll('.who-btn')) {
+    btn.querySelector('.who-name').textContent = 'Playing: ' + player.name;
+    paintLook(btn.querySelector('canvas'), c.look, 'head');
+  }
+}
+
+/** From a menu; `back` shows that menu again. */
+function showWardrobe(back) {
+  setScreen('chars');
+  wardrobe.open({ done: () => { wardrobe.close(); back(); } });
+}
+
+/** Backpack > Look puts the dressing room over the game, which waits meanwhile. */
+function openWardrobeInPlay(s) {
+  const root = document.getElementById('screenChars');
+  root.classList.remove('hidden');
+  resetInput();
+  saveSession(s);
+  wardrobe.open({
+    inPlay: true,
+    done: () => {
+      wardrobe.close();
+      root.classList.add('hidden');
+      s.ui.lookOpen = false;
+      saveSession(s);
+    },
+  });
+}
+
 function showTitle() {
   enterMenu();
   pickSplash();
   updateMuteButtons();
   setScreen('title');
+  paintWho();
   syncCreativeChrome(null);
 }
 
@@ -810,6 +854,7 @@ function showWorlds() {
   if (!selectedListId) selectedListId = save.worldId || null;
   renderWorldList();
   setScreen('worlds');
+  paintWho();
 }
 
 function showCreate() {
@@ -977,7 +1022,7 @@ function ensureListeners() {
 
 /** A panel with its own typing or buttons is up, so game keys wait. */
 function textPanelOpen() {
-  return ['signPanel', 'prefabsPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
+  return ['signPanel', 'prefabsPanel', 'screenChars'].some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
 /** Keep the real search input over the box drawn in the Creative window. */
@@ -1246,7 +1291,7 @@ function confirmDeleteFromEdit() {
   if (!id) return;
   const meta = getWorldMeta(id);
   if (!meta) return;
-  const ok = confirm('Delete "' + meta.name + '" forever? This cannot be undone.');
+  const ok = confirm('Delete "' + meta.name + '" forever, with everyone\u2019s things in it? This cannot be undone.');
   if (!ok) return;
   deleteWorld(id);
   editingWorldId = null;
@@ -1280,8 +1325,10 @@ function frameBody(now) {
       _noSessionReported = true;
       reportFatal('session', new Error('play screen entered with no session'));
     }
+    if (s && s.ui.lookOpen && !wardrobe.isOpen) openWardrobeInPlay(s);
+    wardrobe.tick(now);
     try {
-      if (s) gameUpdate(dt);
+      if (s && !wardrobe.isOpen) gameUpdate(dt);
     } catch (err) {
       console.error('[blockbound] update error', err);
       if (s && s.ui) {
@@ -1323,6 +1370,7 @@ function frameBody(now) {
       }
     }
   } else if (ctx) {
+    wardrobe.tick(now);
     if (!openingWorld || canvasEmpty) drawMenuBackdrop(ctx, now);
     canvasEmpty = false;
     syncTouchActButton(null);
@@ -1332,7 +1380,7 @@ function frameBody(now) {
 
 function drawMenuBackdrop(ctx, now) {
   try {
-    drawTitleScene(ctx, now);
+    drawTitleScene(ctx, now, chosenLook(library));
   } catch (err) {
     // Never let the picture take the menu down with it.
     if (!drawMenuBackdrop.failed) console.warn('[blockbound] title scene', err);
@@ -1365,6 +1413,16 @@ function drawTitleLogo(scale) {
 function wireUI() {
   document.getElementById('btnSingleplayer').addEventListener('click', showWorlds);
   document.getElementById('btnWorldsBack').addEventListener('click', showTitle);
+  wardrobe = makeWardrobe({
+    root: document.getElementById('screenChars'),
+    onChange: () => {
+      const s = screenName === 'play' ? getSession() : null;
+      if (s) s.player.look = chosenLook(library);
+      paintWho();
+    },
+  });
+  document.getElementById('btnWho').addEventListener('click', () => showWardrobe(showTitle));
+  document.getElementById('btnWhoWorlds').addEventListener('click', () => showWardrobe(showWorlds));
   document.getElementById('btnCreateCancel').addEventListener('click', showWorlds);
   document.getElementById('btnCreatePlay').addEventListener('click', () => {
     startNewWorldFromCreate();
@@ -1842,6 +1900,7 @@ updateMuteButtons();
 updateControlModeUi();
 updatePlayToggleUi();
 setScreen('title');
+paintWho();
 // Closing, reloading or leaving Safari must not cost any work.
 saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null));
 registerSW();

@@ -3,12 +3,16 @@
  * feet at the origin; drawHero scales that up to canvas units.
  */
 import { animate } from './animator.js';
-import { HEAD_R, armCoversEyes, clamp, coversEyes } from './pose.js';
+import { armCoversEyes, clamp, coversEyes } from './pose.js';
 import { tone } from './gear.js';
+import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
+import { drawHairBehind, drawHairFront, paintHairShadow, paintStyleBack, paintStyleFront } from './hair.js';
+import { drawExtra, drawHood, drawSkirt, drawTopDetail } from './outfit.js';
 
-const OUT = '#3a2418';
-const LINE = 0.0175;                // outline: heavy enough to read at 48 px
 const BASE = {
+  iris: '#7a4322', nose: '#cf8660', blush: 'rgba(240,104,92,0.34)',
+  cloth: '#4373b8', clothLo: '#38639f', clothHi: '#6f98cf', stripe: '#f9d9cb',
+  sock: '#f4f1e8', sockFar: '#c9c4b8', accent: '#e2457c', accentLo: '#b32f5e',
   skin: '#f8c9a1', skinLo: '#e5a57d', skinFar: '#d99c74', skinFarLo: '#c08260',
   shirt: '#ea6340', shirtHi: '#f7875c', shirtLo: '#cb4a30', shirtFar: '#b9452d', shirtFarLo: '#96331f',
   jean: '#4373b8', jeanLo: '#38639f', jeanFar: '#33589a', jeanFarLo: '#2b4b83',
@@ -19,7 +23,6 @@ const BASE = {
 // What he has on for this draw; paintHero swaps them and puts them back.
 let C = BASE;
 let GEAR = null;
-const TAU = Math.PI * 2;
 let PATHS = null;                   // head shapes, built on first draw
 
 /** Tapered round-ended segment, always wound the same way so unions fill. */
@@ -37,17 +40,6 @@ function capsule(path, ax, ay, ra, bx, by, rb) {
   path.arc(ax, ay, ra, th + off, th - off + TAU);
   path.arc(bx, by, rb, th - off, th + off);
   path.closePath();
-}
-
-/** Outline, then fill over it so only the outer half of the line shows. */
-function paint(ctx, path, base, line = LINE) {
-  if (line) {
-    ctx.strokeStyle = OUT;
-    ctx.lineWidth = line * 2;
-    ctx.stroke(path);
-  }
-  ctx.fillStyle = base;
-  ctx.fill(path);
 }
 
 function union(segs, grow, shift, lx, thin) {
@@ -73,11 +65,6 @@ function limb(ctx, segs, base, shade, lx) {
   ctx.fill(union(segs, 0, 0, lx, 1));
   ctx.fillStyle = shade;
   ctx.fill(union(segs, 0, 0.57, lx, 0.42));
-}
-
-function ell(path, x, y, rx, ry, a = 0) {
-  path.moveTo(x + Math.cos(a) * rx, y + Math.sin(a) * rx);
-  path.ellipse(x, y, rx, ry, a, 0, TAU);
 }
 
 /**
@@ -155,10 +142,22 @@ function drawLeg(ctx, leg, far, lx, hip) {
   const { knee: k, ankle: a } = leg;
   drawBoot(ctx, leg, far, lx);
   const at = curve(leg.hip, k, a);
-  const segs = taper(at, 0.87, 0.063, 0.049, 0.045);
+  // Shorts, skirts and dresses leave the leg bare, down to a sock.
+  const bare = !!(GEAR && GEAR.bare);
+  const segs = bare ? taper(at, 0.87, 0.052, 0.042, 0.037) : taper(at, 0.87, 0.063, 0.049, 0.045);
   // The seat of his jeans belongs to the near leg so there is no hip gap.
-  if (hip) segs.push([hip.x - 0.032, hip.y - 0.012, 0.06, hip.x + 0.032, hip.y - 0.012, 0.06]);
-  limb(ctx, segs, far ? C.jeanFar : C.jean, far ? C.jeanFarLo : C.jeanLo, lx);
+  const seat = hip && [hip.x - 0.032, hip.y - 0.012, 0.06, hip.x + 0.032, hip.y - 0.012, 0.06];
+  if (bare) {
+    limb(ctx, segs, far ? C.skinFar : C.skin, far ? C.skinFarLo : C.skinLo, lx);
+    if (GEAR.shorts) {
+      const short = taper(at, 0.46, 0.067, 0.058, 0.056);
+      if (seat) short.push(seat);
+      limb(ctx, short, far ? C.jeanFar : C.jean, far ? C.jeanFarLo : C.jeanLo, lx);
+    }
+  } else {
+    if (seat) segs.push(seat);
+    limb(ctx, segs, far ? C.jeanFar : C.jean, far ? C.jeanFarLo : C.jeanLo, lx);
+  }
   // Turned-up cuff, square across the shin.
   const c0 = at(0.84), c1 = at(0.9);
   ctx.save();
@@ -170,7 +169,7 @@ function drawLeg(ctx, leg, far, lx, hip) {
   q.quadraticCurveTo(0.062, 0.004, 0.052, 0.02);
   q.quadraticCurveTo(0, 0.033, -0.052, 0.02);
   q.quadraticCurveTo(-0.062, 0.004, -0.052, -0.022);
-  paint(ctx, q, far ? C.cuffFar : C.cuff, LINE * 0.8);
+  paint(ctx, q, bare ? (far ? C.sockFar : C.sock) : far ? C.cuffFar : C.cuff, LINE * 0.8);
   ctx.restore();
   if (GEAR && GEAR.legs) legPlate(ctx, at, far);
 }
@@ -191,6 +190,8 @@ function drawTorso(ctx, J, lx) {
   p.bezierCurveTo(0.12, -0.175, 0.095, -0.1, 0.098, -0.038);
   p.quadraticCurveTo(0.005, -0.004, -0.092, -0.038);
   p.closePath();
+  const top = GEAR ? GEAR.top | 0 : 0;
+  if (top === 2) drawHood(ctx, C);
   paint(ctx, p, C.shirt);
   // Shade down whichever side is away from the light.
   const sh = new Path2D();
@@ -231,6 +232,7 @@ function drawTorso(ctx, J, lx) {
   ctx.moveTo(-0.035, -0.256);
   ctx.quadraticCurveTo(0.025, -0.215, 0.07, -0.252);
   ctx.stroke();
+  if (top) drawTopDetail(ctx, C, top, p);
   if (GEAR && GEAR.bib) {
     const bib = new Path2D();
     bib.moveTo(-0.045, -0.215);
@@ -248,12 +250,29 @@ function drawTorso(ctx, J, lx) {
 
 // ---------------------------------------------------------------- arms, item
 
+/** The forearm below a short sleeve: two strokes, far cheaper than a limb. */
+function bareArm(ctx, at, far) {
+  const a = at(0.2), m = at(0.55), b = at(0.9);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(2 * m.x - (a.x + b.x) / 2, 2 * m.y - (a.y + b.y) / 2, b.x, b.y);
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 0.062 + LINE * 2;
+  ctx.stroke();
+  ctx.strokeStyle = far ? C.skinFar : C.skin;
+  ctx.lineWidth = 0.062;
+  ctx.stroke();
+}
+
 function drawSleeve(ctx, arm, far, lx) {
   const { shoulder: s, elbow: e, hand: h } = arm;
   const at = curve(s, e, h);
-  limb(ctx, taper(at, 0.87, 0.05, 0.04, 0.035),
+  const short = !!(GEAR && GEAR.short);
+  const end = short ? 0.28 : 0.87;
+  if (short) bareArm(ctx, at, far);
+  limb(ctx, short ? taper(at, end, 0.051, 0.048, 0.044) : taper(at, end, 0.05, 0.04, 0.035),
     far ? C.shirtFar : C.shirt, far ? C.shirtFarLo : C.shirtLo, lx);
-  const w = at(0.86), v = at(0.8);
+  const w = at(end - 0.01), v = at(end - 0.07);
   const wx = w.x, wy = w.y;
   // Cuff rib.
   const d = Math.hypot(w.x - v.x, w.y - v.y) || 1;
@@ -391,8 +410,6 @@ function drawNearArm(ctx, J, lx, item, h) {
 
 // ---------------------------------------------------------------------- head
 
-const R = HEAD_R;
-
 function headPaths() {
   if (PATHS) return PATHS;
   const P = (build) => { const p = new Path2D(); build(p); return p; };
@@ -401,6 +418,16 @@ function headPaths() {
   const Q = (p, a, b, c, d) => p.quadraticCurveTo(...r(a, b), ...r(c, d));
   const B = (p, a, b, c, d, e, f) => p.bezierCurveTo(...r(a, b), ...r(c, d), ...r(e, f));
   PATHS = {
+    // A rounder cheek and a smaller chin.
+    faceSoft: P((p) => {
+      M(p, 0, -1);
+      B(p, 0.6, -1, 1.0, -0.55, 0.98, -0.05);
+      B(p, 0.97, 0.2, 1.05, 0.34, 0.95, 0.56);
+      B(p, 0.82, 0.84, 0.56, 0.98, 0.3, 0.98);
+      B(p, -0.14, 0.98, -0.68, 0.8, -0.87, 0.42);
+      B(p, -1.08, -0.05, -0.9, -1, 0, -1);
+      p.closePath();
+    }),
     face: P((p) => {
       M(p, 0, -1);
       B(p, 0.6, -1, 1.0, -0.55, 0.99, -0.05);
@@ -555,6 +582,18 @@ function headPaths() {
   return PATHS;
 }
 
+/** Flicks at the outer corner; `out` is which side that is. */
+function lashes(ctx, rx, ry, out) {
+  ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  for (const [a, len] of [[0.12, 0.6], [0.5, 0.55], [0.9, 0.42]]) {
+    const x = out * Math.cos(a) * rx, y = -Math.sin(a) * ry * 0.92;
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + out * rx * len * 0.6, y - ry * 0.06, x + out * rx * len * 0.8, y - ry * len * 0.42);
+  }
+  ctx.stroke();
+}
+
 function drawEye(ctx, x, y, rx, ry, face, lx) {
   const shut = Math.max(face.blink, face.squint);
   ctx.lineCap = 'round';
@@ -576,6 +615,12 @@ function drawEye(ctx, x, y, rx, ry, face, lx) {
     ctx.moveTo(x - rx, y + ry * 0.12);
     ctx.quadraticCurveTo(x, y + ry * 0.62, x + rx, y + ry * 0.12);
     ctx.stroke();
+    if (GEAR && GEAR.soft) {
+      ctx.save();
+      ctx.translate(x, y + ry * 0.5);
+      lashes(ctx, rx, ry * 0.5, x > 0.4 * R ? 1 : -1);
+      ctx.restore();
+    }
     return;
   }
   const open = 1 - shut;
@@ -587,7 +632,7 @@ function drawEye(ctx, x, y, rx, ry, face, lx) {
   ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
   ctx.fill();
   const gx = clamp(face.look * 0.2 + 0.12, -0.2, 0.22) * rx;
-  ctx.fillStyle = '#7a4322';
+  ctx.fillStyle = C.iris;
   ctx.beginPath();
   ctx.ellipse(gx, ry * 0.08, rx * 0.76, ry * 0.82, 0, 0, TAU);
   ctx.fill();
@@ -608,6 +653,7 @@ function drawEye(ctx, x, y, rx, ry, face, lx) {
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * 1.04, ry * 1.02, 0, Math.PI * 1.08, Math.PI * 1.92);
   ctx.stroke();
+  if (GEAR && GEAR.soft) lashes(ctx, rx, ry, x > 0.4 * R ? 1 : -1);
   ctx.restore();
 }
 
@@ -632,7 +678,10 @@ function drawMouth(ctx, face) {
     ctx.fill();
     return;
   }
-  ctx.lineWidth = 0.013;
+  if (GEAR && GEAR.soft) {
+    ctx.strokeStyle = '#b23a55';
+    ctx.lineWidth = 0.017;
+  } else ctx.lineWidth = 0.013;
   ctx.beginPath();
   ctx.moveTo(x - R * 0.2, y - R * 0.02);
   ctx.quadraticCurveTo(x + R * 0.01, y + R * (0.17 + face.mouth * 0.2), x + R * 0.21, y - R * 0.06);
@@ -641,6 +690,7 @@ function drawMouth(ctx, face) {
 
 /** Hair behind the face, without the live tuft. */
 function paintHairBack(ctx, P, lx) {
+  if (GEAR && GEAR.style) return paintStyleBack(ctx, C, GEAR, lx);
   paint(ctx, P.hairBack, C.hair);
   ctx.fillStyle = C.hairLo;
   ctx.fill(lx > 0 ? P.backShadeR : P.backShadeL);
@@ -648,9 +698,17 @@ function paintHairBack(ctx, P, lx) {
 
 /** The parts of the face that never move. */
 function paintFaceBase(ctx, P, lx) {
-  paint(ctx, P.face, C.skin);
+  const soft = !!(GEAR && GEAR.soft);
+  const face = soft ? P.faceSoft : P.face;
+  paint(ctx, face, C.skin);
   ctx.fillStyle = C.skinLo;
-  ctx.fill(lx > 0 ? P.faceShadeR : P.faceShadeL);
+  if (soft) {
+    ctx.save();
+    ctx.clip(face);
+    ctx.fill(lx > 0 ? P.faceShadeR : P.faceShadeL);
+    ctx.restore();
+  } else ctx.fill(lx > 0 ? P.faceShadeR : P.faceShadeL);
+  if (GEAR && GEAR.style) paintHairShadow(ctx, GEAR, face);
 
   // Ear, tucked just behind the sideburn.
   const ear = new Path2D();
@@ -662,15 +720,15 @@ function paintFaceBase(ctx, P, lx) {
   ctx.arc(-0.54 * R, 0.34 * R, 0.09 * R, -1.9, 1.3);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(240,104,92,0.34)';
+  ctx.fillStyle = C.blush;
   ctx.beginPath();
-  ctx.ellipse(0.02 * R, 0.55 * R, 0.19 * R, 0.11 * R, 0, 0, TAU);
+  ctx.ellipse(0.02 * R, 0.55 * R, (soft ? 0.23 : 0.19) * R, (soft ? 0.14 : 0.11) * R, 0, 0, TAU);
   ctx.moveTo(0.99 * R, 0.5 * R);
   ctx.ellipse(0.88 * R, 0.5 * R, 0.11 * R, 0.1 * R, 0, 0, TAU);
   ctx.fill();
 
   // Button nose.
-  ctx.strokeStyle = '#cf8660';
+  ctx.strokeStyle = C.nose;
   ctx.lineCap = 'round';
   ctx.lineWidth = 0.013;
   ctx.beginPath();
@@ -680,6 +738,7 @@ function paintFaceBase(ctx, P, lx) {
 }
 
 function paintBangs(ctx, P, lx) {
+  if (GEAR && GEAR.style) return paintStyleFront(ctx, C, GEAR, lx);
   paint(ctx, P.bangs, C.hair, 0);
   ctx.fillStyle = C.hairLo;
   ctx.fill(lx > 0 ? P.bangShadeR : P.bangShadeL);
@@ -697,8 +756,10 @@ function paintBangs(ctx, P, lx) {
 // The still parts of the head are the dearest to draw, so they are kept as
 // sprites at the size they appear on the device. Bounded, oldest out first.
 const SPRITES = new Map();
-const MAX_SPRITES = 24;
-const BOX = { x: -1.65 * R, y: -1.75 * R, w: 3.15 * R, h: 2.95 * R };
+const MAX_SPRITES = 48;
+const BOX = { x: -1.8 * R, y: -1.9 * R, w: 3.3 * R, h: 3.1 * R };
+// Long hair, tails and plaits reach further down and back.
+const HANG = { x: -2.3 * R, y: -1.1 * R, w: 2.9 * R, h: 3.8 * R };
 
 function makeCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -720,18 +781,18 @@ function spriteScale(ctx) {
   return ppu > 0 && ppu <= 720 ? ppu : 0;
 }
 
-function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
+function layer(ctx, name, painter, P, lx, ppu, dx, dy, box = BOX) {
   if (ppu) {
     const key = name + lx + ':' + ppu + (GEAR ? GEAR.spriteKey : '');
     let img = SPRITES.get(key);
     if (img) {
       SPRITES.delete(key);          // re-insert: the map's order is the age
     } else {
-      img = makeCanvas(Math.ceil(BOX.w * ppu), Math.ceil(BOX.h * ppu));
+      img = makeCanvas(Math.ceil(box.w * ppu), Math.ceil(box.h * ppu));
       const g = img && img.getContext('2d');
       if (g) {
         g.scale(ppu, ppu);
-        g.translate(-BOX.x, -BOX.y);
+        g.translate(-box.x, -box.y);
         g.lineJoin = 'round';
         g.lineCap = 'round';
         painter(g, P, lx);
@@ -740,7 +801,7 @@ function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
     }
     if (img) {
       SPRITES.set(key, img);
-      ctx.drawImage(img, BOX.x + dx, BOX.y + dy, img.width / ppu, img.height / ppu);
+      ctx.drawImage(img, box.x + dx, box.y + dy, img.width / ppu, img.height / ppu);
       return;
     }
   }
@@ -751,6 +812,44 @@ function layer(ctx, name, painter, P, lx, ppu, dx, dy) {
 }
 
 export function headCacheSize() { return SPRITES.size; }
+
+/** How far the free ends of hair and hems have swung, in a frame turned by `a`. */
+function swing(J, a, k) {
+  const hair = J.hair;
+  let x = hair ? hair.x * k : 0;
+  const y = hair ? hair.y * k : 0;
+  if (J.clip === 'walk' || J.clip === 'run') x += Math.sin(J.phase * TAU * 2) * 0.009;
+  const c = Math.cos(-a), s = Math.sin(-a);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
+const STILL = { x: 0, y: 0 };
+const paintBehind = (g) => drawHairBehind(g, C, GEAR, STILL);
+const paintFront = (g) => drawHairFront(g, C, GEAR, STILL);
+const paintSpecs = (g) => drawExtra(g, C, 2, false);
+const paintExtra = (g) => drawExtra(g, C, GEAR.extra, GEAR.covered);
+
+/**
+ * A cached picture of hair that hangs, leaned over so its free end swings. The
+ * lean leaves the roots where they are.
+ */
+function swinging(ctx, name, painter, lx, ppu, sway) {
+  ctx.save();
+  ctx.transform(1, 0, sway.x / (2 * R), 1 + sway.y / (2 * R), 0, 0);
+  layer(ctx, name, painter, null, lx, ppu, 0, 0, HANG);
+  ctx.restore();
+}
+
+/** Long hair, a tail or a plait, down behind the back. */
+function drawHanging(ctx, J, lx, cache) {
+  const { head } = J;
+  const ppu = cache ? spriteScale(ctx) : 0;
+  ctx.save();
+  ctx.translate(head.x, head.y);
+  ctx.rotate(head.a);
+  swinging(ctx, 'hang', paintBehind, lx, ppu, swing(J, head.a, 1.7));
+  ctx.restore();
+}
 
 function drawHead(ctx, J, lx, cache) {
   const P = headPaths();
@@ -773,16 +872,19 @@ function drawHead(ctx, J, lx, cache) {
   tuft.closePath();
   // A hat or helmet holds the tuft down; a crown sits round it.
   const covered = GEAR && (GEAR.helmet || (GEAR.hat && GEAR.hat !== 'crown'));
-  if (!covered) paint(ctx, tuft, C.hair);
+  const style = GEAR ? GEAR.style | 0 : 0;
+  if (!covered && !style) paint(ctx, tuft, C.hair);
   layer(ctx, 'back', paintHairBack, P, lx, ppu, bx, by);
   layer(ctx, 'face', paintFaceBase, P, lx, ppu, 0, 0);
 
   // Fringe shadow on the forehead, then the features that move.
-  ctx.save();
-  ctx.translate(hx * 0.3, 0);
-  ctx.fillStyle = 'rgba(190,100,62,0.3)';
-  ctx.fill(P.browShadow);
-  ctx.restore();
+  if (!style) {
+    ctx.save();
+    ctx.translate(hx * 0.3, 0);
+    ctx.fillStyle = 'rgba(190,100,62,0.3)';
+    ctx.fill(P.browShadow);
+    ctx.restore();
+  }
 
   drawEye(ctx, 0.2 * R, 0.18 * R, 0.175 * R, 0.265 * R, face, lx);
   drawEye(ctx, 0.74 * R, 0.17 * R, 0.135 * R, 0.25 * R, face, lx);
@@ -791,7 +893,7 @@ function drawHead(ctx, J, lx, cache) {
   const lift = Math.min(1, face.mouth) * 0.06 - face.squint * 0.02;
   ctx.strokeStyle = C.hairLo;
   ctx.lineCap = 'round';
-  ctx.lineWidth = 0.016;
+  ctx.lineWidth = GEAR && GEAR.soft ? 0.011 : 0.016;
   ctx.beginPath();
   ctx.moveTo(0.02 * R, (-0.14 - lift) * R);
   ctx.quadraticCurveTo(0.2 * R, (-0.25 - lift) * R, 0.37 * R, (-0.17 - lift + face.squint * 0.1) * R);
@@ -800,10 +902,14 @@ function drawHead(ctx, J, lx, cache) {
   ctx.stroke();
 
   drawMouth(ctx, face);
+  const extra = GEAR ? GEAR.extra | 0 : 0;
+  if (extra === 2) layer(ctx, 'specs', paintSpecs, null, lx, ppu, 0, 0);
   layer(ctx, 'bangs', paintBangs, P, lx, ppu, hx * 0.5, hy * 0.5);
+  if (style) swinging(ctx, 'front', paintFront, lx, ppu, swing(J, head.a, 1.3));
   if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
   if (GEAR && GEAR.lamp) drawLamp(ctx);
   else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
+  if (extra && extra !== 2) layer(ctx, 'extra', paintExtra, null, lx, ppu, 0, 0);
   ctx.restore();
 }
 
@@ -891,27 +997,6 @@ function shoulderPlate(ctx, s, e, far) {
   ctx.beginPath();
   ctx.arc(s.x + Math.cos(a) * 0.02 - 0.012, s.y + Math.sin(a) * 0.02 - 0.016, 0.013, 0, TAU);
   ctx.fill();
-}
-
-/** A path in head units. */
-function headShape(build) {
-  const p = new Path2D();
-  build(
-    (x, y) => p.moveTo(x * R, y * R),
-    (a, b, x, y) => p.quadraticCurveTo(a * R, b * R, x * R, y * R),
-    (a, b, c, d, x, y) => p.bezierCurveTo(a * R, b * R, c * R, d * R, x * R, y * R),
-  );
-  p.closePath();
-  return p;
-}
-
-function headLine(ctx, color, width, build) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  build((x, y) => ctx.moveTo(x * R, y * R), (a, b, x, y) => ctx.quadraticCurveTo(a * R, b * R, x * R, y * R));
-  ctx.stroke();
 }
 
 /** Over the hair and down the back of the head; the face stays clear. */
@@ -1080,6 +1165,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   if (boat) drawOar(ctx, J.far.hand, 0.14, -0.27, true);
   drawSleeve(ctx, J.far, true, lx);
   drawPalm(ctx, J.far, true);
+  if (gear && gear.style) drawHanging(ctx, J, lx, cache);
   drawLeg(ctx, J.farLeg, true, lx, null);
   // The donkey goes over his far leg and under the near one.
   if (mount) {
@@ -1089,6 +1175,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
     ctx.lineCap = 'round';
   }
   drawLeg(ctx, J.nearLeg, false, lx, J.hip);
+  if (gear && gear.skirt) drawSkirt(ctx, C, J, gear.skirt === 'dress', swing(J, 0, 0.55), lx);
   drawTorso(ctx, J, lx);
   if (boat) {
     drawHead(ctx, J, lx, cache);

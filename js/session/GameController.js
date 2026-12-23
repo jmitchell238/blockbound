@@ -1,6 +1,7 @@
 import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
-import { cleanLook, setLook } from '../interact/look.js';
+import { cleanLook } from '../interact/look.js';
+import { chosenLook } from '../save/characters.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
 import { isShaped, feetInside } from '../world/shapes.js';
 import { CROPS, isSeed } from '../content/crops.js';
@@ -65,7 +66,7 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer,
 } from '../audio/audio.js';
-import { save, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen } from '../save/save.js';
+import { save, library, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
 import { mapLayout, makeView, panView, zoomView, centreOn, minimapTapRect } from '../render/mapView.js';
 import { held } from '../input/input.js';
@@ -190,6 +191,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     wrapAccum: 0,
   };
   const cam = { x: player.x, y: player.y - 0.5, zoom: 1 };
+  // The chosen character's clothes, in whichever world.
+  if (library.players) player.look = chosenLook(library);
   // Saved in the saddle: put him back, or leave the donkey standing there.
   for (const a of ents.animals || []) {
     if (!a.ridden) continue;
@@ -229,8 +232,10 @@ export async function createSession(opts) {
       seed = world.seed;
     }
     inv = deserializeInv(save.inv);
+    if (save.newHere) applyStarterKit(inv, save.difficultyId || difficultyId);
     timeOfDay = save.timeOfDay != null ? save.timeOfDay : 0.28;
     ents = deserializeEntities(save.ents);
+    if (save.otherRider) for (const a of ents.animals || []) a.ridden = false;
     difficultyId = save.difficultyId || difficultyId;
     if (save.player) {
       player = makePlayer(save.player.x, save.player.y);
@@ -3427,13 +3432,10 @@ function menuPointer(x, y, phase, opts) {
       syncEquippedTool(inv);
       return true;
     }
-    if (h.kind === 'look' || h.kind === 'lookDone') {
-      ui.lookOpen = h.kind === 'look';
+    if (h.kind === 'look') {
+      // main.js puts the wardrobe over the game.
+      ui.lookOpen = true;
       ui.invPick = null;
-      return true;
-    }
-    if (h.kind === 'swatch') {
-      s.player.look = setLook(s.player.look, h.key, h.v);
       return true;
     }
     if (h.kind === 'put') {

@@ -146,8 +146,9 @@ function stroll(s, t) {
 }
 
 /** Draw the scene. `now` is in milliseconds. */
-export function drawTitleScene(ctx, now) {
+export function drawTitleScene(ctx, now, look = null) {
   if (!scene || scene.w !== WORLD_W) scene = build();
+  scene.player.look = look;
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Start him resting by the fire rather than mid-stride.
   stroll(scene, still ? 3 : now / 1000 + 2);
