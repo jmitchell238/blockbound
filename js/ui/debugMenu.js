@@ -232,6 +232,13 @@ async function savesPage(box) {
     auto.append(btn('Put it back how it was', () => back('auto', 'the world')), keep);
   }
   box.append(auto);
+  if (have.new) {
+    const row = el('div', 'debug-slot');
+    row.dataset.slot = 'new';
+    row.append(el('p', 'debug-label', `Before new things were added: ${when(have.new.at)}, ${size(have.new.size)}`),
+      btn('Put it back', () => back('new', 'the world without the new things')));
+    box.append(row);
+  }
   for (const slot of ['1', '2', '3']) {
     const row = el('div', 'debug-slot');
     row.dataset.slot = slot;

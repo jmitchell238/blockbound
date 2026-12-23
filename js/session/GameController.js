@@ -103,6 +103,8 @@ import {
 } from '../interact/portals.js';
 import { getPrefab } from '../content/prefabs.js';
 import { applyCheats } from './debugActions.js';
+import { ADDITIONS, missingAdditions } from '../world/additions.js';
+import { bringNewThings } from './newThings.js';
 
 const WEAK_SPARK = '#77716c';
 
@@ -227,14 +229,16 @@ export async function createSession(opts) {
   let seed = (Math.random() * 1e9) | 0;
   let ents = null;
   let difficultyId = opts.difficultyId || save.difficultyId || 'normal';
+  const additions = opts.additions || ADDITIONS;
 
   if (opts.continueSave && save.hasWorld && save.world) {
     world = deserializeWorld(save.world);
     if (!world) {
       applyWorldSize((save.worldSize | 0) || worldSizePreset(save.worldSizeId || 'standard').w);
-      world = await generateWorldAsync(save.seed || seed, opts.onProgress);
+      world = await generateWorldAsync(save.seed || seed, opts.onProgress, additions);
     } else {
       seed = world.seed;
+      if (missingAdditions(world.meta, additions).length) world = await bringNewThings(world, additions);
     }
     inv = deserializeInv(save.inv);
     if (save.newHere) applyStarterKit(inv, save.difficultyId || difficultyId);
@@ -264,7 +268,7 @@ export async function createSession(opts) {
     seed = (seed >>> 0) || 1;
     const size = worldSizePreset(opts.worldSizeId || save.worldSizeId || 'standard');
     applyWorldSize(size.w);
-    world = await generateWorldAsync(seed, opts.onProgress);
+    world = await generateWorldAsync(seed, opts.onProgress, additions);
     const sp = findSpawn(world);
     player = makePlayer(sp.x, sp.y);
     inv = makeInventory();
@@ -280,6 +284,7 @@ export async function createSession(opts) {
 
   const made = _finishSession(world, player, inv, timeOfDay, seed, ents, opts.input, difficultyId);
   if (world.meta && !getDifficulty(difficultyId).creative) grantOwned(world.meta, made.stats, null, made);
+  made.additions = additions;
   return made;
 }
 
@@ -369,6 +374,7 @@ export async function enterPlay(continueSave, extra) {
     seed: extra.seed,
     onProgress: extra.onProgress,
     input: extra.input,
+    additions: extra.additions,
   });
   // Apply saved control scheme immediately (pointer events read input.controlMode)
   if (session) {

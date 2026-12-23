@@ -10,6 +10,7 @@ import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
 import { placeTreasure } from './treasure.js';
+import { ADDITIONS, applyAdditions } from './additions.js';
 import { placeVillages } from './villages.js';
 import { planLand, SNOW_LINE, ROCK_LINE } from './land.js';
 import { carveUnderground } from './underground.js';
@@ -362,11 +363,13 @@ const RUN = 32;
  * Every step of making a world, stopping often to say how far it has got. Both
  * ways of making one run exactly this, so they give the same world.
  */
-function* buildWorld(world) {
+function* buildWorld(world, additions) {
   const { seed } = world;
   const rng = makeRng(seed);
   world.land = planLand(world);
   world.meta.land = 2;
+  // Explored ground is recorded from its first day; see additions.js.
+  world.meta.tracked = 1;
   yield 0.08;
 
   const fill = columnFiller(world, rng, seed);
@@ -388,6 +391,7 @@ function* buildWorld(world) {
   placeVillages(world);
   yield 0.87;
   placeTreasure(world);
+  if (additions.length) applyAdditions(world, additions, { fresh: true });
   yield 0.9;
   recomputeSkyLight(world);
   yield 0.94;
@@ -399,10 +403,10 @@ function* buildWorld(world) {
 /**
  * Generate a full wrapping world. Optional onProgress(0..1) for UI.
  */
-export function generateWorld(seed, onProgress) {
+export function generateWorld(seed, onProgress, additions = ADDITIONS) {
   const world = makeWorld(seed | 0);
   const report = typeof onProgress === 'function' ? onProgress : function () {};
-  for (const p of buildWorld(world)) report(p);
+  for (const p of buildWorld(world, additions)) report(p);
   report(1);
   return world;
 }
@@ -421,17 +425,17 @@ export function _yieldFrame() {
  * Same as generateWorld but yields between strips so the progress UI can paint
  * (important for Epic 16k on slower devices).
  */
-export async function generateWorldAsync(seed, onProgress) {
+export async function generateWorldAsync(seed, onProgress, additions = ADDITIONS) {
   // For small maps, sync path is fine
   if (WORLD_W <= 2048) {
-    return generateWorld(seed, onProgress);
+    return generateWorld(seed, onProgress, additions);
   }
 
   const world = makeWorld(seed | 0);
   const report = typeof onProgress === 'function' ? onProgress : function () {};
   // Work for a few frames' worth of time, then let the progress bar paint.
   let since = performance.now();
-  for (const p of buildWorld(world)) {
+  for (const p of buildWorld(world, additions)) {
     if (performance.now() - since < WORK_MS) continue;
     report(p);
     await _yieldFrame();

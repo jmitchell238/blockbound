@@ -479,6 +479,8 @@ RUN.recipesNone = (s) => {
 RUN.mapAll = showAllMap;
 RUN.mapNone = (s) => {
   exploredOf(s.world, s.player).cols.fill(0);
+  // The record of where he has been is no longer whole (world/additions.js).
+  delete s.world.meta.tracked;
   if (s.exploreState) s.exploreState.key = null;
   return 'The map is blank again';
 };

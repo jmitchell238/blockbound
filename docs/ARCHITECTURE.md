@@ -150,6 +150,30 @@ constraints are worth preserving:
 Work is driven by an active-cell queue (`scheduleCell`), so a still world costs
 nothing per frame.
 
+### Adding a material or place so old worlds get it
+
+Anything new that the ground holds goes in as one row of `ADDITIONS` in
+`js/world/additions.js` (the header there gives the fields), not as a new step
+in world making. The same row serves new worlds (`buildWorld`) and old ones
+(`js/session/newThings.js`, on opening, before play).
+
+1. Add the block as usual (`content/blocks.js`, textures, and for an ore its
+   row in `content/materials.js`).
+2. Add the row, with an `id` that will never change or be reused. A kind of
+   thing that is neither a `vein` nor a `site` needs a placer, its rule in
+   `additionsCheck.js`, and tests.
+3. For a `site`, read where it went with `siteSpot(world, id)`. Null means there
+   was no untouched room (always so for cave sites in older worlds): provide a
+   fallback that leaves the ground alone.
+4. A shipped row is finished. To change what it places, add a row with a new id.
+
+What keeps worlds safe: `MARGINS` round everything explored or made (wider when
+the world was not recorded from its first day, `meta.tracked`); a spare copy of
+the save in its own slot; an independent check of every changed cell; and the
+new save written at once or not at all. `meta.added` says what a world has.
+Never loosen the margins to make something fit, and keep `tracked` true only
+while the explored map is complete.
+
 ---
 
 ## 4. The session object

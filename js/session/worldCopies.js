@@ -6,7 +6,8 @@ import { applyWorldSize } from '../core/worldSize.js';
 import {
   activeWorldId, sessionSaveText, writeRestoredSave, loadWorldData, getWorldMeta,
 } from '../save/save.js';
-import { putCopy, getCopy, listCopies, dropCopy } from '../save/copies.js';
+import { putCopy, getCopy, listCopies, dropCopy, NEW_SLOT } from '../save/copies.js';
+import { declineAdditions } from './newThings.js';
 import { getSession, enterPlay } from './GameController.js';
 
 const gone = { ok: false, why: 'That world is not open any more' };
@@ -71,7 +72,10 @@ export async function restoreCopy(s, slot) {
   if (s !== getSession()) return gone;
   // From here the running game must not save over what is being put back.
   s.noSave = true;
-  if (!writeRestoredSave(id, rec.payload, rec.stats)) {
+  const { added, ...stats } = rec.stats || {};
+  // Put back from before new things: they are not to come straight back.
+  const payload = slot === NEW_SLOT ? declineAdditions(rec.payload, added) : rec.payload;
+  if (!writeRestoredSave(id, payload, stats)) {
     s.noSave = false;
     return { ok: false, why: 'This device is out of room. Nothing was changed' };
   }
@@ -79,7 +83,7 @@ export async function restoreCopy(s, slot) {
   loadWorldData(id);
   const meta = getWorldMeta(id);
   applyWorldSize(meta.worldSize);
-  await enterPlay(true, { worldSizeId: meta.worldSizeId, difficultyId: meta.difficultyId, input: s.input });
+  await enterPlay(true, { worldSizeId: meta.worldSizeId, difficultyId: meta.difficultyId, input: s.input, additions: s.additions });
   const now = getSession();
   // The pictures shown over the game stay as they were set.
   if (dbg && now) now.dbg = { show: dbg.show, draw: dbg.draw };

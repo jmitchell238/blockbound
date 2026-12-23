@@ -155,6 +155,10 @@ export function serializeMeta(meta) {
     // Where he has been, for the big map. Older saves have none.
     explored: packExplored(meta.explored),
     fresh: Object.assign({}, meta.fresh || {}),
+    // Recorded from its first day, and which additions it has (world/additions.js).
+    // Both left out of saves that have neither.
+    tracked: meta.tracked ? 1 : undefined,
+    added: meta.added && Object.keys(meta.added).length ? { ...meta.added } : undefined,
   };
 }
 
@@ -185,5 +189,7 @@ export function deserializeMeta(data) {
   if (typeof data.explored === 'string') meta.explored = data.explored;
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
+  if (data.tracked) meta.tracked = 1;
+  if (data.added) meta.added = { ...data.added };
   return meta;
 }

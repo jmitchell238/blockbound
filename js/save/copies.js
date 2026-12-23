@@ -3,9 +3,11 @@
  *
  * They live in IndexedDB, apart from the saves in localStorage, so a copy can
  * never crowd out the real save. At most one automatic copy and three slots per
- * world, each gzipped where the browser can.
+ * world, each gzipped where the browser can. One more, NEW_SLOT, holds the world
+ * as it was before new things were put into it (js/session/newThings.js).
  */
-export const COPY_SLOTS = ['auto', '1', '2', '3'];
+export const NEW_SLOT = 'new';
+export const COPY_SLOTS = ['auto', '1', '2', '3', NEW_SLOT];
 
 const DB = 'blockbound-copies';
 const STORE = 'copies';
