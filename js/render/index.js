@@ -2429,7 +2429,9 @@ function drawGuide(ctx, ui) {
       const kind = (id) => String(id).replace(/_(pine|spruce)$/, '');
       const chosen = kind(ui.craftSelected) === to.recipe;
       at = (chosen && hits.find(h => h.kind === 'craft' && kind(h.recipe.id) === to.recipe && h.stationOk))
-        || (!chosen && hits.find(h => h.kind === 'select' && kind(h.id) === to.recipe));
+        || (!chosen && hits.find(h => h.kind === 'select' && kind(h.id) === to.recipe))
+        // Folded away: point at the slot it is in.
+        || (!chosen && hits.find(h => h.kind === 'family' && h.ids.some(id => kind(id) === to.recipe)));
     }
   } else if (!panel) {
     if (to.slot != null) at = hudLayout(W, H, HOTBAR_SIZE).slots[to.slot];

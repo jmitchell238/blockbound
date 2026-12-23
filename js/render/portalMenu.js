@@ -8,6 +8,7 @@ import { portalLayout } from './portalLayout.js';
 import { words, box, outline, button, shade, windowBox, closeButton, arrow } from './menus.js';
 import { minimapPixels } from './index.js';
 import { drawPortalIcon } from './portalArt.js';
+import { swipeList, clipRect } from '../ui/swipe.js';
 
 const SOFT = '#c4e6d2';
 const GOLD = '#ffd873';
@@ -82,10 +83,30 @@ export function drawPortalPanel(ctx, world, ui) {
   const per = L.cards.length;
   const rowsAll = Math.ceil(others.length / L.cols);
   const maxScroll = Math.max(0, rowsAll - L.rows);
-  open.scroll = Math.max(0, Math.min(maxScroll, open.scroll | 0));
-  const first = open.scroll * L.cols;
-  others.slice(first, first + per).forEach((p, i) => {
-    const c = L.cards[i];
+  open.scroll = Math.max(0, Math.min(maxScroll, open.scroll || 0));
+  const step = L.cards[0].h + 8;
+  const view = { x: L.cards[0].x, y: L.cards[0].y, w: L.here.w, h: L.rows * step - 8 };
+  swipeList(ui, {
+    key: 'portals', area: view, step, max: maxScroll,
+    live: () => ui.portalOpen === open, get: () => open.scroll, set: (v) => { open.scroll = v; },
+  });
+  const top = Math.floor(open.scroll);
+  const shift = Math.round((open.scroll - top) * step);
+  const first = top * L.cols;
+  const tap = (kind, p, r) => {
+    const part = clipRect(r, view);
+    if (part) hits.push({ kind, x0: p.x, y0: p.y, ...part });
+  };
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(view.x - 2, view.y, view.w + 4, view.h);
+  ctx.clip();
+  // One more row than fits shows while the list is between two.
+  others.slice(first, first + per + (shift ? L.cols : 0)).forEach((p, i) => {
+    const col = L.cards[i % L.cols];
+    const down = Math.floor(i / L.cols) * step - shift;
+    const at = (r) => ({ ...r, y: r.y + down });
+    const c = { ...at(col), textX: col.textX, textW: col.textW, picture: at(col.picture), go: at(col.go), rename: at(col.rename) };
     box(ctx, c, 10, '#0c2116');
     outline(ctx, c, 10, '#2f5c41', 1.5);
     const pic = c.picture;
@@ -101,14 +122,17 @@ export function drawPortalPanel(ctx, world, ui) {
     words(ctx, p.way.detail, c.textX, c.y + 46, c.textW, 11, GOLD, 'left', 600);
     button(ctx, c.go, 'Go', 'green', 16);
     button(ctx, c.rename, 'Rename', 'slate', 12);
-    hits.push({ kind: 'go', x0: p.x, y0: p.y, ...c.go }, { kind: 'rename', x0: p.x, y0: p.y, ...c.rename });
+    tap('go', p, c.go);
+    tap('rename', p, c.rename);
   });
+  ctx.restore();
 
   if (maxScroll > 0) {
     arrow(ctx, L.up, -1, open.scroll > 0);
     arrow(ctx, L.down, 1, open.scroll < maxScroll);
     hits.push({ kind: 'scroll', dir: -1, ...L.up }, { kind: 'scroll', dir: 1, ...L.down });
-    words(ctx, (first + 1) + '–' + Math.min(others.length, first + per) + ' of ' + others.length,
+    const from = Math.round(open.scroll) * L.cols;
+    words(ctx, (from + 1) + '–' + Math.min(others.length, from + per) + ' of ' + others.length,
       L.foot.x, L.foot.y, L.foot.w, 12, SOFT, 'center');
   }
 }

@@ -8,7 +8,7 @@ export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, D
 
 /** kind -> item id, display name and the front block it is made from. */
 export const WALL_TYPES = {
-  [WALL.WOOD]:  { item: 'wall_wood', name: 'Wood Wall', from: BLOCK.PLANKS, color: '#7a5830' },
+  [WALL.WOOD]:  { item: 'wall_wood', name: 'Oak Wall', from: BLOCK.PLANKS, color: '#7a5830' },
   [WALL.STONE]: { item: 'wall_stone', name: 'Stone Wall', from: BLOCK.STONE, color: '#5b616d' },
   [WALL.BRICK]: { item: 'wall_brick', name: 'Brick Wall', from: BLOCK.BRICK, color: '#7a3a31' },
   [WALL.GLASS]: { item: 'wall_glass', name: 'Glass Wall', from: BLOCK.GLASS, color: '#a8d8ff' },

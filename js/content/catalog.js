@@ -1,10 +1,11 @@
 /** The Creative catalogue's groups and search. Pure. */
-import { BLOCK, isDecor, oakOf } from './blocks.js';
+import { BLOCK, isDecor, isLog, oakOf } from './blocks.js';
 import { FOOD, isArmour, isTool } from './tools.js';
 import { SEED_ITEMS } from './crops.js';
-import { WALL_ITEMS } from './walls.js';
+import { WALL_ITEMS, WALL_TYPES, wallKind } from './walls.js';
 import { itemName } from './items.js';
 import { SPAWN_EGGS, isSpawnEgg } from './spawneggs.js';
+import { familyOfItem } from './families.js';
 
 export const CREATIVE_TABS = [
   { id: 'all', label: 'All' },
@@ -40,13 +41,23 @@ export function creativeGroup(id) {
 /** Words a child might type that are not in an item's own name. */
 const ALSO = { wear: 'armor', tools: 'tool', food: 'food', farm: 'farm', walls: 'wall', blocks: 'block', decor: 'decor' };
 
+/** 'wood' finds the logs, and what is made straight from any wood. */
+function ofWood(id) {
+  const from = wallKind(id) ? WALL_TYPES[wallKind(id)].from : id;
+  if (typeof from !== 'number') return false;
+  const oak = oakOf(from);
+  return isLog(from) || oak === BLOCK.PLANKS || oak === BLOCK.HALF_WOOD || oak === BLOCK.SLOPE_WOOD;
+}
+
 /** A typed search looks through every group; otherwise the tab decides. */
 export function filterCatalog(list, tab, query) {
   const want = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (want.length) {
     return list.filter(id => {
       const also = isSpawnEgg(id) ? (SPAWN_EGGS[id].family === 'mob' ? 'mob monster' : 'animal') : ALSO[creativeGroup(id)];
-      const hay = (itemName(id) + ' ' + (also || '')).toLowerCase();
+      // The name of its family finds a thing too.
+      const family = familyOfItem(id);
+      const hay = [itemName(id), also, family && family.name, ofWood(id) && 'wood'].filter(Boolean).join(' ').toLowerCase();
       return want.every(w => hay.includes(w));
     });
   }

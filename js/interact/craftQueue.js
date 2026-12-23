@@ -7,7 +7,7 @@
  */
 import { BLOCK, BENCHES } from '../content/blocks.js';
 import { TOOLS, isTool } from '../content/tools.js';
-import { itemName } from '../content/items.js';
+import { itemName, ingredientName } from '../content/items.js';
 import { getTile, wrapDeltaX, wrapX } from '../world/index.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
 import { addItem, canStack } from '../inventory/inventory.js';
@@ -288,7 +288,7 @@ export function stepQueue(q, dt, ctx) {
     const chests = nearbyChests(world, player.x, player.y);
     const miss = missingFor(inv, chests, recipe)[0];
     if (miss || !canFit(inv, chests, recipe)) {
-      events.push({ type: 'stopped', recipe, why: miss ? 'Out of ' + itemName(miss.id) : 'Your bag is full' });
+      events.push({ type: 'stopped', recipe, why: miss ? 'Out of ' + ingredientName(miss.id, miss.exact) : 'Your bag is full' });
       cancelJob(q, 0, ctx);
       return events;
     }

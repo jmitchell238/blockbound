@@ -49,7 +49,7 @@ await section('Unlocking', () => {
   v.hotbar[0] = slot(BLOCK.WOOD, 3);
   let found = U.learnFromInventory(meta, v);
   ok(found.map(r => r.id).join() === 'planks', 'holding wood unlocks planks');
-  ok(U.unlockMessage(found) === 'New recipe: Planks' && meta.fresh.planks === 1, 'one recipe is named and marked new');
+  ok(U.unlockMessage(found) === 'New recipe: Oak Planks' && meta.fresh.planks === 1, 'one recipe is named and marked new');
   ok(U.learnFromInventory(meta, v).length === 0, 'and only announced once');
   v.bag[0] = slot(BLOCK.PLANKS, 4);
   found = U.learnFromInventory(meta, v);

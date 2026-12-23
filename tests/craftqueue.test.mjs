@@ -100,7 +100,7 @@ await section('One item a second, made by hand', async () => {
   a.run(4.2);
   ok(a.count(PLANKS) === 20 && a.count(WOOD) === 0 && !a.jobs(), 'five batches in about five seconds');
   ok(a.s.ui.work === null && a.s.player.working === null, 'then the hammering stops');
-  ok(/Made Planks|recipe/.test(a.s.ui.toast), `and says so (${a.s.ui.toast})`);
+  ok(/Made Oak Planks|recipe/.test(a.s.ui.toast), `and says so (${a.s.ui.toast})`);
 });
 
 await section('He walks to the station', async () => {
@@ -226,7 +226,7 @@ await section('Cancel, running out, a full bag and eight jobs', async () => {
   b.s.inv.hotbar[0] = null;
   const heard = [];
   b.run(1.5, () => heard.push(b.s.ui.toast));
-  const said = heard.find(t => /Out of .* stopped Planks/.test(t));
+  const said = heard.find(t => /Out of .* stopped Oak Planks/.test(t));
   ok(said, `out of materials is said plainly (${said})`);
   b.run(2.5);
   ok(b.count('stick') === 4 && b.count(PLANKS) === 8 && !b.jobs(), `and the next job is done (${b.count(PLANKS)} planks)`);

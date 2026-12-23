@@ -4,6 +4,7 @@ import { ACHIEVEMENTS } from '../content/milestones.js';
 import { windowBox, closeButton, button, words, box, outline, shade, arrow } from './menus.js';
 import { drawCached } from './hudDraw.js';
 import { guideLayout, bannerRect, awardsLayout } from './guideLayout.js';
+import { swipeList } from '../ui/swipe.js';
 
 /** The card holds still, so it is painted once and copied until its words change. */
 export function drawGuideCard(ctx, card) {
@@ -85,13 +86,24 @@ export function drawAwardsPanel(ctx, meta, ui, drawItemIcon) {
   words(ctx, n + ' of ' + ACHIEVEMENTS.length, L.close.x - 12, L.win.y + 32, 100, 15, '#ffd23f', 'right', 800);
   closeButton(ctx, L.close, hits);
 
-  ui.awardsScroll = Math.max(0, Math.min(L.maxScroll, ui.awardsScroll | 0));
-  ui.awardsArea = { ...L.area, step: L.rowH + L.gap };
-  const start = ui.awardsScroll * L.cols;
-  ACHIEVEMENTS.slice(start, start + L.cols * L.rows).forEach((a, i) => {
+  ui.awardsScroll = Math.max(0, Math.min(L.maxScroll, ui.awardsScroll || 0));
+  const step = L.rowH + L.gap;
+  const view = { x: L.area.x, y: L.area.y, w: L.area.w, h: L.rows * step - L.gap };
+  swipeList(ui, {
+    key: 'awards', area: view, step, max: L.maxScroll,
+    live: () => !!ui.awardsOpen, get: () => ui.awardsScroll, set: (v) => { ui.awardsScroll = v; },
+  });
+  const top = Math.floor(ui.awardsScroll);
+  const shift = Math.round((ui.awardsScroll - top) * step);
+  const start = top * L.cols;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(view.x - 2, view.y, view.w + 4, view.h);
+  ctx.clip();
+  ACHIEVEMENTS.slice(start, start + L.cols * (L.rows + (shift ? 1 : 0))).forEach((a, i) => {
     const r = {
       x: L.area.x + (i % L.cols) * (L.cellW + L.gap),
-      y: L.area.y + Math.floor(i / L.cols) * (L.rowH + L.gap),
+      y: L.area.y + Math.floor(i / L.cols) * step - shift,
       w: L.cellW, h: L.rowH,
     };
     const on = !!got[a.id];
@@ -103,6 +115,7 @@ export function drawAwardsPanel(ctx, meta, ui, drawItemIcon) {
     words(ctx, a.name, r.x + 52, r.y + 23, r.w - 60, 14, on ? '#ffe9a3' : '#8fa89a', 'left', 800);
     words(ctx, a.line, r.x + 52, r.y + 42, r.w - 60, 12, on ? '#f2fff7' : '#b4cabd', 'left', 600);
   });
+  ctx.restore();
   if (L.maxScroll > 0) {
     arrow(ctx, L.up, -1, ui.awardsScroll > 0);
     arrow(ctx, L.down, 1, ui.awardsScroll < L.maxScroll);

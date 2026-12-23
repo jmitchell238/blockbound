@@ -32,7 +32,7 @@ const armourRecipes = () => MATERIALS.filter(m => m.craft && m.armour).flatMap(m
 /** Crafting recipes. station: 'hand' | 'workbench' | 'bench2' | 'bench3' | 'furnace' | 'cook' (campfire or furnace).
  * bench2 and bench3 need a Workbench of that level or higher. */
 export const RECIPES = [
-  { id: 'planks', name: 'Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1, OWN]], out: [BLOCK.PLANKS, 4] },
+  { id: 'planks', name: 'Oak Planks ×4', station: 'hand', in: [[BLOCK.WOOD, 1, OWN]], out: [BLOCK.PLANKS, 4] },
   { id: 'stick', name: 'Sticks ×4', station: 'hand', in: [[BLOCK.PLANKS, 1]], out: ['stick', 4] },
   { id: 'torch', name: 'Torch ×4', station: 'hand', in: [['stick', 1], [BLOCK.COAL, 1]], out: [BLOCK.TORCH, 4] },
   { id: 'lantern', name: 'Lantern', station: 'workbench', in: [['iron_ingot', 1], [BLOCK.TORCH, 1], [BLOCK.GLASS, 1]], out: [BLOCK.LANTERN, 1] },
@@ -87,9 +87,9 @@ export const RECIPES = [
   { id: 'brick', name: 'Brick', station: 'furnace', in: [[BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: [BLOCK.BRICK, 1] },
   { id: 'sandstone', name: 'Sandstone', station: 'hand', in: [[BLOCK.SAND, 1]], out: [BLOCK.SANDSTONE, 1] },
   // Two shapes from one block: nothing gained, nothing lost.
-  ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_half', name: m.name + ' Half Block ×2', station: 'hand',
+  ...SHAPE_MATS.map((m, i) => ({ id: m.key + '_half', name: m.name + ' Half Block ×2', station: 'hand',
     in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.HALF_WOOD + i, 2] })),
-  ...SHAPE_MATS.map((m, i) => ({ id: m.name.toLowerCase() + '_slope', name: m.name + ' Slope ×2', station: 'hand',
+  ...SHAPE_MATS.map((m, i) => ({ id: m.key + '_slope', name: m.name + ' Slope ×2', station: 'hand',
     in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
   { id: 'stone_arch', name: 'Stone Arch ×2', station: 'hand', in: [[BLOCK.STONE, 1]], out: [BLOCK.ARCH_STONE, 2] },
   { id: 'brick_arch', name: 'Brick Arch ×2', station: 'hand', in: [[BLOCK.BRICK, 1]], out: [BLOCK.ARCH_BRICK, 2] },
@@ -129,7 +129,7 @@ for (const wood of WOODS.slice(1)) {
   const planks = inWood(BLOCK.PLANKS, wood);
   for (const of of IN_EACH_WOOD) {
     const r = RECIPES.find(q => q.id === of);
-    const name = r.name.startsWith('Wood ') ? Wood + r.name.slice(4) : Wood + ' ' + r.name;
+    const name = Wood + ' ' + r.name.replace(/^Oak /, '');
     RECIPES.push({
       id: of + '_' + wood, of, wood, name, station: r.station,
       // A ladder is all sticks in oak, which would not be made of this wood.

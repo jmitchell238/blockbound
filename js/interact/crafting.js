@@ -39,7 +39,7 @@ export function missingFor(inv, chests, recipe, batches = 1) {
   if (craftRules.free) return miss;
   for (const [id, n, exact] of recipe.in) {
     const have = countFor(inv, id, exact) + chestCount(chests, id, exact);
-    if (have < n * batches) miss.push({ id, need: n * batches, have });
+    if (have < n * batches) miss.push({ id, exact, need: n * batches, have });
   }
   return miss;
 }

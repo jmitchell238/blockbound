@@ -93,7 +93,7 @@ const PICKS = MATERIALS.filter(m => m.tools && !m.debugOnly).map(m => m.id + '_p
 
 /** The first jobs in a world, in words. nextStep and the first-day guide both use them. */
 export const TASKS = {
-  wood: 'chop a tree for Wood',
+  wood: 'chop a tree for Logs',
   planks: 'make Planks',
   bench: 'make a Workbench',
   stick: 'make Sticks',

@@ -18,7 +18,7 @@ import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog,
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
-import { isBlockItem, tileKey, itemName } from '../content/items.js';
+import { isBlockItem, tileKey, itemName, ingredientName } from '../content/items.js';
 import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
 import {
@@ -44,11 +44,12 @@ import {
 import { outdoors, launchFirework, updateFireworks } from '../render/fireworks.js';
 import { craftView, craftBatches, materialBatches, maxBatches, missingFor, canFit, nearbyChests, benchUpgrade, upgradeBench, anyWoodRecipe } from '../interact/crafting.js';
 import { makeQueue, addJob, cancelJob, endQueue, stepQueue, ITEM_SECS } from '../interact/craftQueue.js';
-import { seedKnown, learnFromInventory, unlockMessage, progress, familyOf } from '../interact/unlocks.js';
+import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
 import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
 import { watchAwards, grantOwned } from '../interact/milestones.js';
-import { guideLayout, pauseLayout, awardsLayout } from '../render/guideLayout.js';
-import { ACHIEVEMENTS } from '../content/milestones.js';
+import { guideLayout, pauseLayout } from '../render/guideLayout.js';
+import { SLOP, CARRY_HOLD_MS, swipeDown, swipeMove, swipeUp, swipeStep, swipeTick, stopSwipe } from '../ui/swipe.js';
+import { FAMILIES, familyOfItem } from '../content/families.js';
 import { isShelteredAir } from '../world/shelter.js';
 import {
   sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
@@ -508,6 +509,8 @@ export function gameUpdate(dt) {
   }
 
   holdForStar(s);
+  holdToCarry(s.ui);
+  swipeTick(s.ui, dt);
   farmStep(s, dt);
 
   s.unlockT = (s.unlockT || 0) - dt;
@@ -2330,6 +2333,12 @@ function starSlot(s, from, i) {
   ui.hoverTip = null;
 }
 
+/** A finger held still on something in the Creative list lifts it, ready to carry. */
+function holdToCarry(ui) {
+  const d = ui.invDrag;
+  if (d && d.give && d.touch && !d.active && performance.now() - d.t0 >= CARRY_HOLD_MS) d.lifted = true;
+}
+
 /** A finger held still on a slot stars it. */
 function holdForStar(s) {
   const ui = s.ui;
@@ -2585,6 +2594,7 @@ export function clearLatchedInput(input) {
 }
 
 function closeOpenPanel(ui) {
+  stopSwipe(ui);
   if (ui.creativeOpen) ui.creativeOpen = false;
   else if (ui.bagOpen) ui.bagOpen = false;
   else if (ui.chestOpen) ui.chestOpen = null;
@@ -2602,6 +2612,7 @@ function closeOpenPanel(ui) {
 
 /** A newly opened Craft tab starts at the top with the first thing that can be made. */
 function resetCraft(ui) {
+  stopSwipe(ui);
   ui.craftScroll = 0;
   ui.craftSelected = null;
   ui.craftCountFor = null;
@@ -2678,41 +2689,84 @@ export function gameMenuWheel(deltaY, x, y, pinch) {
   const dir = Math.sign(ui.wheelAcc);
   ui.wheelAcc = 0;
   ui.hoverTip = null;
-  if (ui.awardsOpen) ui.awardsScroll = Math.max(0, ui.awardsScroll + dir);
-  else if (ui.portalOpen) ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + dir);
-  else if (ui.craftOpen) ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + dir);
-  else if (ui.creativeOpen) ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + dir);
+  if (ui.awardsOpen) stepList(ui, ui, 'awardsScroll', dir);
+  else if (ui.portalOpen) stepList(ui, ui.portalOpen, 'scroll', dir);
+  else if (ui.craftOpen) stepList(ui, ui, 'craftScroll', dir);
+  else if (ui.creativeOpen) stepList(ui, ui, 'creativeScroll', dir);
 }
 
-/** The Craft tab: drag the grid to scroll, anything else acts on release. */
-function craftPointer(s, x, y, phase) {
+/** The Craft tab: the grid scrolls by dragging, everything acts on release. */
+function craftPointer(s, x, y, phase, opts) {
   const ui = s.ui;
+  if (swipePointer(ui, x, y, phase, opts)) return true;
   const h = hitTest(ui.craftHit, x, y);
   if (phase === 'down') {
-    const a = ui.craftArea;
-    ui.craftPress = {
-      x, y, scroll: ui.craftScroll || 0, dragged: false,
-      onGrid: !!a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h,
-    };
+    ui.craftPress = true;
     return true;
   }
-  const press = ui.craftPress;
   if (phase === 'move') {
-    if (press && press.onGrid && (press.dragged || Math.abs(y - press.y) > 10)) {
-      press.dragged = true;
-      ui.craftScroll = Math.max(0, press.scroll + Math.round((press.y - y) / ui.craftArea.step));
-      ui.hoverTip = null;
-    } else if (h && h.kind === 'select') {
+    if (h && h.kind === 'select') {
       const r = craftView(s.inv, s.world, s.player, ui, ui.creative).all.find(row => row.recipe.id === h.id);
       setHoverTip(ui, r && 'recipe' + r.recipe.id, r && { id: r.recipe.out[0], text: r.recipe.name, x, y, at: h });
+    } else if (h && h.kind === 'family' && h.fam !== ui.craftFamily) {
+      setHoverTip(ui, 'family' + h.fam, { id: h.out, text: familyTip(h.fam, h.ids.length), x, y, at: h });
     } else {
       ui.hoverTip = null;
     }
     return true;
   }
-  ui.craftPress = null;
-  if (press && !press.dragged) gameClickCraft(x, y);
+  if (ui.craftPress) gameClickCraft(x, y);
+  ui.craftPress = false;
   return true;
+}
+
+/**
+ * The finger-scrolling every list shares. True when the event is its own, so
+ * nothing under the pointer may act on it.
+ */
+function swipePointer(ui, x, y, phase, opts, carry = false) {
+  const at = { id: (opts && opts.id) || 0, now: performance.now() };
+  if (phase === 'down') {
+    const got = swipeDown(ui, x, y, { ...at, mouse: !(opts && opts.touch) });
+    // Stopping a glide, or a second finger during a scroll, does nothing else.
+    return got === 'stop' || got === 'other';
+  }
+  if (phase === 'move') {
+    const got = swipeMove(ui, x, y, { ...at, carry });
+    if (!got) return false;
+    if (got === 'scroll') {
+      ui.hoverTip = null;
+      ui.invDrag = null;
+      ui.craftPress = false;
+    }
+    return true;
+  }
+  const swiped = swipeUp(ui, at);
+  if (swiped) ui.swiped = true;
+  return swiped;
+}
+
+const familyTip = (fam, n) => FAMILIES.find(f => f.id === fam).name + ' (' + n + ')';
+
+/** Open a family, or shut it; its slot stays where it was on screen. */
+function toggleFamily(ui, list, h) {
+  const key = list === 'craft' ? 'craftFamily' : 'familyOpen';
+  ui[key] = ui[key] === h.fam ? null : h.fam;
+  ui.familyReveal = { list, fam: h.fam, row: h.row };
+  ui.hoverTip = null;
+  // No name tag over the tray that just opened.
+  ui.swiped = true;
+}
+
+/** A family's slot shows what was last used from it. */
+function usedFromFamily(ui, id) {
+  const family = familyOfItem(id);
+  if (family) (ui.familyLast || (ui.familyLast = {}))[family.id] = id;
+}
+
+/** One whole row for a button or a notch of the wheel. */
+function stepList(ui, holder, name, dir) {
+  swipeStep(ui, () => holder[name] || 0, (v) => { holder[name] = v; }, dir);
 }
 
 // ---------------------------------------------------------------- villagers
@@ -2930,29 +2984,21 @@ function arrive(s, to) {
 }
 
 /** Achievements: drag to scroll, buttons act on release. */
-function awardsPointer(s, x, y, phase) {
+function awardsPointer(s, x, y, phase, opts) {
   const ui = s.ui;
+  if (swipePointer(ui, x, y, phase, opts)) return true;
   const h = hitTest(ui.awardsHit, x, y);
   const key = h ? h.kind + (h.dir || '') : null;
   if (phase === 'down') {
-    ui.awardsPress = { key, y, scroll: ui.awardsScroll, moved: false };
+    ui.awardsPress = { key };
     return true;
   }
+  if (phase === 'move') return true;
   const press = ui.awardsPress;
-  if (!press) return true;
-  if (phase === 'move') {
-    const step = ui.awardsArea && ui.awardsArea.step;
-    if (step && Math.abs(y - press.y) > 10) press.moved = true;
-    if (press.moved) {
-      const max = awardsLayout(W, H, ACHIEVEMENTS.length).maxScroll;
-      ui.awardsScroll = Math.max(0, Math.min(max, press.scroll + Math.round((press.y - y) / step)));
-    }
-    return true;
-  }
   ui.awardsPress = null;
-  if (phase !== 'up' || press.moved || !h || key !== press.key) return true;
+  if (phase !== 'up' || !press || !h || key !== press.key) return true;
   if (h.kind === 'close') ui.awardsOpen = false;
-  else if (h.kind === 'scroll') ui.awardsScroll = Math.max(0, ui.awardsScroll + h.dir);
+  else if (h.kind === 'scroll') stepList(ui, ui, 'awardsScroll', h.dir);
   return true;
 }
 
@@ -3188,8 +3234,12 @@ function guideFor(s, dt) {
 }
 
 /** Buttons in the portal window act on release over the one pressed. */
-function portalPointer(s, x, y, phase) {
+function portalPointer(s, x, y, phase, opts) {
   const ui = s.ui;
+  if (swipePointer(ui, x, y, phase, opts)) {
+    ui.portalPress = null;
+    return true;
+  }
   const h = hitTest(ui.portalHit, x, y);
   const key = h ? [h.kind, h.x0, h.y0, h.dir].join() : null;
   if (phase === 'down') { ui.portalPress = key; return true; }
@@ -3198,7 +3248,7 @@ function portalPointer(s, x, y, phase) {
   ui.portalPress = null;
   if (!h || key !== pressed) return true;
   if (h.kind === 'close') ui.portalOpen = null;
-  else if (h.kind === 'scroll') ui.portalOpen.scroll = Math.max(0, ui.portalOpen.scroll + h.dir);
+  else if (h.kind === 'scroll') stepList(ui, ui.portalOpen, 'scroll', h.dir);
   else if (h.kind === 'go') startTravel(s, h.x0, h.y0);
   else if (h.kind === 'rename') {
     // The sign keyboard: a real text box, so a tablet raises its own.
@@ -3229,11 +3279,9 @@ function jumpToRecipe(s, id, anyWood) {
   ui.craftTab = 'all';
   ui.craftCanOnly = false;
   chooseRecipe(s, id);
-  const view = craftView(s.inv, s.world, s.player, ui, ui.creative);
-  const want = view.selected && familyOf(view.selected.recipe);
-  const n = view.list.findIndex(row => familyOf(row.recipe) === want);
-  // Six across on every screen (see craftLayout).
-  if (n >= 0) ui.craftScroll = Math.max(0, Math.floor(n / 6) - 1);
+  // The grid brings it into view, opening its family, when next drawn.
+  stopSwipe(ui);
+  ui.craftJump = true;
 }
 
 function doCraft(s, recipe, count) {
@@ -3242,7 +3290,7 @@ function doCraft(s, recipe, count) {
   const miss = missingFor(inv, chests, recipe, count);
   if (miss.length) {
     const m = miss[0];
-    toast(ui, 'Need ' + (m.need - m.have) + ' more ' + itemName(m.id));
+    toast(ui, 'Need ' + (m.need - m.have) + ' more ' + ingredientName(m.id, m.exact));
     return;
   }
   if (!craftBatches(inv, chests, recipe, count)) {
@@ -3271,7 +3319,7 @@ function orderCraft(s, recipe, count) {
   const chests = nearbyChests(world, player.x, player.y);
   const miss = missingFor(inv, chests, recipe, count)[0];
   if (miss) {
-    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id));
+    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + ingredientName(miss.id, miss.exact));
     return;
   }
   if (!canFit(inv, chests, recipe, count)) {
@@ -3373,7 +3421,7 @@ function doUpgrade(s) {
   const chests = nearbyChests(world, player.x, player.y);
   const miss = missingFor(inv, chests, up)[0];
   if (miss) {
-    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id));
+    toast(ui, 'Need ' + (miss.need - miss.have) + ' more ' + ingredientName(miss.id, miss.exact));
     return;
   }
   if (!upgradeBench(inv, chests, world, up)) return;
@@ -3415,7 +3463,11 @@ function outsidePanel(ui, x, y) {
 export function gameUiPointer(x, y, phase, opts) {
   const handled = menuPointer(x, y, phase, opts);
   // An item may just have moved, so look again at what is under the pointer.
-  if (phase === 'up' && session && handled) menuPointer(x, y, 'move');
+  // Not after a swipe: nothing was pointed at.
+  if (phase === 'up' && session && handled) {
+    if (!session.ui.swiped) menuPointer(x, y, 'move');
+    session.ui.swiped = false;
+  }
   return handled;
 }
 
@@ -3450,6 +3502,7 @@ function menuPointer(x, y, phase, opts) {
 
   if (phase === 'cancel') {
     ui.invDrag = null;
+    stopSwipe(ui);
     return true;
   }
   if (phase === 'down') ui.swallowUp = false;
@@ -3462,11 +3515,23 @@ function menuPointer(x, y, phase, opts) {
   }
 
   if (ui.mapOpen) return mapPointer(s, x, y, phase, opts);
-  if (ui.awardsOpen) return awardsPointer(s, x, y, phase);
-  if (ui.portalOpen) return portalPointer(s, x, y, phase);
+  if (ui.awardsOpen) return awardsPointer(s, x, y, phase, opts);
+  if (ui.portalOpen) return portalPointer(s, x, y, phase, opts);
   if (ui.folkOpen) return folkPointer(s, x, y, phase);
 
-  if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase);
+  if (ui.craftOpen && !ui.bagOpen && !ui.creativeOpen && !ui.chestOpen) return craftPointer(s, x, y, phase, opts);
+
+  // The mouse drags things here as it always has; it has the wheel for scrolling.
+  if (ui.creativeOpen && !(phase === 'down' && !(opts && opts.touch))) {
+    const d = ui.invDrag;
+    // Only a thing in the list can be carried off by a sideways or held finger.
+    if (swipePointer(ui, x, y, phase, opts, !!(d && d.give))) {
+      // A press that only stopped a glide, or scrolled, leaves no tap behind it.
+      if (phase === 'down') ui.swallowUp = true;
+      if (phase !== 'move') ui.invDrag = null;
+      return true;
+    }
+  }
 
   const hits = activeMenuHits(ui);
   const h = hitTest(hits, x, y);
@@ -3475,7 +3540,9 @@ function menuPointer(x, y, phase, opts) {
   if (phase === 'move') {
     // Tooltip
     ui.hoverSlot = h && h.kind === 'slot' ? { from: h.from, i: h.i } : null;
-    if (h && (h.kind === 'slot' || h.kind === 'give')) {
+    if (h && h.kind === 'family' && h.fam !== ui.familyOpen) {
+      setHoverTip(ui, 'family' + h.fam, { id: h.id, text: familyTip(h.fam, h.ids.length), x, y, at: h });
+    } else if (h && (h.kind === 'slot' || h.kind === 'give')) {
       let slot = null;
       if (h.kind === 'give') slot = { id: h.id, count: 1 };
       else {
@@ -3496,7 +3563,7 @@ function menuPointer(x, y, phase, opts) {
       const dx = x - ui.invDrag.originX;
       const dy = y - ui.invDrag.originY;
       // A held finger wobbles more than a mouse does.
-      if (!ui.invDrag.active && Math.hypot(dx, dy) > (ui.invDrag.touch ? 14 : 8)) {
+      if (!ui.invDrag.active && Math.hypot(dx, dy) > (ui.invDrag.touch ? (ui.invDrag.give ? SLOP : 14) : 8)) {
         ui.invDrag.active = true;
         ui.invPick = null; // drag takes over click-click
       }
@@ -3552,7 +3619,7 @@ function menuPointer(x, y, phase, opts) {
       } else {
         ui.invDrag = null;
       }
-    } else if (h && h.kind === 'give') {
+    } else if (h && (h.kind === 'give' || h.kind === 'family')) {
       ui.invDrag = {
         from: 'creative',
         i: -1,
@@ -3565,6 +3632,7 @@ function menuPointer(x, y, phase, opts) {
         active: false,
         t0: performance.now(),
         give: true,
+        touch: !!(opts && opts.touch),
       };
     } else {
       ui.invDrag = null;
@@ -3588,6 +3656,7 @@ function menuPointer(x, y, phase, opts) {
       if (h && h.kind === 'slot') {
         if (drag.give) {
           // Dragged from creative catalog → place into slot
+          usedFromFamily(ui, drag.id);
           const arr = getInvArray(s, h.from);
           if (arr) {
             const n = creativeGiveCount(drag.id);
@@ -3630,7 +3699,7 @@ function menuPointer(x, y, phase, opts) {
       }
 
       // Drop on creative catalog / void while holding inventory item → destroy
-      if (!drag.give && (h && (h.kind === 'give' || h.kind === 'void') || (ui.creativeOpen && !h))) {
+      if (!drag.give && (h && (h.kind === 'give' || h.kind === 'family' || h.kind === 'void') || (ui.creativeOpen && !h))) {
         // recreate drag state briefly for void
         ui.invDrag = drag;
         voidInvDrag(s);
@@ -3639,6 +3708,7 @@ function menuPointer(x, y, phase, opts) {
 
       // Drop creative item onto empty panel → add to inventory
       if (drag.give && ui.creativeOpen) {
+        usedFromFamily(ui, drag.id);
         const r = giveCreativeItem(inv, drag.id);
         if (r.got > 0) {
           sfxPickup();
@@ -3710,10 +3780,16 @@ function menuPointer(x, y, phase, opts) {
       ui.creativeTab = h.tab;
       ui.creativeQuery = '';
       ui.creativeScroll = 0;
+      ui.familyOpen = null;
+      stopSwipe(ui);
       return true;
     }
     if (h.kind === 'scroll') {
-      ui.creativeScroll = Math.max(0, (ui.creativeScroll || 0) + h.dir);
+      stepList(ui, ui, 'creativeScroll', h.dir);
+      return true;
+    }
+    if (h.kind === 'family') {
+      toggleFamily(ui, 'creative', h);
       return true;
     }
     if (h.kind === 'stow') {
@@ -3740,6 +3816,7 @@ function menuPointer(x, y, phase, opts) {
       ui.invClickLast = { key, t: now };
       const times = dbl ? 2 : 1;
       let gotTotal = 0;
+      usedFromFamily(ui, h.id);
       for (let n = 0; n < times; n++) {
         const r = giveCreativeItem(inv, h.id);
         gotTotal += r.got;
@@ -3801,13 +3878,23 @@ export function gameClickCraft(x, y) {
     ui.craftScroll = 0;
     ui.craftSelected = null;
     ui.craftBack = [];
+    ui.craftFamily = null;
+    stopSwipe(ui);
   } else if (h.kind === 'canOnly') {
     ui.craftCanOnly = !ui.craftCanOnly;
     ui.craftScroll = 0;
   } else if (h.kind === 'scroll') {
-    ui.craftScroll = Math.max(0, (ui.craftScroll || 0) + h.dir);
+    stepList(ui, ui, 'craftScroll', h.dir);
+  } else if (h.kind === 'family') {
+    toggleFamily(ui, 'craft', h);
+    // Opening shows what the slot stood for in the panel as well.
+    if (ui.craftFamily === h.fam) {
+      ui.craftBack = [];
+      chooseRecipe(s, h.id);
+    }
   } else if (h.kind === 'select') {
     ui.craftBack = [];
+    if (h.family) usedFromFamily(ui, h.out);
     chooseRecipe(s, h.id);
   } else if (h.kind === 'wood') {
     ui.craftWood = h.wood;

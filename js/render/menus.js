@@ -8,7 +8,7 @@ import { BLOCK } from '../content/blocks.js';
 import { familyOf } from '../interact/unlocks.js';
 import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
 import { heroGear } from './hero/gear.js';
-import { itemName } from '../content/items.js';
+import { itemName, ingredientName } from '../content/items.js';
 import { CREATIVE_TABS, filterCatalog } from '../content/catalog.js';
 import { rarityOf } from '../content/rarity.js';
 import { creativeCatalog } from '../core/difficulty.js';
@@ -21,6 +21,9 @@ import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
 import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
 import { drawQueueCells } from './queueDraw.js';
+import { drawFoldGrid, familyMark } from './foldGrid.js';
+import { foldItems, foldRows, familyFace, revealRow } from '../content/families.js';
+import { swipeList, stopSwipe } from '../ui/swipe.js';
 import { NAME_MS, drawStar, drawRarity } from './hudDraw.js';
 import { drawItemIcon, roundRect, fitText, drawPill, heldItem } from './index.js';
 import { drawHero } from './hero/draw.js';
@@ -377,36 +380,10 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     hits.push({ kind: 'tab', tab: t.id, ...L.groups[i] });
   });
 
-  const step = L.cell + L.gap;
-  const maxScroll = Math.max(0, Math.ceil(list.length / L.cols) - L.rows);
-  ui.craftScroll = Math.max(0, Math.min(maxScroll, ui.craftScroll | 0));
-  ui.craftArea = { ...L.area, step };
-  const start = ui.craftScroll * L.cols;
-  for (let n = start; n < Math.min(list.length, start + L.cols * L.rows); n++) {
-    const row = list[n];
-    const x = L.area.x + ((n - start) % L.cols) * step;
-    const y = L.area.y + Math.floor((n - start) / L.cols) * step;
-    const on = selected && familyOf(selected.recipe) === familyOf(row.recipe);
-    well(ctx, x, y, L.cell, row.can ? '#24492c' : '#0e1d16', row.can ? GREEN : null);
-    ctx.globalAlpha = row.can ? 1 : 0.5;
-    drawItemIcon(ctx, x + 6, y + 6, L.cell - 12, row.recipe.out[0]);
-    ctx.globalAlpha = 1;
-    drawRarity(ctx, row.recipe.out[0], x + 8, y + L.cell - 9);
-    if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
-    if (on) outline(ctx, { x: x - 2, y: y - 2, w: L.cell + 4, h: L.cell + 4 }, 9, '#fff', 3);
-    if (row.kinds > 1) woodDots(ctx, x + 5, y + 5);
-    if (row.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
-    hits.push({ kind: 'select', id: row.recipe.id, x, y, w: L.cell, h: L.cell });
-  }
+  craftGrid(ctx, ui, L, view);
   if (!list.length) {
     words(ctx, ui.craftCanOnly ? 'Nothing you can make yet' : 'Pick up things to find recipes',
       L.area.x + L.area.w / 2, L.area.y + 30, L.area.w - 8, 13, SOFT, 'center');
-  }
-  if (maxScroll > 0) {
-    arrow(ctx, L.up, -1, ui.craftScroll > 0);
-    arrow(ctx, L.down, 1, ui.craftScroll < maxScroll);
-    hits.push({ kind: 'scroll', dir: -1, ...L.up });
-    hits.push({ kind: 'scroll', dir: 1, ...L.down });
   }
 
   const c = L.canOnly;
@@ -423,6 +400,105 @@ export function drawCraftPanel(ctx, inv, world, player, ui) {
     return;
   }
   recipeDetail(ctx, inv, ui, L, view, known);
+}
+
+/** Two of a kind stay side by side in Craft: folding them would save one tile. */
+const CRAFT_FOLD_FROM = 3;
+
+/**
+ * The tiles as slots, with the chosen recipe's family opened after a jump.
+ * "Can make now" is already short, so nothing hides there.
+ */
+function craftEntries(ui, view) {
+  if (ui.craftCanOnly) return view.list.map(id => ({ id }));
+  const at = new Map(view.all.map((r, i) => [r.recipe.id, i]));
+  return foldItems(view.list, {
+    least: CRAFT_FOLD_FROM,
+    idOf: (row) => row.recipe.out[0],
+    order: (a, b) => at.get(a.recipe.id) - at.get(b.recipe.id),
+  });
+}
+
+/** Scroll arrows, the finger's list and the rows showing, for a window with a grid. */
+function gridScroll(ctx, ui, key, open, L, rows, name, hits) {
+  const max = Math.max(0, rows.length - L.rows);
+  const scroll = Math.max(0, Math.min(max, ui[name] || 0));
+  ui[name] = scroll;
+  swipeList(ui, {
+    key, area: L.area, step: L.cell + L.gap, max, live: () => !!ui[open], get: () => ui[name], set: (v) => { ui[name] = v; },
+  });
+  if (max > 0 || open === 'creativeOpen') {
+    arrow(ctx, L.up, -1, scroll > 0);
+    arrow(ctx, L.down, 1, scroll < max);
+    hits.push({ kind: 'scroll', dir: -1, ...L.up }, { kind: 'scroll', dir: 1, ...L.down });
+  }
+  return scroll;
+}
+
+/** After a family opens, keep its slot in place and bring the tray into view. */
+function reveal(ui, list, rows, viewRows, name) {
+  const want = ui.familyReveal;
+  if (!want || want.list !== list) return;
+  ui.familyReveal = null;
+  stopSwipe(ui);
+  const at = revealRow(rows, want.fam, want.row, viewRows);
+  if (at != null) ui[name] = at;
+}
+
+/** The family's slot: which recipe it stands for, and whether any can be made. */
+function craftFace(ui, view, family, members) {
+  const byId = (id) => members.find(r => r.recipe.id === id);
+  const chosen = view.selected && members.find(r => familyOf(r.recipe) === familyOf(view.selected.recipe));
+  const face = familyFace(family, members.map(r => r.recipe.out[0]), ui.familyLast && ui.familyLast[family.id]);
+  const row = chosen || members.find(r => r.can && r.recipe.out[0] === face) || members.find(r => r.can)
+    || members.find(r => r.recipe.out[0] === face) || byId(members[0].recipe.id);
+  return { row, chosen: !!chosen, can: members.some(r => r.can), fresh: members.some(r => r.fresh) };
+}
+
+function craftGrid(ctx, ui, L, view) {
+  const hits = ui.craftHit;
+  const { selected } = view;
+  let entries = craftEntries(ui, view);
+  // A jump from a hint or an ingredient opens whatever the recipe is folded in.
+  const jump = ui.craftJump;
+  ui.craftJump = false;
+  const mine = (row) => selected && familyOf(selected.recipe) === familyOf(row.recipe);
+  if (jump) {
+    const inside = entries.find(e => e.family && e.members.some(mine));
+    if (inside) ui.craftFamily = inside.family.id;
+  }
+  const rows = foldRows(entries, ui.craftFamily, L.cols);
+  if (jump) {
+    const at = rows.findIndex(r => r.cells.some(c => !c.family && mine(c.id)));
+    if (at >= 0) ui.craftScroll = Math.max(0, at - 1);
+  }
+  reveal(ui, 'craft', rows, L.rows, 'craftScroll');
+  const scroll = gridScroll(ctx, ui, ['craft', view.tab, !!ui.craftCanOnly].join(), 'craftOpen', L, rows, 'craftScroll', hits);
+  const top = Math.round(scroll);
+
+  drawFoldGrid(ctx, rows, { area: L.area, cell: L.cell, gap: L.gap, scroll }, (c, x, y, hit, r) => {
+    const face = c.family ? craftFace(ui, view, c.family, c.members) : { row: c.id, can: c.id.can, fresh: c.id.fresh };
+    const row = face.row;
+    const open = c.family && ui.craftFamily === c.family.id;
+    const on = c.family ? face.chosen && !open : mine(row);
+    well(ctx, x, y, L.cell, face.can ? '#24492c' : '#0e1d16', face.can ? GREEN : null);
+    ctx.globalAlpha = face.can ? 1 : 0.5;
+    drawItemIcon(ctx, x + 6, y + 6, L.cell - 12, row.recipe.out[0]);
+    ctx.globalAlpha = 1;
+    drawRarity(ctx, row.recipe.out[0], x + 8, y + L.cell - 9);
+    if (on) outline(ctx, { x: x - 2, y: y - 2, w: L.cell + 4, h: L.cell + 4 }, 9, '#fff', 3);
+    if (c.family) {
+      familyMark(ctx, x, y, L.cell, c.members.length, open);
+      if (face.fresh) freshDot(ctx, x + 6, y + 5);
+      hits.push({ kind: 'family', fam: c.family.id, id: row.recipe.id, out: row.recipe.out[0],
+        ids: c.members.map(m => m.recipe.id), row: r - top, ...hit });
+      return;
+    }
+    if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
+    if (row.kinds > 1) woodDots(ctx, x + 5, y + 5);
+    if (face.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
+    hits.push({ kind: 'select', id: row.recipe.id, out: row.recipe.out[0], family: c.of && c.of.id, ...hit });
+  });
 }
 
 /** Three little rounds of wood on a tile that comes in more than one. */
@@ -527,7 +603,7 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
   const short = recipe.in.find(([id, n, exact]) => countFor(inv, id, exact) + chestCount(chests, id, exact) < n * count);
   let why = '';
   if (!stationOk) why = 'Needs a ' + need + ' close by';
-  else if (short) why = 'Need ' + (short[1] * count - countFor(inv, short[0], short[2]) - chestCount(chests, short[0], short[2])) + ' more ' + itemName(short[0]);
+  else if (short) why = 'Need ' + (short[1] * count - countFor(inv, short[0], short[2]) - chestCount(chests, short[0], short[2])) + ' more ' + ingredientName(short[0], short[2]);
   else if (!canFit(inv, chests, recipe, count)) why = 'Your bag is full';
   const r = L.craft;
   if (why) {
@@ -545,11 +621,26 @@ function upgradeButton(ctx, hits, r, inv, chests, up) {
   if (miss) {
     button(ctx, r, '', 'off');
     words(ctx, "Can't upgrade yet", r.x + r.w / 2, r.y + 17, r.w - 10, 11, '#b9c6be', 'center', 600);
-    words(ctx, 'Need ' + (miss.need - miss.have) + ' more ' + itemName(miss.id), r.x + r.w / 2, r.y + 33, r.w - 10, 13, '#fff', 'center', 800);
+    words(ctx, 'Need ' + (miss.need - miss.have) + ' more ' + ingredientName(miss.id, miss.exact), r.x + r.w / 2, r.y + 33, r.w - 10, 13, '#fff', 'center', 800);
   } else {
     button(ctx, r, 'UPGRADE', 'green', 18);
   }
   hits.push({ kind: 'doUpgrade', ...r });
+}
+
+/** The catalog does not change while playing, so it is folded once for each view of it. */
+const folded = new Map();
+function creativeEntries(tab, query) {
+  const key = tab + '|' + query;
+  let entries = folded.get(key);
+  if (!entries) {
+    const list = filterCatalog(creativeCatalog(), tab, query);
+    // Searching asks for the thing itself, so nothing is folded away.
+    entries = query ? list.map(id => ({ id })) : foldItems(list);
+    if (folded.size > 40) folded.clear();
+    folded.set(key, entries);
+  }
+  return entries;
 }
 
 /** Creative: the block catalogue above your own pockets. */
@@ -563,46 +654,45 @@ export function drawCreativePanel(ctx, inv, ui) {
 
   const query = (ui.creativeQuery || '').trim();
   const tab = ui.creativeTab || 'all';
-  const catalog = filterCatalog(creativeCatalog(), tab, query);
-  const { catCols, rows, area } = L;
-  const maxScroll = Math.max(0, Math.ceil(catalog.length / catCols) - rows);
-  const scroll = Math.max(0, Math.min(maxScroll, ui.creativeScroll | 0));
-  ui.creativeScroll = scroll;
+  const entries = creativeEntries(tab, query);
+  const { catCols, area } = L;
+  const rows = foldRows(entries, ui.familyOpen, catCols);
+  reveal(ui, 'creative', rows, L.rows, 'creativeScroll');
 
   // The box itself is a real <input> laid over this spot, so touch gets a keyboard.
   ui.searchRect = L.search;
   box(ctx, L.search, 8, '#0a1a13');
-  arrow(ctx, L.up, -1, scroll > 0);
-  arrow(ctx, L.down, 1, scroll < maxScroll);
-  hits.push({ kind: 'scroll', dir: -1, ...L.up }, { kind: 'scroll', dir: 1, ...L.down });
+  const scroll = gridScroll(ctx, ui, ['creative', tab, query].join(), 'creativeOpen', L, rows, 'creativeScroll', hits);
 
   CREATIVE_TABS.forEach((t, i) => {
     groupChip(ctx, L.chips[i], t, !query && t.id === tab);
     hits.push({ kind: 'ctab', tab: t.id, ...L.chips[i] });
   });
 
-  const step = L.cell + L.gap;
-  const first = scroll * catCols;
-  const last = Math.min(catalog.length, first + rows * catCols);
-  for (let i = first; i < last; i++) {
-    const n = i - first;
-    const x = area.x + (n % catCols) * step;
-    const y = area.y + Math.floor(n / catCols) * step;
-    well(ctx, x, y, L.cell);
-    drawItemIcon(ctx, x + 5, y + 5, L.cell - 10, catalog[i]);
-    drawRarity(ctx, catalog[i], x + 8, y + L.cell - 9);
-    hits.push({ kind: 'give', id: catalog[i], x, y, w: L.cell, h: L.cell });
-  }
-  if (!catalog.length) {
+  const top = Math.round(scroll);
+  drawFoldGrid(ctx, rows, { area, cell: L.cell, gap: L.gap, scroll }, (c, x, y, hit, r) => {
+    const open = c.family && ui.familyOpen === c.family.id;
+    const id = c.family ? familyFace(c.family, c.members, ui.familyLast && ui.familyLast[c.family.id]) : c.id;
+    well(ctx, x, y, L.cell, open ? '#4a4318' : '#0a1a13', open ? GOLD : null);
+    drawItemIcon(ctx, x + 5, y + 5, L.cell - 10, id);
+    drawRarity(ctx, id, x + 8, y + L.cell - 9);
+    if (c.family) {
+      familyMark(ctx, x, y, L.cell, c.members.length, open);
+      hits.push({ kind: 'family', fam: c.family.id, name: c.family.name, id, ids: c.members, row: r - top, ...hit });
+    } else hits.push({ kind: 'give', id, ...hit });
+  });
+  if (!entries.length) {
     words(ctx, 'Nothing has that name', area.x + area.w / 2, area.y + 24, area.w - 8, 13, SOFT, 'center');
   }
 
+  const count = (list) => list.reduce((n, row) => n + row.cells.length, 0);
+  const first = count(rows.slice(0, top));
+  const last = first + count(rows.slice(top, top + L.rows));
+  const total = count(rows);
   const l = L.invLabel;
   words(ctx, ui.invPick ? 'Tap a block above to throw yours away'
     : 'Yours: hotbar and backpack ' + bagUsed(inv) + '/' + BAG_SIZE, l.x, l.y, l.w - 90, 11, GOLD);
-  if (catalog.length) {
-    words(ctx, (first + 1) + '–' + last + ' of ' + catalog.length, l.x + l.w, l.y, 84, 11, SOFT, 'right');
-  }
+  if (total) words(ctx, (first + 1) + '–' + last + ' of ' + total, l.x + l.w, l.y, 84, 11, SOFT, 'right');
   slots(ctx, ui, L.hotbarSlots, inv.hotbar, 'hotbar', hits);
   slots(ctx, ui, L.bagSlots, inv.bag, 'bag', hits);
 }
@@ -655,7 +745,7 @@ export function drawMenuToast(ctx, ui) {
 
 export function drawInvDragGhost(ctx, ui) {
   const d = ui && ui.invDrag;
-  if (!d || !d.active || d.id == null) return;
+  if (!d || !(d.active || d.lifted) || d.id == null) return;
   const size = 40;
   const x = d.x - size / 2;
   const y = d.y - size / 2;

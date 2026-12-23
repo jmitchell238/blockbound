@@ -158,10 +158,10 @@ export const variantsOf = (id) => (WOOD_OF.get(id) === 'oak' ? WOODS.slice(1).ma
 
 /** What the shapes are made of: name, full block, color, digging time. */
 export const SHAPE_MATS = [
-  { name: 'Wood', from: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a', mine: 0.4 },
-  { name: 'Stone', from: BLOCK.STONE, color: '#7a7f88', top: '#8e949e', mine: 0.9 },
-  { name: 'Brick', from: BLOCK.BRICK, color: '#b05040', top: '#c06050', mine: 0.8 },
-  { name: 'Sandstone', from: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a', mine: 0.6 },
+  { key: 'wood', name: 'Oak', from: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a', mine: 0.4 },
+  { key: 'stone', name: 'Stone', from: BLOCK.STONE, color: '#7a7f88', top: '#8e949e', mine: 0.9 },
+  { key: 'brick', name: 'Brick', from: BLOCK.BRICK, color: '#b05040', top: '#c06050', mine: 0.8 },
+  { key: 'sandstone', name: 'Sandstone', from: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a', mine: 0.6 },
 ];
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
@@ -191,7 +191,7 @@ export const BLOCK_META = {
   [BLOCK.DIRT]:      { name: 'Dirt', solid: true, mine: 0.35, drops: BLOCK.DIRT, color: '#8b5a2b', top: '#9a6a3a' },
   [BLOCK.STONE]:     { name: 'Stone', solid: true, mine: 0.6, drops: BLOCK.STONE, color: '#7a7f88', top: '#8e949e' },
   [BLOCK.SAND]:      { name: 'Sand', solid: true, mine: 0.3, drops: BLOCK.SAND, color: '#e0c878', top: '#edd89a', gravity: true },
-  [BLOCK.WOOD]:      { name: 'Wood', solid: true, mine: 0.55, drops: BLOCK.WOOD, color: '#8b5a2b', top: '#a06a38', face: '#6e4520' },
+  [BLOCK.WOOD]:      { name: 'Oak Log', solid: true, mine: 0.55, drops: BLOCK.WOOD, color: '#8b5a2b', top: '#a06a38', face: '#6e4520' },
   [BLOCK.LEAVES]:    { name: 'Leaves', solid: false, mine: 0.2, drops: BLOCK.LEAVES, color: '#3d8c3a', top: '#4eaa48', alpha: 0.92, fruitChance: 0.12 },
   [BLOCK.COAL]:      { name: 'Coal Ore', solid: true, mine: 0.75, drops: BLOCK.COAL, color: '#3a3a3a', spark: '#1a1a1a' },
   [BLOCK.IRON]:      { name: 'Iron Ore', solid: true, mine: 1.75, drops: BLOCK.IRON, color: '#8a7a70', spark: '#d4a574' },
@@ -210,7 +210,7 @@ export const BLOCK_META = {
   [BLOCK.LADDER]:    { name: 'Ladder', solid: false, mine: 0.2, drops: BLOCK.LADDER, color: '#c4a060', climb: true },
   [BLOCK.TORCH]:     { name: 'Torch', solid: false, mine: 0.1, drops: BLOCK.TORCH, color: '#ffcc44', light: 13 },
   [BLOCK.WORKBENCH]: { name: 'Workbench', solid: true, walkThrough: true, mine: 0.5, drops: BLOCK.WORKBENCH, color: '#a07040', top: '#c09050', interact: 'craft' },
-  [BLOCK.PLANKS]:    { name: 'Planks', solid: true, mine: 0.4, drops: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a' },
+  [BLOCK.PLANKS]:    { name: 'Oak Planks', solid: true, mine: 0.4, drops: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a' },
   [BLOCK.GLASS]:     { name: 'Glass', solid: true, mine: 0.25, drops: BLOCK.GLASS, color: '#a8d8ff', alpha: 0.45 },
   [BLOCK.BRICK]:     { name: 'Brick', solid: true, mine: 0.8, drops: BLOCK.BRICK, color: '#b05040', top: '#c06050' },
   [BLOCK.COPPER]:    { name: 'Copper Ore', solid: true, mine: 0.96, drops: BLOCK.COPPER, color: '#8a6a50', spark: '#e07a40' },
@@ -294,8 +294,8 @@ const LEAF_IDS = new Set([BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BL
   BLOCK.AUTUMN_LEAVES, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES]);
 export const isLeaves = (id) => LEAF_IDS.has(id);
 for (const [id, name, color, top] of [
-  [BLOCK.PINE_WOOD, 'Pine Wood', '#b4582a', '#d0743c'],
-  [BLOCK.SPRUCE_WOOD, 'Spruce Wood', '#4a2e1c', '#5e3d26'],
+  [BLOCK.PINE_WOOD, 'Pine Log', '#b4582a', '#d0743c'],
+  [BLOCK.SPRUCE_WOOD, 'Spruce Log', '#4a2e1c', '#5e3d26'],
 ]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.WOOD], name, color, top, face: color, drops: id };
 /** A trunk or log of any tree. */
 export const isLog = (id) => id === BLOCK.WOOD || id === BLOCK.PINE_WOOD || id === BLOCK.SPRUCE_WOOD;
@@ -367,8 +367,7 @@ for (const wood of WOODS.slice(1)) {
   const mine = (id) => inWood(id, wood);
   for (const oak of WOODEN) {
     const from = BLOCK_META[oak];
-    const meta = { ...from, wood, name: from.name === 'Wood Half Block' || from.name === 'Wood Slope'
-      ? from.name.replace('Wood', t.name) : t.name + ' ' + from.name, color: t.color };
+    const meta = { ...from, wood, name: t.name + ' ' + from.name.replace(/^Oak /, ''), color: t.color };
     if (from.top) meta.top = t.top;
     if (from.drops != null) meta.drops = mine(from.drops);
     if (from.shape) meta.material = { name: t.name, from: mine(BLOCK.PLANKS), color: t.color, top: t.top, mine: from.mine };
