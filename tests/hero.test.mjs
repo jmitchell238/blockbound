@@ -340,6 +340,31 @@ for (const [want, over] of cases) {
   ok(headCacheSize() <= 48, `sprite cache stays bounded (${headCacheSize()})`);
 }
 
+// --- a held thing goes through a whole hand, joined to the sleeve ---
+{
+  const log = [];
+  let style = '';
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k === 'getTransform' ? () => ({ a: 96, b: 0 }) : k in t ? t[k]
+      : k === 'fill' ? () => { log.push(style); } : () => ({ addColorStop() {} })),
+    set: (t, k, v) => { if (k === 'fillStyle') style = v; t[k] = v; return true; },
+  });
+  const { paintHero } = await import('../js/render/hero/draw.js');
+  const skin = '#f8c9a1';
+  let whole = true;
+  for (const clip of ['idle', 'walk', 'run', 'mine', 'attack']) {
+    for (const kind of ['tool', 'weapon', 'block', 'item']) {
+      log.length = 0;
+      const item = { draw: () => log.push('item'), gripX: 0.2, gripY: 0.8, size: 30, kind };
+      paintHero(ctx, sample(clip, 0.4), { item, h: 100, cache: false });
+      const after = log.slice(log.indexOf('item') + 1);
+      // the sleeve, then the hand, and nothing over the hand
+      if (!log.includes('item') || after.lastIndexOf(skin) !== after.length - 1 || after.length < 2) { whole = false; console.log('   ', clip, kind, after); }
+    }
+  }
+  ok(whole, 'the sleeve and a whole hand are painted over whatever is held');
+}
+
 ok(samplePose('idle', 0) && blendPose(samplePose('idle', 0), samplePose('jump', 0), 0).rootY === samplePose('idle', 0).rootY,
   'blend at 0 is the first pose');
 

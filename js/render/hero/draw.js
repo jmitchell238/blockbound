@@ -372,16 +372,33 @@ function drawPalm(ctx, arm, far) {
   ctx.restore();
 }
 
-/** Two curled fingers over the handle, so he is gripping rather than touching. */
-function drawFingers(ctx, arm) {
+/**
+ * A closed hand round whatever he holds. It is painted after the thing and the
+ * sleeve, so the handle runs through it and the wrist joins the cuff.
+ * `along` is the canvas angle of the handle; the fingers lie across it.
+ */
+function drawFist(ctx, arm, along) {
   const h = palmOf(arm);
   ctx.save();
   ctx.translate(h.x, h.y);
+  ctx.save();
   ctx.rotate(h.a);
   const p = new Path2D();
-  capsule(p, 0.022, -0.02, 0.016, 0.03, 0.006, 0.017);
-  capsule(p, 0.03, 0.006, 0.017, 0.012, 0.028, 0.015);
-  paint(ctx, p, C.skin, LINE * 0.75);
+  ell(p, 0.002, 0, 0.046, 0.043);
+  paint(ctx, p, C.skin, 0.014);
+  ctx.restore();
+  ctx.rotate(along);
+  // Knuckles on the under side, the thumb folded over the top.
+  ctx.strokeStyle = C.skinLo || OUT;
+  ctx.lineWidth = LINE * 0.6;
+  ctx.beginPath();
+  for (const x of [-0.012, 0.01]) {
+    ctx.moveTo(x, 0.016);
+    ctx.lineTo(x + 0.002, 0.036);
+  }
+  ctx.moveTo(-0.012, -0.012);
+  ctx.quadraticCurveTo(0.012, -0.002, 0.03, -0.014);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -468,12 +485,11 @@ function drawItem(ctx, J, item, h) {
 }
 
 function drawNearArm(ctx, J, lx, item, h, over = null) {
+  if (item) drawItem(ctx, J, item, h);
   drawSleeve(ctx, J.near, false, lx);
-  drawPalm(ctx, J.near, false);
+  if (item) drawFist(ctx, J.near, hasHandle(item) ? itemAngle(J, item) + iconAxis(item) : 0);
+  else drawPalm(ctx, J.near, false);
   if (over) over();
-  if (!item) return;
-  drawItem(ctx, J, item, h);
-  drawFingers(ctx, J.near);
 }
 
 /**
@@ -1302,7 +1318,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
     drawHull(ctx, lx);
     drawNearArm(ctx, J, lx, null, h, top);
     drawOar(ctx, J.near.hand, 0.04, -0.23, false);
-    drawFingers(ctx, J.near);
+    drawFist(ctx, J.near, Math.atan2(-0.23 - J.near.hand.y, 0.04 - J.near.hand.x));
   } else if (armLayer(J) === 'back') {
     drawNearArm(ctx, J, lx, item, h);
     drawHead(ctx, J, lx, cache);

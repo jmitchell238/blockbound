@@ -657,11 +657,12 @@ export function drawItemArt(ctx, id, x, y, s) {
 
 const OTHER_GRIPS = {
   stick: { gx: 0.29, gy: 0.71 },
-  apple: { gx: 0.5, gy: 0.62 },
-  bread: { gx: 0.5, gy: 0.62 },
-  soup: { gx: 0.5, gy: 0.72 },
-  pie: { gx: 0.5, gy: 0.68 },
-  stew: { gx: 0.5, gy: 0.72 },
+  apple: { gx: 0.5, gy: 0.88 },
+  bread: { gx: 0.5, gy: 0.82 },
+  carrot: { gx: 0.36, gy: 0.64 },
+  soup: { gx: 0.5, gy: 0.9 },
+  pie: { gx: 0.5, gy: 0.86 },
+  stew: { gx: 0.5, gy: 0.9 },
   boat: { gx: 0.5, gy: 0.68 },
   fishing_rod: { gx: 0.22, gy: 0.8 },
   fish: { gx: 0.25, gy: 0.55 },
@@ -682,7 +683,7 @@ export function itemGrip(id) {
     return { gx: 0.5 + k, gy: 0.5 - k };
   }
   const g = OTHER_GRIPS[id];
-  return g ? { gx: g.gx, gy: g.gy } : { gx: 0.5, gy: 0.55 };
+  return g ? { gx: g.gx, gy: g.gy } : { gx: 0.5, gy: 0.84 };
 }
 
 /** Canvas angle of the icon's handle-to-head axis, so swings can aim it. */

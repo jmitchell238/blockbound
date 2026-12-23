@@ -2029,7 +2029,7 @@ export function heldItem(inv, h) {
   if (id == null) return null;
   const kind = isWeapon(id) ? 'weapon' : isTool(id) && !isArmour(id) ? 'tool' : typeof id === 'number' ? 'block' : 'item';
   const type = typeof id === 'string' ? id.split('_').pop() : '';
-  const grip = typeof id === 'number' ? { gx: 0.5, gy: 0.6 } : itemGrip(id);
+  const grip = typeof id === 'number' ? { gx: 0.5, gy: BLOCK_META[id]?.solid ? 0.68 : 0.86 } : itemGrip(id);
   return {
     draw: (c, size) => drawItemIcon(c, 0, 0, size, id),
     gripX: grip.gx,
