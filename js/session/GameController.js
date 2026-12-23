@@ -64,7 +64,7 @@ import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/pa
 import { makeInput, pollInput } from '../input/input.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer,
+  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
 } from '../audio/audio.js';
 import { save, library, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
@@ -82,6 +82,8 @@ import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
 import { updateCamera, clampCamY } from '../systems/camera.js';
 import { updateFish, scareFish } from '../entities/fish.js';
+import { hatch } from '../entities/spawn.js';
+import { isSpawnEgg } from '../content/spawneggs.js';
 import {
   ROD, planCast, castSpot, startFishing, lineLost, stepFishing, pull, makeStock, refillStock, rollCatch, landCatch,
 } from '../interact/fishing.js';
@@ -707,7 +709,10 @@ export function gameUpdate(dt) {
       if (slotNow && isBlockItem(slotNow.id)) placeId = slotNow.id;
       else placeId = null;
     }
-    if (isSeed(blockId)) {
+    if (isSpawnEgg(blockId)) {
+      if (countItem(inv, blockId) > 0 || player.godMode) hatchAt(s, tx, ty, blockId);
+      else toast(ui, 'No more of those eggs');
+    } else if (isSeed(blockId)) {
       plantSeed(s, tx, ty, blockId);
     } else if (isWallItem(blockId)) {
       const held = selectedSlot(inv);
@@ -937,6 +942,8 @@ export function gameUpdate(dt) {
 
     if (!(mobAtTap && mobAtTap.hostile) && folkTap(s, ptx, pty)) {
       // Handled: a chat, or he is on his way over.
+    } else if (eggTap(s, ptx, pty, slot, mobAtTap)) {
+      // Handled: hatched (beside whatever is there), or he is on his way over.
     } else if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
     } else if (!mobAtTap && !animal && !canInteractTap && slot && slot.id === ROD && !player.ride
@@ -1179,6 +1186,8 @@ export function gameUpdate(dt) {
       ui.touchAct = { kind: 'use', label };
     } else if (ripeNear(world, player)) {
       ui.touchAct = { kind: 'use', label: 'Pick' };
+    } else if (slot && isSpawnEgg(slot.id)) {
+      ui.touchAct = { kind: 'use', label: 'Hatch' };
     } else if (!player.inBoat && animalPrompt(s)) {
       ui.touchAct = { kind: 'use', label: animalPrompt(s) };
     } else if (slot && slot.id === ROD && castSpot(world, player)) {
@@ -1229,6 +1238,8 @@ export function gameUpdate(dt) {
         : hit.kind === 'portal' ? 'F / Tap · Portal'
         : hit.kind === 'house' ? 'F / Tap · Check the house'
         : 'F / Tap · Use'));
+  } else if (!touch && slot && isSpawnEgg(slot.id) && !ripeNear(world, player)) {
+    ui.prompt = 'F / Tap · Hatch';
   } else if (!touch && animalPrompt(s)) {
     ui.prompt = 'F / Tap · ' + animalPrompt(s);
   } else if (touch) {
@@ -1237,6 +1248,7 @@ export function gameUpdate(dt) {
       : slot && slot.id === ROD ? 'Tap water to cast'
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
+      : slot && isSpawnEgg(slot.id) ? 'Tap a spot to hatch it'
       : (slot && isBlockItem(slot.id)
         ? 'Tap to place · hold to dig · stick to move'
         : 'Stick to move · hold to dig · tap enemies');
@@ -1550,6 +1562,8 @@ export function handleUse(s, tapped) {
       unlockMilestone(world.meta, stats, ui, 'first_bed');
       unlockMilestone(world.meta, stats, ui, 'survived_night');
       if (hit.id === BLOCK.GOLD_BED) unlockMilestone(world.meta, stats, ui, 'gold_bed');
+      // Hatched mobs are gone by morning, as the night ones are.
+      s.ents.hostiles = s.ents.hostiles.filter(h => !h.egg);
       toast(ui, r.msg);
     } else {
       toast(ui, r.reason || 'Can\'t sleep');
@@ -1586,6 +1600,13 @@ export function handleUse(s, tapped) {
   const ripe = ripeNear(world, player);
   if (ripe) {
     pickCrop(s, ripe.x, ripe.y);
+    return;
+  }
+
+  // The use button or F, with an egg in hand: just ahead of him.
+  const held = selectedSlot(inv);
+  if (!tapped && held && isSpawnEgg(held.id)) {
+    hatchAt(s, player.x + (player.facing < 0 ? -1.6 : 1.6), player.y - 0.5, held.id, 3);
     return;
   }
 
@@ -1759,6 +1780,35 @@ function goToAnimal(s) {
 function animalPrompt(s) {
   const a = nearAnimal(s.ents, s.player, s.inv, s.world.meta.clock);
   return a && animalVerb(a, s.inv, s.world.meta.clock);
+}
+
+/** Hatch a spawn egg at a tile. Creative never runs out, as with blocks. */
+function hatchAt(s, tx, ty, id, down) {
+  const { world, player, inv, ui, ents } = s;
+  const r = hatch(ents, world, id, Math.floor(tx), Math.floor(ty), down);
+  if (r.ok) {
+    if (!player.godMode) consumePlaced(inv, id);
+    sfxHatch();
+    spawnBurst(s.particles, r.x, r.y - 0.4, '#fff6dc', 14);
+    syncEquippedTool(inv);
+  }
+  if (r.msg) toast(ui, r.msg);
+}
+
+/** A tap with a spawn egg in hand. False when the tap means something else. */
+function eggTap(s, tx, ty, slot, mobAtTap) {
+  if (!slot || !isSpawnEgg(slot.id) || (mobAtTap && mobAtTap.hostile)) return false;
+  const { world, player, input, ui } = s;
+  const tid = getTile(world, tx, ty);
+  if (isCrop(tid) || (BLOCK_META[tid] && BLOCK_META[tid].interact)) return false;
+  const kids = ui.controlMode === 'kids';
+  const queued = kids && (input.kidsQueue || []).some(a => a.kind === 'place' && a.tx === wrapX(tx) && a.ty === ty);
+  if (!queued && wallInReach(player, tx, ty)) hatchAt(s, tx, ty, slot.id);
+  else if (kids) {
+    const r = queuePlace(input, tx, ty, slot.id);
+    toast(ui, r === 'cancel' ? 'Canceled hatching' : r === 'full' ? 'Too many jobs' : 'Will hatch there');
+  } else toast(ui, 'Too far away');
+  return true;
 }
 
 /** Eat, drop, sort, map and hide-the-screen keys. */

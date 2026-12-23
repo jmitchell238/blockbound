@@ -10,7 +10,8 @@ import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world
 import { bodySolid } from '../world/trees.js';
 import { isShaped, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP } from '../world/shapes.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
-import { saveAnimals, loadAnimals } from './animals.js';
+import { saveAnimals, loadAnimals, saveHatched, loadHatched } from './animals.js';
+import { saveFish, loadFish } from './fish.js';
 
 /**
  * Grounded walking mobs + item drops.
@@ -117,7 +118,9 @@ export function spawnCritter(ents, x, feetY) {
 export function seedCritters(ents, world, n) {
   n = n || Math.min(50, Math.max(12, Math.floor(WORLD_W / 160)));
   let tries = 0;
-  while (ents.critters.length < n && tries < n * 50) {
+  // Hatched rabbits are not part of the wild ones.
+  const want = n + ents.critters.filter(c => c.egg).length;
+  while (ents.critters.length < want && tries < n * 50) {
     tries++;
     const x = Math.floor(Math.random() * WORLD_W);
     const surface = world.surface[x];
@@ -337,10 +340,11 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
   const allowHostiles = opts.hostiles !== false;
   const damageMul = opts.damageMul != null ? opts.damageMul : 1;
 
-  // Creative / peaceful: despawn and never attack
-  if (!allowHostiles || player.godMode) {
-    if (ents.hostiles && ents.hostiles.length) ents.hostiles.length = 0;
-    return [];
+  // Creative / peaceful: none come by themselves and none can hurt. Ones hatched
+  // from a spawn egg were asked for, so they stay.
+  const calm = !allowHostiles || player.godMode;
+  if (calm && ents.hostiles) {
+    for (let i = ents.hostiles.length - 1; i >= 0; i--) if (!ents.hostiles[i].egg) ents.hostiles.splice(i, 1);
   }
 
   const day = Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
@@ -350,13 +354,13 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
   // Despawn pure night mobs at dawn; keep wolves
   if (!night) {
     for (let i = ents.hostiles.length - 1; i >= 0; i--) {
-      const k = ents.hostiles[i].kind;
-      if (k === 'zombie' || k === 'skeleton') ents.hostiles.splice(i, 1);
+      const { kind: k, egg } = ents.hostiles[i];
+      if (!egg && (k === 'zombie' || k === 'skeleton')) ents.hostiles.splice(i, 1);
     }
   }
 
   // Spawn
-  if (!sheltered && ents.hostiles.length < 6 && Math.random() < dt * 0.14) {
+  if (!calm && !sheltered && ents.hostiles.filter(h => !h.egg).length < 6 && Math.random() < dt * 0.14) {
     const side = Math.random() < 0.5 ? -1 : 1;
     const sx = wrapX(Math.floor(player.x) + side * (10 + Math.floor(Math.random() * 12)));
     let feet = world.surface[sx] + 1;
@@ -386,7 +390,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     const def = MOB[h.kind] || MOB.zombie;
     h.atkCd = Math.max(0, h.atkCd - dt);
 
-    if (def.nightOnly && !night) {
+    if (def.nightOnly && !night && !h.egg) {
       ents.hostiles.splice(i, 1);
       continue;
     }
@@ -409,7 +413,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
 
     // Melee
     const reach = h.kind === 'skeleton' ? 1.35 : 1.2;
-    if (canSee && !sheltered && dist < reach && h.atkCd <= 0 && player.invuln <= 0
+    if (canSee && !sheltered && !player.godMode && dist < reach && h.atkCd <= 0 && player.invuln <= 0
         && !fenceBetween(world, h, player)
         && !(player.attackT > 0) && damageMul > 0) {
       h.atkCd = h.kind === 'zombie' ? 1.25 : 1.0;
@@ -417,7 +421,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
       hits.push({ dmg, kind: h.kind });
     }
 
-    if (Math.abs(dx) > 45 || (sheltered && dist > 8)) {
+    if (Math.abs(dx) > 45 || (sheltered && dist > 8 && !h.egg)) {
       ents.hostiles.splice(i, 1);
       continue;
     }
@@ -448,6 +452,11 @@ export function updateCritters(ents, world, dt) {
     c.hop = Math.max(0, c.hop - dt);
 
     if (Math.random() < dt * 0.2) c.vx *= -1;
+    // A hatched one does not stray far from where it came out.
+    if (c.egg && c.homeX != null) {
+      const home = wrapDeltaX(c.x, c.homeX);
+      if (Math.abs(home) > 6) c.vx = Math.sign(home) * Math.abs(c.vx || 1);
+    }
     const spd = (MOB.rabbit.speed) * (0.7 + Math.random() * 0.2);
     const targetVx = Math.sign(c.vx || 1) * spd;
     stepMobWalk(c, world, dt, targetVx);
@@ -542,13 +551,19 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
 
 export function serializeEntities(ents) {
   const pets = saveAnimals(ents);
+  const hatched = saveHatched(ents);
+  const hfish = saveFish(ents);
   return {
     ...(pets.length ? { pets } : {}),
+    ...(hatched.length ? { hatched } : {}),
+    ...(hfish.length ? { hfish } : {}),
     drops: ents.drops.map(d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life, durability: d.durability })),
     critters: ents.critters.map(c => ({
       x: c.x, y: c.y, vx: c.vx, kind: c.kind || 'rabbit', hp: c.hp, facing: c.facing,
+      ...(c.egg ? { e: 1, home: c.homeX } : {}),
     })),
-    hostiles: (ents.hostiles || []).map(h => ({
+    // Mobs from eggs are not saved.
+    hostiles: (ents.hostiles || []).filter(h => !h.egg).map(h => ({
       x: h.x, y: h.y, vx: h.vx, kind: h.kind, hp: h.hp, facing: h.facing,
     })),
   };
@@ -557,7 +572,9 @@ export function serializeEntities(ents) {
 export function deserializeEntities(data) {
   const ents = makeEntityState();
   if (!data) return ents;
-  ents.animals = loadAnimals(data.pets);
+  ents.animals = loadAnimals(data.pets).concat(loadHatched(data.hatched));
+  const fish = loadFish(data.hfish);
+  if (fish.length) ents.fish = fish;
   if (data.drops) {
     for (const d of data.drops) {
       ents.drops.push({
@@ -574,6 +591,10 @@ export function deserializeEntities(data) {
       m.y = c.y;
       m.vx = c.vx || m.vx;
       m.hp = c.hp != null ? c.hp : m.hp;
+      if (c.e) {
+        m.egg = true;
+        m.homeX = Number.isFinite(c.home) ? c.home : c.x;
+      }
       ents.critters.push(m);
     }
   }

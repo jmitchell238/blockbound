@@ -5,6 +5,7 @@ import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
 import { isWallItem } from '../content/walls.js';
+import { SPAWN_EGGS, isSpawnEgg } from '../content/spawneggs.js';
 import { isSeed } from '../content/crops.js';
 
 const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
@@ -233,6 +234,7 @@ const TOOL_USES = {
 /** One short, plain line about an item. */
 export function itemInfo(slot) {
   const id = slot.id;
+  if (isSpawnEgg(id)) return SPAWN_EGGS[id].info;
   const info = TOOLS[id] && TOOLS[id].info;
   if (info) {
     if (!isArmour(id)) return info;

@@ -1,4 +1,4 @@
-/** Little fish in the water near the player. Never saved, never tiles. */
+/** Little fish in the water near the player. Never tiles; only hatched ones (`egg`) are kept and saved. */
 import { BLOCK } from '../content/blocks.js';
 import { getTile, wrapDeltaX, wrapX } from '../world/index.js';
 
@@ -34,17 +34,34 @@ function spawn(ents, world, player, rand) {
     const r = rand();
     const kind = column >= 3 && r < 0.18 ? 'blue' : r < 0.45 ? 'orange' : 'silver';
     // A few per pool, not a soup of them.
-    if (!fits(world, kind, x, y) || ents.fish.filter(f => Math.abs(wrapDeltaX(f.x, x)) < 4 && Math.abs(f.y - y) < 4).length >= 3) continue;
-    ents.fish.push({ kind, x, y, dir: rand() < 0.5 ? -1 : 1, vy: 0, turn: 1 + rand() * 3, scared: 0, t: rand() * 9 });
+    if (!fits(world, kind, x, y) || ents.fish.filter(f => !f.egg && Math.abs(wrapDeltaX(f.x, x)) < 4 && Math.abs(f.y - y) < 4).length >= 3) continue;
+    const f = makeFish(kind, x, y, rand);
+    delete f.egg;
+    ents.fish.push(f);
     return;
   }
+}
+
+/** A fish from an egg unless the caller says otherwise. */
+export function makeFish(kind, x, y, rand = Math.random) {
+  return { kind, x, y, dir: rand() < 0.5 ? -1 : 1, vy: 0, turn: 1 + rand() * 3, scared: 0, t: rand() * 9, egg: true };
+}
+
+export const saveFish = (ents) => (ents.fish || []).filter(f => f.egg).map(f => ({ k: f.kind, x: f.x, y: f.y }));
+
+export function loadFish(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(d => d && Object.hasOwn(FISH, d.k) && Number.isFinite(d.x) && Number.isFinite(d.y))
+    .map(d => makeFish(d.k, d.x, d.y));
 }
 
 export function updateFish(ents, world, player, dt, rand = Math.random) {
   const list = ents.fish || (ents.fish = []);
   for (let i = list.length - 1; i >= 0; i--) {
     const f = list[i];
-    if (Math.abs(wrapDeltaX(player.x, f.x)) > FAR || Math.abs(f.y - player.y) > FAR || !water(world, f.x, f.y)) {
+    const away = Math.abs(wrapDeltaX(player.x, f.x)) > FAR || Math.abs(f.y - player.y) > FAR;
+    if (away && f.egg) continue;   // waits for him
+    if (away || !water(world, f.x, f.y)) {
       list.splice(i, 1);
       continue;
     }
@@ -67,7 +84,7 @@ export function updateFish(ents, world, player, dt, rand = Math.random) {
   ents.fishT = (ents.fishT || 0) - dt;
   if (ents.fishT <= 0) {
     ents.fishT = 0.5;
-    if (list.length < FISH_CAP) spawn(ents, world, player, rand);
+    if (list.filter(f => !f.egg).length < FISH_CAP) spawn(ents, world, player, rand);
   }
 }
 

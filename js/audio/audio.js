@@ -64,6 +64,13 @@ export function sfxJump() {
   beep(260, 0.06, 'square', 0.02);
 }
 
+/** A shell cracks, then a peep. */
+export function sfxHatch() {
+  beep(260, 0.04, 'square', 0.035);
+  setTimeout(() => beep(620, 0.07, 'sine', 0.035), 60);
+  setTimeout(() => beep(880, 0.09, 'sine', 0.03), 140);
+}
+
 export function sfxSplash() {
   beep(700, 0.06, 'sine', 0.03);
   setTimeout(() => beep(300, 0.1, 'triangle', 0.04), 50);

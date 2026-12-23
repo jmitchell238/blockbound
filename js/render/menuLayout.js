@@ -156,11 +156,11 @@ export function creativeLayout(W, H, bagLen = 24, hotbarLen = 8) {
   const search = rect(b.x, b.y, f.landscape ? 240 : b.w - 96, searchH);
   const up = rect(search.x + search.w + 6, b.y, 42, searchH);
   const down = rect(up.x + 48, b.y, 42, searchH);
-  // Nine group chips: one row when wide, two when tall.
-  const perRow = f.landscape ? 9 : 5;
+  // Ten group chips: one row when wide, two when tall.
+  const perRow = f.landscape ? 10 : 5;
   const chipW = (b.w - (perRow - 1) * gap) / perRow;
   const chipY = b.y + searchH + 4;
-  const chips = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => rect(
+  const chips = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => rect(
     b.x + (i % perRow) * (chipW + gap), chipY + Math.floor(i / perRow) * 44, chipW, 40));
   const gridTop = chipY + Math.ceil(chips.length / perRow) * 44;
   const rows = Math.max(1, Math.floor((invY - 8 - gridTop + gap) / (cell + gap)));

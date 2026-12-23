@@ -64,7 +64,7 @@ await section('Creative window layout', () => {
     ok(rects.every(r => r.x >= L.win.x && r.y >= L.win.y && r.x + r.w <= L.win.x + L.win.w
       && r.y + r.h <= L.win.y + L.win.h), `${W}x${H} inside the window`);
     ok(rects.every((r, i) => rects.slice(i + 1).every(o => apart(r, o))), `${W}x${H} nothing overlaps`);
-    ok(L.rows >= 2 && L.chips.every(r => r.w >= 60 && r.h >= 34) && L.search.w >= 200,
+    ok(L.rows >= 2 && L.chips.every(r => r.w >= 55 && r.h >= 34) && L.search.w >= 200,
       `${W}x${H} ${L.rows} rows, big targets`);
   }
 });

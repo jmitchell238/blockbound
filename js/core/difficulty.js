@@ -8,6 +8,7 @@ import { SEED_ITEMS } from '../content/crops.js';
 import { BLOCK, oakOf, variantsOf } from '../content/blocks.js';
 import { TOOLS, FOOD } from '../content/tools.js';
 import { WALL_ITEMS } from '../content/walls.js';
+import { SPAWN_EGG_IDS } from '../content/spawneggs.js';
 import { addItem } from '../inventory/inventory.js';
 
 export const DIFFICULTY_IDS = ['creative', 'easy', 'normal', 'hard'];
@@ -172,6 +173,7 @@ export function creativeCatalog() {
     'boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework',
     ...SEED_ITEMS, 'wheat', 'pumpkin', 'wool', 'egg',
     ...WALL_ITEMS,
+    ...SPAWN_EGG_IDS,
   ];
   for (const id of extras) {
     if (!out.includes(id)) out.push(id);

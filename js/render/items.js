@@ -8,6 +8,9 @@
  * in that frame stays inside the box while |u| + |v| <= 0.707.
  */
 
+import { paintSpawnEgg } from './spawnEggArt.js';
+import { SPAWN_EGG_IDS } from '../content/spawneggs.js';
+
 const OUTLINE = '#3a2418';
 const LINE = 0.042;
 
@@ -632,6 +635,8 @@ PAINT.cloud_boots = (g) => {
     shape(g, (c) => { c.moveTo(x + 0.16, 0.54); c.quadraticCurveTo(x + 0.02, 0.3, x, 0.2); c.quadraticCurveTo(x + 0.1, 0.3, x + 0.13, 0.26); c.quadraticCurveTo(x + 0.17, 0.36, x + 0.22, 0.34); c.lineTo(x + 0.24, 0.5); c.closePath(); }, '#ffffff', 0.03);
   }
 };
+
+for (const id of SPAWN_EGG_IDS) PAINT[id] = (g) => paintSpawnEgg(g, id, { shape, stroke, oval, line: OUTLINE });
 
 export const ITEM_ART_IDS = Object.keys(PAINT);
 

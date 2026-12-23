@@ -4,6 +4,7 @@ import { FOOD, isArmour, isTool } from './tools.js';
 import { SEED_ITEMS } from './crops.js';
 import { WALL_ITEMS } from './walls.js';
 import { itemName } from './items.js';
+import { SPAWN_EGGS, isSpawnEgg } from './spawneggs.js';
 
 export const CREATIVE_TABS = [
   { id: 'all', label: 'All' },
@@ -15,6 +16,7 @@ export const CREATIVE_TABS = [
   { id: 'decor', label: 'Decor' },
   { id: 'farm', label: 'Farm' },
   { id: 'food', label: 'Food' },
+  { id: 'eggs', label: 'Eggs' },
 ];
 
 const HOME = [BLOCK.WORKBENCH, BLOCK.FURNACE, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.DOOR, BLOCK.TORCH,
@@ -24,6 +26,7 @@ const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin', 'wool', 'egg'];
 const GEAR = ['boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework'];
 
 export function creativeGroup(id) {
+  if (isSpawnEgg(id)) return 'eggs';
   if (WALL_ITEMS.includes(id)) return 'walls';
   if (FARM.includes(id)) return 'farm';
   if (isArmour(id)) return 'wear';
@@ -42,7 +45,8 @@ export function filterCatalog(list, tab, query) {
   const want = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (want.length) {
     return list.filter(id => {
-      const hay = (itemName(id) + ' ' + (ALSO[creativeGroup(id)] || '')).toLowerCase();
+      const also = isSpawnEgg(id) ? (SPAWN_EGGS[id].family === 'mob' ? 'mob monster' : 'animal') : ALSO[creativeGroup(id)];
+      const hay = (itemName(id) + ' ' + (also || '')).toLowerCase();
       return want.every(w => hay.includes(w));
     });
   }
