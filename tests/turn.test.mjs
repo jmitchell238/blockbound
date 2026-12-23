@@ -157,13 +157,21 @@ for (const mode of ['classic', 'kids']) {
 console.log('Tap to pick, tap again to let go, hold to dig');
 // A finger resting on a tile for `ms`, then lifted.
 const press4 = (tx, ty, ms, frames) => {
-  input.lastPointerType = 'touch';
-  Object.assign(input, { pointerDown: true, holdMining: false, placeTx: tx, placeTy: ty, pressStart: performance.now(), _worldId: 7 });
-  frame();
-  input.pressStart -= ms;
-  frame(frames);
-  In.handlePointer(input, { x: 0, y: 0, id: 7 }, 'up', () => s.cam);
-  frame(3);
+  // A clock of its own, so a busy computer cannot turn a tap into a hold.
+  const real = performance.now;
+  let now = real.call(performance);
+  performance.now = () => now;
+  try {
+    input.lastPointerType = 'touch';
+    Object.assign(input, { pointerDown: true, holdMining: false, placeTx: tx, placeTy: ty, pressStart: now, _worldId: 7 });
+    frame();
+    now += ms;
+    frame(frames);
+    In.handlePointer(input, { x: 0, y: 0, id: 7 }, 'up', () => s.cam);
+    frame(3);
+  } finally {
+    performance.now = real;
+  }
 };
 for (const mode of ['classic', 'kids']) {
   Save.setControlMode(mode);
