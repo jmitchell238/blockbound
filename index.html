@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.121" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.122" />
   <script>
     (function () {
-      var BUILD = '1.9.121';
+      var BUILD = '1.9.122';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -63,6 +63,7 @@
   <link rel="modulepreload" href="js/interact/craftQueue.js" />
   <link rel="modulepreload" href="js/interact/crafting.js" />
   <link rel="modulepreload" href="js/interact/decor.js" />
+  <link rel="modulepreload" href="js/interact/explored.js" />
   <link rel="modulepreload" href="js/interact/farming.js" />
   <link rel="modulepreload" href="js/interact/fishing.js" />
   <link rel="modulepreload" href="js/interact/grapple.js" />
@@ -83,6 +84,7 @@
   <link rel="modulepreload" href="js/inventory/inventory.js" />
   <link rel="modulepreload" href="js/particles/particles.js" />
   <link rel="modulepreload" href="js/player/index.js" />
+  <link rel="modulepreload" href="js/render/bigMap.js" />
   <link rel="modulepreload" href="js/render/chestLayout.js" />
   <link rel="modulepreload" href="js/render/crops.js" />
   <link rel="modulepreload" href="js/render/decorArt.js" />
@@ -103,6 +105,8 @@
   <link rel="modulepreload" href="js/render/items.js" />
   <link rel="modulepreload" href="js/render/lampLight.js" />
   <link rel="modulepreload" href="js/render/logo.js" />
+  <link rel="modulepreload" href="js/render/mapPaint.js" />
+  <link rel="modulepreload" href="js/render/mapView.js" />
   <link rel="modulepreload" href="js/render/menuLayout.js" />
   <link rel="modulepreload" href="js/render/menus.js" />
   <link rel="modulepreload" href="js/render/perf.js" />
@@ -163,7 +167,7 @@
           <li><b>iPad / Kids mode</b> (on by default for touch): use the <b>stick</b> or <b>tap where to walk</b>, <b>tap blocks to dig</b>, pick a block then <b>tap to build</b>. Press <b>HIT</b> to attack. A big colored button appears to <b>Open / Eat</b> — no keyboard ever needed. <b>Bag</b> and <b>Craft</b> sit by the hotbar; <b>Menu</b> is in the top left corner. Drag to look around. <b>Pinch with two fingers</b> to zoom in/out.</li>
           <li><b>Classic</b> (Options): stick + JUMP. Hold to dig, tap to place. Same big action button on tablets.</li>
           <li>Pick from the bottom bar with a tap, a finger slide, the <b>mouse wheel</b> or keys <b>1–8</b>. Tap the food you are holding to eat it. When blocks run out or a tool breaks, a spare comes over from your backpack. <b>Middle-click</b> a block to hold that kind. <b>Zoom</b>: pinch, Ctrl + wheel, or the <b>-</b> and <b>=</b> keys.</li>
-          <li><b>Keys</b>: move <b>A</b>/<b>D</b>, jump <b>Space</b>, run <b>Shift</b>, use <b>F</b>, hit <b>X</b>. <b>E</b> (or I, Tab) opens the backpack, <b>C</b> craft; the same key or <b>Esc</b> closes. <b>Esc</b> with nothing open pauses. <b>H</b> eats your best food, <b>Q</b> drops one (<b>Ctrl+Q</b> the stack), <b>R</b> sorts the backpack, <b>M</b> map, <b>F1</b> hides everything on screen. Change any key in <b>Options &gt; Keyboard Controls</b>.</li>
+          <li><b>Keys</b>: move <b>A</b>/<b>D</b>, jump <b>Space</b>, run <b>Shift</b>, use <b>F</b>, hit <b>X</b>. <b>E</b> (or I, Tab) opens the backpack, <b>C</b> craft; the same key or <b>Esc</b> closes. <b>Esc</b> with nothing open pauses. <b>H</b> eats your best food, <b>Q</b> drops one (<b>Ctrl+Q</b> the stack), <b>R</b> sorts the backpack, <b>M</b> big map, <b>N</b> small map, <b>F1</b> hides everything on screen. Change any key in <b>Options &gt; Keyboard Controls</b>.</li>
           <li>Open <b>Craft</b>. Tap a picture, then press <b>CRAFT</b>. New recipes appear as you find new things. Chests close by are used too. He walks to the bench and makes them one at a time; tap a picture in the list to stop it. Place a <b>Workbench</b> for tools. <b>Furnace</b> smelts ores.</li>
           <li><b>Backpack</b>: <b>Put away</b> sends things into chests close by that already hold them. <b>Hold</b> a slot (or <b>Alt+click</b>) to star it: starred things are never sorted, put away, dropped or emptied. <b>Right-click</b> takes half a stack or places one; on touch use <b>Half</b>.</li>
           <li><b>Auto tool</b> (Options; on in Kids mode) digs with the best pickaxe, axe or shovel you carry, and leaves your hotbar choice alone.</li>
@@ -186,6 +190,7 @@
           <li>Walk at a <b>one-block step</b> and you hop up on your own — no jump needed. Turn <b>Auto-jump</b> off in Options if you'd rather jump yourself.</li>
           <li>In <b>water</b> you swim: hold <b>JUMP / up</b> to rise, and let go to sink.</li>
           <li>Deep down, a hard <b>Magma</b> crust caps the molten <b>Lava</b>. Mine the crust and you fall in — you'll sink and burn, so swim straight back out. Pour <b>water</b> on lava to freeze it into <b>stone</b>, mine that, and work your way down to <b>bedrock</b>.</li>
+          <li><b>Big map</b>: tap the small map (or press <b>M</b>) to see everywhere you have been. Drag to look around, pinch or <b>+</b> and <b>-</b> to zoom, <b>Me</b> to find yourself.</li>
           <li>Worlds <b>loop left/right</b>; the <b>sky</b> is the ceiling.</li>
           <li><b>Play</b> opens your world list — name worlds, pick a <b>seed</b>, difficulty, and size.</li>
           <li>Same <b>seed + size</b> regenerates the same terrain. Share seeds with friends.</li>
@@ -377,6 +382,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.121"></script>
+  <script type="module" src="js/main.js?v=1.9.122"></script>
 </body>
 </html>

@@ -38,6 +38,8 @@ import { drawFish, drawFishingLine } from '../entities/fishDraw.js';
 import { drawParticles } from '../particles/particles.js';
 import { drawFireworks } from './fireworks.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
+import { drawBigMap, releaseBigMap } from './bigMap.js';
+import { minimapRect } from './mapView.js';
 import { getTorchFacing, getLanternMode, isDoorOpen, getSignText } from '../interact/index.js';
 import { chestPanelLayout } from './chestLayout.js';
 import {
@@ -383,6 +385,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     if (ui.creativeOpen) drawCreativePanel(ctx, inv, ui);
     if (ui.craftOpen) drawCraftPanel(ctx, inv, world, player, ui);
     if (ui.awardsOpen) drawAwardsPanel(ctx, world.meta, ui, drawItemIcon);
+    if (ui.mapOpen) drawBigMap(ctx, world, ui, player, ui.folk);
+    else releaseBigMap();
     if (!ui.hideHud) drawGuide(ctx, ui);
     if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
       drawInvDragGhost(ctx, ui);
@@ -2164,7 +2168,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // here. The selected hotbar slot already shows the equipped tool, and the
   // tap-to-walk rules belong in How to Play, not permanently on screen.
 
-  const open = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen;
+  const open = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen;
   drawPlayQueue(ctx, ui, W, H, !open, drawItemIcon);
 
   // craft panel drawn in renderWorld after HUD (isolated try/catch)
@@ -2233,7 +2237,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 function drawGuide(ctx, ui) {
   const card = ui.guideCard;
   if (!card || ui.frozen) return;
-  const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen;
+  const panel = ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen;
   if (!panel) drawGuideCard(ctx, card);
   const to = card.arrow;
   if (!to) return;
@@ -2434,14 +2438,14 @@ function drawVillageMark(ctx, x, y) {
 }
 
 export function drawMinimap(ctx, world, player, cam, folk) {
-  const mw = 88;
-  const mh = 56;
-  const mx = W - mw - 12;
-  // Was 84, tucked under the lap panel. That panel is gone; the only thing
-  // left to clear up here is the DOM version tag.
-  const my = 36;
+  // Under the DOM version tag; a tap on it opens the big map (mapView.js).
+  const r = minimapRect(W);
+  const mw = r.w - 8;
+  const mh = r.h - 8;
+  const mx = r.x + 4;
+  const my = r.y + 4;
   ctx.fillStyle = 'rgba(6,14,10,0.55)';
-  roundRect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 8);
+  roundRect(ctx, r.x, r.y, r.w, r.h, 8);
   ctx.fill();
 
   // One spare tile each way, so the picture can slide by part of a tile.
@@ -2518,6 +2522,18 @@ export function drawMinimap(ctx, world, player, cam, folk) {
 
   // Player blip
   ctx.fillStyle = '#fff';
+
+  // Two corners: this map opens up.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const right = r.x + r.w - 5;
+  const low = r.y + r.h - 5;
+  ctx.moveTo(right - 7, low); ctx.lineTo(right, low); ctx.lineTo(right, low - 7);
+  ctx.moveTo(r.x + 5, r.y + 12); ctx.lineTo(r.x + 5, r.y + 5); ctx.lineTo(r.x + 12, r.y + 5);
+  ctx.stroke();
+  ctx.restore();
   ctx.fillRect(mx + mw / 2 - 2, my + mh / 2 - 2, 4, 4);
   ctx.strokeStyle = '#7dffa0';
   ctx.strokeRect(mx - 4.5, my - 4.5, mw + 8, mh + 8);

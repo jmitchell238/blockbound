@@ -65,7 +65,10 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer,
 } from '../audio/audio.js';
-import { save, persistSession, setPlayToggle, getAutoTool } from '../save/save.js';
+import { save, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen } from '../save/save.js';
+import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
+import { mapLayout, makeView, panView, zoomView, centreOn, minimapTapRect } from '../render/mapView.js';
+import { held } from '../input/input.js';
 import { keyLabel } from '../input/keys.js';
 import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
@@ -175,6 +178,8 @@ export function _finishSession(world, player, inv, timeOfDay, seed, ents, shared
     lastPrefabUndo: null, // undo array for last prefab placement
     folkOpen: null, // the House Sign list or a villager's chat
     folkHit: [],
+    mapOpen: null, // { view, explored } while the big map is up
+    mapHit: [],
   };
   const stats = {
     blocksMined: save.blocksMined | 0,
@@ -375,6 +380,7 @@ export async function enterPlay(continueSave, extra) {
     } catch (_) {}
     sanitizePlayerInWorld(session.world, session.player);
     snapCameraToPlayer(session);
+    exploreStep(session);
     // Local light around spawn so deep caves aren't pure black on load
     try {
       if (session.world) {
@@ -422,7 +428,7 @@ export function gameUpdate(dt) {
   if (input.pauseToggle) {
     input.pauseToggle = false;
     // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) closeOpenPanel(ui);
+    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen) closeOpenPanel(ui);
     else s.paused = !s.paused;
     if (s.paused) saveSession(s);
   }
@@ -455,6 +461,14 @@ export function gameUpdate(dt) {
     announceUnlocks(s);
   }
   watchProgress(s, dt);
+
+  if (input.mapToggle) {
+    input.mapToggle = false;
+    if (ui.mapOpen) ui.mapOpen = null;
+    else openMap(s);
+  }
+  if (ui.mapOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.mapOpen = null;
+  if (ui.mapOpen) mapKeys(s, dt);
 
   // Zoom — wheel (delta) or iPad pinch (absolute)
   if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
@@ -530,7 +544,8 @@ export function gameUpdate(dt) {
   // Use / interact (F)
   if (input.usePressed) {
     input.usePressed = false;
-    if (ui.portalOpen) ui.portalOpen = null;
+    if (ui.mapOpen) ui.mapOpen = null;
+    else if (ui.portalOpen) ui.portalOpen = null;
     else if (ui.folkOpen) ui.folkOpen = null;
     else handleUse(s);
   }
@@ -558,7 +573,7 @@ export function gameUpdate(dt) {
   input.jumpByHand = input.jump;
   // Kids: run staged walk / dig / build queue
   let kidsNavResult = null;
-  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen && !ui.awardsOpen) {
+  if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen && !ui.awardsOpen && !ui.mapOpen) {
     kidsNavResult = applyKidsNav(player, world, input, dt);
     if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
   }
@@ -654,6 +669,7 @@ export function gameUpdate(dt) {
   const prevX = player.x;
   const wasFlying = !!player.flying;
   const result = updatePlayer(player, world, input, dt, minePower);
+  exploreStep(s);
   if (player.ride) {
     const why = rideTick(world, player, dt);
     if (why) toast(ui, why);
@@ -1390,7 +1406,7 @@ function cropTap(s, tx, ty, slot) {
 const BOAT_DROP_LIFE = 1e9;
 
 const menuOpen = (ui) => !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
-  || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.signEdit);
+  || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.signEdit);
 
 function stopFishing(s) {
   s.fishing = null;
@@ -1742,7 +1758,7 @@ function animalPrompt(s) {
 /** Eat, drop, sort, map and hide-the-screen keys. */
 function keyActions(s) {
   const { inv, input, ui, player } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen);
   if (input.eatPressed && !menu) {
     const ate = tryEatBest(inv, player);
     if (!ate) toast(ui, 'No food in your backpack');
@@ -1864,7 +1880,7 @@ function wallTap(s, tx, ty, slot) {
 /** Hotbar taps, wheel steps and middle-click picks. */
 function updateHotbar(s) {
   const { world, inv, input, ui } = s;
-  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen);
 
   if (input.hotbarTap >= 0) {
     // Tapping the food you already hold eats it; touch has no F key.
@@ -2289,6 +2305,7 @@ export function stowHotbarToBag(s) {
  */
 function clearLatchedInput(input) {
   input.craftToggle = false;
+  input.mapToggle = false;
   input.bagToggle = false;
   input.creativeToggle = false;
   input.modeToggle = false;
@@ -2321,6 +2338,7 @@ function closeOpenPanel(ui) {
   else if (ui.craftOpen) ui.craftOpen = false;
   else if (ui.portalOpen) ui.portalOpen = null;
   else if (ui.folkOpen) ui.folkOpen = null;
+  ui.mapOpen = null;
   ui.awardsOpen = false;
   ui.invPick = null;
   ui.hoverTip = null;
@@ -2388,6 +2406,7 @@ function switchMenuTab(s, tab) {
   ui.craftOpen = tab === 'craft';
   ui.creativeOpen = tab === 'creative';
   ui.chestOpen = null;
+  ui.mapOpen = null;
   ui.awardsOpen = false;
   ui.invPick = null;
   ui.invDrag = null;
@@ -2397,9 +2416,10 @@ function switchMenuTab(s, tab) {
 }
 
 /** Scroll whichever menu list is open; trackpads add up small steps. */
-export function gameMenuWheel(deltaY) {
+export function gameMenuWheel(deltaY, x, y, pinch) {
   if (!session) return;
   const ui = session.ui;
+  if (ui.mapOpen) return mapWheel(session, deltaY, x, y, pinch);
   ui.wheelAcc = (ui.wheelAcc || 0) + Math.max(-50, Math.min(50, deltaY));
   if (Math.abs(ui.wheelAcc) < 50) return;
   const dir = Math.sign(ui.wheelAcc);
@@ -2687,7 +2707,7 @@ export function openAwards() {
   if (!session) return;
   closeOpenPanel(session.ui);
   session.ui.creativeOpen = session.ui.craftOpen = session.ui.bagOpen = false;
-  session.ui.chestOpen = session.ui.portalOpen = session.ui.folkOpen = null;
+  session.ui.chestOpen = session.ui.portalOpen = session.ui.folkOpen = session.ui.mapOpen = null;
   session.ui.awardsOpen = true;
   session.ui.awardsScroll = 0;
   session.ui.awardsPress = null;
@@ -2725,6 +2745,131 @@ export function guideTap(x, y) {
   return true;
 }
 
+// ------------------------------------------------------------------ big map
+
+/** Note what he can see. It only does work when he crosses into another block. */
+function exploreStep(s) {
+  const { world, player, cam } = s;
+  if (!world.meta || !world.surface) return;
+  const ts = TILE * (cam.zoom || 1);
+  const reach = seenReach(W / 2 / ts, H / 2 / ts, isUnderground(world, player.x, player.y));
+  explore(exploredOf(world, player), s.seen || (s.seen = {}), player.x, player.y, reach);
+}
+
+function openMap(s) {
+  const { world, player, ui, input } = s;
+  closeOpenPanel(ui);
+  ui.creativeOpen = ui.craftOpen = ui.bagOpen = false;
+  ui.chestOpen = ui.portalOpen = ui.folkOpen = null;
+  exploreStep(s);
+  const explored = exploredOf(world, player);
+  const L = mapLayout(W, H);
+  ui.mapOpen = { explored, view: makeView(explored, player, L.area), pts: new Map(), press: null };
+  ui.panelRect = L.win;
+  ui.mapHit = [];
+  clearKidsQueue(input);
+  input.moveTarget = null;
+  setMapHintSeen();
+}
+
+/** A tap on the small map. False when the tap is not for it. */
+export function mapTap(x, y) {
+  const s = session;
+  if (!s || s.paused) return false;
+  const ui = s.ui;
+  if (ui.travel || ui.hideHud || ui.showMinimap === false || menuOpen(ui)) return false;
+  const r = minimapTapRect(W);
+  if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
+  openMap(s);
+  return true;
+}
+
+/** Once ever, after a first walk, say that there is a big map. */
+function mapHint(s) {
+  const { ui, stats } = s;
+  if (getMapHintSeen() || ui.toastT > 0 || (stats.distanceWalked || 0) < 60) return;
+  const small = ui.showMinimap !== false;
+  if (!small && ui.showTouch) return;
+  toast(ui, small ? 'Tap the small map to see where you have been'
+    : 'Press ' + keyLabel(s.input.bindings.map) + ' for the big map');
+  setMapHintSeen();
+}
+
+/** Zoom keys and the walking keys move the map. */
+function mapKeys(s, dt) {
+  const { world, input, ui } = s;
+  const view = ui.mapOpen.view;
+  const area = mapLayout(W, H).area;
+  if (input.zoomDelta) zoomView(view, Math.sign(input.zoomDelta), world.w, area);
+  input.zoomDelta = 0;
+  const dx = (held(input, 'left') ? 1 : 0) - (held(input, 'right') ? 1 : 0);
+  const dy = (held(input, 'up') ? 1 : 0) - (held(input, 'down') ? 1 : 0);
+  if (dx || dy) panView(view, dx * 320 * dt, dy * 320 * dt, world.w, area);
+}
+
+function mapWheel(s, deltaY, x, y, pinch) {
+  const ui = s.ui;
+  // A trackpad pinch sends many small steps; a wheel notch is one.
+  ui.wheelAcc = (ui.wheelAcc || 0) + Math.max(-50, Math.min(50, deltaY * (pinch ? 5 : 1)));
+  if (Math.abs(ui.wheelAcc) < 50) return;
+  const dir = -Math.sign(ui.wheelAcc);
+  ui.wheelAcc = 0;
+  zoomView(ui.mapOpen.view, dir, s.world.w, mapLayout(W, H).area, x, y);
+}
+
+/** Drag pans, two fingers zoom, buttons act on release over the one pressed. */
+function mapPointer(s, x, y, phase, opts) {
+  const ui = s.ui;
+  const m = ui.mapOpen;
+  const id = (opts && opts.id) || 0;
+  const area = mapLayout(W, H).area;
+  const h = hitTest(ui.mapHit, x, y);
+  const two = () => {
+    const [a, b] = [...m.pts.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  if (phase === 'cancel') {
+    m.pts.clear();
+    m.press = null;
+  } else if (phase === 'down') {
+    if (h) m.press = { id, kind: h.kind };
+    else if (x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h) {
+      // A mouse is one pointer: anything still held was let go out of sight.
+      if (!(opts && opts.touch) || m.pts.size > 1) m.pts.clear();
+      m.pts.set(id, { x, y });
+      m.spread = m.pts.size === 2 ? two().d : 0;
+    }
+  } else if (phase === 'move') {
+    const p = m.pts.get(id);
+    if (!p) return true;
+    const before = m.pts.size === 2 ? two() : null;
+    const dx = x - p.x;
+    const dy = y - p.y;
+    p.x = x;
+    p.y = y;
+    if (!before) panView(m.view, dx, dy, s.world.w, area);
+    else {
+      const now = two();
+      panView(m.view, now.x - before.x, now.y - before.y, s.world.w, area);
+      const r = m.spread > 20 ? now.d / m.spread : 1;
+      if (r > 1.3 || r < 0.77) {
+        zoomView(m.view, r > 1 ? 1 : -1, s.world.w, area, now.x, now.y);
+        m.spread = now.d;
+      }
+    }
+  } else if (phase === 'up') {
+    m.pts.delete(id);
+    const press = m.press;
+    if (!press || press.id !== id) return true;
+    m.press = null;
+    if (!h || h.kind !== press.kind) return true;
+    if (h.kind === 'close') ui.mapOpen = null;
+    else if (h.kind === 'me') centreOn(m.view, s.player, s.world.w, area);
+    else zoomView(m.view, h.kind === 'in' ? 1 : -1, s.world.w, area);
+  }
+  return true;
+}
+
 /** Banners, the things achievements watch for, and the guide card. */
 function watchProgress(s, dt) {
   const { world, player, inv, ui, stats, ents } = s;
@@ -2732,13 +2877,14 @@ function watchProgress(s, dt) {
   // A banner waits its turn: never over a message.
   if (!ui.awardShown && ui.awards.length) ui.awardShown = { id: ui.awards.shift(), t: 3 };
   ui.bannerOff = !!(ui.toastT > 0 || ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
-    || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
+    || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen);
   if (ui.awardShown && !ui.bannerOff) {
     ui.awardShown.t -= dt;
     if (ui.awardShown.t <= 0) ui.awardShown = null;
   }
   if (!ui.creative) watchAwards(meta, stats, ui, { inv, ents, player });
   ui.guideCard = guideFor(s, dt);
+  mapHint(s);
 }
 
 function benchNear(world, player) {
@@ -3031,7 +3177,8 @@ function menuPointer(x, y, phase, opts) {
   const s = session;
   const ui = s.ui;
   const inv = s.inv;
-  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen);
+  const menuOpen = !!(ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen
+    || ui.mapOpen);
   if (!menuOpen) {
     ui.hoverTip = null;
     ui.invDrag = null;
@@ -3051,6 +3198,7 @@ function menuPointer(x, y, phase, opts) {
     return true;
   }
 
+  if (ui.mapOpen) return mapPointer(s, x, y, phase, opts);
   if (ui.awardsOpen) return awardsPointer(s, x, y, phase);
   if (ui.portalOpen) return portalPointer(s, x, y, phase);
   if (ui.folkOpen) return folkPointer(s, x, y, phase);

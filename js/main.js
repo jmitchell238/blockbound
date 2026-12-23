@@ -28,7 +28,7 @@ import {
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
-  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pauseTap, guideTap,
+  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pauseTap, guideTap, mapTap,
   cheatSetDaytime, TIME_PHASES, nearestTimePhase, cheatHealFeed, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
@@ -150,7 +150,7 @@ function cycleGraphics() {
 function watchFrameRate(ms, now, s) {
   const ui = s && s.ui;
   if (getGraphics() !== 'auto' || !ui || s.paused || document.hidden
-      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen) {
+      || ui.craftOpen || ui.chestOpen || ui.bagOpen || ui.creativeOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen) {
     governor.reset();
     judgeFrom = now + JUDGE_DELAY_MS;
     return;
@@ -892,7 +892,7 @@ function ensureListeners() {
   }, true);
 
   const menuOpen = (s) => !!(s && (s.ui.craftOpen || s.ui.chestOpen || s.ui.bagOpen || s.ui.creativeOpen || s.ui.portalOpen || s.ui.folkOpen
-    || s.ui.awardsOpen));
+    || s.ui.awardsOpen || s.ui.mapOpen));
 
   const blockWorldInput = () => {
     appInput.pointerDown = false;
@@ -918,7 +918,7 @@ function ensureListeners() {
     }
     if (!menuOpen(s)) {
       const at = eventToStage(e);
-      if (guideTap(at.x, at.y)) {
+      if (guideTap(at.x, at.y) || (e.button === 0 && mapTap(at.x, at.y))) {
         e.preventDefault();
         e.stopPropagation();
         blockWorldInput();
@@ -930,6 +930,7 @@ function ensureListeners() {
     const p = eventToStage(e);
     gameUiPointer(p.x, p.y, 'down', {
       shift: e.shiftKey, alt: e.altKey, right: e.button === 2, touch: e.pointerType !== 'mouse',
+      id: e.pointerId,
     });
     e.preventDefault();
     e.stopPropagation();
@@ -941,7 +942,7 @@ function ensureListeners() {
     const s = getSession();
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    gameUiPointer(p.x, p.y, 'move');
+    gameUiPointer(p.x, p.y, 'move', { id: e.pointerId });
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
@@ -952,7 +953,7 @@ function ensureListeners() {
     const s = getSession();
     if (!menuOpen(s)) return;
     const p = eventToStage(e);
-    gameUiPointer(p.x, p.y, 'up');
+    gameUiPointer(p.x, p.y, 'up', { id: e.pointerId });
     e.preventDefault();
     e.stopPropagation();
     blockWorldInput();
@@ -966,7 +967,8 @@ function ensureListeners() {
   // Ahead of the game's own wheel handling, so an open menu scrolls instead.
   window.addEventListener('wheel', e => {
     if (screenName !== 'play' || e.target !== cv || !menuOpen(getSession())) return;
-    gameMenuWheel(e.deltaY);
+    const at = eventToStage(e);
+    gameMenuWheel(e.deltaY, at.x, at.y, e.ctrlKey || e.metaKey);
     e.preventDefault();
     e.stopPropagation();
   }, { capture: true, passive: false });
@@ -1011,7 +1013,7 @@ function syncBlockSearch(ui) {
  */
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
-  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.travel));
+  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
