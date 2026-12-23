@@ -4,7 +4,7 @@ import { load, ok, section, finish, disk, full, BLOCK, W, Save, GC, Inv, input, 
 const Copies = await load('js/save/copies.js');
 const WC = await load('js/session/worldCopies.js');
 const T = await load('js/session/debugTools.js');
-const { DEBUG_OPTIONS, DEBUG_TABS, SHOW_LAYERS } = await load('js/content/debug.js');
+const { DEBUG_OPTIONS, DEBUG_TABS, SHOW_LAYERS, getOption } = await load('js/content/debug.js');
 const { DEBUG_ITEMS, TOOLS } = await load('js/content/tools.js');
 const { SPAWN_EGG_IDS } = await load('js/content/spawneggs.js');
 const { MILESTONES } = await load('js/content/milestones.js');
@@ -60,7 +60,7 @@ await section('The copy comes first', async () => {
   Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
   ok(kept.size === 0, 'playing makes no copies');
   // Entering a shrine swaps the game; tests/shrine.test.mjs has it.
-  for (const o of DEBUG_OPTIONS.filter(q => q.look && !['items', 'enterShrine'].includes(q.id))) await dbg(o.id, true);
+  for (const o of DEBUG_OPTIONS.filter(q => q.look && q.id !== 'items' && q.tab !== 'shrines')) await dbg(o.id, true);
   ok(kept.size === 0, 'looking at things makes none either');
   for (const [id] of SHOW_LAYERS) await dbg('show_' + id, false);
   await dbg('overlay', false);
@@ -479,7 +479,7 @@ await section('In Creative and in the catalog', async () => {
   ok(ids.every(id => T.canRun(id)), 'every option has an action');
   ok(new Set(DEBUG_OPTIONS.map(o => o.id)).size === DEBUG_OPTIONS.length, 'ids are unique');
   ok(DEBUG_TABS.every(t => DEBUG_OPTIONS.some(o => o.tab === t.id)), 'every tab has something');
-  const missed = ids.filter(id => !used.has(id) && id !== 'enterShrine');
+  const missed = ids.filter(id => !used.has(id) && getOption(id).tab !== 'shrines');
   ok(!missed.length, 'every option was tried (' + (missed.join() || 'all') + ')');
   const c = await world('creative', 'Creative one');
   const r = await T.runDebug(c, 'hurt');

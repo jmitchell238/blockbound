@@ -2068,7 +2068,9 @@ export function gameRender(ctx) {
   if (!s.ui.bagOpen) s.ui.lookOpen = false;
   s.ui.look = s.player.look;
   s.ui.folk = s.folk;
-  renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
+  // A shrine paints itself, so nothing outside the room is ever painted.
+  if (s.shrine?.draw) s.shrine.draw(ctx, s);
+  else renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);

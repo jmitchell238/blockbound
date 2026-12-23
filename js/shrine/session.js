@@ -3,24 +3,27 @@
  * put back untouched. The only file that knows both sessions.
  *
  * The shrine's game has `noSave`, and `shrine`: { id, room, engine, outside, t,
- * rooms, update, leave }.
+ * rooms, update, leave, reset, goto, solve, draw } and what there is to show:
+ * beam, banner, hint, closer.
  */
-import { W, H, TILE } from '../core/constants.js';
 import { WORLD_W, applyWorldSize } from '../core/worldSize.js';
 import { makePlayer, updatePlayer } from '../player/index.js';
 import { makeInventory } from '../inventory/inventory.js';
 import { makeEntityState } from '../entities/mobs.js';
 import { saveSession } from '../systems/autosave.js';
-import { updateCamera } from '../systems/camera.js';
 import { applyKidsNav, clearKidsQueue, setMoveTarget, kidsQueueMarkers } from '../systems/nav.js';
 import { pollInput } from '../input/input.js';
 import { updateParticles } from '../particles/particles.js';
 import { save } from '../save/save.js';
-import { sfxJump } from '../audio/audio.js';
+import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor } from '../audio/audio.js';
 import { toast } from '../ui/toast.js';
-import { getSession, swapSession, _finishSession, applyZoom, clearLatchedInput } from '../session/GameController.js';
+import { getSession, swapSession, _finishSession, clearLatchedInput } from '../session/GameController.js';
 import { SHRINES } from './shrines.js';
 import { buildShrine } from './rooms.js';
+import {
+  makeEngine, resetRoom, stepEngine, tapSprout, sproutAt, sproutPoint, plantCells, beam, clearLine, GROW_SECS,
+} from './engine.js';
+import { frameRoom } from './view.js';
 
 const SHUT = 'Could not save your world, so the door stays shut';
 
@@ -58,21 +61,129 @@ function putAway(s) {
 
 /** Stand him at the start of the room he is in. */
 function toStart(s) {
-  const { player, input, cam } = s;
+  const { player, input } = s;
   const { start } = s.shrine.rooms[s.shrine.room];
   Object.assign(player, { x: start.x + 0.5, y: start.y + 0.99, vx: 0, vy: 0, fallDist: 0, fallVy: 0, onGround: false });
   clearKidsQueue(input);
   input.camUserPanned = false;
   input.panFreelookT = 0;
-  cam.x = player.x;
-  cam.y = player.y - 1.5;
-  keepInRoom(s);
+  frameRoom(s);
+}
+
+/** Build the parts of room `i` and put him at its start. */
+function showRoom(s, i) {
+  const { world, player } = s;
+  const sh = s.shrine;
+  const staff = sh.engine?.staff;
+  sh.room = i;
+  sh.engine = makeEngine(world, sh.rooms[i], SHRINES[sh.id].tool);
+  // The last door has nowhere to go yet.
+  sh.engine.shut = i === sh.rooms.length - 1;
+  if (staff) sh.engine.staff = true;
+  Object.assign(sh, { beam: null, banner: 3, hint: 0, atEnd: false });
+  player.mining = null;
+  toStart(s);
+}
+
+/** The room as it was, and him at its start. */
+function reset() {
+  const s = getSession();
+  if (!s?.shrine) return false;
+  resetRoom(s.shrine.engine);
+  s.shrine.beam = null;
+  toStart(s);
+  return true;
+}
+
+/** Debug: jump to another room. Nothing is recorded. */
+function goto(i) {
+  const s = getSession();
+  if (!s?.shrine?.rooms[i]) return false;
+  showRoom(s, i);
+  return true;
+}
+
+/** Debug: the plants grown as they would be, and him beside the door. */
+function solve() {
+  const s = getSession();
+  if (!s?.shrine) return false;
+  const { engine } = s.shrine;
+  const room = s.shrine.rooms[s.shrine.room];
+  resetRoom(engine);
+  engine.staff = true;
+  engine.lit = [...room.solved];
+  for (let i = 0; i < 40; i++) stepEngine(engine, GROW_SECS, null);
+  const inward = room.exit.x < room.x0 + room.w / 2 ? 1 : -1;
+  Object.assign(s.player, { x: room.exit.x + 0.5 + inward * 2, y: room.exit.y + 0.99, vx: 0, vy: 0 });
+  clearKidsQueue(s.input);
+  return true;
+}
+
+/** Where the light leaves from: the head of the staff. */
+export const staffEye = (p) => ({ x: p.x, y: p.y - 1.1 });
+
+/** The staff on sprout `p`: light it, take the light back, or show what is in the way. */
+function cast(s, p) {
+  const { engine } = s.shrine;
+  const { player } = s;
+  const from = staffEye(player);
+  const to = sproutPoint(p);
+  const did = tapSprout(engine, p.id, from);
+  const end = did === 'blocked' ? beam(s.world, from, to, plantCells(p)) : to;
+  player.facing = to.x < player.x ? -1 : 1;
+  s.shrine.beam = { from, to: { x: end.x, y: end.y }, t: 0, did };
+  s.shrine.hint = 0;
+  if (did === 'lit') sfxPickup();
+  else if (did === 'dark') sfxPlace();
+  else sfxMine();
+}
+
+/** For the keyboard: the nearest sprout he can see, or the nearest at all. */
+function nearest(s) {
+  const { engine } = s.shrine;
+  const from = staffEye(s.player);
+  const far = (p) => {
+    const at = sproutPoint(p);
+    const seen = engine.lit.includes(p.id) || clearLine(s.world, from, at, plantCells(p));
+    return Math.hypot(at.x - from.x, at.y - from.y) + (seen ? 0 : 1000);
+  };
+  return [...engine.sprouts].sort((a, b) => far(a) - far(b))[0];
+}
+
+const NOT_KEPT = 'Could not save your progress. This device is full.';
+
+/**
+ * Write how far he has got into the world outside and save it. Everything wraps
+ * by the width in force, so the outside one is put on while it is written.
+ */
+function record(s, room) {
+  const { outside, id } = s.shrine;
+  const meta = outside.world.meta;
+  const was = meta.shrines?.[id];
+  if (room <= (was?.room || 0)) return;
+  meta.shrines = { ...meta.shrines, [id]: { ...was, room } };
+  const inside = s.world.w;
+  let ok = false;
+  try {
+    applyWorldSize(outside.world.w);
+    ok = saveSession(outside);
+  } catch (e) {
+    console.warn('[blockbound] shrine progress', e);
+  } finally {
+    applyWorldSize(inside, { shrine: true });
+  }
+  if (!ok && !s.shrine.warned) {
+    s.shrine.warned = true;
+    toast(s.ui, NOT_KEPT);
+  }
 }
 
 /** @returns {{ ok: boolean, why?: string }} */
-export function enterShrine(id, room = 0) {
+export function enterShrine(id, asked) {
   const outside = getSession();
   const shrine = SHRINES[id];
+  // Without a room asked for, he goes on from the one he got to.
+  const room = asked ?? Math.min(outside?.world.meta?.shrines?.[id]?.room || 0, (shrine?.rooms.length || 1) - 1);
   if (!outside || outside.noSave || outside.shrine || !shrine || !shrine.rooms[room]) {
     return { ok: false, why: 'The door will not open' };
   }
@@ -93,12 +204,14 @@ export function enterShrine(id, room = 0) {
       safe: true, noFall: true,
     });
     s.noSave = true;
-    s.shrine = { id, room, engine: null, outside, t: 0, rooms, update: updateShrine, leave: leaveShrine };
+    s.shrine = {
+      id, room, engine: null, outside, t: 0, rooms, closer: 1,
+      update: updateShrine, leave: leaveShrine, reset, goto, solve, draw: null,
+    };
     Object.assign(s.ui, {
-      shrine: true, showMinimap: false, showCoords: false, zoom: outside.ui.zoom, controlMode: outside.ui.controlMode,
+      shrine: true, showMinimap: false, showCoords: false, controlMode: outside.ui.controlMode,
       showTouch: outside.ui.showTouch,
     });
-    s.cam.zoom = outside.ui.zoom || 1;
   } catch (e) {
     console.warn('[blockbound] shrine', e);
     applyWorldSize(outside.world.w);
@@ -107,7 +220,10 @@ export function enterShrine(id, room = 0) {
   putAway(outside);
   letGo(outside.input);
   swapSession(s);
-  toStart(s);
+  showRoom(s, room);
+  // Its pictures are only fetched once someone goes in.
+  import('../render/shrineDraw.js').then(m => { if (s.shrine) s.shrine.draw = m.drawShrine; })
+    .catch(e => console.warn('[blockbound] shrine pictures', e));
   return { ok: true };
 }
 
@@ -122,20 +238,22 @@ export function leaveShrine() {
   return true;
 }
 
-/** Hold the view on the room, with space below it for the thumbs. */
-function keepInRoom(s) {
-  const { cam } = s;
-  const room = s.shrine.rooms[s.shrine.room];
-  const ts = TILE * (cam.zoom || 1);
-  const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
-  const halfW = W / 2 / ts;
-  const halfH = H / 2 / ts;
-  cam.x = clamp(cam.x, room.x0 - 1 + halfW, room.x0 + room.w + 1 - halfW);
-  cam.y = clamp(cam.y, room.y0 - 3 + halfH, room.y0 + room.h + 5 - halfH);
+/** Pinch and wheel only ever come closer: the whole room is the farthest view. */
+function zoomRoom(s) {
+  const { input, cam } = s;
+  const sh = s.shrine;
+  if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) sh.closer = input.zoomAbsolute / (sh.fit || 1);
+  else if (input.zoomDelta) sh.closer += input.zoomDelta * 0.1;
+  input.zoomAbsolute = null;
+  input.zoomDelta = 0;
+  sh.closer = Math.max(1, Math.min(2, sh.closer));
+  frameRoom(s);
+  s.ui.zoom = cam.zoom;
 }
 
 export function updateShrine(s, dt) {
   const { world, player, input, ui, cam } = s;
+  const sh = s.shrine;
   if (ui.toastT > 0) ui.toastT -= dt;
   if (input.pauseToggle) {
     input.pauseToggle = false;
@@ -145,8 +263,11 @@ export function updateShrine(s, dt) {
     clearLatchedInput(input);
     return;
   }
-  s.shrine.t += dt;
-  applyZoom(s);
+  sh.t += dt;
+  zoomRoom(s);
+  if (sh.banner > 0) sh.banner -= dt;
+  if (sh.hint > 0) sh.hint -= dt;
+  if (sh.beam && (sh.beam.t += dt) > 0.6) sh.beam = null;
   const kids = save.controlMode !== 'classic';
   ui.controlMode = input.controlMode = kids ? 'kids' : 'classic';
   player.autoJump = save.autoJump !== false;
@@ -155,12 +276,21 @@ export function updateShrine(s, dt) {
   input.jumpByHand = input.jump;
   if (input.jumpPressed) sfxJump();
 
-  // Windows, the bag, digging and building have no place here. A tap only walks.
-  const tap = input.tapPlace;
+  // Windows, the bag, digging and building have no place here. A tap is the
+  // staff on a sprout, and anywhere else it walks.
+  let tap = input.tapPlace;
+  const use = input.usePressed;
   const jump = input.jump;
   clearLatchedInput(input);
   input.jump = jump;
   input.placeTx = input.placeTy = null;
+  if (sh.engine.staff) {
+    const p = tap && sproutAt(sh.engine, tap.tx, tap.ty);
+    if (p) {
+      cast(s, p);
+      tap = null;
+    } else if (use && sh.engine.sprouts.length) cast(s, nearest(s));
+  }
   if (kids) {
     if (tap) setMoveTarget(input, tap.tx, tap.ty);
     applyKidsNav(player, world, input, dt);
@@ -168,14 +298,26 @@ export function updateShrine(s, dt) {
   input.mineTx = input.mineTy = null;
   updatePlayer(player, world, input, dt);
 
-  const room = s.shrine.rooms[s.shrine.room];
+  const did = stepEngine(sh.engine, dt, player);
+  if (did.took) {
+    sfxPickup();
+    sh.hint = 6;
+  }
+  if (did.opened) sfxDoor();
+  if (did.end && !sh.atEnd) sfxDoor();
+  sh.atEnd = !!did.end;
+
+  const room = sh.rooms[sh.room];
   const fx = Math.floor(player.x) % WORLD_W;
   const fy = Math.floor(player.y - 0.05);
-  if (room.pits.some(p => p.x === fx && p.y === fy)) toStart(s);
+  if (room.pits.some(p => p.x === fx && p.y === fy)) reset();
+  else if (did.through) {
+    showRoom(s, sh.room + 1);
+    record(s, sh.room);
+  }
 
   updateParticles(s.particles, dt);
-  updateCamera(s, dt);
-  keepInRoom(s);
+  frameRoom(s);
   ui.moveMarker = input.moveTarget;
   ui.kidsQueue = kidsQueueMarkers(input);
   ui.stickX = input.stickX;

@@ -39,7 +39,7 @@ export function buildShrine(shrine) {
     const w = data.art[0].length;
     const room = {
       id: data.id, name: data.name, x0, y0: TOP, w, h: data.art.length,
-      start: null, exit: null, parts: [], pits: [],
+      start: null, exit: null, parts: [], pits: [], solved: data.solved || [],
     };
     if (TOP + room.h >= WORLD_H) throw new Error(data.id + ' is too tall');
     data.art.forEach((row, j) => {

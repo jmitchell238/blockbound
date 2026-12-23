@@ -1067,7 +1067,12 @@ function syncChromeForPanels(session) {
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
-    layer.classList.toggle('in-shrine', !!(session && session.shrine));
+    const inside = !!(session && session.shrine);
+    if (layer.classList.contains('in-shrine') !== inside) {
+      layer.classList.toggle('in-shrine', inside);
+      // The buttons stand elsewhere in a shrine.
+      placeChrome(document.getElementById('cv'));
+    }
     layer.classList.toggle('hud-hidden', !!(ui && ui.hideHud));
   }
   syncBlockSearch(ui);
@@ -1598,6 +1603,10 @@ function wireUI() {
     const s = getSession();
     if (s) saveSession(s);
     showWorlds();
+  });
+  bindPlayChrome('btnResetRoom', () => {
+    const s = getSession();
+    if (s && s.shrine) s.shrine.reset();
   });
   bindPlayChrome('btnLeaveShrine', () => {
     const s = getSession();

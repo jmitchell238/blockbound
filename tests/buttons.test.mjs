@@ -11,31 +11,49 @@ function placement(page) {
     const cv = document.getElementById('cv').getBoundingClientRect();
     const k = cv.width / W;
     const units = (r) => ({ x: (r.left - cv.left) / k, y: (r.top - cv.top) / k, w: r.width / k, h: r.height / k });
+    const inside = !!window.__s().shrine;
     const buttons = [...document.querySelectorAll('#playChrome button')].map(el => {
       const was = el.classList.contains('hidden');
       el.classList.remove('hidden');
       const r = el.getBoundingClientRect();
+      // The other place's buttons are not shown here at all, hidden or not.
+      const never = getComputedStyle(el).display === 'none';
       if (was) el.classList.add('hidden');
-      return { id: el.id, px: Math.min(r.width, r.height), css: r, ...units(r) };
-    });
+      return never ? null : { id: el.id, px: Math.min(r.width, r.height), css: r, ...units(r) };
+    }).filter(Boolean);
     const bad = [];
     const rects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
     const circle = (a, c) => Math.hypot(c.x - Math.max(a.x, Math.min(a.x + a.w, c.x)),
       c.y - Math.max(a.y, Math.min(a.y + a.h, c.y))) < c.r;
     const hud = H.hudLayout(W, Hh, 8);
-    const boxes = {
+    const boxes = inside ? {} : {
       hotbar: hud.tray,
       hearts: hud.bars.hp,
       hunger: hud.bars.hunger,
       minimap: { x: W - 104, y: 32, w: 96, h: 64 },
     };
     const circles = [];
-    for (const flying of [false, true]) {
+    for (const flying of inside ? [] : [false, true]) {
       const hit = H.attackPad(flying);
       circles.push(['HIT', W - hit.right, Hh - hit.up, hit.r]);
     }
-    circles.push(['stick', H.STICK.x, Hh - H.STICK.up, H.STICK.r], ['JUMP', W - H.JUMP.right, Hh - H.JUMP.up, 50],
-      ['DOWN', W - H.DOWN_PAD.right, Hh - H.DOWN_PAD.up, H.DOWN_PAD.r]);
+    circles.push(['stick', H.STICK.x, Hh - H.STICK.up, H.STICK.r], ['JUMP', W - H.JUMP.right, Hh - H.JUMP.up, 50]);
+    if (!inside) circles.push(['DOWN', W - H.DOWN_PAD.right, Hh - H.DOWN_PAD.up, H.DOWN_PAD.r]);
+    if (inside) {
+      // Neither a button nor a thumb on the start, the door, the staff or a sprout.
+      const s = window.__s();
+      const { cam } = s;
+      const room = s.shrine.rooms[s.shrine.room];
+      const ts = C.TILE * cam.zoom;
+      const spots = [['start', room.start.x, room.start.y - 1, 1, 2], ['door', room.exit.x - 0.5, room.exit.y - 1, 2, 2],
+        ...room.parts.map(p => [p.id, p.x, p.y - 0.5, 1, 1.5])];
+      for (const [name, x, y, w, h] of spots) {
+        const r = { x: (x - cam.x) * ts + W / 2, y: (y - cam.y) * ts + Hh / 2, w: w * ts, h: h * ts };
+        if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > Hh) bad.push(`${name} off screen`);
+        for (const b of buttons) if (rects(r, b)) bad.push(`${b.id} on ${name}`);
+        for (const [pad, cx, cy, cr] of circles) if (circle(r, { x: cx, y: cy, r: cr })) bad.push(`${pad} on ${name}`);
+      }
+    }
     for (let i = 0; i < buttons.length; i++) {
       const a = buttons[i];
       if (a.px < 44 - 0.5) bad.push(`${a.id} only ${a.px.toFixed(0)}px`);
@@ -50,7 +68,8 @@ function placement(page) {
         if (Math.max(dx, dy) < 7.5) bad.push(`${a.id} crowds ${b.id}`);
       }
     }
-    return { bad: [...new Set(bad)], count: buttons.length, size: buttons.find(b => b.id === 'btnBag').px };
+    const size = Math.min(...buttons.map(b => b.px));
+    return { bad: [...new Set(bad)], count: buttons.length, size, ids: buttons.map(b => b.id).sort().join(' ') };
   });
 }
 
@@ -64,6 +83,64 @@ await section('Buttons at every size (creative, with cheats)', async () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/creative-${w}x${h}.png` });
     await context.close();
   }
+});
+
+await section('Buttons in a shrine at every size', async () => {
+  for (const [w, h] of [[640, 400], [844, 390], [1180, 820], [1280, 800], [1920, 1080], [390, 600], [390, 844], [820, 1180]]) {
+    const { context, page, errors, go } = await open(touchDevice(w, h), { creative: true });
+    // In by the debug menu, which is also what puts its button on the screen.
+    await page.evaluate(async () => (await import('/js/save/save.js')).setDebugEnabled(true));
+    await page.keyboard.press('F3');
+    await go('#debugTabs [data-tab="shrines"]');
+    await go('[data-opt="enterShrine"]');
+    await until(page, () => window.__s().shrine?.draw);
+    const bad = [];
+    let got;
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate((i) => window.__s().shrine.goto(i), i);
+      await frames(page);
+      await frames(page);
+      got = await placement(page);
+      bad.push(...got.bad.map(b => `room ${i + 1}: ${b}`));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/shrine${i + 1}-${w}x${h}.png` });
+    }
+    ok(got.ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom' && !bad.length && got.size >= 43.5 && !errors.length,
+      `${w}x${h}: ${got.count} buttons, ${got.size.toFixed(0)}px, clear (${bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
+    await context.close();
+  }
+});
+
+await section('Reset and Leave in a shrine', async () => {
+  const { context, page, errors, go } = await open(touchDevice(390, 600));
+  await page.evaluate(async () => (await import('/js/shrine/session.js')).enterShrine('forest', 1));
+  await until(page, () => window.__s().shrine?.draw && window.__s().player.onGround);
+  const x = await page.evaluate(() => { const s = window.__s(); const at = s.player.x; s.player.x += 2; return at; });
+  await go('#btnResetRoom');
+  await until(page, (x) => Math.abs(window.__s().player.x - x) < 0.01, x);
+  ok(true, 'Reset puts him back at the start');
+  // A tap on the bridge sprout, on the real screen.
+  const at = () => page.evaluate(async () => {
+    const C = await import('/js/core/constants.js');
+    const s = window.__s();
+    const r = document.getElementById('cv').getBoundingClientRect();
+    const p = s.shrine.engine.sprouts.find(q => q.id === 'bridge');
+    const ts = C.TILE * s.cam.zoom;
+    return {
+      x: r.left + ((p.x + 0.5 - s.cam.x) * ts + C.W / 2) * r.width / C.W,
+      y: r.top + ((p.y + 0.2 - s.cam.y) * ts + C.H / 2) * r.height / C.H,
+    };
+  });
+  const spot = await at();
+  const stood = await page.evaluate(() => window.__s().player.x);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await until(page, () => window.__s().shrine.engine.grown.bridge === 9);
+  ok(await page.evaluate((x) => { const s = window.__s(); return !(s.input.kidsQueue || []).length && Math.abs(s.player.x - x) < 0.01; }, stood),
+    'a finger on the sprout grows the bridge and walks nowhere');
+  await page.waitForTimeout(400);
+  await go('#btnLeaveShrine');
+  await until(page, () => !window.__s().shrine);
+  ok(!errors.length, 'Leave goes home (' + (errors.join(' | ') || 'no errors') + ')');
+  await context.close();
 });
 
 await section('Taps on the buttons', async () => {

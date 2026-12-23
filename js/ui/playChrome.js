@@ -3,7 +3,7 @@
  * stage units, so they grow with the picture and never sit on the pads.
  */
 import { W, H } from '../core/constants.js';
-import { CHROME, chromeLayout } from '../render/hudLayout.js';
+import { CHROME, chromeLayout, shrineButtons } from '../render/hudLayout.js';
 import { actionFor, keyLabel } from '../input/keys.js';
 
 /** A picture from art/buttons.webp; css/style.css says where each one is. */
@@ -69,14 +69,17 @@ export function placeChrome(canvas) {
   const byId = (id, r) => put(document.getElementById(id), r);
   byId('btnMenu', L.menu);
   byId('btnBag', L.bag);
-  // In a shrine there is no backpack, and Leave stands in its place.
-  byId('btnLeaveShrine', L.bag);
   byId('btnCraft', L.craft);
   byId('btnCreative', L.blocks);
   byId('btnFly', L.fly);
   byId('btnTouchAct', L.act);
   byId('btnUndoLastBuild', L.undo);
   cheats.forEach((el, i) => put(el, L.cheats[i]));
+  // A shrine's few buttons have their own places.
+  const inside = shrineButtons(W, H);
+  byId('btnResetRoom', inside.reset);
+  byId('btnLeaveShrine', inside.leave);
+  if (layer?.classList.contains('in-shrine')) byId('btnDebugMenu', inside.debug);
 }
 
 /** Which key each button answers to. */

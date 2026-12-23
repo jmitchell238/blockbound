@@ -373,12 +373,131 @@ await section('Moving about, and a pit sends you back', async () => {
   release();
   ok(room.pits.length > 0 && fell && far > 3 && Math.floor(p.x) === room.start.x, `walked ${far.toFixed(1)}, fell, and is back at the start`);
   setMode('kids');
-  input.tapPlace = { tx: room.start.x + 3, ty: room.start.y };
+  // Two along: a third would be beside the bridge's sprout, and so the staff.
+  input.tapPlace = { tx: room.start.x + 2, ty: room.start.y };
   run(inside, 2);
-  ok(Math.floor(p.x) === room.start.x + 3, 'Kids: a tap walks there');
+  ok(Math.floor(p.x) === room.start.x + 2, 'Kids: a tap walks there');
   const cam = inside.cam;
   ok(cam.x > room.x0 - 2 && cam.x < room.x0 + room.w + 2 && cam.y > room.y0 - 8 && cam.y < room.y0 + room.h + 12, 'the view stays on the room');
   S.leaveShrine();
+});
+
+// ── Progress: how far he has got, kept in the world outside ─────────────────
+
+/** Walk out through the door of the room he is in. */
+function through(s) {
+  const { room, engine } = s.shrine;
+  s.shrine.solve();
+  run(s, 0.1);
+  const inward = s.shrine.rooms[room].exit.x < s.shrine.rooms[room].x0 + s.shrine.rooms[room].w / 2 ? 1 : -1;
+  input.stickX = -inward * 0.6;
+  for (let i = 0; i < 60 && s.shrine.room === room; i++) GC.gameUpdate(0.05);
+  release();
+  return engine.open && s.shrine.room === room + 1;
+}
+const onDisk = () => JSON.parse(payload()).world.meta.shrines;
+
+await section('Reaching a room is saved; nothing else outside changes', async () => {
+  for (const sizeId of ['tour', 'vast']) {
+    const s = await makeWorld('normal', sizeId);
+    setMode('classic');
+    liveIn(s, 'classic');
+    const before = state(s);
+    ok(!('shrines' in JSON.parse(Save.sessionSaveText(s.world, s.player, s.inv, s.timeOfDay, s.ents)).world.meta),
+      'left out of a world that has been nowhere');
+    S.enterShrine('forest');
+    let inside = GC.getSession();
+    moveAbout(inside, 0.5);
+    S.leaveShrine();
+    ok(!s.world.meta.shrines && onDisk() === undefined, 'room 1 alone is nothing to keep');
+
+    S.enterShrine('forest');
+    inside = GC.getSession();
+    const width = inside.world.w;
+    ok(through(inside) && Size.getWorldW() === width, 'through to room 2, still at the shrine\'s width');
+    ok(JSON.stringify(onDisk()) === '{"forest":{"room":1}}' && JSON.parse(payload()).world.w === s.world.w,
+      'the disk has it, with the outside world: ' + JSON.stringify(onDisk()));
+    S.leaveShrine();
+    const diff = same(before, state(s));
+    ok(!diff.length && Size.getWorldW() === s.world.w, 'the rest of the world is as it was ' + diff.join(' '));
+
+    S.enterShrine('forest');
+    inside = GC.getSession();
+    ok(inside.shrine.room === 1 && inside.shrine.engine.staff, 'asked for no room: on from room 2');
+    ok(through(inside) && inside.shrine.room === 2 && onDisk().forest.room === 2, 'and room 3 is kept');
+    S.leaveShrine();
+    S.enterShrine('forest', 0);
+    through(GC.getSession());
+    ok(onDisk().forest.room === 2, 'going back over room 1 loses nothing');
+    S.leaveShrine();
+
+    // The page closes; the world is opened again.
+    GC.swapSession(null);
+    Save.loadWorldData(Save.activeWorldId);
+    const again = await GC.enterPlay(true, { worldSizeId: sizeId, difficultyId: 'normal', input });
+    ok(again.world.meta.shrines?.forest.room === 2, 'still there after opening again');
+  }
+});
+
+await section('A save that fails does not stop play, and is said once', async () => {
+  const s = await makeWorld('normal', 'tour');
+  setMode('classic');
+  S.enterShrine('forest');
+  const inside = GC.getSession();
+  const width = inside.world.w;
+  full.saves = true;
+  through(inside);
+  ok(inside.shrine.room === 1 && /Could not save your progress/.test(inside.ui.toast) && Size.getWorldW() === width, 'said: ' + inside.ui.toast);
+  inside.ui.toast = '';
+  through(inside);
+  full.saves = false;
+  ok(inside.shrine.room === 2 && inside.ui.toast === '', 'not said again, and he plays on');
+  run(inside, 0.5);
+  ok(inside.player.onGround, 'standing in room 3');
+  S.leaveShrine();
+  ok(Size.getWorldW() === 1024 && saveSession(s) && onDisk().forest.room === 2, 'the next save has it');
+
+  // Even a save that throws puts the shrine's width back.
+  S.enterShrine('forest', 0);
+  const r = GC.getSession();
+  Object.defineProperty(s.world, 'meta', { value: s.world.meta, writable: true, configurable: true });
+  delete s.world.meta.shrines;
+  const tiles = s.world.tiles;
+  Object.defineProperty(s.world, 'tiles', { get: () => { throw new Error('boom'); }, configurable: true });
+  through(r);
+  Object.defineProperty(s.world, 'tiles', { value: tiles, writable: true, configurable: true });
+  ok(r.shrine.room === 1 && Size.getWorldW() === r.world.w, 'and even if saving throws');
+  S.leaveShrine();
+});
+
+await section('Debug: any room, and solve this one', async () => {
+  const s = await makeWorld('normal', 'tour');
+  setMode('classic');
+  ok((await T.runDebug(s, 'solveRoom', true)).msg === 'Only in a shrine' && !S.inShrine(), 'nothing to solve outside');
+  await T.runDebug(s, 'shrineRoom2', true);
+  const inside = GC.getSession();
+  ok(inside.shrine?.room === 1, 'in at room 2');
+  for (const i of [2, 0, 1]) {
+    await T.runDebug(inside, 'shrineRoom' + (i + 1), true);
+    ok(inside.shrine.room === i, 'to room ' + (i + 1));
+    await T.runDebug(inside, 'solveRoom', true);
+    run(inside, 0.2);
+    const { engine, rooms } = inside.shrine;
+    ok(engine.lit.join() === rooms[i].solved.join() && (i === 2 ? inside.shrine.atEnd && !engine.open : engine.open), 'solved, and beside the door');
+  }
+  ok(!s.world.meta.shrines, 'jumping about records nothing');
+  S.leaveShrine();
+});
+
+await section('Only a known shape is read back', () => {
+  const read = (shrines) => W.serializeWorld(W.deserializeWorld({ ...JSON.parse(payload()).world, meta: { shrines } })).meta.shrines;
+  const good = { forest: { room: 2, done: 1, best: 812.5 } };
+  ok(JSON.stringify(read(good)) === JSON.stringify(good), 'a good record is kept whole');
+  for (const bad of [undefined, null, 7, 'x', [], {}, { forest: null }, { forest: {} }, { forest: { room: -1 } }, { forest: { room: 1.5 } },
+    { forest: { room: 1e9 } }, { forest: { room: '2' } }, { __x: { room: 1 } }]) {
+    ok(read(bad) === undefined, 'dropped: ' + JSON.stringify(bad));
+  }
+  ok(JSON.stringify(read({ forest: { room: 1, done: 'yes', best: -4, extra: { a: 1 } } })) === '{"forest":{"room":1,"done":1}}', 'extras and nonsense go');
 });
 
 // ── Review focus 1: Menu, closing or sleeping while inside ──────────────────
@@ -476,7 +595,7 @@ for (const [shape, name] of SHAPES) {
     await shot('inside');
     let buttons = await shown();
     const ids = buttons.map(b => b.id).sort().join(' ');
-    P.ok(ids === 'btnDebugMenu btnLeaveShrine btnMenu', `buttons inside: ${ids}`);
+    P.ok(ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom', `buttons inside: ${ids}`);
     P.ok(buttons.every(b => b.w >= 44 && b.h >= 44), 'all at least 44 px');
     P.ok(buttons.every(a => buttons.every(b => a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), 'none on another');
     await go('#btnLeaveShrine');

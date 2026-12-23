@@ -128,6 +128,22 @@ function packCrops(crops) {
   return out;
 }
 
+/**
+ * How far each shrine has been got: { id: { room, done?, best? } }, keeping only
+ * that shape and sane numbers. Undefined when there is nothing to keep.
+ */
+function cleanShrines(shrines) {
+  const out = {};
+  for (const [id, v] of Object.entries(shrines && typeof shrines === 'object' ? shrines : {})) {
+    if (!/^[a-z][a-z0-9]{0,23}$/.test(id) || !v || !Number.isInteger(v.room) || v.room < 0 || v.room > 99) continue;
+    const kept = { room: v.room };
+    if (v.done) kept.done = 1;
+    if (Number.isFinite(v.best) && v.best > 0 && v.best < 1e7) kept.best = v.best;
+    out[id] = kept;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function serializeMeta(meta) {
   return {
     openDoors: Object.assign({}, meta.openDoors),
@@ -159,6 +175,7 @@ export function serializeMeta(meta) {
     // Both left out of saves that have neither.
     tracked: meta.tracked ? 1 : undefined,
     added: meta.added && Object.keys(meta.added).length ? { ...meta.added } : undefined,
+    shrines: cleanShrines(meta.shrines),
   };
 }
 
@@ -191,5 +208,7 @@ export function deserializeMeta(data) {
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   if (data.tracked) meta.tracked = 1;
   if (data.added) meta.added = { ...data.added };
+  const shrines = cleanShrines(data.shrines);
+  if (shrines) meta.shrines = shrines;
   return meta;
 }

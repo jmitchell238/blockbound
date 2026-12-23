@@ -56,6 +56,14 @@ RUN.enterShrine = () => {
   const r = enterShrine('forest');
   return r.ok ? 'In the shrine' : r.why;
 };
+for (let i = 0; i < 3; i++) {
+  RUN['shrineRoom' + (i + 1)] = (s) => {
+    if (s.shrine) return s.shrine.goto(i) ? 'Room ' + (i + 1) : '';
+    const r = enterShrine('forest', i);
+    return r.ok ? 'In the shrine' : r.why;
+  };
+}
+RUN.solveRoom = (s) => (s.shrine?.solve() ? 'Solved: go to the door' : 'Only in a shrine');
 RUN.overlay = (s, v) => { show(s).info = !!v; draws(s); return v ? 'Info is on the screen' : 'Info is off'; };
 GET.overlay = (s) => !!(s.dbg && s.dbg.show && s.dbg.show.info);
 for (const [id, name] of SHOW_LAYERS) {

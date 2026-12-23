@@ -136,6 +136,20 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
   return { size: s, gap: g, menu, bag, craft, blocks, fly, act, cheats: row.slice(0, cheats), undo: row[cheats] };
 }
 
+/**
+ * Inside a shrine: Menu and Debug top left, Reset and Leave top right, where no
+ * thumb rests.
+ */
+export function shrineButtons(W, H) {
+  const { scale, left, top, right } = CHROME;
+  const s = Math.max(50, 44 / scale);
+  const g = Math.max(8, 8 / scale);
+  const box = (x) => ({ x, y: 4 + top, w: s, h: s });
+  const menu = box(g + left);
+  const leave = box(W - g - s - right);
+  return { menu, debug: box(menu.x + s + g), reset: box(leave.x - s - g), leave };
+}
+
 /** What HUD text must stay out of among the screen buttons at the bottom. */
 export function chromeObstacles(W, H, { creative } = {}) {
   const c = chromeLayout(W, H);
