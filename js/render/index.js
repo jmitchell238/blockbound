@@ -2031,7 +2031,11 @@ export function heldItem(inv, h) {
   const type = typeof id === 'string' ? id.split('_').pop() : '';
   const grip = typeof id === 'number' ? { gx: 0.5, gy: BLOCK_META[id]?.solid ? 0.68 : 0.86 } : itemGrip(id);
   return {
-    draw: (c, size) => drawItemIcon(c, 0, 0, size, id),
+    draw: (c, size) => {
+      // Turned over along its handle, so the edge faces down and leads the chop.
+      if (type === 'axe') c.transform(0, -1, -1, 0, size, size);
+      drawItemIcon(c, 0, 0, size, id);
+    },
     gripX: grip.gx,
     gripY: grip.gy,
     size: h * (kind === 'tool' || kind === 'weapon' ? 0.4 : 0.26),

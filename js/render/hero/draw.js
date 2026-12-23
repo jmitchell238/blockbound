@@ -388,16 +388,14 @@ function drawFist(ctx, arm, along) {
   paint(ctx, p, C.skin, 0.014);
   ctx.restore();
   ctx.rotate(along);
-  // Knuckles on the under side, the thumb folded over the top.
-  ctx.strokeStyle = C.skinLo || OUT;
+  // Three gaps between four fingers, curled over the handle from below.
+  ctx.strokeStyle = C.skinLo;
   ctx.lineWidth = LINE * 0.6;
   ctx.beginPath();
-  for (const x of [-0.012, 0.01]) {
-    ctx.moveTo(x, 0.016);
-    ctx.lineTo(x + 0.002, 0.036);
+  for (const x of [-0.018, 0, 0.018]) {
+    ctx.moveTo(x, -0.002);
+    ctx.quadraticCurveTo(x + 0.006, 0.014, x + 0.001, 0.03);
   }
-  ctx.moveTo(-0.012, -0.012);
-  ctx.quadraticCurveTo(0.012, -0.002, 0.03, -0.014);
   ctx.stroke();
   ctx.restore();
 }
