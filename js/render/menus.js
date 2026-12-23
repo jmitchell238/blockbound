@@ -304,7 +304,7 @@ export function drawChestPanel(ctx, inv, ui) {
     labels.footer.x, labels.footer.y, panel.w - 24, 12, slot ? rarityOf(slot.id).color : SOFT, 'center', 600);
 }
 
-const GROUP_ICON = { blocks: BLOCK.PLANKS, tools: 'wood_pick', home: BLOCK.WORKBENCH, food: 'apple', smelt: 'iron_ingot', walls: 'wall_wood', wear: 'iron_helmet', farm: 'seed_wheat', decor: BLOCK.PLANT_POT };
+const GROUP_ICON = { blocks: BLOCK.PLANKS, tools: 'wood_pick', home: BLOCK.WORKBENCH, food: 'apple', smelt: 'iron_ingot', walls: 'wall_wood', wear: 'iron_helmet', farm: 'seed_wheat', decor: BLOCK.PLANT_POT, eggs: 'spawn_sheep' };
 
 function groupChip(ctx, r, tab, on) {
   button(ctx, r, '', on ? 'green' : 'slate');

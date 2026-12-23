@@ -152,7 +152,7 @@ function trySpawn(ents, world, px, min, max) {
   if (!spot) return false;
   let kind = wildKind();
   if (isBambooForest(world, spot.x) && Math.random() < 0.65
-    && ents.animals.filter(a => a.kind === 'redpanda' && !a.tame).length < PANDA_WILD) kind = 'redpanda';
+    && ents.animals.filter(a => a.kind === 'redpanda' && !a.tame && !a.egg).length < PANDA_WILD) kind = 'redpanda';
   ents.animals.push(makeAnimal(kind, spot.x, spot.y));
   return true;
 }
@@ -161,7 +161,7 @@ function population(ents, world, player, dt, day) {
   let near = 0;
   for (let i = ents.animals.length - 1; i >= 0; i--) {
     const a = ents.animals[i];
-    if (a.tame) continue;
+    if (a.tame || a.egg) continue;   // friends and hatched ones stay
     const d = Math.abs(wrapDeltaX(player.x, a.x));
     if (d > GONE) ents.animals.splice(i, 1);
     else if (!a.penned) near++; // a village pen's own do not count
@@ -214,7 +214,7 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
       if (a.timer <= 0 && a.kind === 'redpanda') pandaMood(a, day);
       else if (a.timer <= 0) {
         const r = Math.random();
-        const home = a.tame ? wrapDeltaX(a.x, a.homeX) : 0;
+        const home = a.tame || a.egg ? wrapDeltaX(a.x, a.homeX) : 0;
         a.state = !day ? 'idle' : r < 0.45 ? 'walk' : r < 0.65 ? 'eat' : 'idle';
         if (a.state === 'walk') {
           a.facing = Math.abs(home) > 3 ? Math.sign(home) : (Math.random() < 0.5 ? -1 : 1);
@@ -245,7 +245,7 @@ export function pandaMood(a, day, r = Math.random()) {
     : (r < 0.2 ? 'walk' : r < 0.5 ? 'sit' : r < 0.65 ? 'munch' : 'idle');
   a.state = s;
   if (s === 'walk') {
-    const home = a.tame ? wrapDeltaX(a.x, a.homeX) : 0;
+    const home = a.tame || a.egg ? wrapDeltaX(a.x, a.homeX) : 0;
     a.facing = Math.abs(home) > 3 ? Math.sign(home) : (Math.random() < 0.5 ? -1 : 1);
   }
   a.timer = s === 'nap' ? 7 + Math.random() * 7 : s === 'walk' ? 1.5 + Math.random() * 2.5 : 3 + Math.random() * 4;
@@ -328,6 +328,7 @@ export function useAnimal(ents, world, a, inv, player) {
     a.loveT = 1.4;
     if (!taming) return { ok: true, fed: true, msg: def.name + ' liked that! Give it more.' };
     a.tame = true;
+    delete a.egg;   // counts as a friend from now on
     a.homeX = a.x;
     a.ready = 0;
     if (a.kind === 'redpanda') {
@@ -385,6 +386,28 @@ export function saveAnimals(ents) {
     ...(a.ridden ? { r: 1 } : {}),
     ...(a.name ? { n: a.name } : {}),
   }));
+}
+
+/** Hatched ones he has not befriended yet. */
+export function saveHatched(ents) {
+  return (ents.animals || []).filter(a => a.egg && !a.tame).map(a => ({
+    k: a.kind, x: a.x, y: a.y, home: a.homeX,
+    ...(a.fed ? { f: a.fed, nd: a.need } : {}),
+  }));
+}
+
+export function loadHatched(list) {
+  const out = [];
+  for (const d of Array.isArray(list) ? list : []) {
+    if (!d || !Object.hasOwn(ANIMALS, d.k) || !Number.isFinite(d.x) || !Number.isFinite(d.y)) continue;
+    const a = makeAnimal(d.k, d.x, d.y);
+    a.egg = true;
+    a.homeX = Number.isFinite(d.home) ? d.home : d.x;
+    a.fed = d.f | 0;
+    a.need = d.nd | 0;
+    out.push(a);
+  }
+  return out;
 }
 
 export function loadAnimals(list) {
