@@ -29,6 +29,7 @@ export class Build {
     this.cells = new Map();
     this.rooms = [];
     this.meta = [];
+    this.pens = [];
   }
 
   at(x, y) { return this.cells.get(k(x, y)); }
@@ -93,6 +94,42 @@ export class Build {
     if (back != null) { this.wall(x, floor - 1, back); this.wall(x, floor - 2, back); }
   }
 
+  /** A door left standing open, so the way through looks like a way through. */
+  openDoor(x, floor, wood = 'oak', back = null) {
+    this.door(x, floor, wood, back);
+    this.meta.push({ map: 'openDoors', x, y: floor - 1, value: true });
+  }
+
+  /**
+   * Columns x0..x1, standing on row `floor`, where animals are kept. The tests
+   * put real ones in and shut the gates.
+   */
+  pen(x0, x1, floor = 0) { this.pens.push({ x0, x1, floor }); }
+
+  /** A wall across a room with a doorway through it. */
+  divide(x, floor, h, side, back = WALL.WOOD, wood = 'oak') {
+    this.col(x, floor - h, floor - 1, side);
+    this.door(x, floor, wood, back);
+  }
+
+  /** A chimney through a roof, from row y1 up to y0. */
+  chimney(x, y0, y1, id = BLOCK.BRICK, cap = BLOCK.HALF_BRICK) {
+    this.col(x, y0, y1, id);
+    this.set(x, y0 - 1, cap);
+  }
+
+  /** A stack of equal rooms, three tall, on each of `floors`. Returns the top ceiling row. */
+  storeys(x0, x1, floors, o) {
+    for (const f of floors) this.shell(x0, x1, f, 3, o);
+    return floors[floors.length - 1] - 4;
+  }
+
+  /** Battlements jutting out round the top of a tower or wall: a lip with teeth on it. */
+  crown(x0, x1, y, id = BLOCK.STONE) {
+    this.row(x0, x1, y, id);
+    this.teeth(x0, x1, y - 1, id);
+  }
+
   /** Window panes in a wall: clear glass, or a stained colour. */
   pane(x, y0, y1 = y0, id = BLOCK.GLASS) { this.col(x, y0, y1, id); }
 
@@ -123,6 +160,46 @@ export class Build {
       }
     }
     return top;
+  }
+
+  /**
+   * A barn roof over `width` columns from x0, lowest at row `eaves`: steep at
+   * the sides, gentle on top. `tops` is the roof's row for each column in from a
+   * side, `peak` the row past the end of it. `skin` covers the top of `fill`.
+   */
+  gambrel(x0, width, eaves, tops, peak, { fill, up, down, half, skin }) {
+    const mid = (width - 1) / 2;
+    for (let i = 0; i < width; i++) {
+      const j = Math.min(i, width - 1 - i);
+      const top = j >= tops.length ? peak : tops[j];
+      this.col(x0 + i, top, eaves, fill);
+      const before = j === 0 ? eaves + 1 : tops[Math.min(j - 1, tops.length - 1)];
+      if (skin != null) this.col(x0 + i, top, Math.max(top, Math.min(eaves, before - 1)), skin);
+      if (top < before) this.set(x0 + i, top, i < mid ? up : down);
+    }
+    this.set(x0 + mid, peak, half);
+  }
+
+  /** A stepped roof of colored blocks: each row one in from the row under it. */
+  steps(x0, x1, y, id, rows = 99, inset = 1) {
+    let top = y;
+    for (let i = 0; i < rows && x0 + i * inset <= x1 - i * inset; i++) {
+      top = y - i;
+      this.row(x0 + i * inset, x1 - i * inset, top, id);
+    }
+    return top;
+  }
+
+  /** A striped shop awning: two colors taking turns, two columns each. */
+  awning(x0, x1, y, a, b = BLOCK.WHITE_WOOL) {
+    for (let x = x0; x <= x1; x++) this.set(x, y, ((x - x0) >> 1) % 2 ? b : a);
+  }
+
+  /** A picture made of blocks: one string a row, one letter a block, '.' for nothing. */
+  stamp(x, y, rows, key) {
+    rows.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] !== '.') this.set(x + c, y + r, key[line[c]]);
+    });
   }
 
   /** A steep pointed cap for a tower: two rows for every column it closes in. */
@@ -272,6 +349,7 @@ export class Build {
       cells,
       rooms: this.rooms.map(q => ({ x0: q.x0 - x0, x1: q.x1 - x0, y0: q.y0 - y0, y1: q.y1 - y0 })),
       meta: this.meta.map(m => ({ map: m.map, c: m.x - x0, r: m.y - y0, value: m.value })),
+      pens: this.pens.map(q => ({ x0: q.x0 - x0, x1: q.x1 - x0, floor: q.floor - y0 })),
     };
   }
 }

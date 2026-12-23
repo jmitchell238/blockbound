@@ -6,9 +6,11 @@
 import { TREEHOUSES } from './builds/treehouses.js';
 import { HOUSES } from './builds/houses.js';
 import { CASTLES } from './builds/castles.js';
+import { FARM } from './builds/farm.js';
+import { TOWN } from './builds/town.js';
 import { FUN } from './builds/fun.js';
 
-export const PREFABS = [...TREEHOUSES, ...HOUSES, ...CASTLES, ...FUN];
+export const PREFABS = [...TREEHOUSES, ...HOUSES, ...CASTLES, ...FARM, ...TOWN, ...FUN];
 
 export function getPrefab(id) {
   return PREFABS.find(p => p.id === id) || null;

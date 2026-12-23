@@ -185,13 +185,27 @@ function builtOn(world, x, to) {
   return false;
 }
 
+/** The trunk tiles standing in these columns above row `top`, noted while every tree still has its leaves. */
+function trunksIn(world, columns, top) {
+  const out = [];
+  for (const x of columns) {
+    for (let y = SKY_LIMIT; y < top; y++) {
+      if (isLog(getTile(world, x, y)) && isTreeTrunk(world, x, y)) out.push([x, y]);
+    }
+  }
+  return out;
+}
+
+/** Take those trees down. Clearing a neighbor's leaves first would leave a bare trunk that no longer counts. */
+function cutTrees(world, rec, trunks) {
+  for (const [x, y] of trunks) if (isLog(getTile(world, x, y))) removeTree(world, rec, x, y);
+  return trunks.length > 0;
+}
+
 /** Make one column end at row `top`, cutting or filling as needed. */
 function levelColumn(world, rec, x, top, turf) {
-  let cut = false;
   // Whole trees first, while their shape can still be told.
-  for (let y = SKY_LIMIT; y < top; y++) {
-    if (isLog(getTile(world, x, y)) && isTreeTrunk(world, x, y)) { removeTree(world, rec, x, y); cut = true; }
-  }
+  let cut = cutTrees(world, rec, trunksIn(world, [x], top));
   for (let y = SKY_LIMIT; y < top; y++) {
     const id = getTile(world, x, y);
     if (id === BLOCK.AIR || !isNatural(world, x, y, id)) continue;
@@ -234,6 +248,7 @@ function prepare(world, rec, b, ty, turf) {
     if (beside && builtOn(world, x, ty + 4)) continue;
     flat.push(x);
   }
+  cutTrees(world, rec, trunksIn(world, flat, ty));
   for (const x of flat) levelColumn(world, rec, x, ty, turf);
   for (const side of [-1, 1]) {
     for (let d = 1; d <= MAX_SLOPE; d++) {

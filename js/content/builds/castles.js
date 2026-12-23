@@ -3,18 +3,6 @@ import { BLOCK, WALL, inWood, entry } from './kit.js';
 
 const G = 'Castles & Towers';
 
-/** Battlements jutting out round the top of a tower or wall: a lip with teeth on it. */
-function crown(b, x0, x1, y, id = BLOCK.STONE) {
-  b.row(x0, x1, y, id);
-  b.teeth(x0, x1, y - 1, id);
-}
-
-/** A stack of equal rooms with one ladder through them. Returns the top ceiling row. */
-function storeys(b, x0, x1, floors, o) {
-  for (const f of floors) b.shell(x0, x1, f, 3, o);
-  return floors[floors.length - 1] - 4;
-}
-
 /** A tall pointed cone of coloured blocks, two rows to each step in. */
 function cone(b, x0, x1, y, id, band = id) {
   let l = x0;
@@ -33,7 +21,7 @@ function cone(b, x0, x1, y, id, band = id) {
 function watchtower(b) {
   const o = { side: BLOCK.STONE, base: BLOCK.PLANKS, top: BLOCK.PLANKS, back: WALL.STONE };
   b.row(1, 7, 0, BLOCK.STONE);
-  storeys(b, 1, 7, [0, -4, -8], o);
+  b.storeys(1, 7, [0, -4, -8], o);
   b.row(1, 7, 0, BLOCK.STONE);
   b.door(1, 0, 'oak', WALL.STONE);
   b.door(7, 0, 'oak', WALL.STONE);
@@ -98,7 +86,7 @@ function castle(b) {
   const S = BLOCK.STONE;
   const o = { side: S, base: S, top: S, back: WALL.STONE };
   // the towers
-  for (const x of [0, 30]) storeys(b, x, x + 8, [0, -4, -8, -12], o);
+  for (const x of [0, 30]) b.storeys(x, x + 8, [0, -4, -8, -12], o);
   // the keep: a tall great hall with the bedrooms over it
   b.shell(8, 30, 0, 7, o);
   b.shell(8, 30, -8, 3, o);
@@ -116,7 +104,7 @@ function castle(b) {
     b.gable(x - 1, x + 9, -17, 'brick');
     b.flag(x + 4, -23, BLOCK.RED_WOOL);
   }
-  crown(b, 9, 29, -12);
+  b.crown(9, 29, -12);
   // gate arches and arrow slits
   b.set(0, -3, BLOCK.RED_TILE); b.set(38, -3, BLOCK.RED_TILE);
   for (const x of [3, 4, 33, 34]) for (const y of [-3, -7, -11, -15]) b.window(x, x, y, y + 1);
@@ -163,8 +151,8 @@ function grand(b) {
   // curtain halls between the towers
   b.shell(6, 14, 0, 3, o); b.shell(44, 52, 0, 3, o);
   // outer towers, then the tall inner ones
-  for (const x of [0, 52]) storeys(b, x, x + 6, [0, -4, -8], o);
-  for (const x of [14, 38]) storeys(b, x, x + 6, [0, -4, -8, -12], o);
+  for (const x of [0, 52]) b.storeys(x, x + 6, [0, -4, -8], o);
+  for (const x of [14, 38]) b.storeys(x, x + 6, [0, -4, -8, -12], o);
   // the keep: throne room, ballroom and the royal floor
   b.shell(20, 38, 0, 7, o);
   b.shell(20, 38, -8, 3, o);
@@ -184,7 +172,7 @@ function grand(b) {
   for (const x of [14, 38]) { b.gable(x - 1, x + 7, -17, 'slate'); b.flag(x + 3, -22, BLOCK.RED_WOOL); }
   b.gable(21, 37, -17, 'brick', 6);
   b.flag(29, -23, BLOCK.YELLOW_WOOL);
-  crown(b, 7, 13, -4); crown(b, 45, 51, -4);
+  b.crown(7, 13, -4); b.crown(45, 51, -4);
   b.set(28, -19, BLOCK.YELLOW_GLASS); b.set(29, -19, BLOCK.YELLOW_GLASS); b.set(30, -19, BLOCK.YELLOW_GLASS);
   for (const x of [2, 3, 55, 56]) for (const y of [-3, -7, -11]) b.window(x, x, y, y + 1);
   for (const x of [15, 39]) for (const y of [-3, -7, -11, -15]) b.window(x, x, y, y + 1);
@@ -266,7 +254,7 @@ function princess(b) {
   const W = BLOCK.WHITE_TILE;
   const o = { side: W, base: W, top: W, back: WALL.PLASTER };
   // side towers
-  for (const x of [0, 30]) storeys(b, x, x + 6, [0, -4, -8], o);
+  for (const x of [0, 30]) b.storeys(x, x + 6, [0, -4, -8], o);
   // the hall and the rooms above it
   b.shell(6, 30, 0, 4, o);
   b.shell(6, 30, -5, 3, o);
@@ -285,7 +273,7 @@ function princess(b) {
   }
   const top = cone(b, 13, 23, -14, BLOCK.PURPLE_TILE, BLOCK.BLUE_TILE);
   b.flag(18, top, BLOCK.RED_WOOL);
-  crown(b, 7, 12, -9, W); crown(b, 24, 29, -9, W);
+  b.crown(7, 12, -9, W); b.crown(24, 29, -9, W);
   // a red jewel window high in the middle, and pink windows
   b.set(17, -12, BLOCK.RED_GLASS); b.set(19, -12, BLOCK.RED_GLASS);
   b.window(17, 19, -12, -11, WALL.GLASS);
@@ -382,7 +370,7 @@ function face(b, cx, cy) {
 
 function clock(b) {
   const o = { side: BLOCK.BRICK, base: BLOCK.PLANKS, top: BLOCK.SANDSTONE, back: WALL.BRICK };
-  storeys(b, 1, 11, [0, -4, -8], o);
+  b.storeys(1, 11, [0, -4, -8], o);
   b.row(1, 11, 0, BLOCK.STONE);
   b.door(1, 0, 'oak', WALL.BRICK);
   b.door(11, 0, 'oak', WALL.BRICK);

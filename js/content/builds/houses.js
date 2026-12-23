@@ -4,18 +4,6 @@ import { BLOCK, WALL, inWood, entry } from './kit.js';
 const G = 'Houses';
 const FLOWERS = [BLOCK.POPPY, BLOCK.DAISY, BLOCK.BLUEBELL];
 
-/** A dividing wall inside a house, with a doorway through it. */
-function divide(b, x, floor, h, side, back = WALL.WOOD, wood = 'oak') {
-  b.col(x, floor - h, floor - 1, side);
-  b.door(x, floor, wood, back);
-}
-
-/** A chimney through a roof, from row y1 up to y0. */
-function chimney(b, x, y0, y1, id = BLOCK.BRICK, cap = BLOCK.HALF_BRICK) {
-  b.col(x, y0, y1, id);
-  b.set(x, y0 - 1, cap);
-}
-
 function hut(b) {
   b.shell(1, 9, 0, 3, { side: BLOCK.WOOD, base: BLOCK.PLANKS, top: BLOCK.PLANKS });
   b.walls(1, 1, -3, -1, WALL.WOOD);
@@ -43,7 +31,7 @@ function cottage(b) {
   b.door(1, 0, 'oak', WALL.PLASTER);
   b.door(12, 0, 'oak', WALL.PLASTER);
   b.gable(0, 13, -6, 'brick');
-  chimney(b, 10, -13, -8);
+  b.chimney(10, -13, -8);
   b.set(6, -8, BLOCK.YELLOW_GLASS); b.set(7, -8, BLOCK.YELLOW_GLASS);
   b.window(4, 5, -3, -2);
   b.window(8, 9, -3, -2);
@@ -86,8 +74,8 @@ function cabin(b) {
   // stone chimney and hearth
   b.col(13, -5, -3, BLOCK.STONE); b.col(14, -5, -3, BLOCK.STONE);
   b.set(12, -3, BLOCK.HALF_STONE); b.set(15, -3, BLOCK.HALF_STONE);
-  chimney(b, 13, -13, -7, BLOCK.STONE, BLOCK.HALF_STONE);
-  chimney(b, 14, -13, -7, BLOCK.STONE, BLOCK.HALF_STONE);
+  b.chimney(13, -13, -7, BLOCK.STONE, BLOCK.HALF_STONE);
+  b.chimney(14, -13, -7, BLOCK.STONE, BLOCK.HALF_STONE);
   b.set(13, -1, BLOCK.CAMPFIRE); b.set(14, -1, BLOCK.CAMPFIRE);
   b.window(5, 6, -4, -2);
   b.window(9, 10, -4, -2);
@@ -117,12 +105,12 @@ function brick(b) {
   b.shell(1, 19, -5, 4, o);
   b.door(1, 0, 'oak', WALL.PLASTER);
   b.door(19, 0, 'oak', WALL.PLASTER);
-  divide(b, 10, 0, 4, BLOCK.BRICK, WALL.PLASTER);
-  divide(b, 10, -5, 4, BLOCK.BRICK, WALL.PLASTER);
+  b.divide(10, 0, 4, BLOCK.BRICK, WALL.PLASTER);
+  b.divide(10, -5, 4, BLOCK.BRICK, WALL.PLASTER);
   b.ladder(18, -6, -1);
   b.gable(0, 20, -11, 'slate', 6);
-  chimney(b, 4, -17, -12);
-  chimney(b, 16, -17, -12);
+  b.chimney(4, -17, -12);
+  b.chimney(16, -17, -12);
   b.set(9, -13, BLOCK.BLUE_GLASS); b.set(10, -13, BLOCK.BLUE_GLASS); b.set(11, -13, BLOCK.BLUE_GLASS);
   // porch roofs over the doors
   b.set(0, -4, BLOCK.SLOPE_BRICK); b.set(20, -4, BLOCK.SLOPE_BRICK_L);
@@ -153,15 +141,8 @@ function farmhouse(b) {
   const o = { side: BLOCK.PLASTER, base: BLOCK.PLANKS, top: BLOCK.SPRUCE_PLANKS, back: WALL.PLASTER };
   b.shell(1, 19, 0, 4, o);
   // the barn-shaped roof: steep at the eaves, gentle at the top
-  const tops = [-6, -8, -10, -11, -11, -12, -12, -13, -13, -13];
-  for (let i = 0; i < 21; i++) {
-    const j = Math.min(i, 20 - i);
-    const top = j >= tops.length ? -14 : tops[j];
-    b.col(i, top, -6, BLOCK.RED_TILE);
-    const before = j === 0 ? -5 : tops[Math.min(j - 1, tops.length - 1)];
-    if (top < before) b.set(i, top, i < 10 ? BLOCK.SLOPE_BRICK : BLOCK.SLOPE_BRICK_L);
-  }
-  b.set(10, -14, BLOCK.HALF_BRICK);
+  b.gambrel(0, 21, -6, [-6, -8, -10, -11, -11, -12, -12, -13, -13, -13], -14,
+    { fill: BLOCK.RED_TILE, up: BLOCK.SLOPE_BRICK, down: BLOCK.SLOPE_BRICK_L, half: BLOCK.HALF_BRICK });
   // the loft bedroom under it
   b.room(4, 16, -5, 4, WALL.WOOD);
   b.door(1, 0, 'oak', WALL.PLASTER);
@@ -322,10 +303,10 @@ function manor(b) {
   b.shell(1, 31, -5, 4, high);
   b.door(1, 0, 'spruce', WALL.PLASTER);
   b.door(31, 0, 'spruce', WALL.PLASTER);
-  divide(b, 10, 0, 4, BLOCK.STONE, WALL.PLASTER, 'spruce');
-  divide(b, 22, 0, 4, BLOCK.STONE, WALL.PLASTER, 'spruce');
-  divide(b, 10, -5, 4, BLOCK.SPRUCE_PLANKS, WALL.PLASTER, 'spruce');
-  divide(b, 22, -5, 4, BLOCK.SPRUCE_PLANKS, WALL.PLASTER, 'spruce');
+  b.divide(10, 0, 4, BLOCK.STONE, WALL.PLASTER, 'spruce');
+  b.divide(22, 0, 4, BLOCK.STONE, WALL.PLASTER, 'spruce');
+  b.divide(10, -5, 4, BLOCK.SPRUCE_PLANKS, WALL.PLASTER, 'spruce');
+  b.divide(22, -5, 4, BLOCK.SPRUCE_PLANKS, WALL.PLASTER, 'spruce');
   // the tower room in the middle
   b.shell(11, 21, -10, 4, high);
   b.fill(10, 10, -15, -13, BLOCK.SPRUCE_PLANKS);
@@ -334,8 +315,8 @@ function manor(b) {
   b.gable(0, 11, -11, 'slate', 5);
   b.gable(21, 32, -11, 'slate', 5);
   b.gable(9, 23, -16, 'brick', 7);
-  chimney(b, 4, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
-  chimney(b, 28, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
+  b.chimney(4, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
+  b.chimney(28, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
   b.set(15, -18, BLOCK.YELLOW_GLASS); b.set(16, -18, BLOCK.YELLOW_GLASS); b.set(17, -18, BLOCK.YELLOW_GLASS);
   b.set(0, -5, BLOCK.HALF_STONE); b.set(32, -5, BLOCK.HALF_STONE);
   for (const y of [-3, -8]) for (const x of [4, 7, 13, 17, 25, 28]) b.window(x, x, y, y + 1);
@@ -376,8 +357,8 @@ function mansion(b) {
   b.door(1, 0, 'oak', WALL.PLASTER);
   b.door(43, 0, 'oak', WALL.PLASTER);
   for (const x of [11, 33]) {
-    divide(b, x, 0, 4, BLOCK.WHITE_TILE, WALL.PLASTER);
-    divide(b, x, -5, 4, BLOCK.WHITE_TILE, WALL.PLASTER);
+    b.divide(x, 0, 4, BLOCK.WHITE_TILE, WALL.PLASTER);
+    b.divide(x, -5, 4, BLOCK.WHITE_TILE, WALL.PLASTER);
   }
   b.door(1, -5, 'oak', WALL.PLASTER);
   b.door(43, -5, 'oak', WALL.PLASTER);
@@ -390,7 +371,7 @@ function mansion(b) {
   b.row(19, 25, -22, BLOCK.YELLOW_TILE);
   b.flag(22, -23, BLOCK.RED_WOOL);
   b.set(21, -19, BLOCK.YELLOW_GLASS); b.set(22, -19, BLOCK.YELLOW_GLASS); b.set(23, -19, BLOCK.YELLOW_GLASS);
-  chimney(b, 4, -17, -12); chimney(b, 40, -17, -12);
+  b.chimney(4, -17, -12); b.chimney(40, -17, -12);
   b.row(1, 10, -10, BLOCK.YELLOW_TILE); b.row(34, 43, -10, BLOCK.YELLOW_TILE);
   // balconies with rails at each end, and the columns under them
   for (const [a, z] of [[-3, 0], [44, 47]]) {

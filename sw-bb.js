@@ -93,6 +93,8 @@ const ASSETS = [
   './js/content/builds/houses.js',
   './js/content/builds/castles.js',
   './js/content/builds/fun.js',
+  './js/content/builds/farm.js',
+  './js/content/builds/town.js',
   './js/render/buildPicture.js',
   './js/ui/buildMenu.js',
   './js/world/index.js',
