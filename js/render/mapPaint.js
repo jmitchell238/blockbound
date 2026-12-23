@@ -3,7 +3,7 @@
  * zoomed far out, per few tiles. Unexplored is left clear. Pure: no DOM.
  */
 import { WORLD_H } from '../core/constants.js';
-import { BLOCK, BLOCK_META, PORTAL_CELLS } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, PORTAL_CELLS, WOODS, TIMBER, LOG_OF } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { tileKey } from '../content/items.js';
@@ -24,8 +24,6 @@ const COLORS = (() => {
   set(0x8aa832, BLOCK.PINE_LEAVES);
   set(0x2a7872, BLOCK.SPRUCE_LEAVES);
   set(0xbfe0e4, BLOCK.SNOWY_SPRUCE_LEAVES);
-  set(0xc86a30, BLOCK.PINE_WOOD);
-  set(0x3a2414, BLOCK.SPRUCE_WOOD);
   set(0x2eb060, BLOCK.CACTUS);
   set(0x6fbf3c, BLOCK.PALM_LEAVES);
   set(0xa0c840, BLOCK.BIRCH_LEAVES);
@@ -38,6 +36,7 @@ const COLORS = (() => {
   set(0x74481f, BLOCK.WOOD);
   set(0xc99a58, BLOCK.PLANKS);
   for (const id in BLOCK_META) if (BLOCK_META[id].wood) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
+  for (const w of WOODS.slice(1)) set(TIMBER[w].map, LOG_OF[w]);
   set(0x858894, BLOCK.STONE);
   set(0xe6cf84, BLOCK.SAND);
   set(0xf1f5ff, BLOCK.SNOW);

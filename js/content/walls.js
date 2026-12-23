@@ -2,9 +2,11 @@
  * Back walls: a second layer behind the blocks (world.walls). The numbers are
  * what the save holds, so never renumber them; 0 means no wall.
  */
-import { BLOCK, inWood } from './blocks.js';
+import { BLOCK, WOODS, TIMBER as WOOD_ROWS, inWood } from './blocks.js';
 
-export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, DIRT: 6, PINE: 7, SPRUCE: 8, PLASTER: 9, SCREEN: 10, TIMBER: 11, MOON: 12 };
+export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, DIRT: 6, PINE: 7, SPRUCE: 8, PLASTER: 9, SCREEN: 10, TIMBER: 11, MOON: 12,
+  // The other woods' numbers are in their rows: see TIMBER in blocks.js.
+  ...Object.fromEntries(WOODS.slice(1).map(w => [w.toUpperCase(), WOOD_ROWS[w].wall])) };
 
 /** kind -> item id, display name and the front block it is made from. */
 export const WALL_TYPES = {
@@ -14,8 +16,9 @@ export const WALL_TYPES = {
   [WALL.GLASS]: { item: 'wall_glass', name: 'Glass Wall', from: BLOCK.GLASS, color: '#a8d8ff' },
   [WALL.SAND]:  { item: 'wall_sand', name: 'Sandstone Wall', from: BLOCK.SAND, color: '#a88f55' },
   [WALL.DIRT]:  { item: 'wall_dirt', name: 'Dirt Wall', from: BLOCK.DIRT, color: '#5c3d26' },
-  [WALL.PINE]:  { item: 'wall_pine', name: 'Pine Wall', from: inWood(BLOCK.PLANKS, 'pine'), color: '#8a4824' },
-  [WALL.SPRUCE]: { item: 'wall_spruce', name: 'Spruce Wall', from: inWood(BLOCK.PLANKS, 'spruce'), color: '#46332c' },
+  ...Object.fromEntries(WOODS.slice(1).map(w => [WOOD_ROWS[w].wall, {
+    item: 'wall_' + w, name: WOOD_ROWS[w].name + ' Wall', from: inWood(BLOCK.PLANKS, w), color: WOOD_ROWS[w].back,
+  }])),
   [WALL.PLASTER]: { item: 'wall_plaster', name: 'Plaster Wall', from: BLOCK.PLASTER, color: '#d6c9ab' },
   [WALL.SCREEN]: { item: 'wall_screen', name: 'Screen Wall', from: BLOCK.PAPER_SCREEN, color: '#ded3b4' },
   [WALL.TIMBER]: { item: 'wall_timber', name: 'Timber Post Wall', from: BLOCK.SPRUCE_WOOD, color: '#b8a07c' },

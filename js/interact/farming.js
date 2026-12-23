@@ -4,7 +4,7 @@
  * Nothing ticks per crop: each one keeps how far it had grown at a moment on the
  * world clock, and its size now is worked out from the time since.
  */
-import { BLOCK, isCrop, isLeaves, isGrassy, isSapling } from '../content/blocks.js';
+import { BLOCK, WOODS, TIMBER, SAPLING_OF, saplingItem, woodOfLeaves, isCrop, isLeaves, isGrassy, isSapling } from '../content/blocks.js';
 import { TREES, canopy, saplingKind } from '../world/flora.js';
 import { CROPS, cropFor, STAGES, WET_RATE, WATER_REACH } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
@@ -109,7 +109,8 @@ function growTree(world, x, y) {
   const roll = x * 7 + y * 3;
   // Older land keeps growing the one tree it has always had.
   const planted = getTile(world, x, y);
-  const kind = planted === BLOCK.PINE_SAPLING ? 'pine' : planted === BLOCK.SPRUCE_SAPLING ? 'spruce'
+  const own = WOODS.find(w => w !== 'oak' && SAPLING_OF[w] === planted);
+  const kind = own ? TIMBER[own].tree
     : world.meta.land ? saplingKind(world, wrapX(x), roll) : 'oak';
   const { trunk: [lo, hi], leaf, rows, log = BLOCK.WOOD } = TREES[kind];
   const trunk = lo + (roll % (hi - lo + 1));
@@ -188,8 +189,7 @@ export function seedDrops(id, tall, rng = Math.random) {
   }
   if (isLeaves(id)) {
     const r = rng();
-    const own = id === BLOCK.PINE_LEAVES ? 'sapling_pine'
-      : id === BLOCK.SPRUCE_LEAVES || id === BLOCK.SNOWY_SPRUCE_LEAVES ? 'sapling_spruce' : 'sapling';
+    const own = saplingItem(woodOfLeaves(id) || 'oak');
     return r < 0.1 ? [own] : r < 0.18 ? ['seed_berry'] : r < 0.2 ? ['seed_pumpkin'] : [];
   }
   return [];

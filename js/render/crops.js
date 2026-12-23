@@ -2,7 +2,8 @@
  * Crops and tall grass, drawn like the other props: flat colour, a dark outline
  * and one highlight. Unit coordinates, soil at y = 1.
  */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, WOODS, SAPLING_OF } from '../content/blocks.js';
+import { ART } from './woodTones.js';
 import { hasTuft } from '../interact/farming.js';
 
 const OUTLINE = '#3a2418';
@@ -215,6 +216,37 @@ function paintConifer(g, stage, needles, lit, bark) {
   }
 }
 
+/** A young tree with a round head of leaves. */
+function paintCrown(g, stage, leaf, lit, bark) {
+  mound(g);
+  const top = [0.62, 0.48, 0.34, 0.22][stage];
+  stem(g, 0.5, 0.92, 0.5, top, bark, 0.07);
+  const r = 0.1 + stage * 0.045;
+  for (const [dx, dy, color] of [[-1, 0.3, leaf], [1, 0.3, leaf], [0, -0.5, lit]]) {
+    g.beginPath();
+    g.arc(0.5 + dx * r * 0.85, top + dy * r, r, 0, Math.PI * 2);
+    g.fillStyle = color;
+    g.fill();
+  }
+}
+
+/** A young palm: fronds arching out from the tip. */
+function paintFrond(g, stage, leaf, lit, bark) {
+  mound(g);
+  const top = [0.66, 0.52, 0.4, 0.3][stage];
+  stem(g, 0.5, 0.92, 0.5, top, bark, 0.08);
+  const long = 0.18 + stage * 0.08;
+  g.lineCap = 'round';
+  for (const [dx, up, color] of [[-1, 0.2, leaf], [1, 0.2, leaf], [-0.7, 0.9, lit], [0.7, 0.9, lit]]) {
+    g.beginPath();
+    g.moveTo(0.5, top);
+    g.quadraticCurveTo(0.5 + dx * long * 0.6, top - long * up, 0.5 + dx * long * 1.2, top + long * (0.6 - up * 0.5));
+    g.strokeStyle = color;
+    g.lineWidth = 0.09;
+    g.stroke();
+  }
+}
+
 /** block id → painter(g, stage), for the furniture cache. */
 export const CROP_PAINTERS = {
   [BLOCK.CARROT_CROP]: paintCarrot,
@@ -222,8 +254,11 @@ export const CROP_PAINTERS = {
   [BLOCK.BERRY_CROP]: paintBerry,
   [BLOCK.PUMPKIN_CROP]: paintPumpkin,
   [BLOCK.SAPLING]: paintSapling,
-  [BLOCK.PINE_SAPLING]: (g, stage) => paintConifer(g, stage, '#6a9030', '#96bc48', '#b4582a'),
-  [BLOCK.SPRUCE_SAPLING]: (g, stage) => paintConifer(g, stage, '#1f5652', '#33786e', '#48301f'),
+  ...Object.fromEntries(WOODS.slice(1).map(w => {
+    const { conifer, frond, leaf, lit, bark } = ART[w].leaf;
+    const paint = conifer ? paintConifer : frond ? paintFrond : paintCrown;
+    return [SAPLING_OF[w], (g, stage) => paint(g, stage, leaf, lit, bark)];
+  })),
 };
 
 /** A small glint on a crop that is ready to pick. */

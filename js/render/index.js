@@ -12,7 +12,9 @@ import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, oakOf } from '../content/blocks.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, oakOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
+import { barkOf } from '../world/trees.js';
+import { recipeKind } from '../content/recipes.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -970,7 +972,7 @@ function paintCells(c, world, get, vis, leaves) {
     if (!isTerrainBlock(id)) continue;
     const cell = patchCell(wx, ty);
     if (isLog(id)) {
-      drawTrunk(tctx, t, cell, get);
+      drawTrunk(tctx, t, cell, get, barkOf(world, wx, ty));
       continue;
     }
     const patch = getPatch(id);
@@ -1180,11 +1182,11 @@ function drawWaterTiles(tctx, vis, get, now) {
 }
 
 /** Trunks are narrower than their tile and flare where they root. */
-function drawTrunk(tctx, t, cell, get) {
+function drawTrunk(tctx, t, cell, get, bark) {
   const { tx, ty, x, y, w, h } = t;
-  const patch = getPatch(t.id);
+  const patch = getPatch(bark);
   if (!patch) {
-    fillTileColor(tctx, x, y, w, t.id);
+    fillTileColor(tctx, x, y, w, bark);
     return;
   }
   const left = isLog(get(tx - 1, ty));
@@ -1198,7 +1200,7 @@ function drawTrunk(tctx, t, cell, get) {
   }
   const below = get(tx, ty + 1);
   if (!isLog(below) && isTerrainBlock(below)) {
-    tctx.fillStyle = t.id === BLOCK.WOOD ? '#653d22' : BLOCK_META[t.id].color;
+    tctx.fillStyle = bark === BLOCK.WOOD ? '#653d22' : BLOCK_META[bark].color;
     for (const dir of [-1, 1]) {
       const edge = x + w * (dir < 0 ? 0.09 : 0.91);
       tctx.beginPath();
@@ -2426,7 +2428,7 @@ function drawGuide(ctx, ui) {
     if (to.recipe) {
       const hits = ui.craftHit || [];
       // Any wood of the thing will do.
-      const kind = (id) => String(id).replace(/_(pine|spruce)$/, '');
+      const kind = recipeKind;
       const chosen = kind(ui.craftSelected) === to.recipe;
       at = (chosen && hits.find(h => h.kind === 'craft' && kind(h.recipe.id) === to.recipe && h.stationOk))
         || (!chosen && hits.find(h => h.kind === 'select' && kind(h.id) === to.recipe))
@@ -2536,9 +2538,8 @@ const MINI_COLORS = (() => {
   set(0xffcc55, ...ORES.map(m => m.ore.block));
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
-  set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING, BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING);
-  set(0xc86a30, BLOCK.PINE_WOOD);
-  set(0x4a2e1c, BLOCK.SPRUCE_WOOD);
+  set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, ...Object.values(SAPLING_OF));
+  for (const w of WOODS.slice(1)) set(TIMBER[w].map, LOG_OF[w]);
   set(0x8aa832, BLOCK.PINE_LEAVES);
   set(0x2a7872, BLOCK.SPRUCE_LEAVES);
   set(0xbfe0e4, BLOCK.SNOWY_SPRUCE_LEAVES);

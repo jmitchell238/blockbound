@@ -5,7 +5,7 @@
  * (movement nudges rate slightly around that target).
  */
 import { SEED_ITEMS } from '../content/crops.js';
-import { BLOCK, oakOf, variantsOf } from '../content/blocks.js';
+import { BLOCK, SAPLING_OF, oakOf, variantsOf } from '../content/blocks.js';
 import { TOOLS, FOOD, DEBUG_ITEMS } from '../content/tools.js';
 import { MATERIALS } from '../content/materials.js';
 import { WALL_ITEMS } from '../content/walls.js';
@@ -155,12 +155,12 @@ export function creativeCatalog() {
     ...variantsOf(BLOCK.DOOR_TOP), ...variantsOf(BLOCK.SLOPE_WOOD_L),
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
-    BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING,
+    ...Object.values(SAPLING_OF),
     BLOCK.SHRINE_WALL, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_LEAVES,
   ]);
   /** @type {Array<number|string>} */
   const out = [];
-  // The pine and spruce ones stand right after the oak one.
+  // The other woods' ones stand right after the oak one.
   for (const id of Object.values(BLOCK)) {
     if (typeof id !== 'number' || skip.has(id) || oakOf(id) !== id) continue;
     out.push(id, ...variantsOf(id));

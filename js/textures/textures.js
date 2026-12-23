@@ -1,4 +1,4 @@
-import { BLOCK, BLOCK_META, isLeaves, oakOf, variantsOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, LOG_IDS, isLeaves, oakOf, variantsOf } from '../content/blocks.js';
 import { TILE_PX, paintFace, makeCanvas } from '../render/tiles.js';
 import { ORES } from '../content/materials.js';
 
@@ -15,9 +15,10 @@ const PAINTED_IDS = [
   BLOCK.BRICK, BLOCK.MAGMA, BLOCK.SANDSTONE,
   BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
   BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.MOSS,
-  BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES,
-  ...variantsOf(BLOCK.PLANKS), ...variantsOf(BLOCK.LADDER),
+  BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES,
 ];
+/** Painted the first time one is looked for: the other woods' blocks. */
+const LATER = new Set([...LOG_IDS.filter(id => id !== BLOCK.WOOD), ...variantsOf(BLOCK.PLANKS), ...variantsOf(BLOCK.LADDER)]);
 
 export const textures = {
   ready: false,
@@ -158,38 +159,48 @@ export function makeFallbackFace(id) {
 
 export async function loadTextures() {
   bakeCracks();
-  for (const id of PAINTED_IDS) {
-    let face;
-    try {
-      face = paintFace(id);
-    } catch (err) {
-      console.warn('[blockbound] paint face', id, err);
-      face = makeFallbackFace(id);
-    }
-    const seeThrough = oakOf(id) === BLOCK.LADDER || id === BLOCK.TORCH || isLeaves(id);
-    textures.tiles[id] = face;
-    textures.cube[id] = bakeCube(face, seeThrough);
-    textures.soft[id] = seeThrough ? face : bakeSoftFace(face);
-  }
+  PAINTED_IDS.forEach(bake);
   textures.ready = true;
   return textures;
+}
+
+function bake(id) {
+  let face;
+  try {
+    face = paintFace(id);
+  } catch (err) {
+    console.warn('[blockbound] paint face', id, err);
+    face = makeFallbackFace(id);
+  }
+  const seeThrough = oakOf(id) === BLOCK.LADDER || id === BLOCK.TORCH || isLeaves(id);
+  textures.tiles[id] = face;
+  textures.cube[id] = bakeCube(face, seeThrough);
+  textures.soft[id] = seeThrough ? face : bakeSoftFace(face);
+}
+
+function seen(id) {
+  if (textures.ready && LATER.has(id) && !textures.tiles[id]) bake(id);
 }
 
 export function getItemIcon(id) {
   if (id == null) return null;
   if (textures.items[id]) return textures.items[id];
+  seen(id);
   if (typeof id === 'number' && textures.cube[id]) return textures.cube[id];
   return null;
 }
 
 export function getTileTex(id) {
+  seen(id);
   return textures.tiles[id] || null;
 }
 
 export function getCubeTex(id) {
+  seen(id);
   return textures.cube[id] || null;
 }
 
 export function getSoftTex(id) {
+  seen(id);
   return textures.soft[id] || textures.tiles[id] || null;
 }

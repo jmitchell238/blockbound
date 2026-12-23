@@ -1,4 +1,4 @@
-import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, inWood, woodOf } from './blocks.js';
+import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, TIMBER, LOG_OF, inWood, woodOf } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 import { MATERIALS, ORES, TOOL_KINDS, PIECES } from './materials.js';
 
@@ -108,7 +108,7 @@ export const RECIPES = [
   { id: 'red_bridge', name: 'Garden Bridge ×3', station: 'hand', in: [[BLOCK.PLANKS, 3], ['apple', 1]], out: [BLOCK.RED_BRIDGE, 3] },
   { id: 'garden_tree', name: 'Garden Tree Trunk ×2', station: 'hand', in: [['stick', 3], [BLOCK.LEAVES, 1]], out: [BLOCK.GARDEN_TREE, 2] },
   // One front block makes four back walls, so they unlock with the block.
-  // The pine and spruce walls are added with the other woods, below.
+  // The other woods' walls are added with their other things, below.
   ...Object.values(WALL_TYPES).filter(w => woodOf(w.from) === null || woodOf(w.from) === 'oak').map(w => (
     { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1, w.from === BLOCK.PLANKS]], out: [w.item, 4] }
   )),
@@ -120,12 +120,11 @@ export const RECIPES = [
   { id: 'firework', name: 'Firework ×4', station: 'bench3', in: [['copper_ingot', 1], [BLOCK.COAL, 1], ['stick', 1]], out: ['firework', 4] },
 ];
 
-// The same things in pine and spruce, each made of its own wood.
-const LOGS = { pine: BLOCK.PINE_WOOD, spruce: BLOCK.SPRUCE_WOOD };
+// The same things in every other wood, each made of its own.
 const IN_EACH_WOOD = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table',
   'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood'];
 for (const wood of WOODS.slice(1)) {
-  const Wood = wood[0].toUpperCase() + wood.slice(1);
+  const Wood = TIMBER[wood].name;
   const planks = inWood(BLOCK.PLANKS, wood);
   for (const of of IN_EACH_WOOD) {
     const r = RECIPES.find(q => q.id === of);
@@ -133,13 +132,19 @@ for (const wood of WOODS.slice(1)) {
     RECIPES.push({
       id: of + '_' + wood, of, wood, name, station: r.station,
       // A ladder is all sticks in oak, which would not be made of this wood.
-      in: of === 'planks' ? [[LOGS[wood], 1, OWN]]
+      in: of === 'planks' ? [[LOG_OF[wood], 1, OWN]]
         : of === 'ladder' ? [[planks, 1, OWN], ['stick', 2]]
           : r.in.map(([id, n, own]) => (id === BLOCK.PLANKS ? [planks, n, OWN] : [id, n, own])),
       out: [of === 'wall_wood' ? 'wall_' + wood : inWood(r.out[0], wood), r.out[1]],
     });
   }
 }
+
+/** The id the woods of one recipe share: the oak one's. Anything else is its own. */
+const OF = new Map(RECIPES.filter(r => r.of).map(r => [r.id, r.of]));
+export const recipeKind = (id) => OF.get(id) || id;
+/** Every wood's recipe of the same thing. */
+export const recipeKin = (id) => [recipeKind(id), ...RECIPES.filter(r => r.of === recipeKind(id)).map(r => r.id)];
 
 /** Making a bench better. Not in RECIPES: the bench changes where it stands. */
 export const BENCH_UPGRADES = [

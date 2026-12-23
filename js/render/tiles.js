@@ -6,11 +6,11 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, BLOCK_META, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
-import { WALL } from '../content/walls.js';
+import { BLOCK, BLOCK_META, WOODS, LOG_OF, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
+import { WALL, WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { paintEastWall } from './eastArt.js';
-import { TONES } from './woodTones.js';
+import { TONES, ART } from './woodTones.js';
 
 export const TILE_PX = 128;
 export const PATCH = 4;
@@ -286,13 +286,108 @@ function paintClay(c) {
   });
 }
 
-/** Bark: ground colour, dark groove, lit ridge, knot and its heart. */
-const BARK = ['#875530', 'rgba(75,44,20,0.62)', 'rgba(178,120,70,0.6)', '#a9713f', '#4b2c14'];
-const PINE_BARK = ['#b85c2c', 'rgba(110,44,16,0.68)', 'rgba(238,150,84,0.7)', '#d87c42', '#6e2e12'];
-const SPRUCE_BARK = ['#48301f', 'rgba(24,14,8,0.7)', 'rgba(120,88,64,0.55)', '#6a4a32', '#22140a'];
+/** Bark colors: ground, dark groove, lit ridge, knot (or mark) and its heart. */
+/** Each wood's bark has its own marks; `plain` is grain and knots. */
+const BARKS = {
+  plain(c, rng, x0, w, [, groove, ridge, knot, heart]) {
+    grain(c, rng, x0, w, groove, ridge, 6, 6, 3);
+    knotHoles(c, rng, x0, w, knot, heart);
+  },
+  // Deep, broken furrows.
+  ridge(c, rng, x0, w, [, groove, ridge, knot]) {
+    grain(c, rng, x0, w, groove, ridge, 5, 9, 4);
+    for (let k = 0; k < 9; k++) {
+      dash(c, x0 + w * rng(), rng() * SIZE, 10 + rng() * 16, 5, knot, -0.5);
+    }
+  },
+  // White, with short dark marks lying across.
+  birch(c, rng, x0, w, [, soft, lit, mark, heart]) {
+    grain(c, rng, x0, w, soft, lit, 3, 3, 3);
+    for (let k = 0; k < 11; k++) {
+      const y = (k + rng() * 0.7) * (SIZE / 11);
+      const x = x0 + w * rng();
+      dash(c, x, y, 14 + rng() * 30, 4 + rng() * 6, mark, 0);
+      dash(c, x + 4, y + 1, 8 + rng() * 10, 3, heart, 0);
+    }
+  },
+  // Rings all the way up, with fibres between them.
+  ring(c, rng, x0, w, [, groove, ridge, knot]) {
+    for (let k = 0; k < 90; k++) dash(c, x0 + w * rng(), rng() * SIZE, 2.5, 8 + rng() * 14, k % 2 ? knot : ridge, 0);
+    for (let y = 0; y < SIZE; y += P / 4) {
+      c.fillStyle = groove;
+      c.beginPath();
+      c.moveTo(x0, y + 4);
+      c.quadraticCurveTo(x0 + w / 2, y + 16, x0 + w, y + 4);
+      c.lineTo(x0 + w, y + 10);
+      c.quadraticCurveTo(x0 + w / 2, y + 24, x0, y + 10);
+      c.fill();
+      c.fillStyle = ridge;
+      c.fillRect(x0 + w * 0.12, y + 2, w * 0.7, 3);
+    }
+  },
+  // Dark and sleek, crossed by short pale lines.
+  smooth(c, rng, x0, w, [, groove, ridge, line, heart]) {
+    grain(c, rng, x0, w, groove, ridge, 2, 2, 2);
+    for (let k = 0; k < 14; k++) {
+      const y = (k + rng() * 0.6) * (SIZE / 14);
+      const x = x0 + w * rng();
+      const long = 16 + rng() * 22;
+      dash(c, x, y + 3, long, 3, heart, 0);
+      dash(c, x, y, long, 3, line, 0);
+    }
+  },
+};
 
-function paintWood(c, bark = BARK) {
-  const [ground, groove, ridge, knot, heart] = bark;
+/** A short round-ended mark, wrapped so the patch repeats. */
+function dash(c, x, y, w, h, color, turn) {
+  wrapped(SIZE, SIZE, x, y, Math.max(w, h), (px, py) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(px, py, w / 2, h / 2, turn, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+// Vertical grain: whole sine periods over the patch height so it repeats.
+function grain(c, rng, x0, w, groove, ridge, lines, wide, narrow) {
+  for (let g = 0; g < lines; g++) {
+    const gx = x0 + w * (0.1 + g * (0.96 / lines) + rng() * 0.05);
+    const periods = 2 + ((rng() * 3) | 0);
+    const ph = rng() * 6;
+    const amp = 2 + rng() * 5;
+    for (const [off, lw, style] of [[0, wide, groove], [5, narrow, ridge]]) {
+      c.strokeStyle = style;
+      c.lineWidth = lw;
+      c.beginPath();
+      for (let y = -8; y <= SIZE + 8; y += 8) {
+        const xx = gx + off + Math.sin((y / SIZE) * Math.PI * 2 * periods + ph) * amp;
+        if (y === -8) c.moveTo(xx, y);
+        else c.lineTo(xx, y);
+      }
+      c.stroke();
+    }
+  }
+}
+
+function knotHoles(c, rng, x0, w, knot, heart) {
+  for (let k = 0; k < 3; k++) {
+    const ky = rng() * SIZE;
+    const kx = x0 + w * (0.25 + rng() * 0.45);
+    wrapped(SIZE, SIZE, kx, ky, 26, (px, py) => {
+      c.fillStyle = knot;
+      c.beginPath();
+      c.ellipse(px, py, 12, 19, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = heart;
+      c.beginPath();
+      c.ellipse(px + 1, py + 1, 7, 12, 0, 0, Math.PI * 2);
+      c.fill();
+    });
+  }
+}
+
+function paintWood(c, bark = ART.oak.bark) {
+  const [ground] = bark.colors;
   const rng = seededRng(47);
   c.lineCap = 'round';
   for (let col = 0; col < PATCH; col++) {
@@ -304,38 +399,7 @@ function paintWood(c, bark = BARK) {
     c.clip();
     c.fillStyle = ground;
     c.fillRect(x0, 0, w, SIZE);
-    // Vertical grain: whole sine periods over the patch height so it repeats.
-    for (let g = 0; g < 6; g++) {
-      const gx = x0 + w * (0.1 + g * 0.16 + rng() * 0.05);
-      const periods = 2 + ((rng() * 3) | 0);
-      const ph = rng() * 6;
-      const amp = 2 + rng() * 5;
-      for (const [off, lw, style] of [[0, 6, groove], [5, 3, ridge]]) {
-        c.strokeStyle = style;
-        c.lineWidth = lw;
-        c.beginPath();
-        for (let y = -8; y <= SIZE + 8; y += 8) {
-          const xx = gx + off + Math.sin((y / SIZE) * Math.PI * 2 * periods + ph) * amp;
-          if (y === -8) c.moveTo(xx, y);
-          else c.lineTo(xx, y);
-        }
-        c.stroke();
-      }
-    }
-    for (let k = 0; k < 3; k++) {
-      const ky = rng() * SIZE;
-      const kx = x0 + w * (0.25 + rng() * 0.45);
-      wrapped(SIZE, SIZE, kx, ky, 26, (px, py) => {
-        c.fillStyle = knot;
-        c.beginPath();
-        c.ellipse(px, py, 12, 19, 0, 0, Math.PI * 2);
-        c.fill();
-        c.fillStyle = heart;
-        c.beginPath();
-        c.ellipse(px + 1, py + 1, 7, 12, 0, 0, Math.PI * 2);
-        c.fill();
-      });
-    }
+    BARKS[bark.style || 'plain'](c, rng, x0, w, bark.colors);
     // Round the column: lit left, cool shade right.
     const g = c.createLinearGradient(x0, 0, x0 + w, 0);
     g.addColorStop(0, 'rgba(50,28,14,0.55)');
@@ -360,13 +424,7 @@ function rounded(c, x, y, w, h, r) {
   c.closePath();
 }
 
-const PLANK_TONES = {
-  oak: { gap: '#96652f', boards: ['#bd8748', '#c49050', '#b57f42'], lit: '#d9a865', grain: 'rgba(122,78,34,0.55)', nail: '#6d4520' },
-  pine: { gap: '#8a3c1c', boards: ['#c96430', '#d16c34', '#bc5a2a'], lit: '#e8894a', grain: 'rgba(112,46,18,0.55)', nail: '#6a2c15' },
-  spruce: { gap: '#3a2822', boards: ['#66493d', '#6e5042', '#5d4238'], lit: '#83655a', grain: 'rgba(36,24,20,0.6)', nail: '#2e1e1a' },
-};
-
-function paintPlanks(c, t = PLANK_TONES.oak) {
+function paintPlanks(c, t = ART.oak.planks) {
   const rng = seededRng(53);
   fill(c, t.gap);
   const h = P / 2;
@@ -613,12 +671,10 @@ const PAINTERS = {
   [BLOCK.SAND]: paintSand,
   [BLOCK.SNOW]: paintSnow,
   [BLOCK.CLAY]: paintClay,
-  [BLOCK.WOOD]: (c) => paintWood(c),
-  [BLOCK.PINE_WOOD]: (c) => paintWood(c, PINE_BARK),
-  [BLOCK.SPRUCE_WOOD]: (c) => paintWood(c, SPRUCE_BARK),
-  [BLOCK.PLANKS]: (c) => paintPlanks(c),
-  [inWood(BLOCK.PLANKS, 'pine')]: (c) => paintPlanks(c, PLANK_TONES.pine),
-  [inWood(BLOCK.PLANKS, 'spruce')]: (c) => paintPlanks(c, PLANK_TONES.spruce),
+  ...Object.fromEntries(WOODS.flatMap(w => [
+    [LOG_OF[w], (c) => paintWood(c, ART[w].bark)],
+    [inWood(BLOCK.PLANKS, w), (c) => paintPlanks(c, ART[w].planks)],
+  ])),
   [BLOCK.BRICK]: paintBrick,
   [BLOCK.BEDROCK]: paintBedrock,
   [BLOCK.COAL]: (c) => paintOre(c, 101, ORE_TONES[BLOCK.COAL]),
@@ -732,9 +788,7 @@ const EDGE_STYLES = {
   [BLOCK.SAND]: { line: '#a9813d', rim: 'rgba(255,240,188,0.95)', radius: 0.24 },
   [BLOCK.SNOW]: { line: '#8aa9cc', rim: 'rgba(255,255,255,1)', radius: 0.26 },
   [BLOCK.CLAY]: { line: '#633f37', rim: 'rgba(214,170,154,0.8)', radius: 0.22 },
-  [BLOCK.PLANKS]: { line: '#5e3d18', rim: 'rgba(240,200,130,0.8)', radius: 0.08 },
-  [inWood(BLOCK.PLANKS, 'pine')]: { line: '#571f0c', rim: 'rgba(250,170,115,0.8)', radius: 0.08 },
-  [inWood(BLOCK.PLANKS, 'spruce')]: { line: '#22140f', rim: 'rgba(176,146,130,0.75)', radius: 0.08 },
+  ...Object.fromEntries(WOODS.map(w => [inWood(BLOCK.PLANKS, w), { ...ART[w].edge, radius: 0.08 }])),
   [BLOCK.BRICK]: { line: '#6a2a22', rim: 'rgba(240,160,130,0.7)', radius: 0.08 },
   [BLOCK.MAGMA]: { line: '#1e0c0a', rim: null, radius: 0.18 },
   [BLOCK.BEDROCK]: { line: '#0b0b12', rim: null, radius: 0.12 },
@@ -1232,11 +1286,7 @@ export function getBuiltWall(kind) {
       }
     }
   };
-  const boards = {
-    [WALL.WOOD]: ['#66482a', '#72522f', '#3d2915'],
-    [WALL.PINE]: ['#7e3c1c', '#8c4522', '#4a1f0c'],
-    [WALL.SPRUCE]: ['#40302a', '#4a3831', '#22160f'],
-  }[kind];
+  const boards = ART[WOODS.find(w => WALL_TYPES[kind]?.item === (w === 'oak' ? 'wall_wood' : 'wall_' + w))]?.wall;
   if (boards) {
     const [dark, lit, seam] = boards;
     for (let i = 0; i < 4; i++) {

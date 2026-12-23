@@ -23,6 +23,7 @@ import { makeFish } from '../entities/fish.js';
 import { landSpot, waterSpot, sizeOf } from '../entities/spawn.js';
 import { getOff } from '../entities/riding.js';
 import { fellTree } from '../world/felling.js';
+import { trunkGives, isPlacedLog, forgetPlacedLog } from '../world/trees.js';
 import { placePrefab, prefabBounds, liftClear } from '../world/prefab.js';
 import { tickLiquids, WATER_STEP } from '../world/liquid.js';
 import { checkHouse, firstNeed } from '../world/house.js';
@@ -420,12 +421,15 @@ RUN.fell = (s) => {
   tried.sort((a, b) => a[2] - b[2]);
   for (const [x, y] of tried) {
     const id = getTile(world, x, y);
+    const tree = trunkGives(world, x, y);
     setTile(world, x, y, BLOCK.AIR);
     const felled = fellTree(world, x, y);
     if (!felled.length) { setTile(world, x, y, id); continue; }
     for (const t of [{ tx: x, ty: y, id }, ...felled]) {
       const m = BLOCK_META[t.id];
-      if (m && m.drops != null && !isLeaves(t.id)) spawnDrop(s.ents, t.tx + 0.5, t.ty + 0.5, m.drops, 1);
+      const gives = t.id === BLOCK.WOOD && !isPlacedLog(world, t.tx, t.ty) ? tree : m?.drops;
+      forgetPlacedLog(world, t.tx, t.ty);
+      if (gives != null && !isLeaves(t.id)) spawnDrop(s.ents, t.tx + 0.5, t.ty + 0.5, gives, 1);
     }
     spillDecor(s, felled.map(t => ({ x: t.tx, y: t.ty })));
     return 'Timber!';

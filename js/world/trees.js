@@ -5,7 +5,8 @@
  * other wood is a build and stays solid. felling.js shares the shape test.
  * When in doubt the answer is "build", so a house never leaks.
  */
-import { BLOCK, isLeaves, isWalkThrough, isLog } from '../content/blocks.js';
+import { BLOCK, LOG_OF, isLeaves, isWalkThrough, isLog, woodOfLeaves } from '../content/blocks.js';
+import { tileKey } from '../content/items.js';
 import { WORLD_H } from '../core/constants.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX } from './index.js';
 
@@ -86,6 +87,75 @@ function looksLikeTree(world, tiles) {
 
 /** Answers per world, dropped whenever something near wood changes. */
 const cache = new WeakMap();
+const barks = new WeakMap();
+
+/** An oak log he put down himself: it is only ever what it looks like. */
+export const isPlacedLog = (world, x, y) => !!world.meta?.placedLogs?.[tileKey(wrapX(x), y)];
+
+export function notePlacedLog(world, x, y) {
+  if (world.meta) (world.meta.placedLogs ||= Object.create(null))[tileKey(wrapX(x), y)] = 1;
+}
+
+export function forgetPlacedLog(world, x, y) {
+  if (world.meta?.placedLogs) delete world.meta.placedLogs[tileKey(wrapX(x), y)];
+}
+
+/**
+ * The wood of the crown over these logs. Old worlds grew every tree with an oak
+ * trunk, so only the leaves say which tree it was. The leaves close over a
+ * trunk are its own, those further out may be a neighbor's; it takes more than
+ * half of them to be another wood, else it is oak.
+ */
+function crownWood(world, trunk) {
+  const tops = new Map();
+  for (const t of trunk) if (!(tops.get(t.tx) <= t.ty)) tops.set(t.tx, t.ty);
+  // Only if he has stripped it that close, look as far out as a crown reaches.
+  for (const reach of [1, 3]) {
+    const near = new Map();
+    for (const [x, top] of tops) {
+      for (let dy = -4; dy <= 1; dy++) {
+        for (let dx = -reach; dx <= reach; dx++) {
+          const id = getTile(world, wrapX(x + dx), top + dy);
+          if (!isLeaves(id)) continue;
+          const k = key(x + dx, top + dy);
+          const w = (dx ? 2 : 3) * (dy < 0 ? 2 : 1);
+          if (!(near.get(k)?.w >= w)) near.set(k, { w, wood: woodOfLeaves(id) });
+        }
+      }
+    }
+    if (!near.size) continue;
+    const sum = {};
+    let all = 0;
+    for (const { w, wood } of near.values()) {
+      all += w;
+      if (wood) sum[wood] = (sum[wood] || 0) + w;
+    }
+    return Object.keys(sum).find(wood => sum[wood] * 2 > all) || 'oak';
+  }
+  return 'oak';
+}
+
+/**
+ * The log that the oak logs of the tree at (x, y) stand for. Oak for anything
+ * built: behind a wall, or neither narrow like a trunk nor a standing tree.
+ */
+export function trunkGives(world, x, y) {
+  const { tiles, over } = collectWood(world, x, y);
+  if (over || tiles.some(t => getWall(world, t.tx, t.ty))) return BLOCK.WOOD;
+  if (!isTrunkWidth(tiles) && !isTreeTrunk(world, x, y)) return BLOCK.WOOD;
+  return LOG_OF[crownWood(world, tiles)];
+}
+
+/** Whose bark to draw on this log: an old tree's oak trunk shows its own. */
+export function barkOf(world, x, y) {
+  const id = getTile(world, x, y);
+  if (id !== BLOCK.WOOD || isPlacedLog(world, x, y) || !isTreeTrunk(world, x, y)) return id;
+  let known = barks.get(world);
+  if (!known) barks.set(world, (known = new Map()));
+  const at = key(x, y);
+  if (!known.has(at)) known.set(at, trunkGives(world, wrapX(x), y));
+  return known.get(at);
+}
 
 export function isTreeTrunk(world, x, y) {
   if (!isLog(getTile(world, x, y))) return false;
@@ -110,6 +180,7 @@ export function forgetTrees(world, x, y) {
       // The changed cell itself may have just stopped being wood.
       if (isLog(getTile(world, x + dx, y + dy)) || known.has(key(x, y))) {
         known.clear();
+        barks.get(world)?.clear();
         return;
       }
     }

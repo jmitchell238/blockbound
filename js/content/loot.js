@@ -1,15 +1,17 @@
 /** What is inside a treasure chest. Deeper chests hold better things. Pure. */
 import { BLOCK } from './blocks.js';
 import { TOOLS } from './tools.js';
-import { SEED_ITEMS } from './crops.js';
 
 /** Depth below the surface where the better tables start. */
 export const DEEP = [24, 48];
 
+// A chest is filled from the world's seed, so these lists may not grow with the
+// game: the same seed has to give the same world. Later saplings are not here.
+const SEEDS = ['seed_carrot', 'seed_wheat', 'seed_berry', 'seed_pumpkin', 'sapling', 'sapling_pine', 'sapling_spruce'];
 // [id, least, most]
 const BASIC = [
   [BLOCK.TORCH, 4, 10], [BLOCK.LADDER, 4, 8], [BLOCK.COAL, 3, 8], ['apple', 2, 4], ['bread', 1, 3],
-  ['carrot', 2, 5], ...SEED_ITEMS.map(s => [s, 2, 4]),
+  ['carrot', 2, 5], ...SEEDS.map(s => [s, 2, 4]),
 ];
 const BETTER = [
   [BLOCK.TORCH, 6, 14], ['copper_ingot', 2, 6], ['iron_ingot', 1, 4], ['bread', 2, 4], ['stew', 1, 2],

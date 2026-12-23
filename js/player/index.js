@@ -6,7 +6,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, faced, isLog } from '../content/blocks.js';
-import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
+import { bodySolid, blocksWay, isTreeTrunk, collectWood, key, trunkGives, notePlacedLog } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
 import { isFence, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
@@ -508,8 +508,10 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
         }
         if (p.mining.progress >= p.mining.need) {
           const { weak } = p.mining;
+          // Asked while the tree still stands.
+          const tree = isLog(id) ? trunkGives(world, wrapX(tx), ty) : null;
           setTile(world, tx, ty, BLOCK.AIR);
-          result.mined = { tx: wrapX(tx), ty, id, drop: weak ? null : meta.drops, weak };
+          result.mined = { tx: wrapX(tx), ty, id, drop: weak ? null : meta.drops, weak, tree };
           p.mining = null;
         }
       } else {
@@ -952,6 +954,7 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
   // `turn` is the way he chose with Turn; without one it is worked out here.
   const left = isTurnable(blockId) && (turn ?? autoLeft(world, blockId, placeTx, placeTy, p.facing));
   setTile(world, placeTx, placeTy, isSlopeKind(blockId) ? slopeFacing(blockId, left) : blockId);
+  if (blockId === BLOCK.WOOD) notePlacedLog(world, placeTx, placeTy);
   if (isFurnitureTurnable(blockId) && world.meta) setTurned(world.meta, wrapX(placeTx), placeTy, left);
   p.placeCooldown = 0.12;
   const out = { tx: wrapX(placeTx), ty: placeTy };

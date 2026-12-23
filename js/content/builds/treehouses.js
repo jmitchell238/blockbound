@@ -297,11 +297,11 @@ function pavilion(b, x0, x1, floor) {
 }
 
 function blossom(b) {
-  b.trunk(11, 13, -13);
-  b.trunk(12, 14, -18, BLOCK.WOOD, -14);
+  b.trunk(11, 13, -13, BLOCK.CHERRY_WOOD);
+  b.trunk(12, 14, -18, BLOCK.CHERRY_WOOD, -14);
   pavilion(b, 3, 10, -7);
   pavilion(b, 15, 22, -11);
-  b.hollow(11, 13);
+  b.hollow(11, 13, 3, WALL.CHERRY);
   deck(b, 0, 2, -7);
   b.ladder(0, -8, -1);
   deck(b, 11, 12, -7);
@@ -309,8 +309,8 @@ function blossom(b) {
   b.ladder(12, -12, -8);
   for (const x of [11, 12, 13, 14]) { b.air(x, -12); b.air(x, -13); }
   b.ladder(12, -12, -8);
-  brace(b, 10, -7, -1);
-  brace(b, 15, -11, 1);
+  brace(b, 10, -7, -1, BLOCK.CHERRY_WOOD);
+  brace(b, 15, -11, 1, BLOCK.CHERRY_WOOD);
   roots(b, 11, 13);
   b.lamp(4, -9); b.lamp(9, -9);
   b.set(5, -8, BLOCK.CHAIR); b.set(6, -8, BLOCK.TABLE); b.set(7, -8, BLOCK.CHAIR);

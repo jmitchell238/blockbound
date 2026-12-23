@@ -5,8 +5,11 @@
  * row itself, -1 the first row standing on it, +1 the first row under it. A build
  * with nothing at y >= 0 stands ON the ground; a house floor is at y = 0.
  */
-import { BLOCK, inWood, isLog, isBed, oakOf } from '../blocks.js';
+import { BLOCK, WOODS, LOG_OF, inWood, isLog, isBed, oakOf, woodOfLeaves } from '../blocks.js';
 import { WALL } from '../walls.js';
+
+/** The log of the tree that wears these leaves; oak under any other. */
+export const logUnder = (leaf) => LOG_OF[woodOfLeaves(leaf) || 'oak'];
 
 export { BLOCK, WALL, inWood };
 
@@ -277,7 +280,7 @@ export class Build {
   }
 
   /** A small tree of its own beside a house: round crown, or a pointed one. */
-  tree(x, high, leaf = BLOCK.LEAVES, log = BLOCK.WOOD, pointed = false) {
+  tree(x, high, leaf = BLOCK.LEAVES, log = logUnder(leaf), pointed = false) {
     // Over six tall it would not count as a tree, and would stand in his way.
     high = Math.min(high, 6);
     this.col(x, -high, -1, log);
@@ -325,7 +328,8 @@ export class Build {
     for (let y = top; y <= bottom; y++) {
       for (let x = x0; x <= x1; x++) {
         this.set(x, y, log);
-        this.wall(x, y, log === BLOCK.SPRUCE_WOOD ? WALL.SPRUCE : log === BLOCK.PINE_WOOD ? WALL.PINE : WALL.WOOD);
+        const wood = WOODS.find(w => LOG_OF[w] === log) || 'oak';
+        this.wall(x, y, wood === 'oak' ? WALL.WOOD : WALL[wood.toUpperCase()]);
       }
     }
   }

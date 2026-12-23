@@ -234,7 +234,7 @@ function cropField(b) {
 
 /** A tree heavy with fruit. The trunk is a real tree's, so it can be picked and felled. */
 function fruitTree(b, x, high, leaf, fruit) {
-  b.col(x, -high, -1, BLOCK.WOOD);
+  b.col(x, -high, -1, leaf === BLOCK.BIRCH_LEAVES ? BLOCK.BIRCH_WOOD : BLOCK.WOOD);
   const cy = -high - 2;
   b.clump(x, cy, 3.2, 2.2, leaf, -3);
   b.clump(x, cy - 1, 2, 2, leaf, -3);

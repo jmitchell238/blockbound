@@ -1,5 +1,5 @@
 /** What can be grown. Times are seconds of world time (a day is 480). */
-import { BLOCK } from './blocks.js';
+import { BLOCK, WOODS, SAPLING_OF, saplingItem } from './blocks.js';
 
 export const CROPS = {
   [BLOCK.CARROT_CROP]:  { seed: 'seed_carrot', secs: 360, gives: [['carrot', 2], ['seed_carrot', 1]] },
@@ -7,9 +7,7 @@ export const CROPS = {
   [BLOCK.BERRY_CROP]:   { seed: 'seed_berry', secs: 480, gives: [['berries', 3], ['seed_berry', 1]] },
   [BLOCK.PUMPKIN_CROP]: { seed: 'seed_pumpkin', secs: 720, gives: [['pumpkin', 1], ['seed_pumpkin', 1]] },
   // Grows into a tree by itself, so there is nothing to pick.
-  [BLOCK.SAPLING]:      { seed: 'sapling', secs: 600, gives: null },
-  [BLOCK.PINE_SAPLING]: { seed: 'sapling_pine', secs: 600, gives: null },
-  [BLOCK.SPRUCE_SAPLING]: { seed: 'sapling_spruce', secs: 600, gives: null },
+  ...Object.fromEntries(WOODS.map(w => [SAPLING_OF[w], { seed: saplingItem(w), secs: 600, gives: null }])),
 };
 
 export const SEED_ITEMS = Object.values(CROPS).map(c => c.seed);

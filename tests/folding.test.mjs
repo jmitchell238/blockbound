@@ -49,8 +49,8 @@ await section('Woods, colors and materials', () => {
     .flatMap(oak => WOODS.map(w => inWood(oak, w)).filter(id => !famOf(id) || famOf(id) !== famOf(oak)));
   ok(!adrift.length, `every wood of a thing is in one family (${adrift.map(itemName)})`);
   const members = (id) => F.foldItems(all).find(e => e.family?.id === id).members.map(itemName);
-  ok(members('logs').join() === 'Oak Log,Pine Log,Spruce Log', `oak, pine, spruce (${members('logs')})`);
-  ok(members('leaves').slice(0, 3).join() === 'Leaves,Pine Leaves,Spruce Leaves', 'the three woods first, then the other leaves');
+  ok(members('logs').join() === WOODS.map(w => B.TIMBER[w].name + ' Log').join(), `in the order of the woods (${members('logs')})`);
+  ok(members('leaves').slice(0, 5).join() === 'Leaves,Birch Leaves,Pine Leaves,Spruce Leaves,Palm Leaves', 'leaves named for a wood first, then the others');
   ok(members('pick').join() === 'Wood Pickaxe,Stone Pickaxe,Iron Pickaxe,Gold Pickaxe', 'picks from weakest to strongest');
   ok(!flat(F.foldItems(all)).some(id => String(id).startsWith('diamond_')), 'no diamond where it was not allowed');
   ok(members('wool').length === B.COLORS.length && members('tiles').length === B.COLORS.length, 'every color');

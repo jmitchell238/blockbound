@@ -11,18 +11,18 @@ import { loopNoise, ROCK_LINE } from './land.js';
 export const TREES = {
   oak: { leaf: BLOCK.LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
   bushy: { leaf: BLOCK.LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
-  birch: { leaf: BLOCK.BIRCH_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 1], [-1, 1], [0, 1], [1, 1]] },
+  birch: { log: BLOCK.BIRCH_WOOD, leaf: BLOCK.BIRCH_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 1], [-1, 1], [0, 1], [1, 1]] },
   // Tall and bare below, its needles in tufts at the top.
   pine: { log: BLOCK.PINE_WOOD, leaf: BLOCK.PINE_LEAVES, trunk: [5, 6], rows: [[-2, 1], [-1, 2], [0, 0], [2, 2, 1]] },
   // A full narrow cone from low down, with or without snow on it.
   spruce: { log: BLOCK.SPRUCE_WOOD, leaf: BLOCK.SPRUCE_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 0], [-1, 1], [0, 1], [1, 1], [2, 2], [3, 2]] },
   snowspruce: { log: BLOCK.SPRUCE_WOOD, leaf: BLOCK.SNOWY_SPRUCE_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 0], [-1, 1], [0, 1], [1, 1], [2, 2], [3, 2]] },
   // Two tufts on top, fronds reaching out and their tips hanging.
-  palm: { leaf: BLOCK.PALM_LEAVES, trunk: [4, 5], rows: [[-2, 2, 1], [-1, 3], [0, 0], [0, 3, 3]] },
+  palm: { log: BLOCK.PALM_WOOD, leaf: BLOCK.PALM_LEAVES, trunk: [4, 5], rows: [[-2, 2, 1], [-1, 3], [0, 0], [0, 3, 3]] },
   maple: { leaf: BLOCK.AUTUMN_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
   redwood: { leaf: BLOCK.AUTUMN_LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
-  blossom: { leaf: BLOCK.BLOSSOM_LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
-  redmaple: { leaf: BLOCK.MAPLE_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
+  blossom: { log: BLOCK.CHERRY_WOOD, leaf: BLOCK.BLOSSOM_LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
+  redmaple: { log: BLOCK.MAPLE_WOOD, leaf: BLOCK.MAPLE_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
 };
 
 /** The cells of one tree's leaves, from the tile above its trunk. */

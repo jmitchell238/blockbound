@@ -4,7 +4,7 @@
  * from decorVariant.
  */
 import { BLOCK, COLORS, oakOf } from '../content/blocks.js';
-import { WOOD, TONES } from './woodTones.js';
+import { WOOD, TONES, ART } from './woodTones.js';
 import { getTile } from '../world/index.js';
 import { potItem } from '../interact/decor.js';
 import { EAST_PAINTERS, eastVariant } from './eastArt.js';
@@ -132,10 +132,16 @@ function plant(g, item) {
     disc(g, 0.55, 0.46, 0.23, '#e8862e', 0.035, 0.19);
     line(g, [[0.55, 0.3], [0.55, 0.62]], '#b8601c', 0.03);
     stem(g, [[0.55, 0.28], [0.6, 0.18]], LEAF[0], 0.045);
-  } else if (item === 'sapling_pine' || item === 'sapling_spruce') {
-    stem(g, [[0.5, 0.66], [0.5, 0.42]], '#8b5a2b', 0.07);
-    for (const [y, rx] of [[0.46, 0.2], [0.3, 0.14], [0.17, 0.08]]) {
-      disc(g, 0.5, y, rx, item === 'sapling_pine' ? '#80a840' : '#2e706a', 0.025, 0.09);
+  } else if (String(item).startsWith('sapling_')) {
+    const { conifer, frond, leaf, lit, bark } = ART[item.slice(8)].leaf;
+    stem(g, [[0.5, 0.66], [0.5, 0.38]], bark, 0.07);
+    if (conifer) {
+      for (const [y, rx] of [[0.46, 0.2], [0.3, 0.14], [0.17, 0.08]]) disc(g, 0.5, y, rx, lit, 0.025, 0.09);
+    } else if (frond) {
+      for (const [x, y] of [[0.3, 0.36], [0.7, 0.36]]) disc(g, x, y, 0.2, leaf, 0.025, 0.06);
+      for (const x of [0.38, 0.62]) disc(g, x, 0.23, 0.15, lit, 0.025, 0.06);
+    } else {
+      for (const [x, y, c] of [[0.36, 0.34, leaf], [0.64, 0.34, leaf], [0.5, 0.2, lit]]) disc(g, x, y, 0.17, c);
     }
   } else if (item === 'sapling') {
     stem(g, [[0.5, 0.66], [0.5, 0.36]], '#8b5a2b', 0.07);

@@ -27,9 +27,10 @@ async function drag(from, to, { hold = 0 } = {}) {
 }
 /**
  * The same gesture made inside the page, `gap` ms between moves, so its speed
- * does not depend on how busy the computer is.
+ * does not depend on how busy the computer is. `then` is tapped at once after
+ * the finger lifts, before a frame can pass. Returns the glide's speed.
  */
-const flick = (from, to, gap = 0, lift = true) => page.evaluate(([a, b, gap, lift]) => {
+const flick = (from, to, gap = 0, lift = true, then = null) => page.evaluate(([a, b, gap, lift, then]) => {
   const cv = document.getElementById('cv');
   const send = (type, p) => cv.dispatchEvent(new PointerEvent(type,
     { pointerId: 7, pointerType: 'touch', clientX: p.x, clientY: p.y, button: 0, bubbles: true, cancelable: true }));
@@ -40,8 +41,11 @@ const flick = (from, to, gap = 0, lift = true) => page.evaluate(([a, b, gap, lif
     send('pointermove', { x: a.x + (b.x - a.x) * i / 4, y: a.y + (b.y - a.y) * i / 4 });
   }
   if (lift) send('pointerup', b);
-}, [from, to, gap, lift]);
-const fling = async (from, to, gap, lift) => { await flick(await at(from.x, from.y), await at(to.x, to.y), gap, lift); };
+  const { move } = window.__s().ui.swipe;
+  if (then) { send('pointerdown', then); send('pointerup', then); }
+  return move && move.v;
+}, [from, to, gap, lift, then]);
+const fling = async (from, to, gap, lift, then) => flick(await at(from.x, from.y), await at(to.x, to.y), gap, lift, then && await at(then.x, then.y));
 
 /** Everything a list could have done by mistake. */
 const state = () => page.evaluate(() => {
@@ -114,13 +118,9 @@ await section('Creative', async () => {
   await page.evaluate(() => { window.__s().ui.creativeScroll = 0; });
   await settle();
   before = await state();
-  await fling(low, { x: low.x, y: low.y - 90 }, 12);
-  const gliding = await page.evaluate(() => {
-    const u = window.__s().ui;
-    return { v: u.swipe.move && u.swipe.move.v, at: u.creativeScroll };
-  });
-  ok(gliding.v > 2.5, `a quick finger sends it gliding (${gliding.v && gliding.v.toFixed(1)} rows a second)`);
-  await tap({ x: a.x + 20, y: a.y + 10 });
+  const speed = await fling(low, { x: low.x, y: low.y - 90 }, 12, true, { x: a.x + 20, y: a.y + 10 });
+  ok(speed > 2.5, `a quick finger sends it gliding (${speed && speed.toFixed(1)} rows a second)`);
+  await settle();
   now = await state();
   ok(!now.moving && whole(now.creative) && same(before, now), 'a touch stops the glide and does nothing else');
 });

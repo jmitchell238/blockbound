@@ -2,7 +2,7 @@ import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
 import { cleanLook } from '../interact/look.js';
 import { chosenLook } from '../save/characters.js';
-import { bodySolid, blocksWay } from '../world/trees.js';
+import { bodySolid, blocksWay, isPlacedLog, forgetPlacedLog } from '../world/trees.js';
 import { isShaped, feetInside } from '../world/shapes.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
@@ -15,6 +15,7 @@ import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
 import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
@@ -849,6 +850,10 @@ export function gameUpdate(dt) {
 
     // Drops (floating)
     let dropId = result.mined.weak ? null : meta && meta.drops;
+    // An oak trunk under another tree's crown gives that tree's log, unless he placed it.
+    const grown = (id, x, y) => id === BLOCK.WOOD && !isPlacedLog(world, x, y);
+    if (dropId != null && grown(result.mined.id, result.mined.tx, result.mined.ty)) dropId = result.mined.tree || dropId;
+    forgetPlacedLog(world, result.mined.tx, result.mined.ty);
     let dropN = 1;
     if (isLeaves(result.mined.id) && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, 'apple', 1);
@@ -932,7 +937,9 @@ export function gameUpdate(dt) {
         if (isLeaves(t.id) && fm && fm.fruitChance && Math.random() < fm.fruitChance) {
           spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, 'apple', 1);
         }
-        if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
+        const gives = grown(t.id, t.tx, t.ty) ? result.mined.tree || fm.drops : fm && fm.drops;
+        forgetPlacedLog(world, t.tx, t.ty);
+        if (gives != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, gives, 1);
         spillSeeds(s, t, false);
         spillVines(s, t.tx, t.ty);
         gone.push({ x: t.tx, y: t.ty });
@@ -3265,8 +3272,7 @@ function chooseRecipe(s, id) {
   const fresh = s.world.meta.fresh;
   if (!fresh) return;
   // Looking at one wood of a thing is looking at it.
-  const of = id.replace(/_(pine|spruce)$/, '');
-  for (const key of [of, of + '_pine', of + '_spruce']) delete fresh[key];
+  for (const key of recipeKin(id)) delete fresh[key];
 }
 
 /**

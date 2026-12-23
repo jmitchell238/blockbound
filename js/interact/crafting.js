@@ -207,7 +207,8 @@ export function craftView(inv, world, player, ui, creative) {
   const tiles = [...families.values()].sort((a, b) => ORDER.get(familyOf(a[0].recipe)) - ORDER.get(familyOf(b[0].recipe)))
     .map(rows => {
       const shown = rows.find(r => r.recipe.id === ui.craftSelected) || bestKind(rows, ui.craftWood, held);
-      return { ...shown, can: rows.some(r => r.can), fresh: rows.some(r => r.fresh), kinds: rows.length };
+      return { ...shown, can: rows.some(r => r.can), fresh: rows.some(r => r.fresh), kinds: rows.length,
+        woods: rows.map(r => r.recipe.wood || 'oak') };
     });
   const tabs = CRAFT_TABS.filter(t => t.id === 'all' || tiles.some(r => recipeTabId(r.recipe) === t.id));
   const tab = tabs.some(t => t.id === ui.craftTab) ? ui.craftTab : 'all';

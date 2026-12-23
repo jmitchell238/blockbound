@@ -1,4 +1,4 @@
-import { BLOCK, COLORS, BENCHES, variantsOf } from './blocks.js';
+import { BLOCK, COLORS, BENCHES, WOODS, TIMBER, LOG_IDS, saplingItem, isLeaves, variantsOf } from './blocks.js';
 import { MATERIALS, TOOL_KINDS, PIECES, ROCK_LEVEL, gearIds } from './materials.js';
 
 const everyWood = (ids) => ids.flatMap(id => [id, ...variantsOf(id)]);
@@ -9,15 +9,14 @@ export const TOOL_BLOCKS = {
     BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i),
     BLOCK.SANDSTONE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK,
     ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],
-  axe: everyWood([BLOCK.WOOD, BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
+  axe: everyWood([...LOG_IDS, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
     BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD, BLOCK.SLOPE_WOOD_L, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
     BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP]),
   shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.MOSS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
 };
 // An axe is quick through these too, though Auto tool saves its wear.
-const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE]), BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
-  BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.BAMBOO,
-  BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES, BLOCK.CACTUS];
+const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE]), ...Object.values(BLOCK).filter(isLeaves),
+  BLOCK.BAMBOO, BLOCK.CACTUS];
 
 /** Tool power multiplies mining speed. Weapons also have damage + reach. */
 export const TOOLS = {
@@ -74,8 +73,7 @@ export const ITEM_NAMES = {
   seed_berry: 'Berry Seeds',
   seed_pumpkin: 'Pumpkin Seeds',
   sapling: 'Sapling',
-  sapling_pine: 'Pine Sapling',
-  sapling_spruce: 'Spruce Sapling',
+  ...Object.fromEntries(WOODS.slice(1).map(w => [saplingItem(w), TIMBER[w].name + ' Sapling'])),
   heart_crystal: 'Heart Crystal',
   boat: 'Boat',
   bucket: 'Bucket',
@@ -86,7 +84,7 @@ export const ITEM_NAMES = {
   wool: 'Wool',
   fish: 'Raw Fish',
   cooked_fish: 'Cooked Fish',
-  wall_wood: 'Oak Wall', wall_pine: 'Pine Wall', wall_spruce: 'Spruce Wall',
+  wall_wood: 'Oak Wall', ...Object.fromEntries(WOODS.slice(1).map(w => ['wall_' + w, TIMBER[w].name + ' Wall'])),
   wall_plaster: 'Plaster Wall', wall_screen: 'Screen Wall', wall_timber: 'Timber Post Wall', wall_moon: 'Moon Window',
   wall_stone: 'Stone Wall',
   wall_brick: 'Brick Wall',

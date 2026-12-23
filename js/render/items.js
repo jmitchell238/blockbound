@@ -9,6 +9,8 @@
  */
 
 import { paintSpawnEgg } from './spawnEggArt.js';
+import { WOODS } from '../content/blocks.js';
+import { ART } from './woodTones.js';
 import { tone } from './hero/gear.js';
 import { SPAWN_EGG_IDS } from '../content/spawneggs.js';
 import { MATERIALS, TOOL_KINDS, PIECES, materialById } from '../content/materials.js';
@@ -377,12 +379,23 @@ PAINT.pumpkin = paintPumpkin;
 PAINT.soup = paintSoup;
 PAINT.pie = paintPie;
 PAINT.sapling = paintSapling;
-for (const [id, needles, lit, bark] of [['pine', '#6a9030', '#96bc48', '#b4582a'], ['spruce', '#1f5652', '#33786e', '#48301f']]) {
+for (const id of WOODS.slice(1)) {
+  const { conifer, frond, leaf, lit, bark } = ART[id].leaf;
   PAINT['sapling_' + id] = (g) => {
     shape(g, (c) => { c.moveTo(0.18, 0.93); c.quadraticCurveTo(0.24, 0.72, 0.5, 0.72); c.quadraticCurveTo(0.76, 0.72, 0.82, 0.93); c.closePath(); }, '#8b5a2b');
-    capsule(g, 0.5, 0.76, 0.5, 0.56, 0.07, bark);
-    for (const [y, half, color] of [[0.64, 0.34, needles], [0.48, 0.28, lit], [0.32, 0.2, needles]]) {
-      shape(g, (c) => { c.moveTo(0.5, y - 0.28); c.lineTo(0.5 + half, y); c.lineTo(0.5 - half, y); c.closePath(); }, color);
+    capsule(g, 0.5, 0.76, 0.5, conifer ? 0.56 : 0.4, 0.07, bark);
+    if (conifer) {
+      for (const [y, half, color] of [[0.64, 0.34, leaf], [0.48, 0.28, lit], [0.32, 0.2, leaf]]) {
+        shape(g, (c) => { c.moveTo(0.5, y - 0.28); c.lineTo(0.5 + half, y); c.lineTo(0.5 - half, y); c.closePath(); }, color);
+      }
+    } else if (frond) {
+      for (const [dx, dy, turn, color] of [[-0.2, 0.42, -0.5, leaf], [0.2, 0.42, 0.5, leaf], [-0.13, 0.26, 0.7, lit], [0.13, 0.26, -0.7, lit]]) {
+        shape(g, (c) => oval(c, 0.5 + dx, dy, 0.22, 0.08, turn), color);
+      }
+    } else {
+      for (const [x, y, r, color] of [[0.34, 0.42, 0.18, leaf], [0.66, 0.42, 0.18, leaf], [0.5, 0.27, 0.2, lit]]) {
+        shape(g, (c) => oval(c, x, y, r, r), color);
+      }
     }
   };
 }
@@ -444,13 +457,12 @@ PAINT.bucket_water = (g) => {
  * it cannot be taken for the block it is made from.
  */
 function paintWall(g, kind) {
-  // The posts, rail and skirting are wood: oak except in a pine or spruce room.
-  const [post, rail, skirt] = { pine: ['#9c4722', '#c96430', '#e8894a'], spruce: ['#4a332c', '#66493d', '#866858'] }[kind]
-    || ['#8a5c30', '#a8763f', '#d9a865'];
-  const boards = kind === 'wood' || kind === 'pine' || kind === 'spruce';
-  const [face, seam] = {
-    pine: ['#b05a2c', '#63280f'], spruce: ['#584036', '#2a1b16'],
-    wood: ['#9a7446', '#5a3d20'], stone: ['#848c9c', '#4a505e'], brick: ['#a8503f', '#5a2a22'],
+  // The posts, rail and skirting are wood: oak except in another wood's room.
+  const boards = kind === 'wood' || kind in ART;
+  const { tones, piece } = ART[kind] || ART.oak;
+  const { post, rail, skirt } = kind in ART && kind !== 'oak' ? { post: tones.shade, rail: tones.base, skirt: tones.light } : ART.oak.piece;
+  const [face, seam] = boards ? [piece?.face || ART[kind]?.wall[1] || ART.oak.piece.face, piece?.seam || ART[kind]?.wall[2] || ART.oak.piece.seam] : {
+    stone: ['#848c9c', '#4a505e'], brick: ['#a8503f', '#5a2a22'],
     glass: ['#b9e2f7', '#5c86a4'], sand: ['#c7ac68', '#86703c'], dirt: ['#7a5436', '#4a3020'],
     plaster: ['#e8dcbc', '#b49c70'], screen: ['#f7efd6', '#8a5e3c'], timber: ['#e0d2ae', '#6d432a'], moon: ['#e0d2ae', '#6d432a'],
   }[kind];
@@ -496,7 +508,7 @@ function paintWall(g, kind) {
   bar(0.18, 0.08, 0.64, 0.09, rail);
   bar(0.18, 0.74, 0.64, 0.16, skirt);
 }
-for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', 'pine', 'spruce', 'plaster', 'screen', 'timber', 'moon']) PAINT['wall_' + k] = (g) => paintWall(g, k);
+for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', ...WOODS.slice(1), 'plaster', 'screen', 'timber', 'moon']) PAINT['wall_' + k] = (g) => paintWall(g, k);
 
 PAINT.grapple_hook = (g) => {
   stroke(g, (c) => { c.moveTo(0.14, 0.88); c.bezierCurveTo(0.02, 0.5, 0.52, 0.9, 0.5, 0.5); }, '#8a5c30', 0.12);

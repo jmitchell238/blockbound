@@ -4,7 +4,7 @@
  * every clickable one is pushed to a ui.*Hit list for the controller.
  */
 import { W, H } from '../core/constants.js';
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, TIMBER } from '../content/blocks.js';
 import { familyOf } from '../interact/unlocks.js';
 import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
 import { heroGear } from './hero/gear.js';
@@ -19,7 +19,7 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { TONES } from './woodTones.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
-import { menuFrame, craftLayout, bagLayout, creativeLayout } from './menuLayout.js';
+import { menuFrame, craftLayout, woodRects, bagLayout, creativeLayout } from './menuLayout.js';
 import { drawQueueCells } from './queueDraw.js';
 import { drawFoldGrid, familyMark } from './foldGrid.js';
 import { foldItems, foldRows, familyFace, revealRow } from '../content/families.js';
@@ -495,33 +495,31 @@ function craftGrid(ctx, ui, L, view) {
       return;
     }
     if (row.recipe.out[1] > 1) countBadge(ctx, x, y, L.cell, row.recipe.out[1]);
-    if (row.kinds > 1) woodDots(ctx, x + 5, y + 5);
+    if (row.kinds > 1) woodDots(ctx, x + 5, y + 5, row.woods);
     if (face.fresh) freshDot(ctx, x + L.cell - 5, y + 5);
     hits.push({ kind: 'select', id: row.recipe.id, out: row.recipe.out[0], family: c.of && c.of.id, ...hit });
   });
 }
 
-/** Three little rounds of wood on a tile that comes in more than one. */
-function woodDots(ctx, x, y) {
-  ['oak', 'pine', 'spruce'].forEach((wood, i) => {
+/** Little rounds of wood on a tile that comes in more than one: up to three of them. */
+function woodDots(ctx, x, y, woods) {
+  woods.slice(0, 3).forEach((wood, i) => {
     box(ctx, { x: x + i * 7, y, w: 6, h: 6 }, 3, '#17120e');
     box(ctx, { x: x + i * 7 + 1, y: y + 1, w: 4, h: 4 }, 2, TONES[wood].base);
   });
 }
 
-/** The Oak / Pine / Spruce choice for a thing made in more than one wood. */
+/** The choice of wood for a thing made in more than one. */
 function woodChoice(ctx, ui, L, view, recipe) {
-  const r = L.woods;
-  const n = view.woods.length;
-  const w = Math.min(72, (r.w - (n - 1) * 4) / n);
+  const rects = woodRects(L, view.woods.length);
   view.woods.forEach((row, i) => {
     const wood = row.recipe.wood || 'oak';
-    const b = { x: r.x + i * (w + 4), y: r.y, w, h: r.h };
+    const b = rects[i];
     const on = row.recipe.id === recipe.id;
     button(ctx, b, '', on ? 'green' : 'slate');
     box(ctx, { x: b.x + b.w / 2 - 12, y: b.y + 6, w: 24, h: 10 }, 3, '#17120e');
     box(ctx, { x: b.x + b.w / 2 - 11, y: b.y + 7, w: 22, h: 8 }, 2, TONES[wood].base);
-    words(ctx, wood[0].toUpperCase() + wood.slice(1), b.x + b.w / 2, b.y + b.h - 10, b.w - 6, 13,
+    words(ctx, TIMBER[wood].name, b.x + b.w / 2, b.y + b.h - (b.h < 44 ? 8 : 10), b.w - 4, 13,
       row.can || on ? '#fff' : '#b9c6be', 'center', 800);
     if (on) outline(ctx, b, 9, '#fff', 2);
     ui.craftHit.push({ kind: 'wood', id: row.recipe.id, wood, ...b });
@@ -582,12 +580,16 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
   });
 
   if (view.woods.length) woodChoice(ctx, ui, L, view, recipe);
+  // Two rows of woods on a tall screen reach down to the station line, which moves over.
+  const beside = !L.landscape && view.woods.length && woodRects(L, view.woods.length)[0].y < L.woods.y;
+  const lineX = beside ? (d.x + L.woods.x) / 2 : d.x + d.w / 2;
+  const lineW = beside ? L.woods.x - d.x - 8 : d.w - 12;
 
   const need = STATION_NAMES[recipe.station] || '';
   const stationLine = !need ? 'Make it anywhere'
     : stationOk ? need + ' is close by' : 'Needs a ' + need + ' close by';
-  words(ctx, stationLine, d.x + d.w / 2, L.stationY, d.w - 12, 12, stationOk ? SOFT : RED, 'center');
-  if (usesChest) words(ctx, 'using nearby chests', d.x + d.w / 2, L.chestNoteY, d.w - 12, 11, GOLD, 'center', 600);
+  words(ctx, stationLine, lineX, L.stationY, lineW, 12, stationOk ? SOFT : RED, 'center');
+  if (usesChest) words(ctx, 'using nearby chests', lineX, L.chestNoteY, lineW, 11, GOLD, 'center', 600);
 
   if (recipe.from) {
     upgradeButton(ctx, hits, L.craft, inv, chests, recipe);

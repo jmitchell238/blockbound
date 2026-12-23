@@ -201,8 +201,8 @@ function beach(b) {
   b.lantern(11, -4); b.lantern(13, -4);
   // palms
   for (const [x, high] of [[-5, 6], [31, 5]]) {
-    b.col(x, -high, -1, BLOCK.WOOD);
     const L = BLOCK.PALM_LEAVES;
+    b.col(x, -high, -1, BLOCK.PALM_WOOD);
     const top = -high - 1;
     for (let dx = -3; dx <= 3; dx++) b.soft(x + dx, top, L);
     for (let dx = -2; dx <= 2; dx++) if (dx) b.soft(x + dx, top - 1, L);

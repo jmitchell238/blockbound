@@ -1,4 +1,4 @@
-// Everything made of wood comes in oak, pine and spruce, and each behaves alike.
+// Everything made of wood comes in every wood, and each behaves alike.
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -19,7 +19,7 @@ globalThis.localStorage ||= {
 };
 
 const B = await load('js/content/blocks.js');
-const { BLOCK, BLOCK_META, WOODS, WOODEN, inWood, oakOf, woodOf } = B;
+const { BLOCK, BLOCK_META, BLOCK_TABLE_SIZE, TIMBER, LOG_OF, WOODS, WOODEN, inWood, oakOf, woodOf } = B;
 const { RECIPES } = await load('js/content/recipes.js');
 const { WALL, WALL_TYPES } = await load('js/content/walls.js');
 const I = await load('js/inventory/inventory.js');
@@ -59,17 +59,17 @@ function flat() {
 }
 const recipe = (id) => RECIPES.find(r => r.id === id);
 const EXTRA = WOODS.slice(1);
-const LOG = { oak: BLOCK.WOOD, pine: BLOCK.PINE_WOOD, spruce: BLOCK.SPRUCE_WOOD };
+const LOG = LOG_OF;
 const planks = (w) => inWood(BLOCK.PLANKS, w);
 /** The things a child carries: not the door's top or the left-facing slope. */
 const ITEMS = WOODEN.filter(id => id !== BLOCK.DOOR_TOP && id !== BLOCK.SLOPE_WOOD_L);
 const FAMILIES = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table', 'chair',
   'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood'];
 
-await section('Every wooden thing is there in all three woods', () => {
+await section('Every wooden thing is there in all seven woods', () => {
   const ids = WOODS.flatMap(w => WOODEN.map(id => inWood(id, w)));
-  ok(new Set(ids).size === ids.length && ids.every(id => BLOCK_META[id] && id < 256), 'every one has its own block');
-  ok(EXTRA.every(w => WOODEN.every(id => { const n = inWood(id, w); return n >= 160 && n <= 219; })), 'the new ones use ids 160 to 219');
+  ok(new Set(ids).size === ids.length && ids.every(id => BLOCK_META[id] && id < BLOCK_TABLE_SIZE), 'every one has its own block');
+  ok(WOODS.join() === 'oak,birch,pine,spruce,palm,maple,cherry', 'oak, birch, pine, spruce, palm, maple, cherry');
   for (const w of EXTRA) {
     ok(WOODEN.every(oak => {
       const a = BLOCK_META[oak];
@@ -82,7 +82,7 @@ await section('Every wooden thing is there in all three woods', () => {
       return BLOCK_META[oak].drops == null ? BLOCK_META[n].drops == null : BLOCK_META[n].drops === inWood(BLOCK_META[oak].drops, w);
     }), `${w}: digs up as itself`);
     ok(WOODEN.every(oak => BLOCK_META[inWood(oak, w)].color !== BLOCK_META[oak].color), `${w}: its own color`);
-    ok(ITEMS.every(oak => new RegExp('^' + w, 'i').test(itemName(inWood(oak, w)))), `${w}: named for its wood`);
+    ok(ITEMS.every(oak => new RegExp('^' + TIMBER[w].name, 'i').test(itemName(inWood(oak, w)))), `${w}: named for its wood`);
     ok(ITEMS.every(oak => creativeCatalog().includes(inWood(oak, w))) && creativeCatalog().includes('wall_' + w), `${w}: in Creative`);
     ok(ITEMS.every(oak => creativeGroup(inWood(oak, w)) === creativeGroup(oak)), `${w}: under the same Creative tab`);
     ok(ITEMS.every(oak => Ops.itemInfo(slot(inWood(oak, w))) === Ops.itemInfo(slot(oak))), `${w}: says the same thing`);
@@ -156,9 +156,9 @@ await section('The craft list', () => {
   const all = Cr.craftView(inv(), world, player, {}, true);
   ok(all.list.filter(r => U.familyOf(r.recipe) === 'door').length === 1 && all.list.every(r => !r.recipe.of || r.kinds > 1),
     'one tile for each thing');
-  ok(FAMILIES.every(of => all.list.some(r => U.familyOf(r.recipe) === of && r.kinds === 3)), 'with three woods behind it');
+  ok(FAMILIES.every(of => all.list.some(r => U.familyOf(r.recipe) === of && r.kinds === WOODS.length)), 'with every wood behind it');
   const door = Cr.craftView(inv(), world, player, { craftSelected: 'door' }, true);
-  ok(door.woods.map(r => r.recipe.wood || 'oak').join() === WOODS.join(), 'Oak, Pine, Spruce in that order');
+  ok(door.woods.map(r => r.recipe.wood || 'oak').join() === WOODS.join(), 'in the order of the woods');
 
   for (const w of WOODS) {
     const known = { [LOG[w]]: 1, [BLOCK.WOOD]: 1, [BLOCK.PLANKS]: 1, [planks(w)]: 1 };
@@ -278,9 +278,11 @@ await section('Saving', () => {
   }
   Wld.setWall(world, 5, 70, WALL.PINE);
   Wld.setWall(world, 6, 70, WALL.SPRUCE);
+  EXTRA.forEach((w, i) => Wld.setWall(world, 8 + i, 70, WALL[w.toUpperCase()]));
   const back = Wld.deserializeWorld(JSON.parse(JSON.stringify(Wld.serializeWorld(world))));
   ok(where.every(([at, id]) => Wld.getTile(back, at, 79) === id), 'every block comes back');
   ok(Wld.getWall(back, 5, 70) === WALL.PINE && Wld.getWall(back, 6, 70) === WALL.SPRUCE, 'and the back walls');
+  ok(EXTRA.every((w, i) => Wld.getWall(back, 8 + i, 70) === WALL[w.toUpperCase()]), 'in every wood');
   x = 10;
   for (const w of WOODS) {
     x += WOODEN.length;
@@ -289,7 +291,7 @@ await section('Saving', () => {
     ok(M.isDoorOpen(back.meta, x + 2, 79) && !Wld.isSolid(back, x + 2, 78), `${w} door stays open`);
     x += 4;
   }
-  const items = WOODS.flatMap(w => ITEMS.map(oak => slot(inWood(oak, w), 5))).slice(0, 30).concat(slot('wall_pine', 2), slot('wall_spruce', 3));
+  const items = WOODS.flatMap((w, i) => ITEMS.slice(i * 2, i * 2 + 4).map(oak => slot(inWood(oak, w), 5))).concat(slot('wall_pine', 2), slot('wall_cherry', 3));
   const v = inv(items.slice(0, 8), items.slice(8));
   const again = I.deserializeInv(JSON.parse(JSON.stringify(I.serializeInv(v))));
   ok(JSON.stringify(I.serializeInv(again)) === JSON.stringify(I.serializeInv(v)), 'the bag too');

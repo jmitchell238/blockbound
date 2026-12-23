@@ -118,7 +118,41 @@ export const BLOCK = {
 
   // Only inside a shrine (ids 196 up): never carried, dug, built or saved.
   SHRINE_WALL: 196, SHRINE_DOOR: 197, SHRINE_VINE: 198, ROOT: 199, SHRINE_LEAVES: 200,
+  // Ids 201 to 272 are birch, palm, maple and cherry: see TIMBER.
 };
+
+/**
+ * One row for each wood, in the order the menus show them. Oak, pine and spruce
+ * have their ids written in BLOCK; a later wood takes 18 in a row from `first`:
+ * its log, the things in KINDS, its sapling. A new wood is a row here, its
+ * colors in render/woodTones.js and its tree in world/flora.js. Ids and `wall`
+ * numbers are kept in saves, so none may ever change.
+ *
+ * `leaves` say whose crown it is, `tree` what its sapling grows into, `color`
+ * and `top` paint the planks, `log` the trunk, `map` the trunk on a map and
+ * `back` the back wall.
+ */
+export const TIMBER = {
+  oak: { name: 'Oak', wall: 1, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
+  birch: { name: 'Birch', first: 201, wall: 13, tree: 'birch', leaves: ['BIRCH_LEAVES'],
+    color: '#ddc995', top: '#f2e4bc', log: ['#dedacb', '#f4f1e6'], map: 0xe4e0d0, back: '#a89468' },
+  pine: { name: 'Pine', wall: 7, tree: 'pine', leaves: ['PINE_LEAVES'],
+    color: '#c66a32', top: '#e08a4a', log: ['#b4582a', '#d0743c'], map: 0xc86a30, back: '#8a4824' },
+  spruce: { name: 'Spruce', wall: 8, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
+    color: '#66493d', top: '#836455', log: ['#4a2e1c', '#5e3d26'], map: 0x3a2414, back: '#46332c' },
+  palm: { name: 'Palm', first: 219, wall: 14, tree: 'palm', leaves: ['PALM_LEAVES'],
+    color: '#bda04e', top: '#d8c074', log: ['#a5895a', '#c2a672'], map: 0xb49660, back: '#7e6a34' },
+  maple: { name: 'Maple', first: 237, wall: 15, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
+    color: '#a23c22', top: '#c2582e', log: ['#80776c', '#999086'], map: 0x8a8074, back: '#6e2a1a' },
+  cherry: { name: 'Cherry', first: 255, wall: 16, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
+    color: '#bc7474', top: '#d89694', log: ['#4e3034', '#684246'], map: 0x5a363c, back: '#80484c' },
+};
+const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
+  'SHELF', 'CHEST', 'BED', 'HOUSE_SIGN', 'SIGN'];
+for (const [wood, row] of Object.entries(TIMBER)) {
+  if (!row.first) continue;
+  ['WOOD', ...KINDS, 'SAPLING'].forEach((kind, i) => { BLOCK[wood.toUpperCase() + '_' + kind] = row.first + i; });
+}
 
 /**
  * Length of every lookup table indexed by block id: past the largest id, with
@@ -128,13 +162,18 @@ export const BLOCK = {
 export const BLOCK_TABLE_SIZE = Math.max(2048, ...Object.values(BLOCK).map(id => id + 1));
 
 /** The kinds of wood. Oak is the plain one, with the old ids and names. */
-export const WOODS = ['oak', 'pine', 'spruce'];
+export const WOODS = Object.keys(TIMBER);
+const ownId = (wood, kind) => BLOCK[wood === 'oak' ? kind : wood.toUpperCase() + '_' + kind];
+/** The log of each wood's tree, and the sapling that grows one. */
+export const LOG_OF = Object.fromEntries(WOODS.map(w => [w, ownId(w, 'WOOD')]));
+export const SAPLING_OF = Object.fromEntries(WOODS.map(w => [w, ownId(w, 'SAPLING')]));
+export const saplingItem = (wood) => (wood === 'oak' ? 'sapling' : 'sapling_' + wood);
+/** Which wood's crown these leaves are, or null. */
+export const woodOfLeaves = (id) => WOODS.find(w => TIMBER[w].leaves.some(k => BLOCK[k] === id)) || null;
 /** Every wooden block, by its oak id. */
 export const WOODEN = [BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.FENCE, BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD,
   BLOCK.SLOPE_WOOD_L, BLOCK.PLATFORM, BLOCK.LADDER, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF, BLOCK.CHEST, BLOCK.BED,
   BLOCK.HOUSE_SIGN, BLOCK.SIGN];
-const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
-  'SHELF', 'CHEST', 'BED', 'HOUSE_SIGN', 'SIGN'];
 const OAK_OF = new Map();
 const WOOD_OF = new Map(WOODEN.map(id => [id, 'oak']));
 const IN_WOOD = { oak: new Map(WOODEN.map(id => [id, id])) };
@@ -149,11 +188,11 @@ for (const wood of WOODS.slice(1)) {
 }
 /** The oak block a pine or spruce one behaves as; anything else is itself. Ask this wherever any wood counts. */
 export const oakOf = (id) => OAK_OF.get(id) ?? id;
-/** 'oak', 'pine' or 'spruce', or null for a block that comes in one kind only. */
+/** Which wood, or null for a block that comes in one kind only. */
 export const woodOf = (id) => WOOD_OF.get(id) || null;
 /** The same thing in another wood. */
 export const inWood = (id, wood) => IN_WOOD[wood]?.get(oakOf(id)) ?? id;
-/** The pine and spruce ones of an oak block, if it has them. */
+/** The other woods' ones of an oak block, if it has them. */
 export const variantsOf = (id) => (WOOD_OF.get(id) === 'oak' ? WOODS.slice(1).map(w => IN_WOOD[w].get(id)) : []);
 
 /** What the shapes are made of: name, full block, color, digging time. */
@@ -293,12 +332,14 @@ for (const [id, name, color, top] of [
 const LEAF_IDS = new Set([BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES,
   BLOCK.AUTUMN_LEAVES, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES]);
 export const isLeaves = (id) => LEAF_IDS.has(id);
-for (const [id, name, color, top] of [
-  [BLOCK.PINE_WOOD, 'Pine Log', '#b4582a', '#d0743c'],
-  [BLOCK.SPRUCE_WOOD, 'Spruce Log', '#4a2e1c', '#5e3d26'],
-]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.WOOD], name, color, top, face: color, drops: id };
+for (const wood of WOODS.slice(1)) {
+  const { name, log: [color, top] } = TIMBER[wood];
+  BLOCK_META[LOG_OF[wood]] = { ...BLOCK_META[BLOCK.WOOD], name: name + ' Log', color, top, face: color, drops: LOG_OF[wood] };
+}
 /** A trunk or log of any tree. */
-export const isLog = (id) => id === BLOCK.WOOD || id === BLOCK.PINE_WOOD || id === BLOCK.SPRUCE_WOOD;
+export const LOG_IDS = Object.values(LOG_OF);
+const LOGS = new Set(LOG_IDS);
+export const isLog = (id) => LOGS.has(id);
 // Walked through, with a prick; digging its foot brings the whole thing down.
 decor(BLOCK.CACTUS, 'Cactus', '#3f9a48', 0.4);
 // Walked through; digging its foot brings the whole stalk down.
@@ -358,10 +399,6 @@ decor(BLOCK.RED_POST, 'Red Post', '#b23a2e', 0.4);
 decor(BLOCK.RED_BRIDGE, 'Garden Bridge', '#c2412f', 0.3, { solid: true, shape: 'half', bridge: true });
 decor(BLOCK.GARDEN_TREE, 'Garden Tree Trunk', '#6e4c3c', 0.5);
 // Last, so each is a copy of the finished oak one: only the name, colors and ids differ.
-const TIMBER = {
-  pine: { name: 'Pine', color: '#c66a32', top: '#e08a4a', sill: '#b4602c' },
-  spruce: { name: 'Spruce', color: '#66493d', top: '#836455', sill: '#5a4034' },
-};
 for (const wood of WOODS.slice(1)) {
   const t = TIMBER[wood];
   const mine = (id) => inWood(id, wood);
@@ -394,18 +431,20 @@ export const isCube = (id) => !!(BLOCK_META[id] && BLOCK_META[id].cube);
 const CROP_NAMES = {
   [BLOCK.CARROT_CROP]: 'Carrots', [BLOCK.WHEAT_CROP]: 'Wheat', [BLOCK.BERRY_CROP]: 'Berry Bush',
   [BLOCK.PUMPKIN_CROP]: 'Pumpkin', [BLOCK.SAPLING]: 'Sapling',
-  [BLOCK.PINE_SAPLING]: 'Pine Sapling', [BLOCK.SPRUCE_SAPLING]: 'Spruce Sapling',
+  ...Object.fromEntries(WOODS.slice(1).map(w => [SAPLING_OF[w], TIMBER[w].name + ' Sapling'])),
 };
 for (const id in CROP_NAMES) {
   BLOCK_META[id] = { name: CROP_NAMES[id], solid: false, mine: 0.25, drops: null, color: '#5cae3c' };
 }
 
+const SAPLINGS = new Set(Object.values(SAPLING_OF));
+
 export function isCrop(id) {
-  return (id >= BLOCK.CARROT_CROP && id <= BLOCK.SAPLING) || id === BLOCK.PINE_SAPLING || id === BLOCK.SPRUCE_SAPLING;
+  return (id >= BLOCK.CARROT_CROP && id <= BLOCK.SAPLING) || SAPLINGS.has(id);
 }
 
 export function isSapling(id) {
-  return id === BLOCK.SAPLING || id === BLOCK.PINE_SAPLING || id === BLOCK.SPRUCE_SAPLING;
+  return SAPLINGS.has(id);
 }
 
 /**

@@ -167,6 +167,8 @@ export function serializeMeta(meta) {
     // Left out when nothing is turned, so older saves are written back unchanged.
     turned: Object.keys(meta.turned || {}).length ? Object.assign({}, meta.turned) : undefined,
     lanternMode: Object.assign({}, meta.lanternMode || {}),
+    // Oak logs he placed himself; left out when there are none.
+    placedLogs: Object.keys(meta.placedLogs || {}).length ? Object.assign({}, meta.placedLogs) : undefined,
     liquid: Object.assign({}, meta.liquid || {}),
     signText: Object.assign({}, meta.signText || {}),
     portals: Object.assign({}, meta.portals || {}),
@@ -201,6 +203,7 @@ export function deserializeMeta(data) {
   if (data.treasure) meta.treasure = Object.assign(Object.create(null), data.treasure);
   if (data.milestones) meta.milestones = Object.assign(Object.create(null), data.milestones);
   if (data.torchFacing) meta.torchFacing = Object.assign(Object.create(null), data.torchFacing);
+  if (data.placedLogs) meta.placedLogs = Object.assign(Object.create(null), data.placedLogs);
   if (data.turned) meta.turned = Object.assign(Object.create(null), data.turned);
   if (data.lanternMode) meta.lanternMode = Object.assign(Object.create(null), data.lanternMode);
   if (data.liquid) meta.liquid = Object.assign(Object.create(null), data.liquid);

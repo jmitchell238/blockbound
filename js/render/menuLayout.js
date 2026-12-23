@@ -36,6 +36,21 @@ export function grid(count, x, y, cols, cell, gap) {
   return out;
 }
 
+/**
+ * A button for each wood of one thing, inside the box for them. While they fit
+ * in one row of thumb-sized buttons they stay in one; more take two, `tall`.
+ */
+export function woodRects(L, n) {
+  const r = L.woods;
+  const least = 38;
+  const one = n * least + (n - 1) * 4 <= r.w;
+  const cols = one ? n : Math.ceil(n / 2);
+  const w = Math.min(72, (r.w - (cols - 1) * 4) / cols);
+  const y0 = one ? r.y : L.woodsTall.y;
+  const h = one ? r.h : (L.woodsTall.h - 4) / 2;
+  return Array.from({ length: n }, (_, i) => rect(r.x + (i % cols) * (w + 4), y0 + Math.floor(i / cols) * (h + 4), w, h));
+}
+
 export function craftLayout(W, H, jobs = 0) {
   const f = menuFrame(W, H);
   const b = f.body;
@@ -78,6 +93,7 @@ export function craftLayout(W, H, jobs = 0) {
     ingredientsY: d.y + 64,
     // Under the words on a wide screen; beside the ingredients on a tall one, which has no rows to spare.
     woods: f.landscape ? rect(d.x + 8, d.y + 160, d.w - 16, 44) : rect(d.x + 166, d.y + 70, d.w - 174, 44),
+    woodsTall: f.landscape ? rect(d.x + 8, d.y + 154, d.w - 16, 80) : rect(d.x + 166, d.y + 58, d.w - 174, 80),
     stationY: d.y + 134,
     chestNoteY: d.y + 148,
     minus: rect(d.x + 8, qtyY, 40, 36),
