@@ -33,6 +33,8 @@ export function makeWorldMeta() {
     pots: Object.create(null),
     /** Seconds of world time gone by. */
     clock: 0,
+    /** Mornings gone by. */
+    day: 0,
   };
 }
 
@@ -175,6 +177,8 @@ export function serializeMeta(meta) {
     crops: packCrops(meta.crops),
     pots: Object.keys(meta.pots || {}).length ? Object.assign({}, meta.pots) : undefined,
     clock: Math.round(meta.clock || 0),
+    // Left out until the first morning, so older saves are written back unchanged.
+    day: meta.day || undefined,
     // Only a new world still waiting for its first dusk has this.
     duskHint: meta.duskHint ? 1 : undefined,
     guide: meta.guide ? { ...meta.guide, done: [...meta.guide.done] } : undefined,
@@ -212,6 +216,7 @@ export function deserializeMeta(data) {
   if (data.crops) meta.crops = Object.assign(Object.create(null), data.crops);
   if (data.pots) meta.pots = Object.assign(Object.create(null), data.pots);
   meta.clock = data.clock || 0;
+  if (Number.isSafeInteger(data.day) && data.day > 0) meta.day = data.day;
   if (data.duskHint) meta.duskHint = 1;
   if (data.guide) meta.guide = { ...data.guide, done: [...(data.guide.done || [])] };
   if (data.beenDeep) meta.beenDeep = 1;

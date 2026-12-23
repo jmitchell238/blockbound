@@ -28,7 +28,7 @@ const Cr = await load('js/interact/crafting.js');
 const M = await load('js/interact/meta.js');
 const Use = await load('js/interact/use.js');
 const V = await load('js/interact/villagers.js');
-const { VILLAGERS } = await load('js/content/villagers.js');
+const { VILLAGERS, everyTrade } = await load('js/content/villagers.js');
 const { itemName } = await load('js/content/items.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
 const { creativeGroup } = await load('js/content/catalog.js');
@@ -128,7 +128,7 @@ await section('Recipes', () => {
     I.canCraft(inv(r.in.map(([id, n]) => slot(id === BLOCK.PLANKS ? planks(w) : id, n))), r))),
   `tools and the like take pine or spruce planks (${everything.length} recipes)`);
 
-  for (const trade of VILLAGERS.flatMap(x => x.trades).filter(t => t.give[0] === BLOCK.PLANKS)) {
+  for (const trade of VILLAGERS.flatMap(x => everyTrade(x.trades)).filter(t => t.give[0] === BLOCK.PLANKS)) {
     const t = inv([slot(planks('spruce'), trade.give[1] - 1), slot(planks('pine'), 2)]);
     ok(V.doTrade(t, trade, itemName) === '' && I.countFor(t, BLOCK.PLANKS) === 1
       && I.countItem(t, trade.get[0]) === trade.get[1], 'a trade for planks takes any, the exact amount');
@@ -189,8 +189,8 @@ await section('Finding recipes', () => {
 });
 
 await section('Saplings can be had', () => {
-  for (const id of ['sapling_pine', 'sapling_spruce']) {
-    const trade = VILLAGERS.flatMap(v => v.trades).find(t => t.get[0] === id);
+  for (const id of ['pine', 'spruce', 'birch', 'maple', 'palm', 'cherry'].map(B.saplingItem)) {
+    const trade = VILLAGERS.flatMap(v => everyTrade(v.trades)).find(t => t.get[0] === id);
     const v = trade && inv([slot(trade.give[0], trade.give[1])]);
     ok(trade && V.doTrade(v, trade, itemName) === '' && I.countItem(v, id) === 1, `a villager trades a ${itemName(id)}`);
   }

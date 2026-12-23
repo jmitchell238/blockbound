@@ -23,6 +23,7 @@ const H = await load('js/world/house.js');
 const V = await load('js/world/villages.js');
 const E = await load('js/content/eastFolk.js');
 const F = await load('js/interact/villagers.js');
+const { everyTrade } = await load('js/content/villagers.js');
 const { updatePlayer, makePlayer } = await load('js/player/index.js');
 const { DECOR_PAINTERS } = await load('js/render/decorArt.js');
 const { drawShape } = await load('js/render/shapeArt.js');
@@ -188,11 +189,15 @@ console.log('\nsaving and trading');
   ok(u.style === 'bamboo' && u.folk.every((f, i) => f.wear === v.folk[i].wear && f.name === v.folk[i].name), 'style, clothes and names are saved');
   ok(back.walls.every((k, i) => k === world.walls[i]) && back.tiles.every((t, i) => t === world.tiles[i]), 'so is every block and back wall');
   const old = V.packVillages([{ name: 'Old', cx: 5, g: 40, folk: [{ kind: 'farmer', sx: 1, sy: 2, name: 'Ivy' }] }]);
-  ok(!('style' in old[0]) && !('wear' in old[0].folk[0]) && F.tradesOf(old[0].folk[0]) !== E.EAST_TRADES.farmer,
+  ok(!('style' in old[0]) && !('wear' in old[0].folk[0]) && F.tradesOf(old[0].folk[0]).length === 4 && F.tradesOf(old[0].folk[0])[0].give[0] === 'apple',
     'an older village is written back as it was');
   const good = (t) => [t.give, t.get].every(([id, n]) => n > 0 && itemName(id) !== String(id));
-  ok(Object.values(E.EAST_TRADES).every(list => list.length === 3 && list.every(good)), 'their trades are real things');
-  const all = Object.values(E.EAST_TRADES).flat().flatMap(t => [t.give[0], t.get[0]]);
+  const size = { farmer: 4, miner: 3, baker: 3, builder: 4 };
+  ok(Object.entries(E.EAST_TRADES).every(([k, list]) => list.length === size[k] && everyTrade(list).every(good)), 'their trades are real things');
+  const all = Object.values(E.EAST_TRADES).flatMap(everyTrade).flatMap(t => [t.give[0], t.get[0]]);
+  const within = [0, 1, 2].flatMap(d => ['farmer', 'builder'].map(kind => F.tradesOf({ kind, wear: 0 }, d)[3].get[0]));
+  ok(['pine', 'birch', 'maple', 'spruce', 'palm', 'cherry'].every(w => within.includes('sapling_' + w)),
+    'the farmer and builder offer all six saplings within three days');
   ok(all.includes(BLOCK.BAMBOO) && all.includes(BLOCK.PAPER_LANTERN), 'bamboo and lanterns among them');
 }
 

@@ -15,7 +15,8 @@ const { BLOCK } = await load('js/content/blocks.js');
 const M = await load('js/interact/meta.js');
 const H = await load('js/world/house.js');
 const V = await load('js/interact/villagers.js');
-const { VILLAGERS, BUILDER_BLOCKS } = await load('js/content/villagers.js');
+const { VILLAGERS, BUILDER_BLOCKS, everyTrade } = await load('js/content/villagers.js');
+const { EAST_TRADES } = await load('js/content/eastFolk.js');
 const { RECIPES } = await load('js/content/recipes.js');
 const I = await load('js/inventory/inventory.js');
 const { itemName } = await load('js/content/items.js');
@@ -190,7 +191,7 @@ console.log('Trading');
   full.bag[0] = { id: 'wheat', count: 3 };
   ok(V.doTrade(full, trade, itemName) === '' && I.countItem(full, 'seed_carrot') === 2, 'the emptied slot is used');
   ok(VILLAGERS.every(v => v.trades.length >= 2 && v.trades.length <= 4
-    && v.trades.every(t => [t.give, t.get].every(([id, n]) => n > 0 && itemName(id) !== String(id) && itemName(id) !== 'Item'))), 'real things, two to four each');
+    && everyTrade(v.trades).every(t => [t.give, t.get].every(([id, n]) => n > 0 && itemName(id) !== String(id) && itemName(id) !== 'Item'))), 'real things, two to four each');
 }
 
 /*
@@ -214,7 +215,10 @@ function settles(ways) {
 }
 {
   const crafts = RECIPES.filter(r => r.in.length).map(r => ({ give: r.in, get: r.out }));
-  const trades = VILLAGERS.flatMap(v => v.trades.map(t => ({ give: [t.give], get: t.get })));
+  const trades = VILLAGERS.map(v => v.trades).concat(Object.values(EAST_TRADES)).flatMap(everyTrade)
+    .map(t => ({ give: [t.give], get: t.get }));
+  const saplings = new Set(trades.map(t => t.get[0]).filter(id => String(id).startsWith('sapling_')));
+  ok(saplings.size === 6, 'all six traded saplings are counted');
   ok(settles(crafts.concat(trades)), 'no chain of trades and crafting makes something from nothing');
   ok(!settles(crafts.concat(trades, [{ give: [[BLOCK.TORCH, 1]], get: [BLOCK.PLANKS, 8] }])), 'and the check would catch one');
 }
@@ -322,6 +326,129 @@ console.log('Cost');
   const at = walkers.map(v => v.x).join();
   for (let i = 0; i < 600; i++) for (const v of walkers) V.stepWalker(w, v, 1 / 60, { night: false, player: far, seen: false });
   ok(walkers.map(v => v.x).join() === at, 'far away, nobody is moved');
+}
+
+const SIX = ['pine', 'birch', 'maple', 'spruce', 'palm', 'cherry'].map(w => 'sapling_' + w);
+const saplingsOn = (wear, day) => ['farmer', 'builder']
+  .map(kind => V.tradesOf({ kind, wear }, day).find(t => t.next));
+
+console.log('Saplings take turns');
+for (const [village, wear] of [['a village', undefined], ['a bamboo village', 0]]) {
+  const three = [0, 1, 2].flatMap(d => saplingsOn(wear, d).map(t => t.get[0]));
+  ok(SIX.every(id => three.includes(id)), village + ' offers all six within three days');
+  ok([0, 1, 2, 3, 4, 5, 6].every(d => saplingsOn(wear, d).every((t, i) => t.get[0] === saplingsOn(wear, d + 3)[i].get[0]
+    && t.next[0] === saplingsOn(wear, d + 1)[i].get[0] && t.get[1] === 1)), village + ': the order repeats, and tomorrow is true');
+}
+ok(saplingsOn(undefined, 0).map(t => t.give.join()).join(' ') === 'apple,3 ' + BLOCK.LEAVES + ',6', 'prices are as they were');
+
+console.log('Counting the days');
+{
+  const A = await load('tests/lib/arena.mjs');
+  const { drawFolkPanel } = await load('js/render/folkMenu.js');
+  const C = await load('js/core/constants.js');
+  let s = await A.world('normal', 'Days');
+  const day = () => s.world.meta.day || 0;
+  let spot = A.arena(s);
+  s.timeOfDay = 0.2; A.run(s, 0.1);
+  ok(day() === 0, 'none before the first morning');
+  s.timeOfDay = 0.249; A.run(s, 2);
+  ok(day() === 1, 'waiting past daybreak counts one');
+  A.run(s, 30);
+  ok(day() === 1, 'and only one');
+
+  const sleep = (at, bed) => {
+    s.timeOfDay = at; A.run(s, 0.1);
+    W.setTile(s.world, spot.x, spot.floor - 1, bed);
+    GC.handleUse(s);
+    A.run(s, 0.2);
+    W.setTile(s.world, spot.x, spot.floor - 1, BLOCK.AIR);
+  };
+  const GC = A.GC;
+  let was = day();
+  sleep(0.9, BLOCK.BED);
+  ok(day() === was + 1 && s.timeOfDay < 0.3, 'sleeping before midnight counts one');
+  sleep(0.1, BLOCK.BED);
+  ok(day() === was + 2, 'so does sleeping after midnight');
+  sleep(0.72, BLOCK.GOLD_BED);
+  ok(day() === was + 3, 'and early, in a Gold Bed');
+  was = day();
+  s.timeOfDay = 0.5; A.run(s, 0.1);
+  s.timeOfDay = 0.0; A.run(s, 0.1);
+  s.timeOfDay = 0.5; A.run(s, 0.1);
+  ok(day() === was + 1, 'jumping the debug clock about counts each daybreak it passes once');
+
+  const offer = () => V.tradesOf({ kind: 'farmer' }, day())[3].get[0];
+  const [n, shown] = [day(), offer()];
+  A.Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
+  s = await GC.enterPlay(true, { input: A.input });
+  A.run(s, 0.2);
+  ok(day() === n && offer() === shown, 'the same day and the same offer after loading (day ' + n + ')');
+  const old = JSON.parse(JSON.stringify(W.serializeWorld(s.world)));
+  delete old.meta.day;
+  ok(M.deserializeMeta(old.meta).day === 0 && M.deserializeMeta({ day: 'x' }).day === 0, 'a save without a day count starts at 0');
+  S.applyWorldSize(s.world.w || 1024);
+
+  console.log('The chat window');
+  spot = A.arena(s);
+  s.world.meta.day = 4;
+  s.world.meta.villagers = { list: [{ kind: 'farmer', sx: spot.x + 1, sy: spot.floor - 3 }] };
+  A.run(s, 0.3);
+  const walker = s.folk.find(v => v.kind === 'farmer');
+  Object.assign(walker, { x: s.player.x + 0.5, y: s.player.y });
+  GC.handleUse(s);
+  ok(s.ui.folkOpen && s.ui.folkOpen.day === 4, 'the chat opens on day 4');
+
+  /* A canvas that only notes where words go. */
+  let said = [], font = '';
+  const width = (t) => String(t).length * parseFloat(/([\d.]+)px/.exec(font)[1]) * 0.56;
+  const ctx = new Proxy({
+    measureText: (t) => ({ width: width(t) }),
+    fillText: (t, x, y) => said.push({ t, x, y, w: width(t), px: parseFloat(/([\d.]+)px/.exec(font)[1]) }),
+  }, {
+    get: (o, k) => (k === 'font' ? font : k in o ? o[k] : () => ({ addColorStop() {} })),
+    set: (o, k, v) => { if (k === 'font') font = v; else o[k] = v; return true; },
+  });
+  const draw = () => { said = []; drawFolkPanel(ctx, s.world, s.ui, s.inv); return said; };
+  const E = await load('js/content/eastFolk.js');
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const rectOf = (q) => ({ x: q.x, y: q.y - q.px * 0.8, w: q.w, h: q.px });
+  const keep = s.ui.folkOpen;
+  for (const [vw, vh] of [[640, 400], [390, 600], [1100, 400]]) {
+    C.applyViewport(vw, vh);
+    for (const wear of [undefined, 0]) {
+      for (const kind of ['farmer', 'builder']) {
+        for (let d = 0; d < 3; d++) {
+          s.ui.folkOpen = { type: 'talk', kind, resident: { kind, wear, sx: 0, sy: 0 }, line: 0, day: d };
+          const all = draw();
+          const win = s.ui.panelRect;
+          const line = all.find(q => q.t.startsWith('Tomorrow: '));
+          const want = V.tradesOf({ kind, wear }, d + 1).find(t => t.next).get[0];
+          const inside = line && line.t === 'Tomorrow: ' + itemName(want) && line.px >= 10
+            && all.every(q => q.y < win.y + win.h) && line.x + line.w <= win.x + win.w - 12;
+          const clear = line && all.filter(q => q !== line).every(q => q.x > line.x + line.w + 1 || !hits(rectOf(q), rectOf(line)))
+            && s.ui.folkHit.every(b => !hits(b, rectOf(line)));
+          const lastFits = s.ui.folkHit.every(b => b.y + b.h <= win.y + win.h);
+          if (!inside || !clear || !lastFits) {
+            ok(false, `${vw}x${vh} ${kind}${wear != null ? ' (bamboo)' : ''} day ${d}: ${JSON.stringify(line)}`);
+          }
+        }
+      }
+    }
+    ok(true, `checked ${vw}x${vh}: "Tomorrow" names the real next one, inside its box, over nothing`);
+  }
+
+  C.applyViewport(640, 400);
+  s.ui.folkOpen = keep;
+  draw();
+  const got = V.tradesOf({ kind: 'farmer' }, 4)[3].get[0];
+  s.world.meta.day = 5;
+  ok(draw().some(q => q.t === '1 ' + itemName(got)), 'a new day leaves the open window as it was');
+  s.inv.hotbar.fill(null); s.inv.bag.fill(null);
+  I.addItem(s.inv, 'apple', 3);
+  const b = s.ui.folkHit.filter(q => q.kind === 'trade')[3];
+  GC.gameUiPointer(b.x + b.w / 2, b.y + b.h / 2, 'down');
+  GC.gameUiPointer(b.x + b.w / 2, b.y + b.h / 2, 'up');
+  ok(I.countItem(s.inv, got) === 1 && I.countItem(s.inv, 'apple') === 0, 'and what is shown is what he gets: ' + itemName(got));
 }
 
 console.log(failed ? '\n' + failed + ' failed' : '\nAll good');

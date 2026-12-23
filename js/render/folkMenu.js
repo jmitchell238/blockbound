@@ -104,9 +104,9 @@ function drawTalk(ctx, ui, inv, hits) {
   const resident = open.resident;
   const narrow = W <= H;
   const rowH = narrow ? 92 : 62;
+  const trades = tradesOf(resident, open.day);
   const win = frame(ctx, ui, 108 + trades.length * (rowH + 8) + 6, resident.name ? resident.name + ' the ' + v.job : residentName(v.kind), hits);
   const lines = resident.wear != null ? EAST_LINES : v.lines;
-  const trades = tradesOf(resident);
   const say = resident.bad != null ? 'My house needs ' + resident.need + '.' : lines[open.line % lines.length];
   const bubble = { x: win.x + 12, y: win.y + 50, w: win.w - 24, h: 46 };
   box(ctx, bubble, 12, '#f2fff7');
@@ -126,6 +126,11 @@ function drawTalk(ctx, ui, inv, hits) {
     itemChip(ctx, r.x + 8 + half, r.y + 18, half - 6, t.get);
     words(ctx, 'You have ' + have, r.x + 8, r.y + r.h - (narrow ? 18 : 6), narrow ? r.w - 114 : half, 11,
       can ? SOFT : '#ffb4a8', 'left', 600);
+    if (t.next) {
+      // Tall rows have room above "You have"; short ones beside it, under what you get.
+      const at = narrow ? [r.x + 8, r.y + 60, r.w - 114] : [r.x + 8 + half, r.y + r.h - 6, half - 6];
+      words(ctx, 'Tomorrow: ' + itemName(t.next[0]), at[0], at[1], at[2], 11, SOFT, 'left', 600);
+    }
     button(ctx, btn, 'Trade', can ? 'green' : 'slate', 15);
     hits.push({ kind: 'trade', i, ...btn });
     y += rowH + 8;

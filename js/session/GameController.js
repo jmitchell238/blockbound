@@ -79,7 +79,7 @@ import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
 import {
   noteSign, forgetSign, notePlaced, noteCooked, moveIn, syncWalkers, stepWalker, tendHouses, checkResident,
-  residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning, tradesOf,
+  residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning, tradesOf, countDay,
 } from '../interact/villagers.js';
 import { tickVillages } from '../interact/townsfolk.js';
 import { onScreen } from '../render/folkDraw.js';
@@ -1376,6 +1376,7 @@ const FAST_CROP_SECS = 60;
 /** The world clock follows the sun, so sleeping and menus count as they should. */
 function farmStep(s, dt) {
   const gone = s._clockAt == null ? 0 : (s.timeOfDay - s._clockAt + 1) % 1;
+  if (s._clockAt != null) countDay(s.world.meta, s._clockAt, s.timeOfDay);
   s._clockAt = s.timeOfDay;
   advanceClock(s.world, gone * DAY_LEN);
   // With the Stop Time cheat the sun holds still but things still grow.
@@ -2858,7 +2859,9 @@ function openTalk(s, walker) {
   s._said = (s._said | 0) + 1;
   ui.folkPress = null;
   ui.folkHit = [];
-  ui.folkOpen = { type: 'talk', kind: walker.kind, resident: walker.resident, line: s._said };
+  ui.folkOpen = { type: 'talk', kind: walker.kind, resident: walker.resident, line: s._said,
+    // The wares stay as they were when the chat opened.
+    day: s.world.meta.day || 0 };
 }
 
 function openHouseAt(s, x, y) {
@@ -2909,7 +2912,7 @@ function folkPointer(s, x, y, phase) {
   if (!h || key !== pressed) return true;
   if (h.kind === 'close') ui.folkOpen = null;
   else if (h.kind === 'trade') {
-    const trade = tradesOf(ui.folkOpen.resident)[h.i];
+    const trade = tradesOf(ui.folkOpen.resident, ui.folkOpen.day)[h.i];
     const why = doTrade(s.inv, trade, itemName);
     if (why) toast(ui, why);
     else {

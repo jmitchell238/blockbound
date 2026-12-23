@@ -40,6 +40,7 @@ export const EAST_TRADES = {
     { give: ['wheat', 3], get: [BLOCK.BAMBOO, 6] },
     { give: ['apple', 2], get: ['seed_wheat', 3] },
     { give: [BLOCK.BAMBOO, 4], get: ['carrot', 2] },
+    { give: ['apple', 3], turns: ['sapling_pine', 'sapling_birch', 'sapling_maple'] },
   ],
   miner: [
     { give: [BLOCK.STONE, 8], get: [BLOCK.STONE_LANTERN, 1] },
@@ -55,5 +56,6 @@ export const EAST_TRADES = {
     { give: [BLOCK.BAMBOO, 6], get: [BLOCK.PAPER_LANTERN, 2] },
     { give: [BLOCK.CLAY, 4], get: [BLOCK.JADE_ROOF, 6] },
     { give: [BLOCK.CLAY, 4], get: [BLOCK.SLATE_ROOF, 6] },
+    { give: [BLOCK.BAMBOO, 8], turns: ['sapling_spruce', 'sapling_palm', 'sapling_cherry'] },
   ],
 };

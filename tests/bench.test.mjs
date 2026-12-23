@@ -30,7 +30,7 @@ const { ACHIEVEMENTS } = await load('js/content/milestones.js');
 const { creativeGroup } = await load('js/content/catalog.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
 const { rarityOf } = await load('js/content/rarity.js');
-const { VILLAGERS } = await load('js/content/villagers.js');
+const { VILLAGERS, everyTrade } = await load('js/content/villagers.js');
 const U = await load('js/interact/unlocks.js');
 const St = await load('js/interact/stations.js');
 const Cr = await load('js/interact/crafting.js');
@@ -110,7 +110,7 @@ await section('Level 2 and 3 recipes', () => {
   inv.hotbar[1] = { id: 'gold_axe', count: 1, durability: 100 };
   ok(chooseTool(inv, BLOCK.BENCH2).slot.id === 'gold_axe', 'Auto tool takes an axe to a bench');
   const mine = new Set(better.map(r => r.out[0]).concat(B.BENCHES.slice(1)));
-  ok(VILLAGERS.every(v => v.trades.every(t => !mine.has(t.give[0]) && !mine.has(t.get[0]))), 'no villager buys or sells them: no profit loop');
+  ok(VILLAGERS.every(v => everyTrade(v.trades).every(t => !mine.has(t.give[0]) && !mine.has(t.get[0]))), 'no villager buys or sells them: no profit loop');
   ok(RECIPES.every(r => !r.in.some(([id]) => mine.has(id))), 'none goes back into another recipe');
 });
 

@@ -1,7 +1,7 @@
 /** Villagers: who lives where, moving in and out, walking about and trading. Pure. */
 import { BLOCK, oakOf } from '../content/blocks.js';
 import { shapedNear, surfaceIn } from '../world/shapes.js';
-import { VILLAGERS, BUILDER_BLOCKS, villagerOf } from '../content/villagers.js';
+import { VILLAGERS, BUILDER_BLOCKS, villagerOf, tradeOn } from '../content/villagers.js';
 import { EAST_TRADES } from '../content/eastFolk.js';
 import { DAY_LEN, WORLD_H } from '../core/constants.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
@@ -19,6 +19,12 @@ const SPEED = 1.7;
 
 export const isNight = (t) => t >= 0.70 || t < 0.25;
 export const isMorning = (t) => t >= 0.25 && t < 0.45;
+
+/** One more day when the clock, only ever running forward, has passed daybreak between `before` and `now`. */
+export function countDay(meta, before, now) {
+  const since = (t) => (t + 0.75) % 1;
+  if (since(now) < since(before)) meta.day = (meta.day || 0) + 1;
+}
 
 const record = (meta) => meta.villagers || (meta.villagers = {});
 export const residents = (meta) => (meta.villagers && meta.villagers.list) || [];
@@ -106,8 +112,9 @@ export function checkResident(world, resident) {
 
 // ------------------------------------------------------------------ trading
 
-/** A Bamboo Forest villager (one with its clothes) has that village's wares. */
-export const tradesOf = (resident) => (resident.wear != null ? EAST_TRADES[resident.kind] : villagerOf(resident.kind).trades);
+/** A Bamboo Forest villager (one with its clothes) has that village's wares. As offered on `day`. */
+export const tradesOf = (resident, day = 0) => (resident.wear != null ? EAST_TRADES[resident.kind] : villagerOf(resident.kind).trades)
+  .map(t => tradeOn(t, day));
 
 /** How many can be traded: starred things stay where they are. */
 export function spareCount(inv, id) {

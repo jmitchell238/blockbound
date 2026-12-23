@@ -130,9 +130,9 @@ await section('Diamond comes from the debug list and nowhere else', async () => 
     Loot.addRare(rng, slots, n % 80);
     slots.forEach((s) => s && look('chest', s.id));
   }
-  const { VILLAGERS } = await load('js/content/villagers.js');
+  const { VILLAGERS, everyTrade } = await load('js/content/villagers.js');
   const { EAST_TRADES } = await load('js/content/eastFolk.js');
-  for (const t of [...VILLAGERS.flatMap((v) => v.trades), ...Object.values(EAST_TRADES).flat()]) { look('trade', t.give[0]); look('trade', t.get[0]); }
+  for (const t of everyTrade([...VILLAGERS.flatMap((v) => v.trades), ...Object.values(EAST_TRADES).flat()])) { look('trade', t.give[0]); look('trade', t.get[0]); }
   creativeCatalog().forEach((id) => look('creative', id));
   for (const d of ['creative', 'easy', 'normal', 'hard']) {
     const inv = I.makeInventory();

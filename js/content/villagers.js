@@ -16,7 +16,7 @@ export const VILLAGERS = [
       { give: ['wheat', 3], get: ['seed_carrot', 2] },
       { give: ['carrot', 4], get: ['wheat', 3] },
       // Worlds made before there were pines have none to start from.
-      { give: ['apple', 3], get: ['sapling_pine', 1] },
+      { give: ['apple', 3], turns: ['sapling_pine', 'sapling_birch', 'sapling_maple'] },
     ],
     look: { hair: 2, shirt: 2, trousers: 2, boots: 1, hat: 2, hatColour: 2 },
     skin: 1, bib: '#4373b8',
@@ -53,7 +53,7 @@ export const VILLAGERS = [
       { give: [BLOCK.CLAY, 4], get: [BLOCK.RED_TILE, 6] },
       { give: [BLOCK.WOOD, 6], get: ['wool', 2] },
       { give: [BLOCK.PLANKS, 6], get: [BLOCK.WALL_LAMP, 1] },
-      { give: [BLOCK.LEAVES, 6], get: ['sapling_spruce', 1] },
+      { give: [BLOCK.LEAVES, 6], turns: ['sapling_spruce', 'sapling_palm', 'sapling_cherry'] },
     ],
     look: { hair: 4, shirt: 3, trousers: 3, boots: 5, hat: 1, hatColour: 3 },
     skin: 3, bib: '#8a5a2e',
@@ -61,3 +61,16 @@ export const VILLAGERS = [
 ];
 
 export const villagerOf = (kind) => VILLAGERS.find(v => v.kind === kind) || null;
+
+/*
+ * A trade with `turns` gives one of the next thing in its list each day. It goes
+ * by the world's day number alone, so it is the same for everybody and after loading.
+ */
+export function tradeOn(t, day) {
+  if (!t.turns) return t;
+  const on = (d) => [t.turns[d % t.turns.length], 1];
+  return { give: t.give, get: on(day), next: on(day + 1) };
+}
+
+/** Every plain trade a list can ever offer. */
+export const everyTrade = (trades) => trades.flatMap(t => (t.turns ? t.turns.map((_, day) => tradeOn(t, day)) : [t]));
