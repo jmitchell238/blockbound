@@ -148,7 +148,7 @@ function keepOut(world, saved, fresh) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     made[mod(Math.floor(x), w) + Math.max(0, Math.min(WORLD_H - 1, Math.floor(y))) * w] = 1;
   };
-  for (const name of ['chests', 'signText', 'portals', 'crops', 'pots', 'torchFacing', 'lanternMode', 'openDoors', 'liquid']) {
+  for (const name of ['chests', 'signText', 'portals', 'crops', 'pots', 'torchFacing', 'turned', 'lanternMode', 'openDoors', 'liquid']) {
     for (const key in meta[name] || {}) {
       if (name === 'chests' && treasure[key]) continue;
       const [x, y] = key.split(',').map(Number);

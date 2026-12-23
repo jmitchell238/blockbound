@@ -5,7 +5,7 @@
  * row itself, -1 the first row standing on it, +1 the first row under it. A build
  * with nothing at y >= 0 stands ON the ground; a house floor is at y = 0.
  */
-import { BLOCK, inWood, isLog } from '../blocks.js';
+import { BLOCK, inWood, isLog, isBed, oakOf } from '../blocks.js';
 import { WALL } from '../walls.js';
 
 export { BLOCK, WALL, inWood };
@@ -30,6 +30,8 @@ export class Build {
     this.rooms = [];
     this.meta = [];
     this.pens = [];
+    /** Where the way a chair or bed faces was said outright: true is left. */
+    this.facing = new Map();
   }
 
   at(x, y) { return this.cells.get(k(x, y)); }
@@ -42,6 +44,12 @@ export class Build {
   }
 
   air(x, y) { this.set(x, y, BLOCK.AIR); }
+
+  /**
+   * Face the chair or bed at (x, y) left, or right. A chair needs this only
+   * where no table beside it says which way (see done).
+   */
+  turn(x, y, left = true) { this.facing.set(k(x, y), left); }
 
   wall(x, y, kind) {
     const c = this.at(x, y);
@@ -330,6 +338,13 @@ export class Build {
 
   /** The finished drawing, counted from its top left corner. */
   done() {
+    // A chair faces the table beside it. With a table both sides, as drawn.
+    const table = (x, y) => oakOf(this.id(x, y)) === BLOCK.TABLE;
+    const turned = [...this.cells.values()].filter((c) => {
+      const chair = oakOf(c.id) === BLOCK.CHAIR;
+      if (!chair && !isBed(c.id)) return false;
+      return this.facing.get(k(c.x, c.y)) ?? (chair && table(c.x - 1, c.y) && !table(c.x + 1, c.y));
+    });
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const c of this.cells.values()) {
       x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x);
@@ -348,7 +363,8 @@ export class Build {
       ground: -y0,
       cells,
       rooms: this.rooms.map(q => ({ x0: q.x0 - x0, x1: q.x1 - x0, y0: q.y0 - y0, y1: q.y1 - y0 })),
-      meta: this.meta.map(m => ({ map: m.map, c: m.x - x0, r: m.y - y0, value: m.value })),
+      meta: this.meta.concat(turned.map(c => ({ map: 'turned', x: c.x, y: c.y, value: 1 })))
+        .map(m => ({ map: m.map, c: m.x - x0, r: m.y - y0, value: m.value })),
       pens: this.pens.map(q => ({ x0: q.x0 - x0, x1: q.x1 - x0, floor: q.floor - y0 })),
     };
   }

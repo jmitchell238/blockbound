@@ -4,7 +4,7 @@
  * block; only movement treats the space above their surface as open.
  * With none of them nearby, every mover takes its old path unchanged.
  */
-import { BLOCK_META, isPlatform } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isFence, isLeaves, isWalkThrough, oakOf } from '../content/blocks.js';
 import { getTile } from './index.js';
 import { blocksWay } from './trees.js';
 
@@ -27,6 +27,45 @@ export const isShaped = (id) => {
   const s = BLOCK_META[id] && BLOCK_META[id].shape;
   return s === 'half' || s === 'up' || s === 'down';
 };
+
+/** Whether the fence at (x, y) has something to reach to on side -1 (left) or 1. */
+function fenceMeets(world, x, y, side) {
+  const id = getTile(world, x + side, y);
+  if (isFence(id)) return true;
+  // Doors, open or shut.
+  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP) return true;
+  if (!isBuilt(id)) return false;
+  // A slope or half block only where the side it shows the fence is full height.
+  return !isShaped(id) || floorAt(id, side < 0 ? 1 : 0) === 1;
+}
+
+/** A whole block: something to nail to, on whichever side of it is full. */
+function isBuilt(id) {
+  const m = BLOCK_META[id];
+  // Furniture, platforms, plants and the narrow pillar are not.
+  return !!(m && m.solid && !isWalkThrough(id) && !isPlatform(id) && !isLeaves(id) && id !== BLOCK.PILLAR);
+}
+
+/** The post carries on out of the top of its tile: to a fence, or to a block it holds up. */
+const postUp = (id) => isFence(id) || isBuilt(id);
+
+/** And out of the bottom: to a fence, or down to a half block or slope. */
+const postDown = (id) => isFence(id) || (isBuilt(id) && isShaped(id));
+
+/** Which way a fence is joined: 1 left, 2 right, 4 the post goes on up, 8 on down. */
+export function fenceMask(world, x, y) {
+  return (fenceMeets(world, x, y, -1) ? 1 : 0) | (fenceMeets(world, x, y, 1) ? 2 : 0)
+    | (postUp(getTile(world, x, y - 1)) ? 4 : 0) | (postDown(getTile(world, x, y + 1)) ? 8 : 0);
+}
+
+/**
+ * How far below a fence's tile its post has to reach to stand on a half block
+ * or slope, at the left and right edges of the tile; null when it need not.
+ */
+export function footDrop(world, x, y) {
+  const id = getTile(world, x, y + 1);
+  return isShaped(id) ? [1 - floorAt(id, 0), 1 - floorAt(id, 1)] : null;
+}
 
 /** Highest surface of shaped tile (rx, ty) under the span, or null if the span misses it. */
 export function shapeTop(id, rx, ty, left, right) {

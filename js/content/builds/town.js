@@ -125,7 +125,8 @@ function school(b) {
   // the classroom: a green board, the teacher's desk and rows of little desks
   b.fill(3, 7, -4, -3, BLOCK.GREEN_WOOL);
   b.set(4, -1, BLOCK.TABLE); b.pot(4, -2, 'apple'); b.set(3, -1, BLOCK.CHAIR);
-  for (const x of [7, 10, 13, 16]) { b.set(x, -1, BLOCK.CHAIR); b.set(x + 1, -1, BLOCK.TABLE); }
+  // Each desk is on the board side of its chair, so the class faces the front.
+  for (const x of [7, 10, 13, 16]) { b.set(x, -1, BLOCK.TABLE); b.set(x + 1, -1, BLOCK.CHAIR); }
   b.sign(9, -3, 'ABC 123');
   b.window(11, 12, -4, -2); b.window(15, 16, -4, -2);
   b.set(18, -3, BLOCK.PICTURE);
@@ -333,6 +334,7 @@ function stall(b, x, color, name, goods) {
   goods.forEach((item, i) => b.pot(x + 2 + i, -2, item));
   b.set(x + 1, -1, BLOCK.CHEST);
   b.set(x + 7, -1, BLOCK.CHAIR);
+  b.turn(x + 7, -1);
   b.set(x + 2, -3, BLOCK.SHELF); b.set(x + 6, -3, BLOCK.SHELF);
   b.sign(x + 4, -4, name);
   b.lantern(x + 1, -4); b.lantern(x + 7, -4);

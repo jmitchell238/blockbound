@@ -316,10 +316,18 @@ function paintFence(g, joins) {
     seg(g, x0, y + 0.14, x1, y + 0.14, OUTLINE, 0.035);
     seg(g, x0, y + 0.035, x1, y + 0.035, WOOD.light, 0.025);
   };
-  for (const y of [0.28, 0.62]) bar(joins & 1 ? 0 : 0.18, joins & 2 ? 1 : 0.82, y);
-  box(g, 0.37, 0.1, 0.26, 0.9, 0.08, WOOD.base);
-  seg(g, 0.43, 0.18, 0.43, 0.92, WOOD.light, 0.04);
-  seg(g, 0.56, 0.2, 0.56, 0.94, WOOD.shade, 0.05);
+  for (const y of [0.28, 0.62]) {
+    if (joins & 1) bar(0, 0.5, y);
+    if (joins & 2) bar(0.5, 1, y);
+  }
+  // Stacked posts run past the tile, so the clip leaves one tall post with no join.
+  const above = joins & 4;
+  const below = joins & 8;
+  const top = above ? -0.2 : 0.1;
+  const foot = below ? 1.2 : 1;
+  box(g, 0.37, top, 0.26, foot - top, 0.08, WOOD.base);
+  seg(g, 0.43, above ? -0.2 : 0.18, 0.43, below ? 1.2 : 0.92, WOOD.light, 0.04);
+  seg(g, 0.56, above ? -0.2 : 0.2, 0.56, below ? 1.2 : 0.94, WOOD.shade, 0.05);
 }
 
 // Better benches keep the shape and gain a new top, trim and level pips.
@@ -491,9 +499,9 @@ const FLAMES = {
 
 // ─── Cache ──────────────────────────────────────────────────────────────────
 
-function cachedPiece(id, open, px, bucket) {
+function cachedPiece(id, open, px, bucket, flip) {
   if (typeof document === 'undefined') return null;
-  const key = `${id}|${open || 0}|${px}|${bucket}`;
+  const key = `${id}|${open || 0}|${px}|${bucket}|${flip ? 1 : 0}`;
   let c = cache.get(key);
   if (c) {
     cache.delete(key);
@@ -506,6 +514,7 @@ function cachedPiece(id, open, px, bucket) {
   if (!g) return null;
   g.save();
   g.scale(px, px);
+  if (flip) mirror(g);
   PAINTERS[id](g, open);
   g.restore();
   if (bucket < LIGHT_STEPS) {
@@ -517,6 +526,12 @@ function cachedPiece(id, open, px, bucket) {
   cache.set(key, c);
   if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
   return c;
+}
+
+/** Left and right swapped, for a chair or bed turned to face left. */
+function mirror(g) {
+  g.translate(1, 0);
+  g.scale(-1, 1);
 }
 
 /**
@@ -536,7 +551,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
     : oak === BLOCK.CHEST ? !!o.treasure
     : (oak === BLOCK.DOOR || oak === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
-  const c = cachedPiece(id, open, px, bucket);
+  const c = cachedPiece(id, open, px, bucket, o.flip);
   if (c) {
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
@@ -549,6 +564,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
     ctx.beginPath();
     ctx.rect(0, 0, 1, 1);
     ctx.clip();
+    if (o.flip) mirror(ctx);
     PAINTERS[id](ctx, open);
     ctx.restore();
   }

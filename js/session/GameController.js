@@ -26,7 +26,7 @@ import {
   wrapDeltaX, wrapX, isSolid, isClimbable,
 } from '../world/index.js';
 import {
-  makePlayer, updatePlayer, tryPlace, findSpawn, isAttachableBlock,
+  makePlayer, updatePlayer, playerAABB, tryPlace, findSpawn, isAttachableBlock,
 } from '../player/index.js';
 import {
   makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
@@ -62,7 +62,8 @@ import {
   updateHostiles, tryMeleeAttack, spawnDrop,
 } from '../entities/state.js';
 import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/particles.js';
-import { makeInput, pollInput } from '../input/input.js';
+import { makeInput, pollInput, tileAt } from '../input/input.js';
+import { isTurnable, isSlopeKind, autoLeft, turnPlaced } from '../interact/turn.js';
 import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
@@ -590,6 +591,7 @@ export function gameUpdate(dt) {
   menuNumberKey(s);
   updateHotbar(s);
   keyActions(s);
+  turnStep(s);
 
   // Use / interact (F)
   if (input.usePressed) {
@@ -773,7 +775,8 @@ export function gameUpdate(dt) {
       const id = countItem(inv, blockId) > 0 || !(held && isWallItem(held.id)) ? blockId : held.id;
       putWall(s, tx, ty, id);
     } else if (placeId != null && isBlockItem(placeId)) {
-      const placed = tryPlace(player, world, tx, ty, placeId);
+      const turn = kidsNavResult.placed.left ?? chosenTurn(ui, placeId);
+      const placed = tryPlace(player, world, tx, ty, placeId, turn);
       if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, placeId);
         sfxPlace();
@@ -988,6 +991,8 @@ export function gameUpdate(dt) {
     } else {
     const slot = selectedSlot(inv);
     const tid = getTile(world, ptx, pty);
+    // A tapped chair, bed or slope is what Turn works on next.
+    ui.turnTarget = isTurnable(tid) ? { x: wrapX(ptx), y: pty } : null;
     // Prefer combat when the tap is on/near a mob (click enemy to hit — no Attack button required)
     const mobAtTap = findMobAtTile(ents, player, ptx, pty);
     const tileMeta = BLOCK_META[tid];
@@ -1045,7 +1050,7 @@ export function gameUpdate(dt) {
         // Stage a build (or cancel if same tile already staged)
         // If already in reach, place immediately for snappy building
         if (tapDist <= (player.reach || REACH)) {
-          const placed = tryPlace(player, world, ptx, pty, slot.id);
+          const placed = tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id));
           if (placed) {
             if (!freeBlocks(player)) consumePlaced(inv, slot.id);
             sfxPlace();
@@ -1060,11 +1065,11 @@ export function gameUpdate(dt) {
             if (oakOf(slot.id) === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
             scheduleGravityNear(world, placed.tx, placed.ty, 6);
           } else {
-            const r = queuePlace(input, ptx, pty, slot.id);
+            const r = queuePlace(input, ptx, pty, slot.id, chosenTurn(ui, slot.id));
             toast(ui, r === 'cancel' ? 'Canceled build' : r === 'full' ? 'Too many jobs' : 'Will build there');
           }
         } else {
-          const r = queuePlace(input, ptx, pty, slot.id);
+          const r = queuePlace(input, ptx, pty, slot.id, chosenTurn(ui, slot.id));
           toast(ui, r === 'cancel' ? 'Canceled build' : r === 'full' ? 'Too many jobs' : 'Will build there');
         }
       } else if (!(slot && slot.id === ROD) && tid !== BLOCK.AIR && tid !== BLOCK.WATER && BLOCK_META[tid]
@@ -1120,7 +1125,7 @@ export function gameUpdate(dt) {
         else toast(ui, r.reason);
       }
     } else if (slot && isBlockItem(slot.id)) {
-      const placed = tryPlace(player, world, ptx, pty, slot.id);
+      const placed = tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id));
       if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
       if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, slot.id);
@@ -1899,6 +1904,87 @@ function keyActions(s) {
   input.sortPressed = input.minimapToggle = input.hudToggle = false;
 }
 
+/** The way chosen with Turn for this kind of thing, if it was. */
+const chosenTurn = (ui, id) => (ui.turnChoice && ui.turnChoice.id === id ? ui.turnChoice.left : undefined);
+
+/** Bodies a turned slope must not close on. */
+function turnBodies(s) {
+  const b = playerAABB(s.player);
+  const list = [{ x: (b.left + b.right) / 2, y: b.bottom, w: b.right - b.left, h: b.bottom - b.top }];
+  for (const e of [...(s.ents.critters || []), ...(s.ents.animals || []), ...(s.ents.hostiles || []), ...(s.folk || [])]) {
+    list.push({ x: e.x, y: e.y, w: e.w || 0.9, h: e.h || 1.6 });
+  }
+  return list;
+}
+
+/**
+ * The Turn key and button. They flip the placed thing he points at with a mouse
+ * or last tapped, and otherwise the way the thing in his hand will go down.
+ */
+export function turnStep(s) {
+  const { world, player, inv, input, ui, cam } = s;
+  const slot = selectedSlot(inv);
+  const held = slot && isTurnable(slot.id) ? slot.id : null;
+  if (ui.turnChoice && ui.turnChoice.id !== held) ui.turnChoice = null;
+  const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen
+    || ui.folkOpen || ui.awardsOpen || ui.mapOpen);
+  const inReach = (t) => Math.hypot(wrapDeltaX(player.x, t.x + 0.5),
+    player.y - player.h * 0.5 - (t.y + 0.5)) <= (player.reach || REACH);
+  let hover = null;
+  if (input.lastPointerType === 'mouse' && input.mouse) {
+    const at = tileAt(input.mouse, cam);
+    hover = { x: wrapX(at.tx), y: at.ty };
+  }
+  const aim = hover || ui.turnTarget;
+  const target = !menu && aim && isTurnable(getTile(world, aim.x, aim.y)) && inReach(aim) ? aim : null;
+  // The way it would go down at a cell, or with no cell in mind.
+  const way = (id, at, facing = player.facing) => chosenTurn(ui, id)
+    ?? autoLeft(world, id, at ? at.x : null, at ? at.y : null, facing);
+
+  if (input.turnPressed && !menu) {
+    if (target) {
+      const r = turnPlaced(world, target.x, target.y, turnBodies(s));
+      if (r === 'blocked') toast(ui, 'Someone is in the way');
+      else if (r) {
+        sfxPlace();
+        // Turning it is not digging it.
+        const q = input.kidsQueue || [];
+        const i = q.findIndex((a) => a.kind === 'mine' && a.tx === target.x && a.ty === target.y);
+        if (i >= 0) {
+          q.splice(i, 1);
+          input.moveTarget = null;
+          input.mineTx = input.mineTy = null;
+          input._kidsMining = false;
+        }
+      }
+    } else if (held != null) {
+      const left = !way(held, hover);
+      ui.turnChoice = { id: held, left };
+      for (const a of input.kidsQueue || []) if (a.kind === 'place' && a.blockId === held) a.left = left;
+      toast(ui, 'It will face ' + (left ? 'left' : 'right'));
+    }
+  }
+  input.turnPressed = false;
+
+  ui.turnShow = !menu && !!(target || held != null);
+  ui.turnHeld = held == null ? null : { id: held, left: way(held, hover) };
+  // Faint pictures of what is about to go down, each the way it will face.
+  const ghosts = [];
+  const ghost = (id, x, y, left) => {
+    const t = getTile(world, x, y);
+    if (t === BLOCK.AIR || t === BLOCK.WATER) ghosts.push({ id, x, y, left });
+  };
+  const cell = input.pointerDown && input.placeTx != null ? { x: wrapX(input.placeTx), y: input.placeTy } : hover;
+  if (held != null && !menu && cell && inReach(cell)) ghost(held, cell.x, cell.y, way(held, cell));
+  for (const a of input.kidsQueue || []) {
+    if (a.kind !== 'place' || !isTurnable(a.blockId)) continue;
+    const toward = wrapDeltaX(player.x, a.tx + 0.5) < 0 ? -1 : 1;
+    ghost(a.blockId, a.tx, a.ty, a.left ?? autoLeft(world, a.blockId, a.tx, a.ty,
+      isSlopeKind(a.blockId) ? toward : player.facing));
+  }
+  ui.turnGhosts = ghosts;
+}
+
 /** Use a Heart Crystal from any slot, saying what happened. */
 function useCrystalAt(s, arr, i) {
   const r = useCrystal(s.player, arr, i);
@@ -2441,6 +2527,7 @@ export function clearLatchedInput(input) {
   input.dropOne = false;
   input.dropStack = false;
   input.sortPressed = false;
+  input.turnPressed = false;
   input.minimapToggle = false;
   input.hudToggle = false;
   input.jump = false;

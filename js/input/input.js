@@ -62,6 +62,9 @@ export function makeInput() {
     dropOne: false,
     dropStack: false,
     sortPressed: false,
+    turnPressed: false,
+    /** Where the mouse is over the picture, in stage units; null elsewhere. */
+    mouse: null,
     minimapToggle: false,
     mapToggle: false,
     hudToggle: false,
@@ -155,7 +158,7 @@ export function held(input, action) {
 const PRESS = {
   craft: 'craftToggle', use: 'usePressed', pause: 'pauseToggle', backpack: 'bagToggle',
   creative: 'creativeToggle', fly: 'flyToggle', jump: 'jumpPressed', eat: 'eatPressed',
-  sort: 'sortPressed', map: 'mapToggle', minimap: 'minimapToggle', hud: 'hudToggle',
+  sort: 'sortPressed', turn: 'turnPressed', map: 'mapToggle', minimap: 'minimapToggle', hud: 'hudToggle',
 };
 
 function typing(el) {
@@ -279,7 +282,9 @@ export function bindInput(input, canvas, getCam, { playing = () => true } = {}) 
     if (cam) cam.zoom = z;
   }
 
+  canvas.addEventListener('pointerleave', () => { input.mouse = null; });
   canvas.addEventListener('pointerdown', e => {
+    input.mouse = e.pointerType === 'mouse' ? stagePos(e) : null;
     // Do NOT setPointerCapture — on iPad it steals taps from HTML chrome buttons
     input.lastPointerType = e.pointerType || 'mouse';
     const p = stagePos(e);
@@ -305,6 +310,7 @@ export function bindInput(input, canvas, getCam, { playing = () => true } = {}) 
   });
   canvas.addEventListener('pointermove', e => {
     const p = stagePos(e);
+    if (e.pointerType === 'mouse') input.mouse = p;
     if (pads.has(e.pointerId)) {
       handlePointer(input, p, 'move', getCam);
       return;
@@ -563,7 +569,7 @@ export function updateStick(input, p) {
   input.stickY = (dy / len) * m;
 }
 
-function tileAt(p, cam) {
+export function tileAt(p, cam) {
   const ts = TILE * ((cam && cam.zoom) || 1);
   return {
     tx: Math.floor(cam.x + (p.x - W / 2) / ts),

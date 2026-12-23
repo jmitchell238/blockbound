@@ -35,7 +35,7 @@ function placement(page) {
     const circles = [];
     for (const flying of inside ? [] : [false, true]) {
       const hit = H.attackPad(flying);
-      circles.push(['HIT', W - hit.right, Hh - hit.up, hit.r]);
+      circles.push([flying ? 'HIT when flying' : 'HIT', W - hit.right, Hh - hit.up, hit.r]);
     }
     circles.push(['stick', H.STICK.x, Hh - H.STICK.up, H.STICK.r], ['JUMP', W - H.JUMP.right, Hh - H.JUMP.up, 50]);
     if (!inside) circles.push(['DOWN', W - H.DOWN_PAD.right, Hh - H.DOWN_PAD.up, H.DOWN_PAD.r]);
@@ -59,7 +59,11 @@ function placement(page) {
       if (a.px < 44 - 0.5) bad.push(`${a.id} only ${a.px.toFixed(0)}px`);
       if (a.x < 0 || a.y < 0 || a.x + a.w > W + 0.5 || a.y + a.h > Hh + 0.5) bad.push(`${a.id} off screen`);
       for (const [name, r] of Object.entries(boxes)) if (rects(a, r)) bad.push(`${a.id} on ${name}`);
-      for (const [name, x, y, r] of circles) if (circle(a, { x, y, r })) bad.push(`${a.id} on ${name}`);
+      for (const [name, x, y, r] of circles) {
+        // Turn moves aside while he flies (tests/turn.test.mjs looks at that).
+        if (a.id === 'btnTurn' && name === 'HIT when flying') continue;
+        if (circle(a, { x, y, r })) bad.push(`${a.id} on ${name}`);
+      }
       for (const b of buttons.slice(i + 1)) {
         const p = a.css;
         const q = b.css;
@@ -78,7 +82,7 @@ await section('Buttons at every size (creative, with cheats)', async () => {
     const { context, page, errors } = await open(touchDevice(w, h), { creative: true });
     await frames(page);
     const r = await placement(page);
-    ok(r.count === 11 && r.bad.length === 0 && !errors.length,
+    ok(r.count === 12 && r.bad.length === 0 && !errors.length,
       `${w}x${h}: ${r.count} buttons, ${r.size.toFixed(0)}px, clear (${r.bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/creative-${w}x${h}.png` });
     await context.close();

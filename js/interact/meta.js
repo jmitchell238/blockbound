@@ -16,6 +16,8 @@ export function makeWorldMeta() {
     fresh: Object.create(null),
     /** tileKey → 'floor'|'ceil'|'left'|'right' — wall torches angle off the mount */
     torchFacing: Object.create(null),
+    /** tileKey → 1 for a chair or bed facing left. No entry is the way it is drawn. */
+    turned: Object.create(null),
     /** tileKey → 'hang'|'floor' — lanterns hang from ceilings or sit on the ground */
     lanternMode: Object.create(null),
     /** 'x,y' → 1..7 flow level. Sources have no entry, so a settled world
@@ -86,6 +88,16 @@ export function clearTorchFacing(meta, x, y) {
   if (meta && meta.torchFacing) delete meta.torchFacing[tileKey(x, y)];
 }
 
+export function setTurned(meta, x, y, left) {
+  if (!meta.turned) meta.turned = Object.create(null);
+  if (left) meta.turned[tileKey(x, y)] = 1;
+  else delete meta.turned[tileKey(x, y)];
+}
+
+export function getTurned(meta, x, y) {
+  return !!(meta && meta.turned && meta.turned[tileKey(x, y)]);
+}
+
 /** @param {'hang'|'floor'} mode */
 export function setLanternMode(meta, x, y, mode) {
   if (!meta.lanternMode) meta.lanternMode = Object.create(null);
@@ -152,6 +164,8 @@ export function serializeMeta(meta) {
     treasure: Object.keys(meta.treasure || {}).length ? Object.assign({}, meta.treasure) : undefined,
     milestones: Object.assign({}, meta.milestones || {}),
     torchFacing: Object.assign({}, meta.torchFacing || {}),
+    // Left out when nothing is turned, so older saves are written back unchanged.
+    turned: Object.keys(meta.turned || {}).length ? Object.assign({}, meta.turned) : undefined,
     lanternMode: Object.assign({}, meta.lanternMode || {}),
     liquid: Object.assign({}, meta.liquid || {}),
     signText: Object.assign({}, meta.signText || {}),
@@ -187,6 +201,7 @@ export function deserializeMeta(data) {
   if (data.treasure) meta.treasure = Object.assign(Object.create(null), data.treasure);
   if (data.milestones) meta.milestones = Object.assign(Object.create(null), data.milestones);
   if (data.torchFacing) meta.torchFacing = Object.assign(Object.create(null), data.torchFacing);
+  if (data.turned) meta.turned = Object.assign(Object.create(null), data.turned);
   if (data.lanternMode) meta.lanternMode = Object.assign(Object.create(null), data.lanternMode);
   if (data.liquid) meta.liquid = Object.assign(Object.create(null), data.liquid);
   if (data.signText) meta.signText = Object.assign(Object.create(null), data.signText);

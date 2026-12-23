@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -87,6 +87,9 @@ export function setTile(world, x, y, id, opts) {
   const was = world.tiles[i];
   world.tiles[i] = id;
   forgetTrees(world, x, y);
+  // Which way a chair or bed faced goes with it.
+  const turned = world.meta && world.meta.turned;
+  if (turned) delete turned[tileKey(wrapX(x), y)];
   if (!opts || !opts.silent) markLightDirty(world, wrapX(x), y);
   // Any tile change can start or stop a flow — wake the neighbourhood.
   if (isLiquid(id) || isLiquid(was) || was === BLOCK.AIR || id === BLOCK.AIR) {
@@ -493,7 +496,7 @@ function clearSpawnTrees(world, sx) {
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || oakOf(t) === BLOCK.LADDER
     || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t) || isGlass(t)
-    || t === BLOCK.HEART_CRYSTAL || isThin(t)
+    || t === BLOCK.HEART_CRYSTAL || isThin(t) || isFence(t)
     || isPortal(t) || isCrop(t);
 }
 
@@ -558,7 +561,8 @@ export function lightBlocksPropagation(t) {
     return false;
   }
   // Glass lets light through
-  if (isGlass(t) || isThin(t)) return false;
+  // A fence is only a post and two rails.
+  if (isGlass(t) || isThin(t) || isFence(t)) return false;
   // Open platforms let light past vertically a bit — treat as non-blocking for glow
   if (isPlatform(t)) return false;
   const m = BLOCK_META[t];

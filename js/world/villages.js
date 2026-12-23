@@ -11,7 +11,7 @@ import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
 import { WORLD_H, SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
 import {
-  EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves,
+  EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves, faceLeft,
 } from './eastVillage.js';
 import { EAST_NAMES, EAST_LOOKS, eastVillageNames } from '../content/eastFolk.js';
 
@@ -296,6 +296,7 @@ function cottage(p, rng, x, g, plot, style) {
   set(col(0), g - 1, bed);
   set(col(2), g - 1, BLOCK.TABLE);
   set(col(3), g - 1, BLOCK.CHAIR);
+  if (!flip) faceLeft(p, col(3), g - 1);
   set(col(1), g - 1, BLOCK.RUG);
   if (inner >= 6) pot(p, col(inner - 1), g, pickOf(rng, [BLOCK.LEAVES, 'seed_berry', 'berries', 'carrot']));
   set(col(2), g - high, BLOCK.WALL_LAMP);

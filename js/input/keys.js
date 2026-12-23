@@ -19,6 +19,7 @@ export const ACTIONS = [
   { id: 'backpack', name: 'Backpack', key: 'e', alt: ['i', 'tab', 'b'] },
   { id: 'craft', name: 'Craft', key: 'c' },
   { id: 'sort', name: 'Sort the backpack', key: 'r' },
+  { id: 'turn', name: 'Turn a chair, bed or slope', key: 't' },
   { id: 'map', name: 'Big map', key: 'm' },
   { id: 'minimap', name: 'Show or hide the small map', key: 'n' },
   { id: 'hud', name: 'Hide everything on screen', key: 'f1' },
@@ -35,7 +36,7 @@ const RESERVED = ['escape', 'control', 'meta', 'alt', 'altgraph', 'capslock', 'c
   'f5', 'f11', 'f12', 'numlock', 'scrolllock', 'dead', 'unidentified', 'os'];
 
 /** Actions newer than the first saved key changes, and keys they may fall back on. */
-const NEWER = ['map', 'minimap'];
+const NEWER = ['map', 'minimap', 'turn'];
 const SPARE = ['m', 'n', 'k', 'l', 'o', 'u', 'y', 't'];
 
 export function defaultKeys() {

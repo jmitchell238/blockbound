@@ -283,6 +283,7 @@ function flowerGarden(b) {
   b.walls(15, 21, -4, -1, WALL.SCREEN);
   b.set(16, -1, BLOCK.CHAIR); b.set(17, -1, BLOCK.CHAIR); b.set(18, -1, BLOCK.TABLE);
   b.set(19, -1, BLOCK.CHAIR); b.set(20, -1, BLOCK.CHAIR); b.pot(18, -2, BLOCK.POPPY);
+  b.turn(20, -1);
   b.lantern(16, -4); b.lantern(20, -4);
   // blossom trees behind the beds, and lamps
   b.tree(7, 4, pink);

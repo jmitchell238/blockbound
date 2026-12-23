@@ -73,6 +73,7 @@ export function placeChrome(canvas) {
   byId('btnCreative', L.blocks);
   byId('btnFly', L.fly);
   byId('btnTouchAct', L.act);
+  byId('btnTurn', L.turn);
   byId('btnUndoLastBuild', L.undo);
   cheats.forEach((el, i) => put(el, L.cheats[i]));
   // A shrine's few buttons have their own places.
@@ -83,7 +84,7 @@ export function placeChrome(canvas) {
 }
 
 /** Which key each button answers to. */
-const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'creative', btnFly: 'fly' };
+const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'creative', btnFly: 'fly', btnTurn: 'turn' };
 
 /** Found once: this runs every frame. */
 const badges = new Map();

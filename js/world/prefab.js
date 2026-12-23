@@ -32,7 +32,7 @@ const DEEP = 6;
 const REACH = 4;
 
 /** Maps in world.meta that belong to one tile. */
-const TILE_META = ['openDoors', 'signText', 'crops', 'pots', 'torchFacing', 'lanternMode', 'liquid'];
+const TILE_META = ['openDoors', 'signText', 'crops', 'pots', 'torchFacing', 'turned', 'lanternMode', 'liquid'];
 
 const TERRAIN = new Set([BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY, BLOCK.COAL,
   ...ORES.map(m => m.ore.block), BLOCK.SANDSTONE, BLOCK.MOSS]);

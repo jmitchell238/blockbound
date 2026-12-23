@@ -9,7 +9,9 @@ import {
   LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
 } from './lampLight.js';
 import { drawShape } from './shapeArt.js';
-import { isShaped } from '../world/shapes.js';
+import { getTurned } from '../interact/meta.js';
+import { isSlopeKind, slopeFacing } from '../interact/turn.js';
+import { isShaped, fenceMask, footDrop } from '../world/shapes.js';
 import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, oakOf } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
@@ -313,6 +315,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       ctx.restore();
     }
   } catch (_) {}
+
+  try { if (ui && ui.turnGhosts && ui.turnGhosts.length) drawTurnGhosts(ctx, ui.turnGhosts, cam, ts); } catch (_) {}
 
   // Mining crack overlay
   try {
@@ -1254,7 +1258,8 @@ function drawDecor(tctx, world, decor, get) {
     } else {
       // A candle on a shelf stands down on the plank, in the cell below's picture.
       const drop = id === BLOCK.CANDLE && oakOf(get(tx, ty + 1)) === BLOCK.SHELF ? h * 0.62 : 0;
-      drawFurniturePiece(tctx, x, y + drop, Math.max(w, h), id, { variant: decorVariant(world, id, t.wx, ty) });
+      drawFurniturePiece(tctx, x, y + drop, Math.max(w, h), id,
+        { variant: decorVariant(world, id, t.wx, ty), flip: flipped(world, t.wx, ty) });
     }
   }
 }
@@ -1874,6 +1879,30 @@ function drawEmitterBlooms(ctx, world, cam, ts, emitters, now) {
   ctx.restore();
 }
 
+const flipped = (world, x, y) => !!(world && world.meta && getTurned(world.meta, x, y));
+
+/** A held item's picture, mirrored when it will go down facing left. */
+export function drawTurnedIcon(ctx, x, y, s, id) {
+  ctx.save();
+  ctx.translate(x * 2 + s, 0);
+  ctx.scale(-1, 1);
+  drawItemIcon(ctx, x, y, s, id);
+  ctx.restore();
+}
+
+/** Faint pictures of turnable things not placed yet, facing as they will. */
+function drawTurnGhosts(ctx, ghosts, cam, ts) {
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  for (const g of ghosts) {
+    const sx = (nearestViewX(cam.x, g.x) - cam.x) * ts + W / 2;
+    const sy = (g.y - cam.y) * ts + H / 2;
+    if (isSlopeKind(g.id)) drawShape(ctx, slopeFacing(g.id, g.left), sx, sy, ts, ts);
+    else drawFurniturePiece(ctx, sx, sy, ts, g.id, { flip: g.left, variant: 0 });
+  }
+  ctx.restore();
+}
+
 export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
   const m = BLOCK_META[id];
   if (!m || !m.color) return;
@@ -1883,7 +1912,8 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
   ctx.save();
 
   if (m.decor) {
-    drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, variant: decorVariant(world, id, wx, ty) });
+    drawFurniturePiece(ctx, sx, sy, ts, id,
+      { light: shade, variant: decorVariant(world, id, wx, ty), flip: flipped(world, wx, ty) });
   } else if (id === BLOCK.TORCH) {
     // Prefer stored mount face; else infer from neighbors (walls → angled)
     let facing = 'floor';
@@ -1903,8 +1933,38 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     }
     drawLanternSprite(ctx, sx, sy, ts, mode, wx * 5 + (ty || 0));
   } else if (oakOf(id) === BLOCK.FENCE) {
-    const joins = world ? (fenceJoins(world, wx - 1, ty) ? 1 : 0) | (fenceJoins(world, wx + 1, ty) ? 2 : 0) : 3;
+    const joins = world ? fenceMask(world, wx, ty) : 3;
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
+    if (world) {
+      // Down to the half block or slope below, and never over it.
+      const drop = footDrop(world, wx, ty);
+      if (drop) {
+        const under = sy + ts;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(sx, under);
+        ctx.lineTo(sx + ts, under);
+        ctx.lineTo(sx + ts, under + drop[1] * ts);
+        ctx.lineTo(sx, under + drop[0] * ts);
+        ctx.closePath();
+        ctx.clip();
+        drawFurniturePiece(ctx, sx, under, ts, id, { light: shade, joins: 12 });
+        ctx.restore();
+      }
+      // A door's frame stands a little inside its tile, so the rails reach in to it.
+      for (const side of [-1, 1]) {
+        const next = oakOf(getTile(world, wx + side, ty));
+        if (next !== BLOCK.DOOR && next !== BLOCK.DOOR_TOP) continue;
+        const reach = side * ts * 0.1;
+        ctx.save();
+        ctx.beginPath();
+        // Lapped by a pixel, or a hair of sky shows where the two meet.
+        ctx.rect(side < 0 ? sx + reach : sx + ts - 1, sy, ts * 0.1 + 1, ts);
+        ctx.clip();
+        drawFurniturePiece(ctx, sx + reach, sy, ts, id, { light: shade, joins: joins & 3 });
+        ctx.restore();
+      }
+    }
   } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isBed(id) || oakOf(id) === BLOCK.CHEST
       || id === BLOCK.FURNACE || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || oakOf(id) === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
@@ -1924,7 +1984,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       // A crystal gives its own light, so it never fades into the dark.
       light: id === BLOCK.HEART_CRYSTAL ? Math.max(0.9, shade) : shade, doorOpen, treasure,
       doorShape: oakOf(id) === BLOCK.DOOR && world && oakOf(getTile(world, wx, ty - 1)) !== BLOCK.DOOR_TOP ? 'short' : null,
-      seed: wx * 3 + (ty || 0), now: performance.now(),
+      seed: wx * 3 + (ty || 0), now: performance.now(), flip: isBed(id) && flipped(world, wx, ty),
     });
   } else if (isCrop(id)) {
     const stage = world ? cropStage(world, wx, ty) : 3;
@@ -2259,7 +2319,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   const { tray } = hud;
   const numbers = hud.slots.map(r => (ui.keyHints ? (ui.slotKeys ? ui.slotKeys[r.i] : r.i + 1) : null));
   if (!bare) drawCached(ctx, 'hotbar', tray.x - 6, tray.y - 6, tray.w + 12, tray.h + 12,
-    JSON.stringify([inv.hotbar, inv.selected, fx.pop, numbers]), (g) => {
+    JSON.stringify([inv.hotbar, inv.selected, fx.pop, numbers, ui.turnHeld]), (g) => {
       drawTray(g, tray);
       // The selected slot is drawn last: it is larger and overlaps its neighbours.
       const order = hud.slots.filter(r => r.i !== inv.selected).concat(hud.slots[inv.selected] || []);
@@ -2267,7 +2327,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
         const i = r.i;
         drawHotbarSlot(g, r, inv.hotbar[i], {
           selected: i === inv.selected, pop: fx.pop, number: numbers[i],
-        }, drawItemIcon);
+        }, i === inv.selected && ui.turnHeld && ui.turnHeld.left ? drawTurnedIcon : drawItemIcon);
       }
     });
   if (fx.name && !bare) {
@@ -2359,12 +2419,6 @@ function drawGuide(ctx, ui) {
   }
   // Above CRAFT sit the count buttons, so there it points from inside the button's bare end.
   if (at) drawArrow(ctx, at, ui.reducedMotion, at.kind === 'craft');
-}
-
-/** A fence reaches to another fence or to a full block. */
-function fenceJoins(world, x, y) {
-  const t = getTile(world, x, y);
-  return oakOf(t) === BLOCK.FENCE || (isSolid(world, x, y) && !isWalkThrough(t) && !isPlatform(t));
 }
 
 export function drawItemIcon(ctx, x, y, s, id) {

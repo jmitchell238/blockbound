@@ -12,6 +12,7 @@ import { blocksWay, bodySolid } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
 import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
+import { isTurnable } from '../interact/turn.js';
 
 /** Clear when this close to a pure go-target (tiles). */
 const ARRIVE_GO = 0.5;
@@ -21,6 +22,8 @@ const ARRIVE_ACT = Math.min(REACH - 0.35, 3.4);
 const STUCK_SEC = 3.2;
 /** Clear orders that are moving but getting no nearer after this long. */
 const NO_PROGRESS_SEC = 6;
+/** Seconds he stands by a chair, bed or slope before digging it. */
+export const TURN_WAIT = 1.2;
 /** Max staged orders so a 4-year-old can't infinite-queue. */
 const MAX_QUEUE = 24;
 
@@ -137,7 +140,10 @@ export function queueMine(input, world, tx, ty) {
     return 'cancel';
   }
   if (q.length >= MAX_QUEUE) return 'full';
-  q.push(makeAction('mine', tx, ty));
+  const job = makeAction('mine', tx, ty);
+  // Time to press Turn before the dig starts.
+  if (isTurnable(getTile(world, tx, ty))) job.wait = TURN_WAIT;
+  q.push(job);
   input._navStuckT = 0;
   input.camUserPanned = false;
   input.panFreelookT = 0;
@@ -149,7 +155,7 @@ export function queueMine(input, world, tx, ty) {
  * Stage place at tile with a specific block id (toggle cancel).
  * @returns {'set'|'cancel'|'full'}
  */
-export function queuePlace(input, tx, ty, blockId) {
+export function queuePlace(input, tx, ty, blockId, left) {
   const q = ensureKidsQueue(input);
   const idx = findQueued(q, 'place', tx, ty);
   if (idx >= 0) {
@@ -158,7 +164,7 @@ export function queuePlace(input, tx, ty, blockId) {
     return 'cancel';
   }
   if (q.length >= MAX_QUEUE) return 'full';
-  q.push(makeAction('place', tx, ty, { blockId }));
+  q.push(makeAction('place', tx, ty, { blockId, left }));
   input._navStuckT = 0;
   input.camUserPanned = false;
   input.panFreelookT = 0;
@@ -354,6 +360,11 @@ export function applyKidsNav(player, world, input, dt) {
     return out;
   }
 
+  if (action.kind === 'mine' && action.wait > 0) {
+    action.wait -= dt;
+    return out;
+  }
+
   if (action.kind === 'mine') {
     // Keep mining until tile is gone (updatePlayer does the dig)
     input.mineTx = action.tx;
@@ -380,7 +391,7 @@ export function applyKidsNav(player, world, input, dt) {
   }
 
   if (action.kind === 'place') {
-    out.placed = { tx: action.tx, ty: action.ty, blockId: action.blockId };
+    out.placed = { tx: action.tx, ty: action.ty, blockId: action.blockId, left: action.left };
     q.shift();
     input._navStuckT = 0;
     syncMoveTargetFromQueue(input);

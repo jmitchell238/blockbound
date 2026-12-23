@@ -10,6 +10,8 @@ import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/tr
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
 import { isFence, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isTurnable, isSlopeKind, isFurnitureTurnable, autoLeft, slopeFacing } from '../interact/turn.js';
+import { setTurned } from '../interact/meta.js';
 import { placePortal } from '../interact/portals.js';
 import { decorSupported } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
@@ -836,7 +838,7 @@ export function isAttachableBlock(blockId) {
  * Try to place a block. On success returns { tx, ty } of the cell written.
  * Tap solid wall with torch/ladder/campfire → places on the face toward the player.
  */
-export function tryPlace(p, world, tx, ty, blockId) {
+export function tryPlace(p, world, tx, ty, blockId, turn) {
   if (p.placeCooldown > 0) return false;
   if (!isBlockItem(blockId)) return false;
   if (blockId === BLOCK.LAVA || blockId === BLOCK.BEDROCK || blockId === BLOCK.WATER) return false;
@@ -947,7 +949,10 @@ export function tryPlace(p, world, tx, ty, blockId) {
     setTile(world, placeTx, placeTy - 1, BLOCK.LAMP_TOP);
   }
 
-  setTile(world, placeTx, placeTy, faced(blockId, p.facing));
+  // `turn` is the way he chose with Turn; without one it is worked out here.
+  const left = isTurnable(blockId) && (turn ?? autoLeft(world, blockId, placeTx, placeTy, p.facing));
+  setTile(world, placeTx, placeTy, isSlopeKind(blockId) ? slopeFacing(blockId, left) : blockId);
+  if (isFurnitureTurnable(blockId) && world.meta) setTurned(world.meta, wrapX(placeTx), placeTy, left);
   p.placeCooldown = 0.12;
   const out = { tx: wrapX(placeTx), ty: placeTy };
   if (blockId === BLOCK.TORCH) {

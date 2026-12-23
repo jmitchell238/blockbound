@@ -75,7 +75,7 @@ export function additionsFault(before, after, rows, results, saved) {
     }
   };
   const treasure = meta.treasure || {};
-  for (const name of ['chests', 'signText', 'portals', 'crops', 'pots', 'torchFacing', 'lanternMode', 'openDoors', 'liquid']) {
+  for (const name of ['chests', 'signText', 'portals', 'crops', 'pots', 'torchFacing', 'turned', 'lanternMode', 'openDoors', 'liquid']) {
     for (const key in meta[name] || {}) {
       if (!(name === 'chests' && treasure[key])) note(...key.split(',').map(Number));
     }

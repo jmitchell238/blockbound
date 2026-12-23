@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.147" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.148" />
   <script>
     (function () {
-      var BUILD = '1.9.147';
+      var BUILD = '1.9.148';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -91,6 +91,7 @@
   <link rel="modulepreload" href="js/interact/portals.js" />
   <link rel="modulepreload" href="js/interact/stations.js" />
   <link rel="modulepreload" href="js/interact/townsfolk.js" />
+  <link rel="modulepreload" href="js/interact/turn.js" />
   <link rel="modulepreload" href="js/interact/unlocks.js" />
   <link rel="modulepreload" href="js/interact/use.js" />
   <link rel="modulepreload" href="js/interact/villagers.js" />
@@ -512,6 +513,7 @@
     <button id="btnResetRoom" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Start this room again"><i class="pic pic-glyph" aria-hidden="true">🔄</i><span class="lbl">Reset</span><kbd class="key"></kbd></button>
     <button id="btnLeaveShrine" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Leave the shrine"><i class="pic pic-glyph" aria-hidden="true">🚪</i><span class="lbl">Leave</span><kbd class="key"></kbd></button>
     <button id="btnUndoLastBuild" class="icon-btn chrome-btn play-chrome undo-build-btn hidden" type="button" title="Undo the last build"><i class="pic pic-undo" aria-hidden="true"></i><span class="lbl">Undo</span><kbd class="key"></kbd></button>
+    <button id="btnTurn" class="icon-btn chrome-btn play-chrome turn-btn hidden" type="button" title="Turn it to face the other way"><svg class="turn-ico" viewBox="0 0 32 32" aria-hidden="true"><path class="edge" d="M7.5 20a9 9 0 1 1 15.4 4.4"/><path class="edge" d="M27 18.5v8.5h-8.5z"/><path class="line" d="M7.5 20a9 9 0 1 1 15.4 4.4"/><path class="head" d="M27 18.5v8.5h-8.5z"/></svg><span class="lbl">Turn</span><kbd class="key"></kbd></button>
     <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><i class="pic" aria-hidden="true"></i><span class="lbl">Use</span><kbd class="key"></kbd></button>
   </div>
 
@@ -519,6 +521,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.147"></script>
+  <script type="module" src="js/main.js?v=1.9.148"></script>
 </body>
 </html>

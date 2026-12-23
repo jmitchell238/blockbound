@@ -856,6 +856,11 @@ body.has-keys .play-chrome .key:not(:empty) { display: block; }
   border: 2px solid #3a2800;
 }
 .creative-btn { --rim: #8fe0b4; --top: #48a578; --bottom: #256a4c; --plate: #174a35; --lip: #0e2e21; }
+.turn-btn { --rim: #e6c4ff; --top: #9a6ad0; --bottom: #65409c; --plate: #472b73; --lip: #2a1946; }
+.turn-btn .turn-ico { width: 56%; height: 56%; display: block; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.turn-ico .edge { stroke: #24123c; stroke-width: 7.5; }
+.turn-ico .line { stroke: #fff; stroke-width: 4; }
+.turn-ico .head { stroke: #fff; stroke-width: 2; fill: #fff; }
 .fly-btn { --rim: #9ad2ff; --top: #4c97de; --bottom: #275f9f; --plate: #1a4375; --lip: #10294a; }
 .fly-btn.is-on {
   --rim: #fff3a8;

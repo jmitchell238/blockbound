@@ -133,7 +133,11 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
   const rowY = (landscape ? 4 : 146) + top;
   const row = [];
   for (let i = 0; i <= cheats; i++) row.push(box(edge - (i + 1) * s - i * g, rowY));
-  return { size: s, gap: g, menu, bag, craft, blocks, fly, act, cheats: row.slice(0, cheats), undo: row[cheats] };
+  // Turn sits by the action button: beside it, or above it on a tall screen.
+  // Flying adds a HIT pad there, so then it goes the other side of that pad.
+  const turn = !landscape ? box(act.x + (a - s) / 2, act.y - g - s)
+    : box((CHROME.flying ? W - attackPad(true).right - attackPad(true).r : act.x) - g - s, act.y + (a - s) / 2);
+  return { size: s, gap: g, menu, bag, craft, blocks, fly, act, turn, cheats: row.slice(0, cheats), undo: row[cheats] };
 }
 
 /**

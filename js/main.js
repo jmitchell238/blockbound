@@ -20,6 +20,7 @@ import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
 import { placeChrome, faceButton, setWord, syncKeyBadges, ICONS } from './ui/playChrome.js';
+import { CHROME } from './render/hudLayout.js';
 import { makeControlsPage } from './ui/controlsPage.js';
 import { actionFor } from './input/keys.js';
 import { drawTitleScene } from './render/titleScene.js';
@@ -257,7 +258,8 @@ function setScreen(name) {
       el.classList.add('hidden');
       return;
     }
-    el.classList.toggle('hidden', !isPlay);
+    // Turn shows only while there is something to turn.
+    el.classList.toggle('hidden', !isPlay || el.id === 'btnTurn');
   });
   // creative chrome only when playing creative
   if (!isPlay) syncCreativeChrome(null);
@@ -290,6 +292,19 @@ function syncTouchActButton(session) {
   else if (act.kind === 'attack') btn.classList.add('act-hit');
   else if (act.label === 'Sail' || act.label === 'Leave') btn.classList.add('act-boat');
   else btn.classList.add('act-use');
+}
+
+/** Turn: there while a turnable thing is in his hand or targeted. */
+function syncTurnButton(session) {
+  const btn = document.getElementById('btnTurn');
+  if (!btn) return;
+  const show = screenName === 'play' && !!(session && session.ui && session.ui.turnShow);
+  btn.classList.toggle('hidden', !show);
+  const flying = !!(show && session.player.flying);
+  if (show && flying !== !!CHROME.flying) {
+    CHROME.flying = flying;
+    placeChrome(cv);
+  }
 }
 
 /**
@@ -1326,6 +1341,7 @@ function frameBody(now) {
     }
     watchFrameRate(frameMs, now, s);
     syncTouchActButton(s);
+    syncTurnButton(s);
     syncUndoBuildButton(s);
     syncSignPanel();
     syncChromeForPanels(s);
@@ -1364,6 +1380,7 @@ function frameBody(now) {
     if (!openingWorld || canvasEmpty) drawMenuBackdrop(ctx, now);
     canvasEmpty = false;
     syncTouchActButton(null);
+    syncTurnButton(null);
     syncUndoBuildButton(null);
   }
 }
@@ -1669,6 +1686,10 @@ function wireUI() {
     }
     s.input.flyToggle = true;
     uiToast(s, s.player.flying ? 'Toggling fly…' : 'Toggling fly…');
+  });
+  bindPlayChrome('btnTurn', () => {
+    const s = getSession();
+    if (s && s.input) s.input.turnPressed = true;
   });
   bindPlayChrome('btnTouchAct', () => {
     const s = getSession();

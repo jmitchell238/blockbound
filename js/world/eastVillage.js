@@ -47,6 +47,11 @@ function post(p, x, g, tall) {
   for (let y = g - tall; y < g; y++) p.set(x, y, BLOCK.RED_POST);
 }
 
+/** Turn a chair to face left, toward its table. */
+export function faceLeft(p, x, y) {
+  (p.meta.turned || (p.meta.turned = Object.create(null)))[p.key(x, y)] = 1;
+}
+
 /** Returns where its folk may live, as villages.js does. `x` is the left eave column. */
 export function eastHouse(p, rng, x, g, plot, roof, pot) {
   const { set, wall } = p;
@@ -116,6 +121,7 @@ export function eastHouse(p, rng, x, g, plot, roof, pot) {
   set(col(1), g - 1, BLOCK.RUG);
   set(col(2), g - 1, BLOCK.SPRUCE_TABLE);
   set(col(3), g - 1, BLOCK.SPRUCE_CHAIR);
+  if (!flip) faceLeft(p, col(3), g - 1);
   if (inner >= 6) pot(p, col(inner - 1), g, rng() < 0.5 ? 'seed_berry' : BLOCK.LEAVES);
   set(col(1), g - high, BLOCK.PAPER_LANTERN);
   set(col(0), g - 2, BLOCK.SPRUCE_SHELF);
