@@ -14,6 +14,7 @@ import {
 } from './ui/cheatPanel.js';
 import { applyCheats } from './session/debugActions.js';
 import { openBuildMenu } from './ui/buildMenu.js';
+import { watchScrollHints } from './ui/scrollHint.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
@@ -1061,7 +1062,8 @@ function syncBlockSearch(ui) {
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
   const builds = !document.getElementById('prefabsPanel').classList.contains('hidden');
-  const open = builds || menuPanelOpen() || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
+  // Look and the sign box are on the stage, which the buttons float above.
+  const open = builds || menuPanelOpen() || wardrobe.isOpen || !document.getElementById('signPanel').classList.contains('hidden') || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1453,10 +1455,16 @@ function wireUI() {
     });
   }
 
-  document.getElementById('btnHow').addEventListener('click', () => {
-    const shut = document.getElementById('howPanel').classList.toggle('hidden');
+  const howBtn = document.getElementById('btnHow');
+  howBtn.addEventListener('click', () => {
+    const panel = document.getElementById('howPanel');
+    const shut = panel.classList.toggle('hidden');
     document.getElementById('screenTitle').classList.toggle('how-open', !shut);
-    document.getElementById('btnHow').textContent = shut ? 'How to Play' : 'Close Help';
+    howBtn.textContent = shut ? 'How to Play' : '✕ Close';
+    howBtn.classList.toggle('menu-exit', !shut);
+    // The same button is the way out, so it goes to where every menu has one.
+    if (shut) document.getElementById('btnSingleplayer').after(howBtn);
+    else panel.querySelector('.menu-head').prepend(howBtn);
   });
   document.getElementById('btnOptions').addEventListener('click', showOptions);
   document.getElementById('btnGraphics').addEventListener('click', cycleGraphics);
@@ -1884,6 +1892,7 @@ preferKidsOnTouch(); // iPad / phones → Kids controls (unless parent chose Cla
 selectedListId = save.worldId || null;
 resizeCanvas();
 wireUI();
+watchScrollHints(document.getElementById('stage'));
 pickSplash();
 updateMuteButtons();
 updateControlModeUi();

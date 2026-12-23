@@ -89,8 +89,8 @@ input, textarea {
   /* One full-width column: cards size themselves as a share of it, and an
      auto column would shrink to fit them instead (a 230px Options card). */
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  align-content: center;
   padding: 16px 14px;
   background: linear-gradient(180deg, rgba(10, 30, 40, 0.55), rgba(10, 20, 16, 0.72));
   box-sizing: border-box;
@@ -109,10 +109,12 @@ input, textarea {
   margin: 0 auto;
   justify-self: center;
   align-self: center;
-  overflow-x: hidden;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
+  /* Head and foot hold still; only .menu-body scrolls. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
   /* The same panel as the Backpack and Craft window (windowBox). */
   background: #12301f;
   border: 3px solid #081710;
@@ -121,21 +123,82 @@ input, textarea {
   box-shadow: inset 0 0 0 1.5px #3f7a54, 0 4px 0 rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
   text-align: center;
   pointer-events: auto;
-  -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
-.menu-card::-webkit-scrollbar {
-  width: 6px;
+.menu-card > * { flex-shrink: 0; }
+
+/* ——— The header of every menu: the way out, then the title ——— */
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-.menu-card::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 6px;
+.menu-head .menu-title { flex: 1; min-width: 0; margin: 0; text-align: center; }
+.menu-head button.menu-exit {
+  flex: none;
+  width: 96px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0 0 4px;
+  padding: 0 6px;
+  font-size: 0.9rem;
+  white-space: nowrap;
 }
-.menu-card::-webkit-scrollbar-track {
-  background: transparent;
+.menu-card > .menu-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 2px 4px 6px;
 }
+.menu-foot { margin-top: 8px; padding-bottom: 4px; }
+.menu-foot > button { margin-top: 0; }
+.menu-foot > button + button { margin-top: 8px; }
+
+/* ——— Anything that scrolls (the fade and arrow are js/ui/scrollHint.js) ——— */
+#stage * { scrollbar-width: thin; scrollbar-color: #5d9a74 rgba(3, 11, 7, 0.55); }
+#stage :is(.menu-body, .world-grid, .build-tabs, .ward-options) {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding: 28px;
+}
+#stage .build-tabs { touch-action: pan-x; }
+.scroll-hint {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  --hint-bg: 18, 48, 31;
+  line-height: 0;
+}
+.scroll-hint.hidden { display: none; }
+.scroll-hint i {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scroll-hint i.hidden { display: none; }
+.scroll-hint i[data-edge="up"], .scroll-hint i[data-edge="down"] { left: 0; right: 0; height: 30px; }
+.scroll-hint i[data-edge="left"], .scroll-hint i[data-edge="right"] { top: 0; bottom: 0; width: 34px; }
+.scroll-hint i[data-edge="up"] { top: 0; align-items: flex-start; background: linear-gradient(rgb(var(--hint-bg)) 8%, rgba(var(--hint-bg), 0)); }
+.scroll-hint i[data-edge="down"] { bottom: 0; align-items: flex-end; background: linear-gradient(rgba(var(--hint-bg), 0), rgb(var(--hint-bg)) 92%); }
+.scroll-hint i[data-edge="left"] { left: 0; justify-content: flex-start; background: linear-gradient(90deg, rgb(var(--hint-bg)) 8%, rgba(var(--hint-bg), 0)); }
+.scroll-hint i[data-edge="right"] { right: 0; justify-content: flex-end; background: linear-gradient(90deg, rgba(var(--hint-bg), 0), rgb(var(--hint-bg)) 92%); }
+.scroll-hint i::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  filter: drop-shadow(0 1px 1px #000);
+}
+.scroll-hint i[data-edge="up"]::after { border-top-width: 0; border-bottom-color: #ffe28a; animation: hint-y 1.2s ease-in-out infinite; }
+.scroll-hint i[data-edge="down"]::after { border-bottom-width: 0; border-top-color: #ffe28a; animation: hint-y 1.2s ease-in-out infinite; }
+.scroll-hint i[data-edge="left"]::after { border-left-width: 0; border-right-color: #ffe28a; }
+.scroll-hint i[data-edge="right"]::after { border-right-width: 0; border-left-color: #ffe28a; }
+@keyframes hint-y { 50% { translate: 0 -2px; } }
+@media (prefers-reduced-motion: reduce) { .scroll-hint i::after { animation: none !important; } }
 
 .worlds-card,
 .create-card {
@@ -235,6 +298,8 @@ button.ghost.danger {
 }
 
 .how {
+  display: flex;
+  flex-direction: column;
   text-align: left;
   margin-top: 12px;
   padding: 12px;
@@ -245,6 +310,13 @@ button.ghost.danger {
   color: #d0e8da;
   line-height: 1.45;
 }
+.how .menu-head { flex: none; }
+.how .menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.how .scroll-hint { --hint-bg: 16, 24, 36; }
 .how ol { margin: 0; padding-left: 1.2rem; }
 .how li { margin: 0.35rem 0; }
 .how .inspired {
@@ -372,8 +444,14 @@ button.ghost.danger {
   flex-shrink: 0;
   margin-bottom: 10px;
 }
-.mc-worlds-header .menu-title { margin-bottom: 2px; }
+.mc-worlds-header .menu-head { margin-bottom: 0; }
 .mc-worlds-header .menu-sub { margin: 0; }
+/* Short and wide: who is playing joins the header row, so a whole card shows. */
+@media (max-height: 480px) {
+  body.landscape .mc-worlds-header { display: flex; align-items: center; gap: 8px; }
+  body.landscape .mc-worlds-header .menu-head { flex: 1; min-width: 0; }
+  body.landscape .mc-worlds-header .who-btn { margin: 0 0 4px; max-width: 48%; }
+}
 
 .world-grid {
   flex: 1 1 auto;
@@ -381,13 +459,11 @@ button.ghost.danger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  overflow-y: auto;
-  padding: 4px 2px 8px;
-  -webkit-overflow-scrolling: touch;
   /* body sets touch-action:none for the canvas; without this the grid can't
      be flicked on a tablet and the lower worlds are unreachable. */
+  overflow-y: auto;
   touch-action: pan-y;
-  overscroll-behavior: contain;
+  padding: 4px 2px 8px;
   align-content: start;
   /* Rows must keep their content height. Left as `auto` they collapse under
      space pressure (cards clipped to the thumbnail) instead of overflowing,
@@ -548,13 +624,13 @@ button.ghost.danger {
 }
 .mc-worlds-footer .primary { margin-top: 0; }
 .mc-worlds-footer .secondary { margin-top: 8px; }
+.mc-worlds-footer.menu-foot > button + button { margin-top: 8px; }
 
 /* Edit world panel */
 .edit-card {
   width: min(380px, 100%);
   text-align: left;
 }
-.edit-card .menu-title { text-align: center; }
 .edit-meta {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -888,6 +964,8 @@ body.landscape .create-card {
   max-width: 600px;
   margin: 0 auto;
   justify-self: center;
+}
+body.landscape .create-card > .menu-body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px 16px;
@@ -896,11 +974,6 @@ body.landscape .create-card {
 body.landscape .world-list {
   max-height: min(200px, 38vh);
 }
-body.landscape .create-card .menu-title {
-  grid-column: 1 / -1;
-  text-align: center;
-}
-body.landscape .create-card .menu-actions,
 body.landscape .create-card .gen-overlay {
   grid-column: 1 / -1;
 }
@@ -925,6 +998,7 @@ body.landscape .mode-row-4 {
      take ~44px and give that height back to the grid. */
   .mc-worlds-footer { flex-direction: row; gap: 8px; }
   .mc-worlds-footer button { flex: 1 1 0; }
+  .mc-worlds-footer.menu-foot > button + button { margin-top: 0; }
   .world-card-body { padding: 4px 8px 6px; }
   .world-card-name { font-size: 0.82rem; }
   .world-card-mode { font-size: 0.6rem; padding: 1px 5px; }
@@ -953,12 +1027,8 @@ body.landscape .mode-row-4 {
   width: min(620px, 96%);
   height: calc(100% - 12px);
   max-height: 560px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
   padding: 12px 10px 10px;
 }
-.prefabs-card > * { flex-shrink: 0; }
 
 .build-tabs {
   display: flex;
@@ -967,9 +1037,7 @@ body.landscape .mode-row-4 {
   touch-action: pan-x;
   overscroll-behavior: contain;
   padding: 4px 2px 6px;
-  scrollbar-width: none;
 }
-.build-tabs::-webkit-scrollbar { display: none; }
 .menu-card .build-tab {
   flex: 1 0 auto;
   width: auto;
@@ -990,16 +1058,11 @@ body.landscape .mode-row-4 {
 
 .prefabs-card #prefabsContent {
   flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   grid-auto-rows: max-content;
   gap: 8px;
   padding: 4px;
-  scrollbar-width: thin;
 }
 
 .menu-card .build-card {
@@ -1047,8 +1110,6 @@ body.landscape .mode-row-4 {
   line-height: 1.25;
   color: var(--muted);
 }
-.prefabs-card .menu-actions { margin-top: 6px; }
-.prefabs-card .menu-actions button { margin-top: 0; }
 
 /* ——— Title screen ———
    Sized in --u (screen pixels per stage unit, set by resizeCanvas) so the menu
@@ -1102,8 +1163,13 @@ body.landscape .mode-row-4 {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .title-menu .who-btn { grid-column: 1 / -1; }
-/* Help needs the room, and is closed with its own button. */
+/* Help needs the room; its Close button moves up into it. */
 .title-screen.how-open .who-btn { display: none; }
+.title-screen.how-open #btnOptions { grid-column: 1 / -1; }
+.title-screen .how .menu-head button.menu-exit,
+body.landscape .title-screen .how .menu-head button.menu-exit {
+  width: 96px; height: 44px; min-height: 44px; padding: 0 6px; border-radius: 14px; font-size: 14px;
+}
 /* The corner tag already shows the version here. */
 .title-screen .ver { display: none; }
 .title-screen .how {
@@ -1111,16 +1177,9 @@ body.landscape .mode-row-4 {
   z-index: 3;
   inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 206);
   margin: 0;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  background: rgba(16, 24, 36, 0.94);
+  background: rgba(16, 24, 36, 0.97);
   font-size: max(14px, calc(var(--u) * 12));
-  padding: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 34);
-  /* Fade the last lines so it is plain there is more below. */
-  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u) * 34), rgba(0, 0, 0, 0.25));
-  mask-image: linear-gradient(#000 calc(100% - var(--u) * 34), rgba(0, 0, 0, 0.25));
+  padding: calc(var(--u) * 10) calc(var(--u) * 12);
 }
 .title-screen .how li { margin-bottom: 0.5em; }
 
@@ -1139,17 +1198,8 @@ body.landscape .title-screen .how {
 }
 
 /* ——— Options > Controls ——— */
-.keys-card { display: flex; flex-direction: column; }
-.keys-card > * { flex-shrink: 0; }
 #keyMessage { text-align: center; min-height: 2.6em; margin: 2px 0 4px; font-weight: 700; color: var(--text); }
-.keys-card #keyList {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  text-align: left;
-}
+.keys-card #keyList { text-align: left; }
 .key-row {
   display: flex;
   align-items: center;
@@ -1173,8 +1223,7 @@ button.key-btn {
   color: #fff;
 }
 button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
-.keys-foot { display: flex; gap: 8px; }
-.keys-foot button { margin-top: 10px; }
+.keys-foot button { margin-top: 0; }
 
 /* Over the canvas and the play buttons; main.js places it. */
 .block-search {
@@ -1223,17 +1272,22 @@ button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
 .ward-card {
   width: min(760px, 100%);
   max-height: 100%;
+  padding: 12px;
+}
+.ward-card .menu-title { margin: 0; overflow-wrap: anywhere; }
+.ward-card > .menu-body {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
 }
-.ward-card > * { flex-shrink: 0; }
-.ward-card .menu-title { margin: 0; overflow-wrap: anywhere; }
+.ward-card > .menu-body > * { flex-shrink: 0; }
+.ward-card .menu-foot { padding-bottom: 0; }
+.menu-head .ward-input { flex: 1.3 1 0; width: auto; min-width: 0; height: 44px; margin: 0 0 4px; font-size: 16px; }
+body.portrait .view-editor .menu-title { display: none; }
 .ward-card button, .ward-ask button { margin: 0; }
 .ward-foot { display: flex; gap: 8px; align-items: center; justify-content: center; }
 .ward-foot button { width: auto; min-width: 100px; flex: 1 1 0; }
-.ward-foot .ward-input { flex: 2 1 0; min-width: 0; min-height: 44px; font-size: 16px; }
 
 .ward-edit { display: flex; gap: 10px; min-height: 0; flex: 1 1 auto !important; }
 .ward-left { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
@@ -1277,11 +1331,6 @@ button.ward-option { padding: 2px 2px 4px; font-size: 0.74rem; line-height: 1.15
 button.ward-option.chosen { background: #2e6b3f; }
 .ward-option .ward-thumb { width: 100%; max-width: 112px; height: auto; aspect-ratio: 1; }
 .ward-scroll { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-button.ward-more {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 2px; width: auto; min-width: 96px; min-height: 34px;
-  padding: 4px 14px; border-radius: 17px; background: #ffe28a; color: #2a1c08; font-weight: 800;
-  box-shadow: 0 -10px 18px 6px rgba(3, 11, 7, 0.6);
-}
 .ward-colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; padding: 2px; }
 button.ward-colour { min-height: 46px; border: 3px solid #030b07; border-radius: 10px; padding: 0; }
 button.ward-colour.chosen { outline: 3px solid #fff; outline-offset: 1px; }
@@ -1333,7 +1382,7 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
   background: conic-gradient(#ff3b3b, #ffd43b, #4cd964, #3bd4ff, #5b6bff, #d94bff, #ff3b3b);
 }
 .ward-picker { width: min(460px, 100%); }
-.ward-picker .menu-title { margin: 0; font-size: 1.1rem; }
+.ward-picker .menu-title { font-size: 1.1rem; }
 .ward-pickbody { display: flex; gap: 10px; }
 .ward-pickshow { display: flex; flex-direction: column; gap: 8px; width: 34%; flex: none; }
 .ward-picker .ward-pickhero { flex: 1 1 0; width: 100%; height: auto; min-height: 100px; }
@@ -1352,11 +1401,12 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: start center;
-  padding: 8% 14px 0;
+  padding: 4% 14px 8px;
   background: rgba(3, 10, 6, 0.72);
 }
-.ward-ask { display: flex; flex-direction: column; gap: 10px; }
+.ward-ask .menu-body > * + * { margin-top: 10px; }
 .ward-ask .field-input { font-size: 16px; min-height: 44px; }
 .ward-slot .create-plus, .ward-new .create-plus { font-size: 2.2rem; line-height: 1; }
 @media (max-height: 480px) {
@@ -1394,16 +1444,7 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
   color: var(--mint);
   text-align: center;
 }
-.panel-scroll {
-  flex: 1 1 0 !important;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  padding: 2px 4px 6px;
-  scrollbar-width: thin;
-}
+.menu-card > .panel-scroll { flex: 1 1 0; }
 .cheat-group {
   margin: 8px 0 4px;
   font-size: 0.78rem;
@@ -1472,9 +1513,6 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
 #cheatsContainer .cheat-grid { grid-template-columns: minmax(0, 1fr); }
 #cheatsContainer { margin-bottom: 8px; }
 
-.debug-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.debug-head .menu-title { margin: 0; }
-.menu-card .debug-head button { width: auto; min-height: 44px; margin: 0; padding: 6px 14px; }
 .debug-card .build-tab { font-size: 0.8rem; }
 .debug-grid {
   display: grid;

@@ -112,7 +112,6 @@ export function makeWardrobe({ root, onChange }) {
   let edit = null;              // { slot, name, look, past, isNew, newPlayer, tab, model }
   let pictures = [];            // still ones, painted once they have a size
   let painted = 0;              // how many of them have been
-  let below = null;             // shows or hides the "More" sign
   let keep = null;              // the tile just tapped, to hold in place
   let moving = null;            // the large preview
   let clock = 0, last = 0, stale = false;
@@ -130,15 +129,31 @@ export function makeWardrobe({ root, onChange }) {
   }
 
   /** Views queue their pictures while being built, so call this first. */
-  const fresh = () => { pictures = []; painted = 0; below = null; };
+  const fresh = () => { pictures = []; painted = 0; };
 
-  function page(title, ...parts) {
+  /** The way out and the title, the part that scrolls, then what stays at the bottom. */
+  function frame(box, exit, title, parts, foot = [], ...extra) {
+    const head = el('header', 'menu-head');
+    head.append(exit, el('h2', 'menu-title', title), ...extra);
+    const body = el('div', 'menu-body');
+    body.append(...parts);
+    box.append(head, body);
+    if (foot.length) {
+      const bottom = el('div', 'menu-foot ward-foot');
+      bottom.append(...foot);
+      box.append(bottom);
+    }
+    return body;
+  }
+
+  const exitButton = (cls, text, onClick) => button('secondary menu-exit ' + cls, text, onClick);
+
+  function page(exit, title, parts, foot, ...extra) {
     moving = null;
     closeDialog();
     card.textContent = '';
     card.className = 'menu-card ward-card view-' + view;
-    card.append(el('h2', 'menu-title', title), ...parts);
-    card.scrollTop = 0;
+    return frame(card, exit, title, parts, foot, ...extra);
   }
 
   // ---- dialogs: the game's own, never the browser's
@@ -153,8 +168,7 @@ export function makeWardrobe({ root, onChange }) {
   function ask(title, body, yes, onYes, field) {
     closeDialog();
     const box = el('div', 'menu-card ward-ask');
-    box.append(el('h2', 'menu-title', title));
-    if (body) box.append(el('p', 'menu-sub', body));
+    const parts = body ? [el('p', 'menu-sub', body)] : [];
     let input = null;
     if (field != null) {
       input = el('input', 'field-input');
@@ -170,12 +184,10 @@ export function makeWardrobe({ root, onChange }) {
         if (e.key === 'Enter') go();
         if (e.key === 'Escape') closeDialog();
       });
-      box.append(input);
+      parts.push(input);
     }
     const go = () => { const v = input && input.value; closeDialog(); onYes(v); };
-    const row = el('div', 'menu-actions-row');
-    row.append(button('secondary', 'Cancel', closeDialog), button('primary', yes, go));
-    box.append(row);
+    frame(box, exitButton('ward-no', '← Cancel', closeDialog), title, parts, [button('primary', yes, go)]);
     dialog.append(box);
     dialog.classList.remove('hidden');
     // Inside the tap, or the iPad keyboard will not come up.
@@ -218,12 +230,8 @@ export function makeWardrobe({ root, onChange }) {
     const body = el('div', 'ward-edit');
     body.append(left, right);
 
-    const foot = el('div', 'ward-foot');
-    foot.append(
-      button('secondary ward-switch', 'Not you? Switch player', players),
-      button('primary ward-done', 'Done', () => done()),
-    );
-    page(p.name + '\u2019s looks', body, foot);
+    page(exitButton('ward-done', 'Done', () => done()), p.name + '\u2019s looks', [body],
+      [button('secondary ward-switch', 'Not you? Switch player', players)]);
     moving = { c: big, model: makeModel(), look: () => chosen.look };
   }
 
@@ -284,11 +292,9 @@ export function makeWardrobe({ root, onChange }) {
       add.append(b);
       grid.append(add);
     }
-    const foot = el('div', 'ward-foot');
     const gone = C.removedPlayers(library);
-    if (gone.length) foot.append(button('secondary ward-removed', 'Removed (' + gone.length + ')', removed));
-    foot.append(button('primary ward-done', 'Back', profile));
-    page('Who is playing?', grid, foot);
+    page(exitButton('ward-done', '\u2190 Back', profile), 'Who is playing?', [grid],
+      gone.length ? [button('secondary ward-removed', 'Removed (' + gone.length + ')', removed)] : []);
   }
 
   function removed() {
@@ -307,10 +313,8 @@ export function makeWardrobe({ root, onChange }) {
       row.append(picture('ward-thumb', C.chosenChar(p).look, 'head'), el('span', 'ward-name', p.name), back);
       list.append(row);
     }
-    const foot = el('div', 'ward-foot');
-    foot.append(button('primary ward-done', 'Back', players));
-    page('Removed players', list,
-      el('p', 'menu-sub', full ? 'All ' + C.MAX_PLAYERS + ' places are taken.' : 'Their things are still in every world.'), foot);
+    page(exitButton('ward-done', '\u2190 Back', players), 'Removed players', [list,
+      el('p', 'menu-sub', full ? 'All ' + C.MAX_PLAYERS + ' places are taken.' : 'Their things are still in every world.')]);
   }
 
   // ---- the dressing room
@@ -470,21 +474,6 @@ export function makeWardrobe({ root, onChange }) {
     return box;
   }
 
-  /** The list of choices, with a sign when there is more of it further down. */
-  function scroller(list) {
-    const wrap = el('div', 'ward-scroll');
-    const more = button('ward-more hidden', 'More \u25BC', () => {
-      list.scrollBy({ top: list.clientHeight * 0.75, behavior: 'smooth' });
-    });
-    list.addEventListener('scroll', () => hint(list, more));
-    wrap.append(list, more);
-    below = () => hint(list, more);
-    return wrap;
-  }
-
-  const hint = (list, more) => more.classList.toggle('hidden',
-    !(list.scrollHeight - list.clientHeight - list.scrollTop > 12));
-
   /** @param {boolean} [again] the same page redrawn: keep scroll and model */
   function dress(again) {
     view = 'editor';
@@ -529,9 +518,10 @@ export function makeWardrobe({ root, onChange }) {
       b.dataset.tab = t.id;
       tabs.append(b);
     }
-    right.append(tabs, scroller(options()));
+    const list = el('div', 'ward-scroll');
+    list.append(options());
+    right.append(tabs, list);
 
-    const foot = el('div', 'ward-foot');
     const name = el('input', 'field-input ward-input');
     name.type = 'text';
     name.maxLength = C.NAME_MAX;
@@ -551,19 +541,21 @@ export function makeWardrobe({ root, onChange }) {
       e.stopPropagation();
       if (e.key === 'Enter' || e.key === 'Escape') name.blur();
     });
-    foot.append(name);
-    if (edit.isNew && !inPlay) {
-      foot.append(button('secondary ward-cancel', 'Cancel', () => (edit.newPlayer ? players() : profile())));
-    }
-    foot.append(button('primary ward-done', 'Done', finish));
+    // A new look can be given up, so there Done is the main button at the bottom.
+    const fromMenu = edit.isNew && !inPlay;
+    const exit = fromMenu
+      ? exitButton('ward-cancel', '\u2190 Cancel', () => (edit.newPlayer ? players() : profile()))
+      : exitButton('ward-done', 'Done', finish);
+    const foot = fromMenu ? [button('primary ward-done', 'Done', finish)] : [];
 
     const body = el('div', 'ward-edit');
     body.append(left, right);
-    const held = card.scrollTop;
+    const was = again && card.querySelector('.menu-body');
+    const held = was ? was.scrollTop : 0;
     const who = edit.newPlayer || me().name;
-    page(who + (edit.isNew ? ': new look' : ': edit look'), body, foot);
+    const scrolled = page(exit, who + (edit.isNew ? ': new look' : ': edit look'), [body], foot, name);
     if (again) {
-      card.scrollTop = held;
+      scrolled.scrollTop = held;
       const list = card.querySelector('.ward-options');
       list.scrollTop = at;
       // Rows that came or went above the tapped tile must not slide it away.
@@ -600,7 +592,6 @@ export function makeWardrobe({ root, onChange }) {
       view = null;
       edit = null;
       pictures = [];
-      below = null;
       moving = null;
       closeDialog();
     },
@@ -617,7 +608,6 @@ export function makeWardrobe({ root, onChange }) {
         // A few at a time: a tab can hold many.
         for (const p of pictures.slice(painted, painted += PAINT_SLICE)) paintLook(p.c, p.look, p.crop);
       }
-      if (below) below();
       if (!moving) return;
       clock += dt;
       // Stands a while, then takes a few steps.

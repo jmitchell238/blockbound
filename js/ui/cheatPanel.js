@@ -136,7 +136,7 @@ function draw() {
   const top = box.scrollTop;
   box.replaceChildren();
   document.getElementById('cheatTitle').textContent = page ? cheatById(page).name : 'Cheats';
-  document.getElementById('btnCheatPanelBack').textContent = page ? '← Back' : '← Close';
+  document.getElementById('btnCheatPanelBack').textContent = page ? '← Back' : '✕ Close';
   if (page === 'hatch') {
     const grid = el('div', 'cheat-grid');
     for (const id of SPAWN_EGG_IDS) {

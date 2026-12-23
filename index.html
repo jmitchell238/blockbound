@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.142" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.143" />
   <script>
     (function () {
-      var BUILD = '1.9.142';
+      var BUILD = '1.9.143';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -163,6 +163,7 @@
   <link rel="modulepreload" href="js/ui/controlsPage.js" />
   <link rel="modulepreload" href="js/ui/heroPicture.js" />
   <link rel="modulepreload" href="js/ui/playChrome.js" />
+  <link rel="modulepreload" href="js/ui/scrollHint.js" />
   <link rel="modulepreload" href="js/ui/toast.js" />
   <link rel="modulepreload" href="js/world/eastVillage.js" />
   <link rel="modulepreload" href="js/world/felling.js" />
@@ -204,6 +205,10 @@
       </nav>
 
       <div id="howPanel" class="how hidden">
+        <header class="menu-head">
+          <h2 class="menu-title">How to Play</h2>
+        </header>
+        <div class="menu-body">
         <ol>
           <li><b>iPad / Kids mode</b> (on by default for touch): use the <b>stick</b> or <b>tap where to walk</b>, <b>tap blocks to dig</b>, pick a block then <b>tap to build</b>. Press <b>HIT</b> to attack. A big colored button appears to <b>Open / Eat</b> — no keyboard ever needed. <b>Bag</b> and <b>Craft</b> sit by the hotbar; <b>Menu</b> is in the top left corner. Drag to look around. <b>Pinch with two fingers</b> to zoom in/out.</li>
           <li><b>Classic</b> (Options): stick + JUMP. Hold to dig, tap to place. Same big action button on tablets.</li>
@@ -241,6 +246,7 @@
           <li><b>Difficulty</b>: Creative / Easy / Normal / Hard. Creative: <b>Blocks</b> (G) for every item, plus <b>Fly</b> (Z; JUMP=up, DOWN=down, double-tap JUMP to toggle).</li>
         </ol>
         <p class="inspired">Inspired by <i>The Blockheads</i> &amp; Minecraft menus — not affiliated.</p>
+        </div>
       </div>
 
       <p id="versionMenu" class="ver"></p>
@@ -250,7 +256,10 @@
     <div class="screen menu-screen hidden" data-screen="worlds" id="screenWorlds">
       <div class="menu-card worlds-card mc-worlds-panel">
         <header class="mc-worlds-header">
-          <h2 class="menu-title">Select World</h2>
+          <div class="menu-head">
+            <button id="btnWorldsBack" class="secondary menu-exit" type="button">← Back</button>
+            <h2 class="menu-title">Select World</h2>
+          </div>
           <p class="menu-sub">Tap a world to select · double-tap to play</p>
           <button id="btnWhoWorlds" class="secondary who-btn" type="button">
             <canvas aria-hidden="true"></canvas>
@@ -261,10 +270,9 @@
         <div id="worldGrid" class="world-grid" role="listbox" aria-label="Saved worlds"></div>
         <p id="worldEmpty" class="world-empty hidden">No worlds yet — create one to start mining.</p>
 
-        <div class="mc-worlds-footer">
+        <div class="mc-worlds-footer menu-foot">
           <button id="btnPlayWorld" class="primary" type="button" disabled>Play Selected World</button>
           <button id="btnWorldAwards" class="secondary" type="button" disabled>Achievements</button>
-          <button id="btnWorldsBack" class="secondary" type="button">Back</button>
         </div>
       </div>
     </div>
@@ -278,7 +286,11 @@
     <!-- EDIT WORLD -->
     <div class="screen menu-screen hidden" data-screen="edit" id="screenEdit">
       <div class="menu-card edit-card">
-        <h2 class="menu-title">Edit World</h2>
+        <header class="menu-head">
+          <button id="btnEditBack" class="secondary menu-exit" type="button" aria-label="Back to Worlds">← Back</button>
+          <h2 class="menu-title">Edit World</h2>
+        </header>
+        <div class="menu-body">
 
         <label class="field-label" for="inputEditName">World name</label>
         <input id="inputEditName" class="field-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" />
@@ -294,10 +306,12 @@
         <p class="edit-meta" id="editMetaLine">—</p>
 
         <div class="menu-actions">
-          <button id="btnEditSave" class="primary" type="button">Save Name</button>
           <button id="btnCloneSeed" class="secondary" type="button">New World From This Seed</button>
           <button id="btnEditDelete" class="ghost danger" type="button">Delete World</button>
-          <button id="btnEditBack" class="ghost" type="button">← Back to Worlds</button>
+        </div>
+        </div>
+        <div class="menu-foot">
+          <button id="btnEditSave" class="primary" type="button">Save Name</button>
         </div>
       </div>
     </div>
@@ -305,7 +319,11 @@
     <!-- CREATE WORLD -->
     <div class="screen menu-screen hidden" data-screen="create" id="screenCreate">
       <div class="menu-card create-card">
-        <h2 class="menu-title">Create New World</h2>
+        <header class="menu-head">
+          <button id="btnCreateCancel" class="secondary menu-exit" type="button">← Cancel</button>
+          <h2 class="menu-title">Create New World</h2>
+        </header>
+        <div class="menu-body">
 
         <div class="create-col">
         <label class="field-label" for="inputWorldName">World name</label>
@@ -335,9 +353,10 @@
           <p class="gen-pct" id="genPct">0%</p>
         </div>
 
-        <div class="menu-actions">
+        </div>
+
+        <div class="menu-foot">
           <button id="btnCreatePlay" class="primary" type="button">Create New World</button>
-          <button id="btnCreateCancel" class="ghost" type="button">Cancel</button>
         </div>
       </div>
     </div>
@@ -345,7 +364,11 @@
     <!-- OPTIONS -->
     <div class="screen menu-screen hidden" data-screen="options" id="screenOptions">
       <div class="menu-card options-card">
-        <h2 class="menu-title">Options</h2>
+        <header class="menu-head">
+          <button id="btnOptionsBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Options</h2>
+        </header>
+        <div class="menu-body">
         <div class="menu-stack">
           <button id="muteBtn" class="secondary" type="button">🔊 Sound on</button>
           <button id="btnControlMode" class="secondary" type="button">Controls: Stick</button>
@@ -361,43 +384,53 @@
           <button id="btnForceUpdate" class="secondary" type="button">↻ Fix / update game</button>
           <p class="size-hint">Stuck on an old version, or menus not working? Tap Fix / update game.</p>
           <p class="size-hint">Rotate your phone or resize the window for landscape / portrait.</p>
-          <button id="btnOptionsBack" class="secondary" type="button">← Back</button>
         </div>
         <p id="versionOptions" class="ver"></p>
+        </div>
       </div>
     </div>
 
     <div class="screen menu-screen hidden" data-screen="keys" id="screenKeys">
       <div class="menu-card options-card keys-card">
-        <h2 class="menu-title">Controls</h2>
+        <header class="menu-head">
+          <button id="btnKeysBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Controls</h2>
+        </header>
         <p class="size-hint" id="keyMessage" role="status" aria-live="polite"></p>
-        <div id="keyList"></div>
-        <div class="keys-foot">
+        <div id="keyList" class="menu-body"></div>
+        <div class="keys-foot menu-foot">
           <button id="btnKeysReset" class="secondary" type="button">Reset</button>
-          <button id="btnKeysBack" class="secondary" type="button">← Back</button>
         </div>
       </div>
     </div>
 
     <div class="screen menu-screen hidden" data-screen="cheats" id="screenCheats">
       <div class="menu-card options-card">
-        <h2 class="menu-title">Cheats</h2>
+        <header class="menu-head">
+          <button id="btnCheatsBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Cheats</h2>
+        </header>
+        <div class="menu-body">
         <div class="menu-stack">
           <button id="btnCheatsMaster" class="secondary" type="button">Cheats: Off</button>
           <p class="size-hint">Cheats make the game easier and are meant for building and playing around.</p>
           <div id="cheatsContainer"></div>
-          <button id="btnCheatsBack" class="ghost" type="button">← Back</button>
+        </div>
         </div>
       </div>
     </div>
 
     <div class="screen menu-screen hidden" data-screen="debug" id="screenDebug">
       <div class="menu-card options-card">
-        <h2 class="menu-title">Debug</h2>
+        <header class="menu-head">
+          <button id="btnDebugBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Debug</h2>
+        </header>
+        <div class="menu-body">
         <div class="menu-stack">
           <button id="btnDebugSwitch" class="secondary" type="button">Debug menu: Off</button>
           <p class="size-hint">For testing the game. When on, a Debug button shows while playing (or press F3). The world is copied before anything is changed.</p>
-          <button id="btnDebugBack" class="ghost" type="button">← Back</button>
+        </div>
         </div>
       </div>
     </div>
@@ -405,13 +438,17 @@
     <!-- SIGN TEXT EDITOR (overlay) -->
     <div class="screen menu-screen hidden" id="signPanel">
       <div class="menu-card sign-card">
-        <h2 class="menu-title">What does this sign say?</h2>
+        <header class="menu-head">
+          <button id="btnSignCancel" class="secondary menu-exit" type="button">← Cancel</button>
+          <h2 class="menu-title">What does this sign say?</h2>
+        </header>
+        <div class="menu-body">
         <input id="signInput" class="field-input" type="text" maxlength="48"
                placeholder="Home · Danger · Bedroom…" autocomplete="off" spellcheck="false" />
-        <div class="menu-actions">
+        </div>
+        <div class="menu-foot">
           <button id="btnSignSave" class="primary" type="button">Write it</button>
           <button id="btnSignClear" class="secondary" type="button">Rub it out</button>
-          <button id="btnSignCancel" class="ghost" type="button">← Cancel</button>
         </div>
       </div>
     </div>
@@ -419,37 +456,39 @@
     <!-- CHEATS PANEL (overlay, on the play screen) -->
     <div class="screen prefabs-panel hidden" id="cheatPanel">
       <div class="menu-card prefabs-card cheat-card">
-        <h2 class="menu-title" id="cheatTitle">Cheats</h2>
+        <header class="menu-head">
+          <button id="btnCheatPanelBack" class="secondary menu-exit" type="button">✕ Close</button>
+          <h2 class="menu-title" id="cheatTitle">Cheats</h2>
+        </header>
         <p class="panel-say" id="cheatSay" role="status" aria-live="polite"></p>
-        <div id="cheatList" class="panel-scroll"></div>
-        <div class="menu-actions">
-          <button id="btnCheatPanelBack" class="ghost" type="button">← Close</button>
-        </div>
+        <div id="cheatList" class="panel-scroll menu-body"></div>
       </div>
     </div>
 
     <!-- DEBUG MENU (overlay, filled by js/ui/debugMenu.js) -->
     <div class="screen prefabs-panel hidden" id="debugPanel">
       <div class="menu-card prefabs-card debug-card">
-        <div class="debug-head">
+        <header class="menu-head">
+          <button id="btnDebugClose" class="secondary menu-exit" type="button">✕ Close</button>
           <h2 class="menu-title">Debug</h2>
-          <button id="btnDebugClose" class="ghost" type="button">✕ Close</button>
-        </div>
+        </header>
         <div id="debugTabs" class="build-tabs" role="tablist"></div>
         <p class="panel-say" id="debugSay" role="status" aria-live="polite"></p>
-        <div id="debugBody" class="panel-scroll"></div>
+        <div id="debugBody" class="panel-scroll menu-body"></div>
       </div>
     </div>
 
     <!-- BUILD CHEAT PREFABS PANEL (overlay) -->
     <div class="screen prefabs-panel hidden" id="prefabsPanel">
       <div class="menu-card prefabs-card">
-        <h2 class="menu-title">Choose a Build</h2>
+        <header class="menu-head">
+          <button id="btnClosePrefabs" class="secondary menu-exit" type="button">✕ Close</button>
+          <h2 class="menu-title">Choose a Build</h2>
+        </header>
         <div id="buildTabs" class="build-tabs" role="tablist"></div>
-        <div id="prefabsContent" class="prefabs-content"></div>
-        <div class="menu-actions menu-actions-row">
+        <div id="prefabsContent" class="prefabs-content menu-body"></div>
+        <div class="menu-foot">
           <button id="btnUndoBuild" class="secondary" type="button">↶ Undo Last Build</button>
-          <button id="btnClosePrefabs" class="ghost" type="button">← Close</button>
         </div>
       </div>
     </div>
@@ -472,6 +511,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.142"></script>
+  <script type="module" src="js/main.js?v=1.9.143"></script>
 </body>
 </html>

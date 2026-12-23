@@ -414,7 +414,8 @@ scenario('Title screen', async () => {
         const el = document.getElementById('howPanel');
         const b = el.getBoundingClientRect();
         const stage = document.getElementById('cv').getBoundingClientRect();
-        el.scrollTop = el.scrollHeight;
+        const list = el.querySelector('.menu-body');
+        list.scrollTop = list.scrollHeight;
         const last = el.querySelector('.inspired').getBoundingClientRect();
         const play = document.getElementById('btnSingleplayer').getBoundingClientRect();
         return {

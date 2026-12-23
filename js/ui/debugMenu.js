@@ -49,7 +49,12 @@ function wire() {
   wired = true;
   window.addEventListener('pointermove', watchPointer, true);
   window.addEventListener('pointerdown', watchPointer, true);
-  document.getElementById('btnDebugClose').addEventListener('click', closeDebugMenu);
+  // The header button is the way out: of the item list first, then of the menu.
+  document.getElementById('btnDebugClose').addEventListener('click', () => {
+    if (!sub) return closeDebugMenu();
+    sub = null;
+    draw();
+  });
   const tabs = document.getElementById('debugTabs');
   for (const t of DEBUG_TABS) {
     const b = el('button', 'build-tab', t.label);
@@ -176,7 +181,7 @@ function itemsPage(box) {
   for (const n of [1, 16, 64, 99]) counts.append(btn('x' + n, () => { giveCount = n; draw(); }, n === giveCount));
   const find = el('input', 'debug-search');
   Object.assign(find, { type: 'search', placeholder: 'Find an item', value: search, autocomplete: 'off' });
-  head.append(btn('← Back', () => { sub = null; draw(); }), find, counts);
+  head.append(find, counts);
   const grid = el('div', 'debug-grid');
   const fill = () => {
     const q = search.trim().toLowerCase();
@@ -250,6 +255,7 @@ function draw() {
   const top = box.scrollTop;
   const had = document.activeElement?.closest?.('[data-opt]')?.dataset.opt;
   box.replaceChildren();
+  document.getElementById('btnDebugClose').textContent = sub ? '← Back' : '✕ Close';
   if (sub === 'items') return itemsPage(box);
   if (tab === 'saves') return void savesPage(box);
   let group = null;

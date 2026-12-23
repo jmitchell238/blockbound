@@ -126,9 +126,13 @@ export function pickColor({ el, button, title, start, onChange, done, back }) {
   tools.append(square, bar);
   const body = el('div', 'ward-pickbody');
   body.append(shown, tools);
-  const row = el('div', 'menu-actions-row');
-  row.append(button('secondary ward-pickback', 'Back', back), button('primary ward-pickdone', 'Done', () => done(hex)));
-  box.append(el('h2', 'menu-title', title), body, row);
+  const head = el('header', 'menu-head');
+  head.append(button('secondary menu-exit ward-pickback', '← Back', back), el('h2', 'menu-title', title));
+  const scroll = el('div', 'menu-body');
+  scroll.append(body);
+  const foot = el('div', 'menu-foot');
+  foot.append(button('primary ward-pickdone', 'Done', () => done(hex)));
+  box.append(head, scroll, foot);
   return {
     box, preview,
     // Once it is on the page and has a size.
