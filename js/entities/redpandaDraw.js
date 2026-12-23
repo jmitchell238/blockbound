@@ -130,7 +130,7 @@ function place(ctx, name, ax, ay, x, y, sx, sy, res, flash, variant, turn) {
   blit(ctx, name, -ax, -ay, r, variant);
   if (flash) {
     ctx.globalAlpha = flash;
-    blit(ctx, name, -ax, -ay, r, 'hurt');
+    blit(ctx, name, -ax, -ay, r, variant === 'soft' ? 'softhurt' : 'hurt');
   }
   ctx.restore();
 }
@@ -147,6 +147,8 @@ function puppet(ctx, m, v, s, res, flash) {
   ctx.scale(K, K);
   place(ctx, 'tail', 250, 250, -36, -62 - bob, 0.38, 0.4, res, flash, '', 0.08 + sway);
   LEGS.filter(l => l.far).forEach(l => leg(ctx, l, s, bob, res, flash));
+  // The near thigh stands out behind the body, so it is there in full as well as melting into it.
+  leg(ctx, LEGS[2], s, bob, res, flash, '');
   const swell = still * v.breath * 0.012;
   place(ctx, 'body', 155, 108, 5, -56 - bob, 0.42 * (1 - swell), 0.36 * (1 + swell), res, flash, '',
     amp * Math.sin(ph * Math.PI * 4) * 0.012);
@@ -173,7 +175,7 @@ function puppet(ctx, m, v, s, res, flash) {
  * A leg swings from the hip. It leans part of the way and is sheared the rest,
  * so the paw stays flat and lands exactly where the walk wants it.
  */
-function leg(ctx, l, s, bob, res, flash) {
+function leg(ctx, l, s, bob, res, flash, variant = l.far ? 'far' : 'soft') {
   const [sx, sy] = s.amp > 0 ? paw(s.dist, l.off) : [0, 0];
   const fx = sx * s.amp;
   const lift = -sy * s.amp;
@@ -188,7 +190,6 @@ function leg(ctx, l, s, bob, res, flash) {
   ctx.translate(l.x, hipY);
   ctx.transform(1, 0, (fx - rx) / ry, (tall - lift) / ry, 0, 0);
   ctx.rotate(turn);
-  const variant = l.far ? 'far' : '';
   // the front paw curls while it is well off the ground
   if (fore && up > 0.6) {
     place(ctx, 'forelegBent', 66, 0, -4, HIP - 269 * l.sy + 1, l.sx * 1.04, l.sy * 1.04, res, flash, variant);

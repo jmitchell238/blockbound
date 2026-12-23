@@ -31,7 +31,10 @@ const COPIES = new Map();
 export const MAX_COPIES = 96;
 export const copyCount = () => COPIES.size;
 // 'far' is the legs on the other side; 'hurt' is the white flash.
-const TINT = { far: 'rgba(24,8,6,0.34)', hurt: '#ffffff' };
+const TINT = { far: 'rgba(24,8,6,0.34)', hurt: '#ffffff', softhurt: '#ffffff' };
+// 'soft' (and its flash) is a near leg, its top melting into the body: gone at the first share
+// of its height, whole at the second.
+const SOFT = { foreleg: [0.04, 0.4], forelegBent: [0.04, 0.4], hindleg: [0.06, 0.48] };
 
 function surface(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -51,7 +54,7 @@ function smoothInto(c, src, sx, sy, sw, sh) {
 }
 
 /** Halved step by step, so fine fur and outlines do not break up. */
-function shrink(img, [x, y, w, h], W, H, tint) {
+function shrink(img, [x, y, w, h], W, H, tint, soft) {
   let c = smoothInto(surface(w, h), img, x, y, w, h);
   while (c && c.width / 2 >= W) {
     c = smoothInto(surface(Math.ceil(c.width / 2), Math.ceil(c.height / 2)), c, 0, 0, c.width, c.height);
@@ -61,6 +64,17 @@ function shrink(img, [x, y, w, h], W, H, tint) {
     const g = c.getContext('2d');
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = tint;
+    g.fillRect(0, 0, c.width, c.height);
+  }
+  if (c && soft) {
+    const g = c.getContext('2d');
+    const fade = g.createLinearGradient(0, soft[0] * c.height, 0, soft[1] * c.height);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      fade.addColorStop(t, `rgba(0,0,0,${t * t * (3 - 2 * t)})`);
+    }
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = fade;
     g.fillRect(0, 0, c.width, c.height);
   }
   return c;
@@ -79,7 +93,7 @@ function copy(img, name, res, variant) {
     COPIES.delete(key);              // re-insert: the map's order is the age
   } else {
     const box = BOXES[name];
-    c = shrink(img, box, Math.max(1, Math.round(box[2] * q)), Math.max(1, Math.round(box[3] * q)), TINT[variant]);
+    c = shrink(img, box, Math.max(1, Math.round(box[2] * q)), Math.max(1, Math.round(box[3] * q)), TINT[variant], variant.startsWith('soft') && SOFT[name]);
     if (!c) return null;
     if (COPIES.size >= MAX_COPIES) COPIES.delete(COPIES.keys().next().value);
   }
@@ -100,7 +114,7 @@ export function blit(ctx, name, x, y, res, variant = '', from = 0, to = 0) {
   if (c) {
     const k = c.height / h;
     ctx.drawImage(c, 0, from * k, c.width, (end - from) * k, x, y + from, w, end - from);
-  } else if (variant !== 'hurt') {
+  } else if (!variant.endsWith('hurt')) {
     ctx.drawImage(img, bx, by + from, w, end - from, x, y + from, w, end - from);
   }
 }

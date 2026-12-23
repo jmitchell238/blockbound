@@ -1,6 +1,5 @@
 # Writes art/redpanda.webp from redpanda.png (made by cut2.py): warms the puppet
-# parts to the pose pictures' colour and fades the tops of the legs so no joint
-# shows. Run from anywhere.
+# parts to the pose pictures' colour. Run from anywhere.
 import json, os
 import numpy as np
 from PIL import Image
@@ -25,10 +24,6 @@ for n, d in ADD.items():
     hue, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
     k = smooth(4, 12, hue) * (1 - smooth(34, 44, hue)) * smooth(.58, .74, sat) * smooth(.34, .55, val)
     t[..., :3] = np.clip(t[..., :3] + k[..., None] * np.array(d, np.float32), 0, 255)
-
-for n, (a, b) in {'foreleg': (.04, .40), 'hindleg': (.06, .48), 'forelegBent': (.04, .40)}.items():
-    x, y, w, h = J[n]
-    A[y:y + h, x:x + w, 3] *= smooth(a, b, np.linspace(0, 1, h)[:, None])
 
 A[A[..., 3] < 1] = 0
 Image.fromarray(np.round(A).astype(np.uint8), 'RGBA').save(
