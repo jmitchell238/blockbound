@@ -4,7 +4,7 @@
  * Nothing ticks per crop: each one keeps how far it had grown at a moment on the
  * world clock, and its size now is worked out from the time since.
  */
-import { BLOCK, isCrop, isLeaf } from '../content/blocks.js';
+import { BLOCK, isCrop, isLeaf, isGrassy } from '../content/blocks.js';
 import { TREES, canopy, saplingKind } from '../world/flora.js';
 import { CROPS, cropFor, STAGES, WET_RATE, WATER_REACH } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
@@ -12,7 +12,7 @@ import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
 import { getTile, setTile, wrapX, wrapDeltaX } from '../world/index.js';
 import { addItem } from '../inventory/inventory.js';
 
-const isSoil = (id) => id === BLOCK.GRASS || id === BLOCK.DIRT;
+const isSoil = (id) => isGrassy(id) || id === BLOCK.DIRT;
 
 export function advanceClock(world, secs) {
   if (world.meta && secs > 0) world.meta.clock = (world.meta.clock || 0) + secs;

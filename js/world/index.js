@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaf, BAMBOO_BIOME } from '../content/blocks.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
@@ -313,7 +313,7 @@ function columnFiller(world, rng, seed) {
           id = bare(x, 0) > 0.66 ? BLOCK.CLAY : BLOCK.SAND;
         } else if (depth === 1) {
           id = sandy ? BLOCK.SAND : snowy ? BLOCK.SNOW
-            : surface <= ROCK_LINE && bare(x, y) > 0.6 ? BLOCK.STONE : BLOCK.GRASS;
+            : surface <= ROCK_LINE && bare(x, y) > 0.6 ? BLOCK.STONE : bio === BAMBOO_BIOME ? BLOCK.MOSS : BLOCK.GRASS;
         } else if (depth < 5 + (sandy ? 3 : 0)) {
           id = sandy ? BLOCK.SAND : BLOCK.DIRT;
           if (!sandy && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;

@@ -612,7 +612,7 @@ function coversTerrain(id, side) {
 }
 
 function hasFringe(id, above) {
-  if (id !== BLOCK.GRASS && id !== BLOCK.SNOW) return false;
+  if (id !== BLOCK.GRASS && id !== BLOCK.SNOW && id !== BLOCK.MOSS) return false;
   if (above === BLOCK.WOOD || isLeaf(above)) return true;
   return !coversTerrain(above, 1);
 }
@@ -924,7 +924,7 @@ function paintCells(c, world, get, vis, leaves) {
         const other = get(tx + SIDE_STEPS[s][0], ty + SIDE_STEPS[s][1]);
         if (other === id || !isTerrainBlock(other) || blendRank(other) <= rank) continue;
         if (blends === NONE) blends = [0, 0, 0, 0];
-        blends[s] = other === BLOCK.GRASS ? BLOCK.DIRT : other;
+        blends[s] = other === BLOCK.GRASS || other === BLOCK.MOSS ? BLOCK.DIRT : other;
       }
     }
     if (mask || blends !== NONE) {
@@ -1581,7 +1581,7 @@ function paintLight(L, otx, oty, day, night, player) {
 
 /** Terrain types that should look seamless rather than toy-cubes. */
 export function isTerrainBlock(id) {
-  return id === BLOCK.GRASS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
+  return id === BLOCK.GRASS || id === BLOCK.MOSS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
     || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || id === BLOCK.PLANKS
     || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
@@ -2376,7 +2376,7 @@ const MINI_Y = 48;
 const MINI_COLORS = (() => {
   const c = {};
   const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
-  set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES);
+  set(0x44aa88, BLOCK.GRASS, BLOCK.MOSS, BLOCK.BAMBOO, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES);
   set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
   set(0xccaa66, BLOCK.SANDSTONE);
   for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);

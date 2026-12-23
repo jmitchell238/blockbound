@@ -277,6 +277,8 @@ const BIOME_LAYERS = [
   [{ c: '#94add6', k: 'alp' }, { c: '#a6d27a', k: 'hill' }, { c: '#7cbc54', k: 'bush' }],
   // autumn
   [{ c: '#8a8fb4', k: 'peak' }, { c: '#c99a4e', k: 'hill' }, { c: '#b4622e', k: 'trees' }],
+  // bamboo forest: steep mountains one behind another, with mist between
+  [{ c: '#7f9cb4', k: 'karst' }, { c: '#5f968a', k: 'karst' }, { c: '#47885a', k: 'bamboo' }],
 ];
 
 /** Horizon height (fraction of H), relief and parallax per depth. */
@@ -294,6 +296,14 @@ function ridge(kind, u, period, amp) {
     const h = 0.55 + 0.45 * Math.abs(Math.sin(i * 12.9 + 1.7));
     const soft = kind === 'alp' ? tri : tri * tri * (3 - 2 * tri);
     return -soft * h * amp * (kind === 'alp' ? 1.5 : 1.05) - hillNoise(u * 3, period * 3, 2) * amp * 0.1;
+  }
+  if (kind === 'karst') {
+    const cell = period / Math.max(1, Math.round(period / 130));
+    const i = Math.floor(u / cell);
+    const tri = 1 - Math.abs((u / cell - i) * 2 - 1);
+    const h = 0.35 + 0.65 * Math.abs(Math.sin(i * 7.3 + amp));
+    // Round shoulders and a narrow crown.
+    return -Math.pow(Math.sin(tri * Math.PI / 2), 2.2) * h * amp * 2.1 - hillNoise(u * 4, period * 4, 6) * amp * 0.12;
   }
   if (kind === 'mesa') {
     // Steep steps with flat, slightly weathered tops.
@@ -337,8 +347,10 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
     return;
   }
 
+  if (kind === 'karst') mist(ctx, baseY, d.amp, width);
+
   // Objects standing on the ridge, on a fixed world grid so they never swim.
-  const gap = { trees: 34, pines: 30, cactus: 190, bush: 74 }[kind];
+  const gap = { trees: 34, pines: 30, cactus: 190, bush: 74, bamboo: 46 }[kind];
   if (!gap) return;
   const count = Math.max(1, Math.round(period / gap));
   const cell = period / count;
@@ -383,6 +395,18 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
         bar(x + 7, y - h * 0.68, 6, h * 0.34);
         bar(x + 3, y - h * 0.4, 9, 6);
       }
+    } else if (kind === 'bamboo' && r1 > 0.2) {
+      // A clump of thin canes, each with a few long leaves at the top.
+      for (let n = 0; n < 4; n++) {
+        const bx = x + n * 7 - 12 + r2 * 4;
+        const h = 30 + Math.abs(Math.sin(k * 13.1 + n * 2.7)) * 38;
+        ctx.rect(bx, y - h, 2.5, h);
+        for (const [dx, dy] of [[-11, 7], [12, 5], [-9, -3], [8, -5]]) {
+          ctx.moveTo(bx + 1, y - h);
+          ctx.quadraticCurveTo(bx + dx * 0.6, y - h + dy - 4, bx + dx, y - h + dy);
+          ctx.quadraticCurveTo(bx + dx * 0.4, y - h + dy + 1, bx + 1, y - h + 3);
+        }
+      }
     } else if (kind === 'bush' && r1 > 0.25) {
       const tree = r2 > 0.82;
       const r = tree ? 15 : 6 + r1 * 6;
@@ -396,6 +420,34 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
   }
   ctx.fillStyle = css(kind === 'cactus' ? mix(color, rgb('#4f8a55'), 0.7 - dark * 0.4) : color);
   ctx.fill();
+}
+
+/** A pale band lying in the hollows; clear again before the strip ends. */
+function mist(ctx, baseY, amp, width) {
+  const g = ctx.createLinearGradient(0, baseY - amp * 0.7, 0, baseY + 26);
+  g.addColorStop(0, 'rgba(232,242,246,0)');
+  g.addColorStop(0.65, 'rgba(232,242,246,0.42)');
+  g.addColorStop(1, 'rgba(232,242,246,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-10, baseY - amp * 0.7, width + 20, amp * 0.7 + 26);
+}
+
+/** Petals drifting down past a Bamboo Forest: a few, worked out from the clock. */
+function drawPetals(ctx, camX, strength, dark) {
+  const t = performance.now() * 0.001;
+  ctx.save();
+  ctx.globalAlpha = strength * (0.85 - dark * 0.5);
+  ctx.fillStyle = '#ffc6da';
+  ctx.beginPath();
+  for (let i = 0; i < 18; i++) {
+    const x = mod(i * 163 + Math.sin(t * 0.9 + i) * 26 - t * (9 + (i % 4) * 4) - camX * TILE * 0.3, W + 40) - 20;
+    const y = mod(i * 97 + t * (17 + (i % 5) * 5), H * 0.8);
+    const turn = t * 1.4 + i;
+    ctx.moveTo(x + Math.cos(turn) * 3.4, y + Math.sin(turn) * 3.4);
+    ctx.ellipse(x, y, 3.4, 1.9, turn, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Spare width painted each side of a strip before it needs repainting. */
@@ -413,6 +465,7 @@ const REACH = {
   peak: [1.2, 0.2, 0], alp: [1.65, 0.2, 0], mesa: [1.3, 0.2, 0], dune: [1.15, 0.2, 0],
   hill: [1.05, 1.05, 0], trees: [1.05, 1.05, 56], pines: [1.05, 1.05, 56],
   cactus: [1.05, 1.05, 46], bush: [1.05, 1.05, 46],
+  karst: [2.3, 0.3, 0], bamboo: [1.05, 1.05, 74],
 };
 
 /**
@@ -509,6 +562,7 @@ export function drawParallax(ctx, camX, day, opts) {
     }
   }
   ctx.restore();
+  if (weights[6] > 0.05) drawPetals(ctx, camX, weights[6], dark);
   const old = performance.now() - STRIP_IDLE_MS;
   for (const [slot, st] of strips) {
     if (st.used >= old) continue;

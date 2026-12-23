@@ -7,6 +7,7 @@
  * one column to the next.
  */
 import { SURFACE_Y } from '../core/constants.js';
+import { BAMBOO_BIOME } from '../content/blocks.js';
 import { hash2, makeRng } from '../core/rng.js';
 
 /** Ground at this row or higher up wears snow (not in the desert). */
@@ -37,8 +38,34 @@ export function loopNoise(w, scale, seed) {
   };
 }
 
-/** 0 forest, 1 desert, 2 snow, 3 plains, 4 meadow, 5 autumn forest. */
-function paintBiomes(world) {
+/** Is this column part of a Bamboo Forest? */
+export const isBambooForest = (world, x) => !!world.biome
+  && world.biome[((Math.floor(x) % world.w) + world.w) % world.w] === BAMBOO_BIOME;
+
+/**
+ * Where the Bamboo Forests go: one a fair walk from the start, and more on the
+ * widest worlds. Each has a level clearing in it where a village fits.
+ */
+function bambooRegions(world, rng) {
+  const { w } = world;
+  const spawn = w >> 1;
+  const small = w < 2048;
+  const side = rng() < 0.5 ? -1 : 1;
+  const out = [];
+  const add = (middle, wide, flat, half) => {
+    out.push({ x: ((middle % w) + w) % w, half: wide >> 1, flat: ((flat % w) + w) % w, level: SURFACE_Y + 1, room: half });
+  };
+  if (small) add(spawn + side * 175, 200, spawn + side * 172, 48);
+  else add(spawn + side * 255, 290, spawn + side * 245, 62);
+  for (let n = 1; n < Math.round(w / 6000); n++) {
+    const middle = out[0].x + Math.round((n * w) / Math.round(w / 6000));
+    add(middle, 220 + Math.floor(rng() * 90), middle, 50);
+  }
+  return out;
+}
+
+/** 0 forest, 1 desert, 2 snow, 3 plains, 4 meadow, 5 autumn forest, 6 bamboo forest. */
+function paintBiomes(world, regions) {
   const { w, biome, seed } = world;
   const heat = loopNoise(w, 170, seed + 99);
   const kind = loopNoise(w, 105, seed + 131);
@@ -51,10 +78,13 @@ function paintBiomes(world) {
     if ((b === 1 || b === 2) && gap(w, x, w >> 1) < 60) b = 0;
     biome[x] = b;
   }
+  for (const r of regions) {
+    for (let d = -r.half; d <= r.half; d++) biome[(r.x + d + w) % w] = BAMBOO_BIOME;
+  }
 }
 
 /** Mountains and deep valleys: a few places, well away from the start. */
-function features(world, rng) {
+function features(world, rng, regions) {
   const { w } = world;
   const spawn = w >> 1;
   const out = [];
@@ -65,6 +95,7 @@ function features(world, rng) {
         f.x = Math.floor(((n + rng()) * w) / count) % w;
         if (gap(w, f.x, spawn) < 190 + f.half) continue;
         if (out.some(o => gap(w, o.x, f.x) < o.half + f.half + 20)) continue;
+        if (regions.some(r => gap(w, r.x, f.x) < r.half + f.half)) continue;
         out.push(f);
         break;
       }
@@ -75,7 +106,7 @@ function features(world, rng) {
   return out;
 }
 
-function shapeGround(world, list) {
+function shapeGround(world, list, regions) {
   const { w, surface, seed } = world;
   const spawn = w >> 1;
   const wild = loopNoise(w, 190, seed + 5);
@@ -101,21 +132,34 @@ function shapeGround(world, list) {
       height[x] -= f.rise * k + (f.rise > 0 ? (crag(x) - 0.5) * 5 * t : 0);
     }
   }
+  // The Bamboo Forest is all steep little mountains.
+  const steep = loopNoise(w, 27, seed + 19);
+  for (const r of regions) {
+    for (let d = -r.half; d <= r.half; d++) {
+      const x = (r.x + d + w) % w;
+      const in_ = ease((r.half - Math.abs(d)) / 30);
+      height[x] += (SURFACE_Y - 1 + (steep(x) - 0.5) * 26 - height[x]) * in_;
+    }
+  }
   for (let x = 0; x < w; x++) surface[x] = Math.max(HIGHEST, Math.min(LOWEST, Math.round(height[x])));
-  // Flat where he starts.
-  for (let d = -3; d <= 3; d++) surface[spawn + d] = surface[spawn];
   // One row a column at the most, all the way round.
-  const level = surface[spawn];
-  for (let pass = 0; pass < 3; pass++) {
-    for (let d = -3; d <= 3; d++) surface[spawn + d] = level;
-    for (let i = 1; i <= w; i++) {
+  // Held level: where he starts, and each forest's clearing.
+  const held = [{ x: spawn, half: 3, level: surface[spawn] }, ...regions.map(r => ({ x: r.flat, half: r.room, level: r.level }))];
+  const hold = () => {
+    for (const f of held) for (let d = -f.half; d <= f.half; d++) surface[(f.x + d + w) % w] = f.level;
+  };
+  // Twice round each way, so it settles across the seam too.
+  for (let pass = 0; pass < 2; pass++) {
+    hold();
+    for (let i = 1; i <= w * 2; i++) {
       const x = i % w;
-      const a = surface[i - 1];
+      const a = surface[(i - 1) % w];
       surface[x] = Math.max(a - 1, Math.min(a + 1, surface[x]));
     }
-    for (let i = w - 1; i >= 0; i--) {
+    for (let i = w * 2 - 1; i >= 0; i--) {
+      const x = i % w;
       const a = surface[(i + 1) % w];
-      surface[i] = Math.max(a - 1, Math.min(a + 1, surface[i]));
+      surface[x] = Math.max(a - 1, Math.min(a + 1, surface[x]));
     }
   }
 }
@@ -136,6 +180,21 @@ function lake(world, water, taken, c, half, deep) {
   // Ground much higher in the middle would leave the lake in a slot.
   for (let d = -half; d <= half; d++) if (surface[wrap(c + d)] < top - 6) return null;
   if (top + deep > LOWEST + 4 || top <= ROCK_LINE) return null;
+  // Ease the land outside to meet the banks, one row a column. A clearing or
+  // another lake in the way of that means no lake here.
+  const eased = [];
+  for (const side of [-1, 1]) {
+    let near = top - 1;
+    for (let d = half + 1; d < w >> 1; d++) {
+      const x = wrap(c + side * d);
+      const next = Math.max(near - 1, Math.min(near + 1, surface[x]));
+      if (next === surface[x]) break;
+      if (taken[x]) return null;
+      eased.push([x, next]);
+      near = next;
+    }
+  }
+  for (const [x, row] of eased) surface[x] = row;
   for (let d = -half; d <= half; d++) {
     const x = wrap(c + d);
     const down = Math.min(half - Math.abs(d), deep);
@@ -143,20 +202,10 @@ function lake(world, water, taken, c, half, deep) {
     if (down) water[x] = top;
     taken[x] = 1;
   }
-  // Ease the land outside back to one row a column.
-  for (const side of [-1, 1]) {
-    for (let d = half + 1; d < half + 30; d++) {
-      const x = wrap(c + side * d);
-      const near = surface[wrap(c + side * (d - 1))];
-      const eased = Math.max(near - 1, Math.min(near + 1, surface[x]));
-      if (eased === surface[x] || taken[x]) break;
-      surface[x] = eased;
-    }
-  }
   return { x: c, half, top, deep };
 }
 
-function placeLakes(world, list, rng) {
+function placeLakes(world, list, rng, regions) {
   const { w, surface, biome } = world;
   const water = new Int16Array(w);
   const taken = new Uint8Array(w);
@@ -166,6 +215,16 @@ function placeLakes(world, list, rng) {
     if (l) lakes.push(l);
     return l;
   };
+  // No water on a clearing; a few small ponds in the hills round it.
+  for (const r of regions) for (let d = -r.room; d <= r.room; d++) taken[(r.flat + d + w) % w] = 1;
+  for (const r of regions) {
+    let ponds = 0;
+    const from = Math.floor(rng() * r.half);
+    for (let i = 0; i < r.half * 2 && ponds < 3; i += 7) {
+      const c = (r.x - r.half + ((from + i) % (r.half * 2)) + w) % w;
+      if (add(c, 3 + (i % 3), 2)) ponds++;
+    }
+  }
   // Every deep valley holds one.
   for (const f of list) {
     if (f.rise > 0) continue;
@@ -196,8 +255,9 @@ function placeLakes(world, list, rng) {
  */
 export function planLand(world) {
   const rng = makeRng((world.seed ^ 0x1a4d5eed) >>> 0);
-  paintBiomes(world);
-  const list = features(world, rng);
-  shapeGround(world, list);
-  return { ...placeLakes(world, list, rng), features: list, mouths: [], caverns: [], pools: [] };
+  const regions = bambooRegions(world, rng);
+  paintBiomes(world, regions);
+  const list = features(world, rng, regions);
+  shapeGround(world, list, regions);
+  return { ...placeLakes(world, list, rng, regions), features: list, regions, mouths: [], caverns: [], pools: [] };
 }

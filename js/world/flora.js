@@ -1,5 +1,5 @@
 /** What grows on new land: a kind of tree for each country, cacti and flowers. */
-import { BLOCK, isLeaf } from '../content/blocks.js';
+import { BLOCK, isLeaf, isGrassy, BAMBOO_BIOME } from '../content/blocks.js';
 import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { loopNoise, ROCK_LINE } from './land.js';
@@ -17,6 +17,8 @@ export const TREES = {
   palm: { leaf: BLOCK.PALM_LEAVES, trunk: [4, 5], rows: [[-2, 2, 1], [-1, 3], [0, 0], [0, 3, 3]] },
   maple: { leaf: BLOCK.AUTUMN_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
   redwood: { leaf: BLOCK.AUTUMN_LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
+  blossom: { leaf: BLOCK.BLOSSOM_LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
+  redmaple: { leaf: BLOCK.MAPLE_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
 };
 
 /** The cells of one tree's leaves, from the tile above its trunk. */
@@ -26,13 +28,14 @@ export function canopy(kind) {
     for (let dx = -half; dx <= half; dx++) if (Math.abs(dx) >= from) out.push([dx, dy]);
   }
   // Round the corners of the plain oak, as it has always been.
-  return kind === 'oak' || kind === 'maple' ? out.filter(([dx, dy]) => Math.abs(dx) + Math.abs(dy) <= 3) : out;
+  return kind === 'oak' || kind === 'maple' || kind === 'redmaple' ? out.filter(([dx, dy]) => Math.abs(dx) + Math.abs(dy) <= 3) : out;
 }
 
 /** The tree a sapling in this column grows into, on land that has kinds. */
 export function saplingKind(world, x, roll) {
   const b = world.biome[x];
   if (b === 1) return 'palm';
+  if (b === BAMBOO_BIOME) return roll % 2 ? 'blossom' : 'redmaple';
   if (b === 2 || world.surface[x] <= ROCK_LINE) return 'pine';
   if (b === 5) return 'maple';
   return roll % 4 === 0 ? 'birch' : 'oak';
@@ -55,11 +58,19 @@ function plant(world, x, base, kind, high) {
   return true;
 }
 
+/** A cane standing on soil, as high as there is air for, up to `high`. */
+function bambooAt(world, x, base, high) {
+  const { w, tiles } = world;
+  const ground = tiles[x + (base + 1) * w];
+  if (!isGrassy(ground) && ground !== BLOCK.DIRT) return;
+  for (let y = base; y > base - high && y > SKY_LIMIT && tiles[x + y * w] === BLOCK.AIR; y--) tiles[x + y * w] = BLOCK.BAMBOO;
+}
+
 /** Room for a trunk: soil underfoot, and no other trunk within two columns. */
 function room(world, x, base) {
   const { w, tiles } = world;
   const ground = tiles[x + (base + 1) * w];
-  if (ground !== BLOCK.GRASS && ground !== BLOCK.SNOW && ground !== BLOCK.DIRT && ground !== BLOCK.SAND) return false;
+  if (!isGrassy(ground) && ground !== BLOCK.SNOW && ground !== BLOCK.DIRT && ground !== BLOCK.SAND) return false;
   if (tiles[x + base * w] !== BLOCK.AIR) return false;
   for (let dx = -2; dx <= 2; dx++) {
     const col = (x + dx + w) % w;
@@ -82,6 +93,8 @@ export function plantTrees(world) {
   const rng = makeRng((seed ^ 0x2f9d81c7) >>> 0);
   const grove = loopNoise(w, 34, seed + 500);
   const mouth = mouthGround(world);
+  // Smaller clumps than the woods, so a forest has many.
+  const canes = loopNoise(w, 15, seed + 503);
   const beach = (x) => {
     for (let d = -5; d <= 5; d++) if (land.water[(x + d + w) % w]) return true;
     return false;
@@ -94,7 +107,12 @@ export function plantTrees(world) {
     let kind = null;
     const r = rng();
     const pick = rng();
-    if (b === 1) {
+    if (b === BAMBOO_BIOME) {
+      // Groves of bamboo, with blossom and maples between them.
+      if (canes(x) > 0.4) {
+        if (r < 0.82) bambooAt(world, x, s, 3 + Math.floor(pick * 6));
+      } else if (r < 0.16) kind = pick < 0.55 ? 'blossom' : 'redmaple';
+    } else if (b === 1) {
       if (r < 0.3 && beach(x)) kind = 'palm';
     } else if (s <= ROCK_LINE || b === 2) {
       if (r < (b === 2 ? 0.02 : 0.05) + thick * 0.14) kind = 'pine';
@@ -137,14 +155,14 @@ function plantFlowers(world, mouth) {
     const s = surface[x];
     const r = rng();
     const odd = rng();
-    if (mouth[x] || tiles[x + s * w] !== BLOCK.AIR || tiles[x + (s + 1) * w] !== BLOCK.GRASS) continue;
+    if (mouth[x] || tiles[x + s * w] !== BLOCK.AIR || !isGrassy(tiles[x + (s + 1) * w])) continue;
     const b = biome[x];
     const thick = patch(x);
     const chance = b === 4 ? (thick > 0.35 ? 0.6 : 0.12) : b === 3 ? (thick > 0.65 ? 0.3 : 0.02)
-      : b === 5 ? 0.08 : thick > 0.72 ? 0.2 : 0.015;
+      : b === 5 ? 0.08 : b === BAMBOO_BIOME ? 0.05 : thick > 0.72 ? 0.2 : 0.015;
     if (r >= chance) continue;
     const bloom = blooms[Math.min(2, Math.floor(which(x) * 3.3))];
-    tiles[x + s * w] = b === 5 || (b === 0 && odd < 0.4) ? BLOCK.MUSHROOM : odd < 0.25 ? blooms[Math.floor(odd * 12)] : bloom;
+    tiles[x + s * w] = b === 5 || b === BAMBOO_BIOME || (b === 0 && odd < 0.4) ? BLOCK.MUSHROOM : odd < 0.25 ? blooms[Math.floor(odd * 12)] : bloom;
   }
 }
 

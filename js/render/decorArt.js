@@ -292,6 +292,37 @@ function mushroom(g) {
   }
 }
 
+/** Two or three jointed canes. `v` 1 is the top, with its spray of leaves. */
+function bamboo(g, v) {
+  const head = v === 1 || !v;
+  const canes = [[0.3, 0.13, '#8cbc48', 0.62, 0.12], [0.68, 0.1, '#6fa03c', 0.28, 0.3]];
+  for (const [x, wide, color, joint, top] of canes) {
+    const y = head ? top : 0;
+    bar(g, x - wide / 2 - 0.015, y, wide + 0.03, 1 - y, '#3f6a2a');
+    bar(g, x - wide / 2, y, wide, 1 - y, color);
+    bar(g, x - wide / 2 + 0.02, y, wide * 0.25, 1 - y, '#c4e27a');
+    const at = head ? Math.max(joint, top + 0.3) : joint;
+    bar(g, x - wide / 2 - 0.02, at, wide + 0.04, 0.05, '#3f6a2a');
+    bar(g, x - wide / 2 - 0.02, at - 0.025, wide + 0.04, 0.025, '#d6ec94');
+  }
+  const leaf = (x, y, a, color) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    disc(g, 0.15, 0, 0.17, color, 0.02, 0.045);
+    g.restore();
+  };
+  if (head) {
+    leaf(0.3, 0.14, -2.5, '#5c9a38');
+    leaf(0.3, 0.16, -0.5, '#86c04c');
+    leaf(0.32, 0.3, 2.6, '#6fae40');
+    leaf(0.68, 0.32, -2.2, '#86c04c');
+    leaf(0.66, 0.34, -0.2, '#5c9a38');
+    leaf(0.66, 0.46, 0.5, '#9ccc58');
+  } else if (v === 2) leaf(0.7, 0.3, -0.5, '#6fae40');
+  else if (v === 3) leaf(0.28, 0.62, 3.4, '#86c04c');
+}
+
 function wool(g, hex) {
   box(g, 0, 0, 1, 1, 0.06, hex, 0);
   g.globalAlpha = 0.22;
@@ -380,6 +411,7 @@ export const DECOR_PAINTERS = {
   [BLOCK.POPPY]: poppy,
   [BLOCK.BLUEBELL]: bluebell,
   [BLOCK.MUSHROOM]: mushroom,
+  [BLOCK.BAMBOO]: bamboo,
 };
 COLORS.forEach((c, i) => {
   DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);
@@ -405,6 +437,8 @@ function houseSign(g) {
 
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
+  // 1 is the leafy head; 2 to 4 are lengths of stalk, mixed so a grove is not ruled.
+  if (id === BLOCK.BAMBOO) return getTile(world, x, y - 1) !== id ? 1 : 2 + ((x * 5 + y * 3) % 3);
   if (id === BLOCK.LAMP_POST) return 1; // one cell of two, not the icon
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
   if (id === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;

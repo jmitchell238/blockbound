@@ -622,7 +622,7 @@ let patchSweep = 0;
 
 /** The full material patch (grass shares dirt's body), or null if unpaintable. */
 export function getPatch(id) {
-  if (id === BLOCK.GRASS) id = BLOCK.DIRT;
+  if (id === BLOCK.GRASS || id === BLOCK.MOSS) id = BLOCK.DIRT;
   patchUsed.set(id, patchSweep);
   if (patches.has(id)) return patches.get(id);
   let out = null;
@@ -711,6 +711,7 @@ export function getWallPatch(id) {
 
 const EDGE_STYLES = {
   [BLOCK.GRASS]: { line: '#4a2c16', rim: null, radius: 0.22 },
+  [BLOCK.MOSS]: { line: '#4a2c16', rim: null, radius: 0.22 },
   [BLOCK.DIRT]: { line: '#4a2c16', rim: 'rgba(222,170,112,0.75)', radius: 0.22 },
   [BLOCK.STONE]: { line: '#454d60', rim: 'rgba(206,214,228,0.8)', radius: 0.2 },
   [BLOCK.SAND]: { line: '#a9813d', rim: 'rgba(255,240,188,0.95)', radius: 0.24 },
@@ -732,7 +733,7 @@ export function blendRank(id) {
   if (id === BLOCK.STONE || ORE_TONES[id]) return 1;
   if (id === BLOCK.CLAY) return 4;
   // Magma and bedrock stay crisp: a child has to be able to pick them out.
-  if (id === BLOCK.DIRT || id === BLOCK.GRASS) return 5;
+  if (id === BLOCK.DIRT || id === BLOCK.GRASS || id === BLOCK.MOSS) return 5;
   if (id === BLOCK.SAND) return 6;
   if (id === BLOCK.SNOW) return 7;
   return 0;
@@ -923,6 +924,11 @@ export function getFringe(id, variant, ends) {
   const x0 = ends & 1 ? -P * 0.07 : -1;
   const x1 = ends & 2 ? P * 1.07 : P + 1;
   const snow = id === BLOCK.SNOW;
+  if (id === BLOCK.MOSS) {
+    mossFringe(c, rng, x0, x1);
+    fringes.set(key, cv);
+    return cv;
+  }
   const back = [];
   const front = [];
   for (let i = 0; i < 4; i++) back.push(snow ? 0.2 + rng() * 0.2 : 0.3 + rng() * 0.3);
@@ -999,6 +1005,22 @@ export function getFringe(id, variant, ends) {
   return cv;
 }
 
+/** A deep soft cushion hanging over the edge, lit in round tufts. */
+function mossFringe(c, rng, x0, x1) {
+  for (const [color, top, low, high] of [['#2f6a34', -0.01, 0.22, 0.3], ['#4f8c3c', -0.04, 0.12, 0.2]]) {
+    c.fillStyle = color;
+    c.fillRect(x0, P * top, x1 - x0, P * (low - 0.04));
+    for (let i = 0; i < 6; i++) circle(c, x0 + (x1 - x0) * (i + 0.5) / 6, P * (low - 0.06 + rng() * (high - low)), P * 0.09);
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = P * (0.07 + i * 0.143);
+    c.fillStyle = i % 2 ? '#63a64a' : '#7cbc56';
+    circle(c, x, -P * (0.01 + rng() * 0.035), P * (0.075 + rng() * 0.02));
+    c.fillStyle = '#a8d476';
+    circle(c, x - P * 0.02, -P * (0.045 + rng() * 0.02), P * 0.022);
+  }
+}
+
 // ─── Leaves ─────────────────────────────────────────────────────────────────
 
 /** Leaf pieces overhang their tile by this fraction on every side. */
@@ -1012,6 +1034,8 @@ const LEAF_COLORS = {
   [BLOCK.PALM_LEAVES]: ['#3f8a30', '#52a238', 'rgba(128,198,66,0.75)', '#a6da5a', '#7cc243', '#47942f'],
   [BLOCK.BIRCH_LEAVES]: ['#628c2e', '#86b23a', 'rgba(182,214,78,0.75)', '#d0e86a', '#a8cc4a', '#749c34'],
   [BLOCK.AUTUMN_LEAVES]: ['#9c4a22', '#c4662a', 'rgba(232,146,50,0.75)', '#f4bc48', '#e08a30', '#ac5024'],
+  [BLOCK.BLOSSOM_LEAVES]: ['#c8668c', '#e890b0', 'rgba(250,188,212,0.8)', '#ffe0ec', '#f8b4cc', '#d8769c'],
+  [BLOCK.MAPLE_LEAVES]: ['#83221f', '#ac302a', 'rgba(218,70,50,0.75)', '#ee7450', '#d44434', '#8c2624'],
 };
 /** Long narrow leaves for pine and palm, round ones for the rest. */
 const LEAF_SHAPE = { [BLOCK.PINE_LEAVES]: [1.15, 0.45], [BLOCK.PALM_LEAVES]: [1.9, 0.42] };
@@ -1349,7 +1373,7 @@ export function paintFace(id) {
     if (!patch) throw new Error('no painter for block ' + id);
     if (id === BLOCK.WOOD) x.drawImage(patch, P * 0.07, 0, P * 0.86, P, 0, 0, P, P);
     else x.drawImage(patch, 0, 0, P, P, 0, 0, P, P);
-    if (id === BLOCK.GRASS || id === BLOCK.SNOW) {
+    if (id === BLOCK.GRASS || id === BLOCK.SNOW || id === BLOCK.MOSS) {
       const pad = P * FRINGE_PAD;
       x.drawImage(getFringe(id, 0, 0), -pad, -pad + P * 0.08);
     }

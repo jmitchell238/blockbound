@@ -95,6 +95,8 @@ export const BLOCK = {
   PINE_LEAVES: 125, PALM_LEAVES: 126, BIRCH_LEAVES: 127, AUTUMN_LEAVES: 128,
   // Flowers and a mushroom, to pick and put down again.
   DAISY: 129, POPPY: 130, BLUEBELL: 131, MUSHROOM: 132,
+  // The Bamboo Forest: its bamboo, two more trees' leaves and its mossy turf.
+  BAMBOO: 133, BLOSSOM_LEAVES: 134, MAPLE_LEAVES: 135, MOSS: 136,
 };
 
 /** What the shapes are made of: name, full block, color, digging time. */
@@ -223,9 +225,18 @@ for (const [id, name, color, top] of [
   [BLOCK.PALM_LEAVES, 'Palm Leaves', '#5aa83c', '#7cc44e'],
   [BLOCK.BIRCH_LEAVES, 'Birch Leaves', '#8cbc3e', '#aad455'],
   [BLOCK.AUTUMN_LEAVES, 'Autumn Leaves', '#d0762c', '#e89a38'],
+  [BLOCK.BLOSSOM_LEAVES, 'Blossom', '#eea4c0', '#fac4d6'],
+  [BLOCK.MAPLE_LEAVES, 'Red Maple Leaves', '#c03c30', '#dc5640'],
 ]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.LEAVES], name, color, top };
 /** Any tree's leaves (cacti are made of the plain ones). */
-export const isLeaf = (id) => id === BLOCK.LEAVES || (id >= BLOCK.PINE_LEAVES && id <= BLOCK.AUTUMN_LEAVES);
+const LEAF_IDS = new Set([BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES,
+  BLOCK.AUTUMN_LEAVES, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES]);
+export const isLeaf = (id) => LEAF_IDS.has(id);
+// Walked through; digging its foot brings the whole stalk down.
+decor(BLOCK.BAMBOO, 'Bamboo', '#8cbc48', 0.4);
+BLOCK_META[BLOCK.MOSS] = { name: 'Moss', solid: true, mine: 0.35, drops: BLOCK.DIRT, color: '#4f8c3c', top: '#63a64a' };
+/** Turf things grow on. */
+export const isGrassy = (id) => id === BLOCK.GRASS || id === BLOCK.MOSS;
 decor(BLOCK.DAISY, 'Daisy', '#f4f2e4', 0.1);
 decor(BLOCK.POPPY, 'Poppy', '#e0483c', 0.1);
 decor(BLOCK.BLUEBELL, 'Bluebell', '#6a82e0', 0.1);
@@ -288,7 +299,9 @@ export function isPortal(id) {
   return id >= BLOCK.PORTAL && id < BLOCK.PORTAL + PORTAL_CELLS;
 }
 
-export const BIOME_NAMES = ['Forest', 'Desert', 'Snow', 'Plains', 'Meadow', 'Autumn Forest'];
+export const BIOME_NAMES = ['Forest', 'Desert', 'Snow', 'Plains', 'Meadow', 'Autumn Forest', 'Bamboo Forest'];
+/** The one country other code asks for by number; see isBambooForest in world/land.js. */
+export const BAMBOO_BIOME = 6;
 
 export function isPlatform(id) {
   return id === BLOCK.PLATFORM || !!(BLOCK_META[id] && BLOCK_META[id].platform);

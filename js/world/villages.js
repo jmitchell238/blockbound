@@ -3,7 +3,7 @@
  * an animal pen on gently leveled ground, with folk who live there.
  * It draws from its own random stream, so the same seed gives the same world.
  */
-import { BLOCK, BLOCK_META, isLeaf, isFlora } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaf, isFlora, BAMBOO_BIOME } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
 import { CROPS } from '../content/crops.js';
 import { VILLAGERS } from '../content/villagers.js';
@@ -41,7 +41,7 @@ const STYLES = {
   sandWood:    { wall: BLOCK.SANDSTONE, back: WALL.SAND, roof: roof(0), ridge: BLOCK.PLANKS },
   brickStone:  { wall: BLOCK.BRICK, back: WALL.BRICK, roof: roof(1), ridge: BLOCK.STONE },
 };
-// By biome: forest, desert, snow, plains, meadow, autumn.
+// By biome: forest, desert, snow, plains, meadow, autumn, bamboo.
 const PALETTES = [
   ['plankRed', 'brickRed', 'plankStone'],
   ['sandRed', 'sandWood', 'sandRed'],
@@ -49,6 +49,7 @@ const PALETTES = [
   ['sandRed', 'plankStone', 'brickRed'],
   ['plankStone', 'plankRed', 'sandWood'],
   ['brickRed', 'brickStone', 'plankStone'],
+  ['plankRed', 'brickRed', 'plankStone'],
 ];
 
 /** Plots in order along the street; C is a cottage. */
@@ -85,7 +86,7 @@ function survey(world) {
   for (let x = 0; x < w; x++) {
     const g = surface[x] + 1;
     top[x] = g;
-    if (surface[x] > sea - 1) bad[x] = 1; // water stands here
+    if (surface[x] > sea - 1 || tiles[x + surface[x] * w] === BLOCK.WATER) bad[x] = 1; // water stands here
     // A cave mouth or a hollow just under the ground.
     for (let y = g; y <= g + 5; y++) {
       const t = tiles[x + y * w];
@@ -155,7 +156,8 @@ function painter(world) {
   };
 }
 
-const ground = (bio) => (bio === 1 ? BLOCK.SAND : bio === 2 ? BLOCK.SNOW : BLOCK.GRASS);
+const ground = (bio) => (bio === 1 ? BLOCK.SAND : bio === 2 ? BLOCK.SNOW
+  : bio === BAMBOO_BIOME ? BLOCK.MOSS : BLOCK.GRASS);
 const under = (bio) => (bio === 1 ? BLOCK.SAND : BLOCK.DIRT);
 
 /** Take down the trees and cacti that would be cut in half or hang over a roof. */
@@ -176,7 +178,7 @@ function clearTrees(world, p, sv, gx0, gw) {
     const held = kept.some(k => Math.abs(k - i) <= 2);
     for (let y = SKY_LIMIT; y < sv.top[x]; y++) {
       const t = at(x, y);
-      if ((t === BLOCK.WOOD && inside) || (isLeaf(t) && !held) || isFlora(t)) set(x, y, BLOCK.AIR);
+      if ((t === BLOCK.WOOD && inside) || (isLeaf(t) && !held) || isFlora(t) || t === BLOCK.BAMBOO) set(x, y, BLOCK.AIR);
     }
   }
 }
@@ -463,8 +465,12 @@ export function placeVillages(world) {
     return null;
   };
 
+  // One village of every world stands in a Bamboo Forest, the first if it can.
+  const inBamboo = (c, built) => free(c, built)
+    && [-built / 2, 0, built / 2].every(d => world.biome[p.wrap(Math.round(c + d))] === BAMBOO_BIOME);
   // The first is a fair walk from the start.
-  const first = put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, free))
+  const first = put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, inBamboo))
+    || put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, free))
     || put((built, limit) => search(sv, world, rng, spawn, 0, w >> 1, built, limit, free));
   // The rest share out the way round.
   const from = first ? first.cx : spawn;

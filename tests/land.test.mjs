@@ -12,11 +12,13 @@ const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
 const C = await load('js/core/constants.js');
 const B = await load('js/content/blocks.js');
-const { BLOCK, BLOCK_META, BIOME_NAMES, isLeaf, isFlora } = B;
+const { BLOCK, BLOCK_META, BIOME_NAMES, BAMBOO_BIOME, isLeaf, isFlora, isGrassy } = B;
 const F = await load('js/world/flora.js');
 const T = await load('js/world/trees.js');
 const { fellTree } = await load('js/world/felling.js');
 const Farm = await load('js/interact/farming.js');
+const { isBambooForest } = await load('js/world/land.js');
+const { dropUnsupported } = await load('js/interact/decor.js');
 const { biomeWeights } = await load('js/render/sky.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
 
@@ -87,7 +89,9 @@ for (const e of worlds) {
         if (side.includes(BLOCK.AIR)) leaks++;
         if (below === BLOCK.WATER) deep++;
       } else if (isFlora(t)) {
-        if (below !== BLOCK.GRASS) loose++;
+        if (!isGrassy(below)) loose++;
+      } else if (t === BLOCK.BAMBOO) {
+        if (below !== BLOCK.BAMBOO && !BLOCK_META[below].solid) loose++;
       } else if (y <= surface[x] && t === BLOCK.WOOD) {
         if (!BLOCK_META[below].solid) loose++;
       }
@@ -227,10 +231,45 @@ console.log('every kind of land');
   }
   const have = new Set(creativeCatalog());
   const added = [BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
-    BLOCK.DAISY, BLOCK.POPPY, BLOCK.BLUEBELL, BLOCK.MUSHROOM];
+    BLOCK.DAISY, BLOCK.POPPY, BLOCK.BLUEBELL, BLOCK.MUSHROOM,
+    BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.BAMBOO, BLOCK.MOSS];
   ok(added.every(id => have.has(id) && BLOCK_META[id].name && BLOCK_META[id].color && BLOCK_META[id].drops != null),
     'new blocks have a name, color, drop and a place in creative');
   ok(added.filter(isLeaf).every(id => BLOCK_META[id].drops === BLOCK.LEAVES), 'every tree gives ordinary leaves');
+}
+
+console.log('a Bamboo Forest in every world, with a village in it');
+{
+  const sizes = [[1024, [2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15]], [4096, [1, 2, 3, 424242]], [8192, [5, 31]], [16384, [1]]];
+  for (const [size, seeds] of sizes) {
+    const short = [];
+    for (const seed of seeds) {
+      const world = make(size, seed);
+      const cols = Array.from({ length: size }, (_, x) => isBambooForest(world, x));
+      let wide = 0;
+      for (let x = 0, run = 0; x < size * 2; x++) { run = cols[x % size] ? run + 1 : 0; wide = Math.max(wide, run); }
+      const near = Math.min(...cols.map((c, x) => (c ? gap(size, x, size >> 1) : size)));
+      const bamboo = world.tiles.reduce((n, t) => n + (t === BLOCK.BAMBOO ? 1 : 0), 0);
+      const home = (world.meta.villages || []).filter(v => [-1, 0, 1].every(d => isBambooForest(world, v.cx + d * (v.half - 1))));
+      if (wide < (size < 2048 ? 160 : 200) || near > (size < 2048 ? 120 : 200) || bamboo < 100 || !home.length) {
+        short.push({ seed, wide, near, bamboo, villages: home.length });
+      }
+    }
+    ok(!short.length, `${size}: ${seeds.length} worlds ${JSON.stringify(short.slice(0, 3))}`);
+  }
+}
+
+console.log('bamboo comes down whole from its foot');
+{
+  S.applyWorldSize(1024);
+  const world = W.makeWorld(3);
+  world.tiles.fill(BLOCK.MOSS, 40 * world.w);
+  for (let y = 33; y < 40; y++) world.tiles[100 + y * world.w] = BLOCK.BAMBOO;
+  ok(!T.blocksWay(world, 100, 39) && !W.isSolid(world, 100, 39), 'walked through');
+  W.setTile(world, 100, 39, BLOCK.AIR);
+  const fell = dropUnsupported(world, [{ x: 100, y: 39 }]);
+  ok(fell.length === 6 && fell.every(f => f.items[0] === BLOCK.BAMBOO) && !world.tiles.includes(BLOCK.BAMBOO),
+    'the rest falls, and each length is picked up');
 }
 
 console.log('each tree stands, is walked past, felled and grown again');
@@ -263,6 +302,7 @@ console.log('each tree stands, is walked past, felled and grown again');
   };
   ok(grows(2, 2) === BLOCK.PINE_LEAVES && grows(1, 2) === BLOCK.PALM_LEAVES && grows(5, 2) === BLOCK.AUTUMN_LEAVES,
     'a sapling grows the tree of its land');
+  ok([BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES].includes(grows(BAMBOO_BIOME, 2)), 'blossom or red maple in the Bamboo Forest');
   ok(grows(2, undefined) === BLOCK.LEAVES && grows(1, undefined) === BLOCK.LEAVES, 'on older land, the tree it always did');
 }
 

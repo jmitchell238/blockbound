@@ -2,8 +2,8 @@ import { spawnBurst } from '../particles/particles.js';
 import { unlockMilestone } from '../interact/milestones.js';
 import { wrapX } from '../world/index.js';
 
-/** By biome id: forest, desert, snow, plains, meadow, autumn. */
-const PRECIP = ['rain', 'none', 'snow', 'rain', 'rain', 'rain'];
+/** By biome id: forest, desert, snow, plains, meadow, autumn, bamboo. */
+const PRECIP = ['rain', 'none', 'snow', 'rain', 'rain', 'rain', 'rain'];
 /** Intensity change per second, both ways, so a biome border never pops. */
 const EASE = 0.3;
 /** Faint enough that swapping rain for snow or nothing goes unseen. */

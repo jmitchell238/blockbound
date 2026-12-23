@@ -108,6 +108,8 @@ export function carveUnderground(world) {
     // Most ground is not level enough, which is quickest to see.
     if (surface[wrap(c + dir)] > s || surface[wrap(c + 4 * dir)] > s || s > 46 || wet[c]) return false;
     if (gap(c, w >> 1) < MOUTH_CLEAR) return false;
+    // Nothing opens under a clearing where a village is to stand.
+    if (land.regions.some(r => gap(c, r.flat) < r.room + 40)) return false;
     for (let k = -2; k <= 0; k++) if (Math.abs(surface[wrap(c + dir * k)] - s) > 1) return false;
     for (let k = 1; k <= 4; k++) {
       const h = surface[wrap(c + dir * k)];

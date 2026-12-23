@@ -16,6 +16,10 @@ const COLORS = (() => {
   for (const id in BLOCK_META) if (BLOCK_META[id].color) c[id] = parseInt(BLOCK_META[id].color.slice(1, 7), 16);
   set(0x5cbf46, BLOCK.GRASS);
   set(0x2f8f55, BLOCK.LEAVES);
+  set(0x3f9a4a, BLOCK.MOSS);
+  set(0xc8e040, BLOCK.BAMBOO);
+  set(0xff9ec4, BLOCK.BLOSSOM_LEAVES);
+  set(0xd8332c, BLOCK.MAPLE_LEAVES);
   set(0x1f6b50, BLOCK.PINE_LEAVES);
   set(0x6fbf3c, BLOCK.PALM_LEAVES);
   set(0xa0c840, BLOCK.BIRCH_LEAVES);

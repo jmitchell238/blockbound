@@ -202,7 +202,7 @@ export function portalWay(fromX, fromY, toX, toY) {
   };
 }
 
-const GROUND = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY];
+const GROUND = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY, BLOCK.MOSS];
 
 /**
  * A new world's "Home" portal, beside where he starts. It looks for flat open

@@ -20,6 +20,7 @@ export function decorSupported(world, id, x, y) {
   }
   // Nothing stands on a half block or a slope.
   const floor = (isSolid(world, x, y + 1) && !isShaped(getTile(world, x, y + 1))) || isPlatform(getTile(world, x, y + 1));
+  if (id === BLOCK.BAMBOO) return floor || getTile(world, x, y + 1) === BLOCK.BAMBOO;
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   const wall = !!getWall(world, x, y);
   if (id === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;

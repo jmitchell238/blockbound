@@ -101,7 +101,7 @@ export function isShelteredAir(world, wx, fromY) {
  */
 export function normalizeWallId(id) {
   if (id == null || id === BLOCK.AIR) return null;
-  if (id === BLOCK.GRASS) return BLOCK.DIRT;
+  if (id === BLOCK.GRASS || id === BLOCK.MOSS) return BLOCK.DIRT;
   if (id === BLOCK.SNOW) return BLOCK.DIRT; // snow surface walls still earthy
   if (id === BLOCK.LAVA || id === BLOCK.MAGMA || id === BLOCK.BEDROCK) return BLOCK.STONE;
   if (id === BLOCK.WATER || isLeaf(id) || id === BLOCK.WOOD) return null;
