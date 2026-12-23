@@ -1,0 +1,422 @@
+/**
+ * Instant builds: the rules every one of them must keep, on flat ground and on
+ * hills, sand, snow, water and the world seam. A new build is checked here
+ * without being named.
+ */
+import path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
+let failed = 0;
+const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
+/** One line for a rule, with the builds that break it. */
+const rule = (bad, m) => ok(!bad.length, bad.length ? `${m} -- ${bad.slice(0, 6).join('; ')}${bad.length > 6 ? ` (+${bad.length - 6})` : ''}` : m);
+async function section(name, fn) {
+  console.log('\n' + name);
+  try { await fn(); } catch (e) { ok(false, `${name}: ${e.stack || e.message}`); }
+}
+
+globalThis.window = globalThis;
+const store = {};
+globalThis.localStorage ||= { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+
+const W = await load('js/world/index.js');
+const S = await load('js/core/worldSize.js');
+const C = await load('js/core/constants.js');
+const B = await load('js/content/blocks.js');
+const { BLOCK, BLOCK_META, isDecor, isLog, isLeaves, isPlatform, isWalkThrough, isBed, oakOf } = B;
+const { PREFABS, getPrefab } = await load('js/content/prefabs.js');
+const P = await load('js/world/prefab.js');
+const H = await load('js/world/house.js');
+const M = await load('js/interact/meta.js');
+const D = await load('js/interact/decor.js');
+const F = await load('js/interact/farming.js');
+const L = await load('js/world/liquid.js');
+const Fell = await load('js/world/felling.js');
+const Trees = await load('js/world/trees.js');
+const Player = await load('js/player/index.js');
+const { tileKey } = await load('js/content/items.js');
+
+const isDoor = (id) => oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP;
+const isLadder = (id) => oakOf(id) === BLOCK.LADDER;
+
+S.applyWorldSize(1024);
+const GROUND = 45;
+function flat() {
+  const w = W.makeWorld(1);
+  for (let x = 0; x < w.w; x++) {
+    w.surface[x] = GROUND - 1;
+    for (let y = GROUND; y < w.h; y++) w.tiles[x + y * w.w] = y === GROUND ? BLOCK.GRASS : y < GROUND + 6 ? BLOCK.DIRT : y >= w.h - 2 ? BLOCK.BEDROCK : BLOCK.STONE;
+  }
+  W.recomputeSkyLight(w);
+  return w;
+}
+
+/** Build one on flat ground in the middle of a world. */
+function onFlat(pf, x = 500, growDir = 1) {
+  const world = flat();
+  const res = P.placePrefab(world, pf, x, GROUND, { growDir });
+  return { world, res, b: res.bounds };
+}
+const built = new Map(PREFABS.map(pf => [pf.id, onFlat(pf)]));
+/** Every cell the drawing wrote, in world terms. */
+const cellsOf = (pf, b) => pf.grid.cells.map(c => ({ x: W.wrapX(b.x0 + c.c), y: b.y0 + c.r, id: c.id, wall: c.wall }));
+
+// ── A player of 0.6 x 1.55 over whole tiles: walk, step or jump one, ladders, platforms, doors ──
+function walker(world) {
+  const at = (x, y) => W.getTile(world, x, y);
+  const blocks = (x, y) => {
+    const id = at(x, y);
+    return Trees.bodySolid(world, x, y) && !isWalkThrough(id) && !isDoor(id) && !isPlatform(id);
+  };
+  const climbs = (x, y) => W.isClimbable(world, x, y);
+  const fits = (x, y) => !blocks(x, y) && !blocks(x, y - 1);
+  const held = (x, y) => {
+    const below = at(x, y + 1);
+    return climbs(x, y) || climbs(x, y + 1) || below === BLOCK.WATER || at(x, y) === BLOCK.WATER
+      || isPlatform(below) || (Trees.bodySolid(world, x, y + 1) && !isDoor(below));
+  };
+  const fall = (x, y) => { while (y < world.h - 1 && !held(x, y) && fits(x, y + 1)) y++; return [x, y]; };
+  return {
+    fits, held,
+    moves(x, y) {
+      const out = [];
+      for (const d of [-1, 1]) {
+        const a = W.wrapX(x + d);
+        if (fits(a, y)) out.push(fall(a, y));
+        if (fits(x, y - 1) && fits(a, y - 1) && held(a, y - 1)) out.push([a, y - 1]);
+      }
+      if ((climbs(x, y) || climbs(x, y - 1)) && fits(x, y - 1)) out.push([x, y - 1]);
+      if ((climbs(x, y + 1) || isPlatform(at(x, y + 1)) || climbs(x, y)) && fits(x, y + 1)) out.push(fall(x, y + 1));
+      return out;
+    },
+  };
+}
+
+/** Everywhere reachable from the ground either side, and from where he can get back. */
+function explore(world, b) {
+  const walk = walker(world);
+  const key = (x, y) => x + ',' + y;
+  const starts = [];
+  for (const x of [W.wrapX(b.x0 - 2), W.wrapX(b.x0 + b.w + 1)]) {
+    for (let y = b.y0 - 3; y < b.y0 + b.h + 4; y++) if (walk.fits(x, y) && walk.held(x, y)) { starts.push([x, y]); break; }
+  }
+  const lo = b.x0 - 6, hi = b.x0 + b.w + 5;
+  const inside = (x) => { const d = W.wrapX(x - lo); return d <= hi - lo; };
+  const reach = new Set(starts.map(([x, y]) => key(x, y)));
+  const back = new Map();
+  const queue = starts.slice();
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [a, c] of walk.moves(x, y)) {
+      if (!inside(a)) continue;
+      const k = key(a, c);
+      if (!back.has(k)) back.set(k, []);
+      back.get(k).push(key(x, y));
+      if (!reach.has(k)) { reach.add(k); queue.push([a, c]); }
+    }
+  }
+  const home = new Set(starts.map(([x, y]) => key(x, y)));
+  const q = [...home];
+  for (let i = 0; i < q.length; i++) for (const k of back.get(q[i]) || []) if (!home.has(k)) { home.add(k); q.push(k); }
+  return { starts: starts.length, reach, both: (x, y) => reach.has(key(x, y)) && home.has(key(x, y)) };
+}
+
+const USED = new Set([BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.WORKBENCH, BLOCK.FURNACE,
+  BLOCK.TABLE, BLOCK.CHAIR, BLOCK.TRAMPOLINE]);
+
+/** What cannot be got to and back from: things to use, rooms and ladder tops. */
+function outOfReach(pf, world, b) {
+  const ex = explore(world, b);
+  const bad = [];
+  if (ex.starts < 2) bad.push('no ground beside it');
+  for (const c of cellsOf(pf, b)) {
+    if (!USED.has(oakOf(c.id))) continue;
+    if (![-1, 0, 1].some(d => ex.both(W.wrapX(c.x + d), c.y))) bad.push(`${BLOCK_META[c.id].name} at ${c.x - b.x0},${c.y - b.y0}`);
+  }
+  // Every door can be walked up to from outside, whichever side he comes from.
+  for (const c of cellsOf(pf, b)) {
+    if (oakOf(c.id) === BLOCK.DOOR && !ex.both(c.x, c.y)) bad.push(`door at ${c.x - b.x0},${c.y - b.y0}`);
+  }
+  for (const q of pf.grid.rooms) {
+    let in_ = false;
+    for (let y = b.y0 + q.y0; y <= b.y0 + q.y1; y++) for (let x = b.x0 + q.x0; x <= b.x0 + q.x1; x++) if (ex.both(W.wrapX(x), y)) in_ = true;
+    if (!in_) bad.push(`room at ${q.x0},${q.y1}`);
+  }
+  for (const c of cellsOf(pf, b)) {
+    if (!isLadder(c.id) || isLadder(W.getTile(world, c.x, c.y - 1))) continue;
+    if (!ex.both(c.x, c.y) && !ex.both(c.x, c.y - 1)) bad.push(`ladder top at ${c.x - b.x0},${c.y - b.y0}`);
+  }
+  return bad;
+}
+
+await section('The catalog', () => {
+  ok(PREFABS.length >= 30, `${PREFABS.length} builds`);
+  ok(new Set(PREFABS.map(p => p.id)).size === PREFABS.length && new Set(PREFABS.map(p => p.name)).size === PREFABS.length, 'ids and names are all different');
+  rule(PREFABS.filter(p => !(p.name && p.group && p.line && p.line.length <= 60)).map(p => p.id), 'each has a name, a group and a short line');
+  for (const id of ['starter-hut', 'cosy-cottage', 'treehouse', 'manor', 'castle', 'fountain', 'swimming-pool', 'campfire-circle', 'watchtower', 'bridge']) {
+    ok(!!getPrefab(id), `old id ${id} is kept`);
+  }
+  const sizes = PREFABS.filter(p => p.group === 'Tree Houses' && p.size).map(p => [p.size, p.grid.cells.length]);
+  ok(sizes.map(s => s[0]).join() === 'Tiny,Small,Medium,Big,Giant' && sizes.every((s, i) => !i || s[1] > sizes[i - 1][1] * 1.3),
+    `five tree house sizes, each plainly bigger (${sizes.map(s => s[1]).join(' ')})`);
+  const shapes = PREFABS.map(p => p.grid.cells.filter(c => c.id !== BLOCK.AIR).map(c => c.c + ':' + c.r).sort().join());
+  ok(new Set(shapes).size === PREFABS.length, 'no two builds are the same shape');
+});
+
+await section('Size and ground', () => {
+  rule(PREFABS.filter(p => p.grid.h > 30 || p.grid.w > 60).map(p => `${p.id} ${p.grid.w}x${p.grid.h}`), 'fits in 60 wide and 30 high');
+  rule(PREFABS.filter(p => !built.get(p.id).res.ok).map(p => p.id), 'every build places on flat ground');
+  // A build with nothing at row 0 or under it stands on the ground and digs nothing.
+  const bad = [];
+  for (const pf of PREFABS) {
+    if (pf.grid.ground < pf.grid.h) continue;
+    const { world } = built.get(pf.id);
+    const was = flat();
+    for (let x = 400; x < 620; x++) {
+      for (let y = GROUND; y < world.h; y++) if (world.tiles[x + y * world.w] !== was.tiles[x + y * world.w]) { bad.push(`${pf.id} at row ${y - GROUND}`); x = 999; break; }
+    }
+  }
+  rule(bad, 'a build that stands on the ground leaves every ground tile as it was');
+  rule(PREFABS.filter(p => p.group === 'Tree Houses' && p.grid.ground < p.grid.h).map(p => p.id), 'tree houses dig nothing');
+});
+
+await section('Nothing floats or hangs on nothing', () => {
+  const float = [], loose = [], door = [], ladder = [];
+  for (const pf of PREFABS) {
+    const { world, b } = built.get(pf.id);
+    // Everything solid or drawn is joined to the ground, by its sides or its back wall.
+    const seen = new Set();
+    const queue = [];
+    const x0 = b.x0 - 3, x1 = b.x0 + b.w + 3;
+    for (let x = x0; x <= x1; x++) { seen.add(x + ',' + (GROUND + 6)); queue.push([x, GROUND + 6]); }
+    for (let i = 0; i < queue.length; i++) {
+      const [x, y] = queue[i];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = x + dx, c = y + dy;
+        if (a < x0 || a > x1 || c < 0 || c > GROUND + 6 || seen.has(a + ',' + c)) continue;
+        const id = W.getTile(world, a, c);
+        if ((id === BLOCK.AIR || id === BLOCK.WATER) && !W.getWall(world, a, c)) continue;
+        seen.add(a + ',' + c);
+        queue.push([a, c]);
+      }
+    }
+    for (const c of cellsOf(pf, b)) {
+      const where = `${pf.id} ${BLOCK_META[c.id].name} ${c.x - b.x0},${c.y - b.y0}`;
+      const id = W.getTile(world, c.x, c.y);
+      if (id !== BLOCK.AIR && id !== BLOCK.WATER && !seen.has(c.x + ',' + c.y)) float.push(where);
+      const under = W.getTile(world, c.x, c.y + 1);
+      const onSomething = W.isSolid(world, c.x, c.y + 1) || isPlatform(under);
+      if (B.isThin(id) && !D.stillHeld(world, id, c.x, c.y)) loose.push(where);
+      if ((isBed(id) || oakOf(id) === BLOCK.CHEST || id === BLOCK.WORKBENCH || id === BLOCK.FURNACE || id === BLOCK.CAMPFIRE || oakOf(id) === BLOCK.DOOR) && !onSomething) loose.push(where);
+      if (id === BLOCK.LANTERN && !onSomething && !W.isSolid(world, c.x, c.y - 1) && !W.getWall(world, c.x, c.y)) loose.push(where);
+      if (oakOf(id) === BLOCK.DOOR && oakOf(W.getTile(world, c.x, c.y - 1)) !== BLOCK.DOOR_TOP) door.push(where);
+      if (oakOf(id) === BLOCK.DOOR_TOP && oakOf(under) !== BLOCK.DOOR) door.push(where);
+      // A ladder has no rung missing: nothing but floor or ground under its lowest.
+      if (isLadder(id) && !isLadder(under) && !(onSomething)) ladder.push(where);
+    }
+  }
+  rule(float, 'every block is joined to the ground');
+  rule(loose, 'furniture stands on something, mounted things hang on a wall or block');
+  rule(door, 'doors are two tall');
+  rule(ladder, 'ladders reach down to a floor');
+});
+
+await section('Rooms and homes', () => {
+  const low = [], wall = [], dark = [], open = [], home = [];
+  for (const pf of PREFABS) {
+    const { world, b } = built.get(pf.id);
+    let house = false;
+    for (const q of pf.grid.rooms) {
+      const tag = `${pf.id} room ${q.x0},${q.y1}`;
+      if (q.y1 - q.y0 + 1 < 3) low.push(tag);
+      let lit = false, air = null, bare = 0;
+      for (let y = b.y0 + q.y0; y <= b.y0 + q.y1; y++) {
+        for (let x = b.x0 + q.x0; x <= b.x0 + q.x1; x++) {
+          const id = W.getTile(world, x, y);
+          if (BLOCK_META[id].light) lit = true;
+          if (!W.isSolid(world, x, y) && !W.getWall(world, x, y)) bare++;
+          if (id === BLOCK.AIR) air = [x, y];
+        }
+      }
+      if (bare) wall.push(`${tag} (${bare})`);
+      if (!lit) dark.push(tag);
+      const r = air && H.checkHouse(world, ...air);
+      if (!r || !r.closed) open.push(tag);
+      else if (r.ok) house = true;
+    }
+    if ((pf.group === 'Houses' || pf.group === 'Tree Houses') && !house) home.push(pf.id);
+    if (pf.group !== 'Fun' && !pf.grid.rooms.length) low.push(pf.id + ' has no room');
+  }
+  rule(low, 'rooms are at least 3 tall');
+  rule(wall, 'rooms have a back wall everywhere');
+  rule(dark, 'every room has a light');
+  rule(open, 'no room has a hole in it');
+  rule(home, 'every house and tree house has a room a villager could live in');
+});
+
+await section('He can get everywhere and back', () => {
+  const bad = [];
+  for (const pf of PREFABS) {
+    const { world, b } = built.get(pf.id);
+    for (const m of outOfReach(pf, world, b)) bad.push(`${pf.id}: ${m}`);
+  }
+  rule(bad, 'every bed, chest, bench, table, room and ladder top, from the ground and back');
+});
+
+await section('The real player climbs', () => {
+  const press = (o) => ({ left: false, right: false, up: false, down: false, jump: false, stickX: 0, stickY: 0, ...o });
+  for (const id of ['treehouse-tiny', 'treehouse-big', 'watchtower']) {
+    const pf = getPrefab(id);
+    const { world, b } = built.get(id);
+    const rung = cellsOf(pf, b).filter(c => isLadder(c.id));
+    const low = rung.reduce((a, c) => (c.y > a.y ? c : a));
+    const top = Math.min(...rung.filter(c => c.x === low.x).map(c => c.y));
+    for (const c of cellsOf(pf, b)) if (oakOf(c.id) === BLOCK.DOOR) world.meta.openDoors[tileKey(c.x, c.y)] = true;
+    const p = Player.makePlayer(b.x0 - 2, GROUND);
+    const run = (input, until) => { for (let i = 0; i < 900 && !until(); i++) Player.updatePlayer(p, world, press(input), 1 / 60, 1); };
+    run({ right: true }, () => p.x >= low.x + 0.1);
+    for (let i = 0; i < 30; i++) Player.updatePlayer(p, world, press({}), 1 / 60, 1);
+    ok(p.x >= low.x && p.x < low.x + 1, `${id}: walks to the ladder`);
+    run({ up: true }, () => p.y <= top + 1);
+    ok(p.y <= top + 1.05, `${id}: climbs to the top (${(GROUND - p.y).toFixed(1)} up)`);
+    run({ down: true }, () => p.y >= GROUND - 0.05);
+    ok(p.y >= GROUND - 0.05, `${id}: and back down`);
+  }
+});
+
+await section('Crops, lamps, water and trees', () => {
+  const unripe = [], lamp = [], spill = [], fell = [], fall = [];
+  for (const pf of PREFABS) {
+    const { world, b } = onFlat(pf);
+    const cells = cellsOf(pf, b);
+    for (const c of cells) {
+      if (B.isCrop(c.id) && F.cropStage(world, c.x, c.y) !== 3) unripe.push(`${pf.id} ${c.x - b.x0}`);
+      if (c.id === BLOCK.LAMP_TOP && W.getTile(world, c.x, c.y + 1) !== BLOCK.LAMP_POST) lamp.push(pf.id);
+      if (BLOCK_META[c.id].gravity && !W.isSolid(world, c.x, c.y + 1)) fall.push(pf.id);
+    }
+    if (cells.some(c => c.id === BLOCK.WATER)) {
+      const water = () => { const o = []; for (let x = b.x0 - 4; x < b.x0 + b.w + 4; x++) for (let y = 2; y < GROUND + 8; y++) if (W.getTile(world, x, y) === BLOCK.WATER) o.push(x + ',' + y); return o.join(' '); };
+      const was = water();
+      for (let i = 0; i < 400; i++) L.tickLiquids(world, 0.2, { getTile: W.getTile, setTile: W.setTile, markDirty: () => {} });
+      if (water() !== was) spill.push(pf.id);
+    }
+    for (const c of cells) {
+      if (!isLog(c.id) || !c.wall || W.getTile(world, c.x, c.y) !== c.id) continue;
+      W.setTile(world, c.x, c.y, BLOCK.AIR);
+      const gone = Fell.fellTree(world, c.x, c.y);
+      W.setTile(world, c.x, c.y, c.id);
+      if (gone.length) { fell.push(`${pf.id} (${gone.length} at ${c.x - b.x0},${c.y - b.y0})`); break; }
+    }
+  }
+  rule(unripe, 'crops are fully grown');
+  rule(lamp, 'lamp posts are two tiles');
+  rule(fall, 'no sand or snow with nothing under it');
+  rule(spill, 'water stays where it was put');
+  rule(fell, 'digging one log of a house or a tree house takes only that log');
+});
+
+// ── Real land ────────────────────────────────────────────────────────────────
+const base = W.generateWorld(4242);
+base.meta.villages = [];
+const snapshot = (w) => ({ tiles: Uint8Array.from(w.tiles), walls: Uint8Array.from(w.walls), surface: Int16Array.from(w.surface), meta: JSON.stringify(M.serializeMeta(w.meta)) });
+const same = (a, b) => ['tiles', 'walls', 'surface'].filter(k => a[k].some((v, i) => v !== b[k][i])).concat(a.meta === b.meta ? [] : ['meta']);
+const landTop = (x) => { x = W.wrapX(x); for (let y = 2; y < base.h; y++) { const t = base.tiles[x + y * base.w]; if (t !== BLOCK.AIR && !isLeaves(t) && !isLog(t) && !B.isFlora(t) && t !== BLOCK.WATER && t !== BLOCK.BAMBOO && t !== BLOCK.CACTUS) return y; } return base.h; };
+function sites() {
+  // Room for the tallest build above it.
+  const all = Array.from({ length: base.w }, (_, i) => i).filter(x => landTop(x) >= 34 && landTop(x + 30) >= 34 && landTop(x - 30) >= 34);
+  const slope = (x) => Math.abs(landTop(x + 16) - landTop(x));
+  const best = (list, score) => list.reduce((a, x) => (score(x) > score(a) ? x : a), list[0]);
+  const by = (biome) => all.filter(x => base.biome[x] === biome && base.biome[W.wrapX(x + 40)] === biome);
+  const wet = all.filter(x => W.getTile(base, x, landTop(x) - 1) === BLOCK.WATER);
+  const out = { hill: best(all, slope), forest: best(by(0).length ? by(0) : all, x => -slope(x)), seam: base.w - 6 };
+  if (by(1).length) out.desert = by(1)[10];
+  if (by(2).length) out.snow = by(2)[10];
+  if (wet.length) out.water = W.wrapX(wet[0] - 4);
+  return out;
+}
+
+await section('On hills, sand, snow, beside water and across the seam', () => {
+  const places = sites();
+  ok(['hill', 'forest', 'desert', 'snow', 'water', 'seam'].every(k => places[k] != null), 'every kind of ground is found: ' + JSON.stringify(places));
+  const refused = [], undo = [], steep = [], buried = [], lost = [], shut = [];
+  const slowest = { ms: 0 };
+  let tries = 0;
+  const world = base;
+  const before = snapshot(world);
+  for (const [site, x] of Object.entries(places)) {
+    for (const [i, pf] of PREFABS.entries()) {
+      const dir = i % 2 ? -1 : 1;
+      const tag = `${pf.id} ${site}`;
+      const t0 = performance.now();
+      const res = P.placePrefab(world, pf, x, landTop(x), { growDir: dir });
+      const ms = performance.now() - t0;
+      if (ms > slowest.ms) Object.assign(slowest, { ms, tag });
+      tries++;
+      if (!res.ok) { refused.push(`${tag}: ${res.reason}`); continue; }
+      const b = res.bounds;
+      if (pf.snapToGround !== false) {
+        const ground = b.y0 + pf.grid.ground;
+        // Doors open onto the level: nothing in the way, something to stand on.
+        for (const c of cellsOf(pf, b)) {
+          if (c.id !== BLOCK.DOOR && oakOf(c.id) !== BLOCK.DOOR) continue;
+          for (const d of [-1, 1]) {
+            const a = W.wrapX(c.x + d);
+            if (cellsOf(pf, b).some(o => o.x === a && o.y === c.y)) continue;
+            if (W.isSolid(world, a, c.y) && !isWalkThrough(W.getTile(world, a, c.y))) buried.push(tag);
+          }
+        }
+        // Beyond the flat margin the land only steps a tile a column.
+        for (const [edge, d] of [[b.x0 - P.MARGIN, -1], [b.x0 + b.w - 1 + P.MARGIN, 1]]) {
+          let last = ground;
+          for (let n = 1; n < 12; n++) {
+            const cx = W.wrapX(edge + d * n);
+            const top = landTop(cx);
+            if (top === landTopWas(before, cx)) break;
+            if (Math.abs(top - last) > 1) { steep.push(`${tag} ${top - last}`); break; }
+            last = top;
+          }
+        }
+        for (const m of outOfReach(pf, world, b)) lost.push(`${tag}: ${m}`);
+      }
+      const p = Player.makePlayer(W.wrapX(b.x0 + (b.w >> 1)), ground_(b, pf));
+      P.liftClear(world, p);
+      const row = Math.floor(p.y - 0.1);
+      if (Trees.blocksWay(world, Math.floor(p.x), row) && !isPlatform(W.getTile(world, Math.floor(p.x), row))) shut.push(tag);
+      P.undoPrefab(world, res.undo);
+      const diff = same(snapshot(world), before);
+      if (diff.length) { undo.push(`${tag} ${diff.join()}`); Object.assign(world.tiles, before.tiles); }
+    }
+  }
+  rule(refused, `${tries} placements all go in`);
+  rule(undo, 'undo puts back every tile, wall, surface row and crop, pot and sign');
+  rule(steep, 'the land beside steps at most a tile a column');
+  rule(buried, 'no door is buried');
+  rule(lost, 'he can still get everywhere and back');
+  rule(shut, 'he is never shut inside a block');
+  ok(slowest.ms < 250, `the slowest placement takes ${slowest.ms.toFixed(0)} ms (${slowest.tag})`);
+});
+function ground_(b, pf) { return b.y0 + pf.grid.ground; }
+function landTopWas(before, x) {
+  for (let y = 2; y < base.h; y++) {
+    const t = before.tiles[x + y * base.w];
+    if (t !== BLOCK.AIR && !isLeaves(t) && !isLog(t) && !B.isFlora(t) && t !== BLOCK.WATER && t !== BLOCK.BAMBOO && t !== BLOCK.CACTUS) return y;
+  }
+  return base.h;
+}
+
+await section('Portals, chests and what he built are left alone', () => {
+  const world = flat();
+  world.tiles[W.idx(505, GROUND - 1)] = BLOCK.CHEST;
+  world.tiles[W.idx(496, GROUND - 1)] = BLOCK.PLANKS;
+  world.tiles[W.idx(496, GROUND - 2)] = BLOCK.PLANKS;
+  const res = P.placePrefab(world, getPrefab('castle'), 500, GROUND, { growDir: 1 });
+  ok(res.ok && W.getTile(world, 505, GROUND - 1) === BLOCK.CHEST, 'a chest in the way is not built over');
+  ok(W.getTile(world, 496, GROUND - 1) === BLOCK.PLANKS && W.getTile(world, 496, GROUND - 2) === BLOCK.PLANKS, 'his own wall beside the site stays');
+  const high = P.placePrefab(flat(), getPrefab('castle'), 500, 6);
+  ok(!high.ok && /high/.test(high.reason), `too high up says so (${high.reason})`);
+});
+
+console.log(failed ? `\n${failed} builds checks failed` : '\nAll builds tests passed');
+process.exit(failed ? 1 : 0);

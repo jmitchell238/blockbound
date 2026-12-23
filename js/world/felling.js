@@ -11,7 +11,7 @@
  * connected wood looks like a trunk: narrow, small, and wearing leaves.
  */
 import { BLOCK, isLeaves, isLog } from '../content/blocks.js';
-import { getTile, setTile, markLightDirty, wrapX, wrapDeltaX } from './index.js';
+import { getTile, getWall, setTile, markLightDirty, wrapX, wrapDeltaX } from './index.js';
 import { collectWood, isTrunkWidth, NEIGHBOURS, key } from './trees.js';
 
 /** How far canopy leaves may sit from the wood they hang on. */
@@ -37,7 +37,8 @@ export function fellTree(world, tx, ty) {
   if (!isLog(getTile(world, tx, ty - 1))) return [];
 
   const trunk = collectTrunk(world, tx, ty - 1, ty);
-  if (!trunk) return [];
+  // Wood with a wall behind it was built, not grown (a tree house's trunk).
+  if (!trunk || trunk.some(t => getWall(world, t.tx, t.ty))) return [];
 
   const canopy = collectCanopy(world, trunk);
   if (!canopy.length) return []; // no leaves — a wooden pillar someone built

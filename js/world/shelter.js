@@ -13,7 +13,8 @@ import { getTile, getWall, wrapX } from './index.js';
  */
 export function isRoofSolidId(id) {
   if (id == null || id === BLOCK.AIR) return false;
-  if (isLeaves(id) || isLog(id) || oakOf(id) === BLOCK.LADDER) return false;
+  // A rail is not a roof: a deck's fence must not turn the air under it into a cave.
+  if (isLeaves(id) || isLog(id) || oakOf(id) === BLOCK.LADDER || oakOf(id) === BLOCK.FENCE) return false;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.WATER) return false;
   if (isGlass(id) || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
   const m = BLOCK_META[id];
@@ -26,7 +27,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || oakOf(id) === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
+    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || oakOf(id) === BLOCK.FENCE || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
 }
 
 /**

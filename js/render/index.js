@@ -999,8 +999,41 @@ function paintCells(c, world, get, vis, leaves) {
   // The leaves at the back never move; the clumps in front are drawn live.
   drawLeaves(tctx, leaves, get, 0, 0, c.steps);
   // Shapes stroke with whatever line ends the live layer has, so these match.
-  tctx.lineCap = _terrainCtx.lineCap;
+  if (_terrainCtx) tctx.lineCap = _terrainCtx.lineCap;
   drawDecor(tctx, world, vis.filter(t => t.baked), get);
+}
+
+/**
+ * A still picture of a box of tiles, drawn by the game's own painters in full
+ * daylight onto a canvas of box.w by box.h tiles (the build menu's cards).
+ */
+export function paintStill(ctx, world, box, tilePx) {
+  const get = (x, y) => getTile(world, wrapX(x), y);
+  const at = (n) => Math.round(n * tilePx);
+  const vis = [];
+  for (let j = 0; j < box.h; j++) {
+    for (let i = 0; i < box.w; i++) {
+      const tx = box.x0 + i;
+      const ty = box.y0 + j;
+      vis.push({ tx, ty, wx: wrapX(tx), id: get(tx, ty), x: at(i), y: at(j), w: at(i + 1) - at(i), h: at(j + 1) - at(j) });
+    }
+  }
+  const sheltered = (wx, ty) => isShelteredAir(world, wx, ty);
+  const leaves = vis.filter(t => isLeaves(t.id));
+  const steps = leafSteps(leaves, get);
+  const water = vis.filter(t => isWetId(t.id));
+  if (water.length) {
+    drawCaveWalls(ctx, world, water, sheltered, get, tilePx);
+    drawWaterTiles(ctx, water, get, 0);
+  }
+  paintCells({ cctx: ctx, sheltered, tilePx, steps }, world, get, vis, leaves);
+  drawLeaves(ctx, leaves, get, 0, 1, steps);
+  drawDecor(ctx, world, vis.filter(t => isGlass(t.id) || oakOf(t.id) === BLOCK.LADDER || isDecor(t.id)
+    || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape)), get);
+  for (const t of vis) {
+    if (t.id === BLOCK.AIR || isTerrainBlock(t.id) || isLayerBlock(t.id)) continue;
+    drawBlock(ctx, t.x, t.y, t.w, t.id, 1, t.wx, t.ty, 0, world);
+  }
 }
 
 /** Might a clump of leaves hang over this cell's picture? */

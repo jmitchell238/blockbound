@@ -1403,23 +1403,14 @@ console.log('\nPrefab tests');
   ok(Array.isArray(allPrefabs) && allPrefabs.length > 0, 'PREFABS is non-empty array');
 
   allPrefabs.forEach(p => {
-    ok(p.id && p.name && p.icon && p.group && p.rows && p.legend, `prefab ${p.id} has all fields`);
-    // Check all rows same length
-    const rowLens = p.rows.map(r => r.length);
-    const allSame = rowLens.every(l => l === rowLens[0]);
-    ok(allSame, `prefab ${p.id} rows uniform length`);
-    // Check all non-space, non-dot chars in legend
-    p.rows.forEach((row, ri) => {
-      for (let i = 0; i < row.length; i++) {
-        const ch = row[i];
-        ok(ch === ' ' || ch === '.' || p.legend[ch] != null, `prefab ${p.id} row ${ri} char '${ch}' in legend`);
-      }
-    });
+    ok(p.id && p.name && p.icon && p.group && p.grid.cells.length > 0, `prefab ${p.id} has all fields`);
+    ok(p.grid.cells.every(c => c.c >= 0 && c.c < p.grid.w && c.r >= 0 && c.r < p.grid.h && BB.BLOCK_META[c.id]),
+      `prefab ${p.id} cells are known blocks inside its box`);
   });
 
   // Test getPrefab lookup
   const cottage = Prefabs.getPrefab('cosy-cottage');
-  ok(cottage && cottage.name === 'Cosy Cottage', 'getPrefab finds cottage');
+  ok(cottage && cottage.name === 'Cozy Cottage', 'getPrefab finds cottage');
   ok(Prefabs.getPrefab('nonexistent') === null, 'getPrefab returns null for missing');
 
   // Test prefabBounds
@@ -1428,9 +1419,9 @@ console.log('\nPrefab tests');
   // couples a geometry test to the art, and redrawing a structure should not
   // fail a test about anchoring.
   const b = PrefabLogic.prefabBounds(hut, 10, 20);
-  ok(b.w === hut.rows[0].length && b.h === hut.rows.length, 'prefabBounds dimensions');
-  ok(b.x0 === 10 - Math.floor(hut.rows[0].length / 2) && b.y0 === 20 - (hut.rows.length - 1),
-    'prefabBounds anchors bottom-centre');
+  ok(b.w === hut.grid.w && b.h === hut.grid.h, 'prefabBounds dimensions');
+  ok(b.x0 === 10 - Math.floor(hut.grid.w / 2) && b.y0 === 20 - hut.grid.ground,
+    'prefabBounds centres on the tap, with the ground row on the tapped tile');
 
   // Test placePrefab in a generated world
   BB.applyWorldSize(1024);
@@ -1456,7 +1447,7 @@ console.log('\nPrefab tests');
   // Try placing near bedrock (at WORLD_H - 2)
   const bedY = BB.WORLD_H - 3;
   const lowPlace = PrefabLogic.placePrefab(lowWorld, hut, 100, bedY);
-  ok(!lowPlace.ok || lowPlace.placed.length < hut.rows.length * 7, 'bedrock blocks placement or limits it');
+  ok(!lowPlace.ok || lowPlace.placed.length < hut.grid.cells.length, 'bedrock blocks placement or limits it');
 
   // Test wrapping (place near seam)
   BB.applyWorldSize(1024);
@@ -1760,8 +1751,7 @@ console.log('\nPrefab tests');
   const PL = await import(pathToFileURL(path.join(root, 'js/world/prefab.js')).href);
   const w2 = Wld.generateWorld(556);
   w2.meta = M.makeWorldMeta();
-  const withDoor = Prefabs.PREFABS.find(pf =>
-    pf.rows.some(r => [...r].some(c => pf.legend[c] === BLOCK.DOOR)));
+  const withDoor = Prefabs.PREFABS.find(pf => pf.grid.cells.some(c => c.id === BLOCK.DOOR));
   if (withDoor) {
     const res = PL.placePrefab(w2, withDoor, 200, 50);
     ok(res.ok, `prefab ${withDoor.id} places`);
@@ -1774,70 +1764,6 @@ console.log('\nPrefab tests');
     }
     ok(bottoms > 0 && capped === bottoms,
       `every prefab door is two tiles tall (${capped}/${bottoms})`);
-  }
-}
-
-// ── Prefabs you can actually get into ────────────────────────────────────────
-{
-  const Prefabs = await import(pathToFileURL(path.join(root, 'js/content/prefabs.js')).href);
-  const { BLOCK } = await import(pathToFileURL(path.join(root, 'js/content/blocks.js')).href);
-
-  // A ladder with a gap in it is a ladder you fall off. The treehouse ladder
-  // used to stop below the floor hatch, which sealed the house.
-  for (const pf of Prefabs.PREFABS) {
-    const cols = pf.rows[0].length;
-    for (let c = 0; c < cols; c++) {
-      const rowsWithLadder = [];
-      for (let r = 0; r < pf.rows.length; r++) {
-        if (pf.legend[pf.rows[r][c]] === BLOCK.LADDER) rowsWithLadder.push(r);
-      }
-      if (rowsWithLadder.length < 2) continue;
-      const contiguous = rowsWithLadder[rowsWithLadder.length - 1] - rowsWithLadder[0] + 1
-        === rowsWithLadder.length;
-      ok(contiguous, `prefab ${pf.id} column ${c} ladder has no gaps`);
-    }
-  }
-
-  // The treehouse floor must have the ladder passing through it, not a bare hole.
-  const th = Prefabs.getPrefab('treehouse');
-  if (th) {
-    const ladderCols = new Set();
-    for (const row of th.rows) {
-      for (let c = 0; c < row.length; c++) {
-        if (th.legend[row[c]] === BLOCK.LADDER) ladderCols.add(c);
-      }
-    }
-    ok(ladderCols.size === 1, 'the treehouse has exactly one ladder shaft');
-    const col = [...ladderCols][0];
-    let topLadderRow = th.rows.length;
-    for (let r = 0; r < th.rows.length; r++) {
-      if (th.legend[th.rows[r][col]] === BLOCK.LADDER) { topLadderRow = r; break; }
-    }
-    // Above the ladder's top there must be open interior, not planks.
-    const above = th.rows[topLadderRow - 1];
-    ok(above && (above[col] === '.' || th.legend[above[col]] === BLOCK.LADDER),
-      'the treehouse ladder emerges into open room, not into the floor');
-  }
-
-  // The pool needs a way over its wall, and the wall must stay watertight.
-  const pool = Prefabs.getPrefab('swimming-pool');
-  if (pool) {
-    const hasLadder = pool.rows.some(r => [...r].some(c => pool.legend[c] === BLOCK.LADDER));
-    ok(hasLadder, 'the swimming pool has a ladder to climb');
-    // No ladder may sit directly beside water — it is not solid and would drain it.
-    let leak = 0;
-    for (let r = 0; r < pool.rows.length; r++) {
-      for (let c = 0; c < pool.rows[r].length; c++) {
-        if (pool.legend[pool.rows[r][c]] !== BLOCK.LADDER) continue;
-        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const rr = r + dr;
-          const cc = c + dc;
-          if (rr < 0 || rr >= pool.rows.length || cc < 0 || cc >= pool.rows[rr].length) continue;
-          if (pool.legend[pool.rows[rr][cc]] === BLOCK.WATER) leak++;
-        }
-      }
-    }
-    ok(leak === 0, `the pool ladder never touches water (${leak} leaks)`);
   }
 }
 
@@ -1995,32 +1921,6 @@ console.log('\nPrefab tests');
   ok(p.y <= waterTop + 0.05, `the player ends at or above the bank top (y=${p.y.toFixed(2)}, bank ${waterTop})`);
 }
 
-// ── Treehouse entrance ───────────────────────────────────────────────────────
-{
-  const Prefabs = await import(pathToFileURL(path.join(root, 'js/content/prefabs.js')).href);
-  const { BLOCK } = await import(pathToFileURL(path.join(root, 'js/content/blocks.js')).href);
-
-  const th = Prefabs.getPrefab('treehouse');
-  ok(!!th, 'treehouse exists');
-  // A door has to be somewhere a child can walk to. In a side-on cross-section
-  // that means the bottom row of the build, not a wall five blocks up a tree.
-  let doorRow = -1;
-  for (let r = 0; r < th.rows.length; r++) {
-    if ([...th.rows[r]].some(c => th.legend[c] === BLOCK.DOOR)) doorRow = r;
-  }
-  ok(doorRow === th.rows.length - 1,
-    `the treehouse door is on the ground row (row ${doorRow} of ${th.rows.length - 1})`);
-
-  // And it must sit beside the ladder, so walking in puts you at the climb.
-  const dcol = [...th.rows[doorRow]].findIndex(c => th.legend[c] === BLOCK.DOOR);
-  const lcol = [...th.rows[doorRow]].findIndex(c => th.legend[c] === BLOCK.LADDER);
-  ok(lcol >= 0 && Math.abs(dcol - lcol) === 1, 'the door opens right next to the ladder');
-
-  // The cell above the door must be free for the grown top half.
-  ok(th.rows[doorRow - 1][dcol] === '.',
-    'the tile above the door is left open for the door top half');
-}
-
 // ── Big builds: castle and manor ─────────────────────────────────────────────
 {
   const Prefabs = await import(pathToFileURL(path.join(root, 'js/content/prefabs.js')).href);
@@ -2029,85 +1929,18 @@ console.log('\nPrefab tests');
   const M = await import(pathToFileURL(path.join(root, 'js/interact/meta.js')).href);
   const PL = await import(pathToFileURL(path.join(root, 'js/world/prefab.js')).href);
 
-  const solidAt = (pf, ch) => {
-    if (ch === ' ' || ch === '.') return false;
-    const id = pf.legend[ch];
-    if (id === BLOCK.LADDER) return false; // you can walk through a ladder
-    return !!(BLOCK_META[id] && BLOCK_META[id].solid);
-  };
-  // A floor/ceiling row: nothing open in it at all.
-  const isFloorRow = (pf, row) => [...row].every(ch => ch !== '.' && ch !== ' ');
-
-  // Every door in every prefab needs the cell above it free for the top half.
-  for (const pf of Prefabs.PREFABS) {
-    for (let r = 0; r < pf.rows.length; r++) {
-      for (let c = 0; c < pf.rows[r].length; c++) {
-        if (pf.legend[pf.rows[r][c]] !== BLOCK.DOOR) continue;
-        ok(r > 0 && pf.rows[r - 1][c] === '.',
-          `prefab ${pf.id} door at ${r},${c} has an open cell above for its top half`);
-      }
-    }
-  }
-
   const castle = Prefabs.getPrefab('castle');
   ok(!!castle, 'a castle exists');
-
-  // Storeys are the gaps between full floor rows.
-  const floorRows = [];
-  for (let r = 0; r < castle.rows.length; r++) {
-    if (isFloorRow(castle, castle.rows[r])) floorRows.push(r);
-  }
-  const storeys = [];
-  for (let i = 0; i < floorRows.length - 1; i++) {
-    const height = floorRows[i + 1] - floorRows[i] - 1;
-    if (height > 0) storeys.push({ top: floorRows[i] + 1, height });
-  }
-  ok(storeys.length >= 4, `the castle has at least four storeys (${storeys.length})`);
-  for (const st of storeys) {
-    ok(st.height >= 3, `every storey is at least 3 blocks tall inside (got ${st.height})`);
-  }
-  ok(storeys.every(st => st.height >= 4), 'every storey is a comfortable 4 blocks tall');
-
-  // Rooms = the wall-separated bays on each storey.
-  let rooms = 0;
-  for (const st of storeys) {
-    const row = castle.rows[st.top];
-    let run = 0;
-    for (let c = 0; c < row.length; c++) {
-      if (solidAt(castle, row[c])) {
-        if (run > 0) rooms++;
-        run = 0;
-      } else run++;
-    }
-    if (run > 0) rooms++;
-  }
-  ok(rooms >= 10, `the castle has about ten rooms (${rooms})`);
-
-  // Every bay must carry its own light, or it renders as a black box.
-  for (const st of storeys) {
-    const row = castle.rows[st.top];
-    let bay = [];
-    const bays = [];
-    for (let c = 0; c < row.length; c++) {
-      if (solidAt(castle, row[c])) { if (bay.length) bays.push(bay); bay = []; }
-      else bay.push(row[c]);
-    }
-    if (bay.length) bays.push(bay);
-    for (const b of bays) {
-      const lit = b.some(ch => {
-        const m = BLOCK_META[castle.legend[ch]];
-        return !!(m && m.light);
-      });
-      ok(lit, `every castle bay on the storey at row ${st.top} has a light`);
-    }
-  }
+  const rooms = castle.grid.rooms;
+  ok(rooms.length >= 10, `the castle has at least ten rooms (${rooms.length})`);
+  ok(rooms.every(r => r.y1 - r.y0 + 1 >= 3), 'every room is at least 3 blocks tall inside');
+  ok(new Set(rooms.map(r => r.y1)).size >= 4, 'the rooms are on at least four levels');
 
   // Usable, not just decorative.
-  const chars = castle.rows.join('');
   for (const [name, id] of [['a door', BLOCK.DOOR], ['a ladder', BLOCK.LADDER],
     ['a bed', BLOCK.BED], ['a chest', BLOCK.CHEST], ['a workbench', BLOCK.WORKBENCH],
-    ['a furnace', BLOCK.FURNACE], ['windows', BLOCK.GLASS]]) {
-    ok([...chars].some(ch => castle.legend[ch] === id), `the castle has ${name}`);
+    ['a furnace', BLOCK.FURNACE]]) {
+    ok(castle.grid.cells.some(c => c.id === id), `the castle has ${name}`);
   }
 
   // Both big builds must actually place, with their doors grown to full height.
@@ -2123,9 +1956,9 @@ console.log('\nPrefab tests');
     let doors = 0;
     let capped = 0;
     for (const t of res.placed) {
-      if (t.id !== BLOCK.DOOR) continue;
+      if (![BLOCK.DOOR, BLOCK.SPRUCE_DOOR].includes(t.id)) continue;
       doors++;
-      if (Wld.getTile(w, t.x, t.y - 1) === BLOCK.DOOR_TOP) capped++;
+      if (Wld.getTile(w, t.x, t.y - 1) === (t.id === BLOCK.DOOR ? BLOCK.DOOR_TOP : BLOCK.SPRUCE_DOOR_TOP)) capped++;
     }
     ok(doors > 0 && capped === doors, `${id} doors are all two tiles tall (${capped}/${doors})`);
   }
@@ -2141,18 +1974,15 @@ console.log('\nPrefab tests');
   const Sh = await import(pathToFileURL(path.join(root, 'js/world/shelter.js')).href);
 
   const castle = Prefabs.getPrefab('castle');
-  ok(castle.rows[0].length >= 40, `the castle is wide (${castle.rows[0].length} blocks)`);
+  ok(castle.grid.w >= 40, `the castle is wide (${castle.grid.w} blocks)`);
 
-  // anchorRow lets a build sink part of itself below the tap. Without it the
-  // dungeon would push the whole castle into the sky.
-  ok(castle.anchorRow != null && castle.anchorRow < castle.rows.length - 1,
-    'the castle anchors on its ground slab, not its lowest row');
+  // A build may sink a dungeon below the tap without rising into the sky.
+  ok(castle.grid.ground < castle.grid.h - 1, 'the castle anchors on its ground floor, not its lowest row');
   const hut = Prefabs.getPrefab('starter-hut');
   const hb = PL.prefabBounds(hut, 10, 20);
-  ok(hb.y0 === 20 - (hut.rows.length - 1), 'a build without anchorRow still sits on the ground');
+  ok(hb.y0 === 20 - hut.grid.ground, 'the hut floor lands on the tapped tile');
   const cb = PL.prefabBounds(castle, 10, 20);
-  ok(cb.y0 === 20 - castle.anchorRow, 'anchorRow decides which row lands on the tap');
-  ok(cb.y0 + cb.h - 1 > 20, 'the castle extends below the tapped tile — that is the dungeon');
+  ok(cb.y0 === 20 - castle.grid.ground && cb.y0 + cb.h - 1 > 20, 'the castle extends below the tapped tile: the dungeon');
 
   BB.applyWorldSize(1024);
   const w = Wld.generateWorld(777);
@@ -2169,22 +1999,23 @@ console.log('\nPrefab tests');
   ok(below.some(t => t.id === BLOCK.TORCH), 'the dungeon is lit');
   ok(below.some(t => t.id === BLOCK.CHEST), 'the dungeon has something in it');
 
-  // One unbroken ladder from the dungeon floor to the top storey.
-  const lads = res.placed.filter(t => t.id === BLOCK.LADDER).map(t => t.y).sort((a, b) => a - b);
-  ok(lads.length > 0, 'the castle has a ladder');
-  ok(lads[lads.length - 1] - lads[0] + 1 === lads.length,
-    `the ladder is unbroken from top to dungeon (${lads.length} rungs)`);
-  ok(lads[0] < groundY - 10 && lads[lads.length - 1] > groundY,
-    'the ladder spans from the upper storeys down past ground level');
+  // One unbroken ladder from the dungeon floor to the upper storeys.
+  const lads = res.placed.filter(t => t.id === BLOCK.LADDER);
+  const slab = res.bounds.y0 + castle.grid.ground;
+  const climbs = [...new Set(lads.map(t => t.x))].some(x => {
+    const rows = lads.filter(t => t.x === x).map(t => t.y).sort((a, b) => a - b);
+    return rows[rows.length - 1] - rows[0] + 1 === rows.length && rows[0] < slab - 10 && rows[rows.length - 1] > slab;
+  });
+  ok(climbs, 'a ladder runs unbroken from the dungeon to the upper storeys');
 
-  // A window must not punch a hole in the room's enclosure. Use the bounds the
-  // placement actually resolved to — it snaps to the ground under the footprint.
+  // No room inside may show the sky through it.
   const b = res.bounds;
   let openInside = 0;
-  for (let y = b.y0 + 2; y < b.y0 + b.h - 1; y++) {
-    for (let x = b.x0 + 1; x < b.x0 + b.w - 1; x++) {
-      if (Wld.getTile(w, x, y) !== BLOCK.AIR) continue;
-      if (!Sh.isShelteredAir(w, Wld.wrapX(x), y)) openInside++;
+  for (const q of castle.grid.rooms) {
+    for (let y = b.y0 + q.y0; y <= b.y0 + q.y1; y++) {
+      for (let x = b.x0 + q.x0; x <= b.x0 + q.x1; x++) {
+        if (Wld.getTile(w, x, y) === BLOCK.AIR && !Sh.isShelteredAir(w, Wld.wrapX(x), y)) openInside++;
+      }
     }
   }
   ok(openInside === 0, `every room inside the castle reads as enclosed (${openInside} leaks)`);
@@ -2217,7 +2048,7 @@ console.log('\nPrefab tests');
     const w = fresh();
     const res = PL.placePrefab(w, castle, x0, ground + dy);
     ok(res.ok, `a castle tapped ${dy} from ground places`);
-    const slab = res.bounds.y0 + castle.anchorRow;
+    const slab = res.bounds.y0 + castle.grid.ground;
     ok(slab === ground,
       `tapping ${dy} off the ground still lands the castle on it (slab ${slab}, ground ${ground})`);
   }
@@ -2233,7 +2064,7 @@ console.log('\nPrefab tests');
     const w = bury(fresh());
     const highY = ground + 20;
     const res = PL.placePrefab(w, castle, x0, highY);
-    ok(res.ok && res.bounds.y0 + castle.anchorRow === highY,
+    ok(res.ok && res.bounds.y0 + castle.grid.ground === highY,
       'a tap well away from the ground is left exactly where it was put');
   }
 
@@ -2308,7 +2139,7 @@ console.log('\nPrefab tests');
 
   // A tap must be within arm's reach, so a build centred on the tap always
   // lands on top of whoever placed it — a 45-wide castle swallows them whole.
-  const wide = castle.rows[0].length;
+  const wide = castle.grid.w;
   const bR = PL.prefabBounds(castle, 403, 40, 1);
   ok(bR.x0 === 403, 'growing right starts the build at the tapped column');
   const bL = PL.prefabBounds(castle, 397, 40, -1);
@@ -2349,15 +2180,9 @@ console.log('\nPrefab tests');
 
   // 45 blocks is a long walk around, and a build grows away from the tap, so
   // whichever side you approach from there must be a door on that side.
-  const doorCols = [];
-  for (let r = 0; r < castle.rows.length; r++) {
-    for (let c = 0; c < castle.rows[r].length; c++) {
-      if (castle.legend[castle.rows[r][c]] === BLOCK.DOOR) doorCols.push(c);
-    }
-  }
-  ok(doorCols.length === 2, `the castle has two doors (${doorCols.length})`);
-  ok(doorCols.includes(0), 'one door is in the left outer wall');
-  ok(doorCols.includes(castle.rows[0].length - 1), 'the other is in the right outer wall');
+  const doorCols = castle.grid.cells.filter(c => c.id === BLOCK.DOOR && c.r === castle.grid.ground - 1).map(c => c.c);
+  ok(Math.min(...doorCols) <= 4, 'there is a door in the left outer wall');
+  ok(Math.max(...doorCols) >= castle.grid.w - 5, 'and one in the right outer wall');
 
   // Averaging the ground over a 45-wide footprint put the door up to nine
   // blocks above the spot the player was standing on. The near door has to line
@@ -2372,7 +2197,10 @@ console.log('\nPrefab tests');
       if (g == null) continue;
       const res = PL.placePrefab(w, castle, x, g, { growDir: dir });
       if (!res.ok) continue;
-      const doors = res.placed.filter(t => t.id === BLOCK.DOOR);
+      // Beside water the floor is raised level with the water, on purpose.
+      if (res.bounds.y0 + castle.grid.ground !== g) continue;
+      const floor = Math.max(...res.placed.filter(t => t.id === BLOCK.DOOR).map(t => t.y));
+      const doors = res.placed.filter(t => t.id === BLOCK.DOOR && t.y === floor);
       if (!doors.length) continue;
       const near = doors.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
       worst = Math.max(worst, Math.abs((g - 1) - near.y));

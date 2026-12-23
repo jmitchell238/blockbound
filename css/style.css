@@ -949,74 +949,106 @@ body.landscape .mode-row-4 {
   display: none !important;
 }
 
-.prefabs-card {
-  width: min(360px, 90%);
-  max-height: 80vh;
+.menu-card.prefabs-card {
+  width: min(620px, 96%);
+  height: calc(100% - 12px);
+  max-height: 560px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  padding: 12px 10px 10px;
 }
+.prefabs-card > * { flex-shrink: 0; }
 
-#prefabsContent {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0;
-  margin: 0 -16px;
-  padding-left: 16px;
-  padding-right: 16px;
-}
-
-.prefab-group-heading {
-  margin: 12px 0 8px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  text-align: left;
-}
-
-.prefab-group {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.prefab-btn {
+.build-tabs {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 12px 8px;
-  background: var(--bg-darker);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  gap: 6px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+  padding: 4px 2px 6px;
+  scrollbar-width: none;
+}
+.build-tabs::-webkit-scrollbar { display: none; }
+.menu-card .build-tab {
+  flex: 1 0 auto;
+  width: auto;
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 44px;
+  white-space: nowrap;
   font-size: 0.85rem;
+  color: var(--muted);
+  background: #0d2418;
+  border: 2px solid #081710;
+  border-radius: 12px;
+}
+.menu-card .build-tab.on {
+  color: #10240f;
+  background: linear-gradient(180deg, #ffe08a, #f0b63e);
+}
+
+.prefabs-card #prefabsContent {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 8px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+
+.menu-card .build-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 5px 7px;
   color: var(--text);
   text-align: center;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-  width: auto;
+  background: #1b4430;
+  border: 2px solid #081710;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px #3f7a54;
 }
-
-.prefab-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--line-hover);
+@media (hover: hover) { .menu-card .build-card:hover { filter: brightness(1.12); } }
+.build-picture {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  border-radius: 8px;
+  background: #5a9ed4;
 }
-
-.prefab-btn:active {
-  transform: scale(0.98);
+.build-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-
-.prefab-icon {
-  font-size: 1.8rem;
-  line-height: 1;
+.build-size {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  font-size: 0.66rem;
+  color: #10240f;
+  background: #ffe08a;
+  border-radius: 6px;
+  vertical-align: 1px;
 }
-
-.prefab-name {
-  font-size: 0.75rem;
+.build-line {
+  font-size: 0.68rem;
   font-weight: 500;
-  word-break: break-word;
+  line-height: 1.25;
+  color: var(--muted);
 }
+.prefabs-card .menu-actions { margin-top: 6px; }
+.prefabs-card .menu-actions button { margin-top: 0; }
 
 /* ——— Title screen ———
    Sized in --u (screen pixels per stage unit, set by resizeCanvas) so the menu

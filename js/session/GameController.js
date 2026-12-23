@@ -94,7 +94,7 @@ import {
   applyKidsNav, setMoveTarget, clearMoveTarget, clearKidsQueue,
   queueMine, queuePlace, queueUse, kidsQueueMarkers,
 } from '../systems/nav.js';
-import { placePrefab, undoPrefab } from '../world/prefab.js';
+import { placePrefab, undoPrefab, liftClear } from '../world/prefab.js';
 import { fellTree } from '../world/felling.js';
 import {
   isPortal, portalBase, listPortals, registerPortal, setPortalName, breakPortal,
@@ -916,7 +916,8 @@ export function gameUpdate(dt) {
           sfxPlace();
           // Store undo for a single undo action
           ui.lastPrefabUndo = result.undo;
-          toast(ui, 'Built!');
+          liftClear(world, player);
+          toast(ui, prefab.name + ' built!');
         } else {
           toast(ui, result.reason || 'Can\'t build there');
         }
@@ -3791,7 +3792,8 @@ export function cheatHealFeed() {
 export function beginPrefabPlacement(prefabId) {
   if (!session) return;
   session.ui.pendingPrefab = prefabId;
-  toast(session.ui, 'Tap where to build!');
+  const name = getPrefab(prefabId)?.name;
+  toast(session.ui, name ? 'Tap where to build the ' + name : 'Tap where to build!');
 }
 
 /**

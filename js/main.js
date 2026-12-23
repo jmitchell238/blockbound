@@ -10,7 +10,7 @@ import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.j
 import { randomSeed, parseSeed } from './core/seed.js';
 import { BLOCK } from './content/blocks.js';
 import { CHEATS } from './content/cheats.js';
-import { PREFABS } from './content/prefabs.js';
+import { openBuildMenu } from './ui/buildMenu.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
@@ -427,43 +427,6 @@ function renderCheatsMenu() {
       syncCheatChrome(getSession());
     });
     container.appendChild(btn);
-  });
-}
-
-function renderPrefabsPanel() {
-  const container = document.getElementById('prefabsContent');
-  if (!container) return;
-  container.innerHTML = '';
-
-  // Group prefabs by group
-  const grouped = {};
-  PREFABS.forEach(prefab => {
-    const group = prefab.group || 'Other';
-    if (!grouped[group]) grouped[group] = [];
-    grouped[group].push(prefab);
-  });
-
-  // Render each group with its prefabs
-  Object.keys(grouped).forEach(group => {
-    const heading = document.createElement('p');
-    heading.className = 'prefab-group-heading';
-    heading.textContent = group;
-    container.appendChild(heading);
-
-    const groupDiv = document.createElement('div');
-    groupDiv.className = 'prefab-group';
-    grouped[group].forEach(prefab => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'prefab-btn';
-      btn.innerHTML = `<span class="prefab-icon">${prefab.icon}</span><span class="prefab-name">${prefab.name}</span>`;
-      btn.addEventListener('click', () => {
-        closePrefabsPanel();
-        beginPrefabPlacement(prefab.id);
-      });
-      groupDiv.appendChild(btn);
-    });
-    container.appendChild(groupDiv);
   });
 }
 
@@ -1059,7 +1022,8 @@ function syncBlockSearch(ui) {
  */
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
-  const open = !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
+  const builds = !document.getElementById('prefabsPanel').classList.contains('hidden');
+  const open = builds || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1128,11 +1092,10 @@ function syncCheatChrome(session) {
     } else if (cheat.id === 'build') {
       faceButton(btn, ICONS.house, 'Build');
       btn.addEventListener('click', () => {
-        const panel = document.getElementById('prefabsPanel');
-        if (panel) {
-          renderPrefabsPanel();
-          panel.classList.remove('hidden');
-        }
+        openBuildMenu((id) => {
+          closePrefabsPanel();
+          beginPrefabPlacement(id);
+        });
       });
     }
 

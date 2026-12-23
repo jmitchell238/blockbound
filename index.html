@@ -39,6 +39,13 @@
   <link rel="modulepreload" href="js/content/loot.js" />
   <link rel="modulepreload" href="js/content/milestones.js" />
   <link rel="modulepreload" href="js/content/prefabs.js" />
+  <link rel="modulepreload" href="js/content/builds/kit.js" />
+  <link rel="modulepreload" href="js/content/builds/treehouses.js" />
+  <link rel="modulepreload" href="js/content/builds/houses.js" />
+  <link rel="modulepreload" href="js/content/builds/castles.js" />
+  <link rel="modulepreload" href="js/content/builds/fun.js" />
+  <link rel="modulepreload" href="js/render/buildPicture.js" />
+  <link rel="modulepreload" href="js/ui/buildMenu.js" />
   <link rel="modulepreload" href="js/content/rarity.js" />
   <link rel="modulepreload" href="js/content/recipes.js" />
   <link rel="modulepreload" href="js/content/spawneggs.js" />
@@ -393,8 +400,9 @@
     <div class="screen prefabs-panel hidden" id="prefabsPanel">
       <div class="menu-card prefabs-card">
         <h2 class="menu-title">Choose a Build</h2>
+        <div id="buildTabs" class="build-tabs" role="tablist"></div>
         <div id="prefabsContent" class="prefabs-content"></div>
-        <div class="menu-actions">
+        <div class="menu-actions menu-actions-row">
           <button id="btnUndoBuild" class="secondary" type="button">↶ Undo Last Build</button>
           <button id="btnClosePrefabs" class="ghost" type="button">← Close</button>
         </div>
