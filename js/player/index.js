@@ -4,7 +4,7 @@ import {
   COYOTE, JUMP_BUFFER, REACH, TILE,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, faced } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, faced, isLog } from '../content/blocks.js';
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
@@ -567,7 +567,7 @@ function woodAround(p, world) {
   let found = null;
   for (let ty = Math.floor(box.top + 0.02); ty <= Math.floor(box.bottom - 0.02); ty++) {
     for (let tx = Math.floor(box.left + 0.02); tx <= Math.floor(box.right - 0.02); tx++) {
-      if (getTile(world, tx, ty) !== BLOCK.WOOD || isTreeTrunk(world, tx, ty)) continue;
+      if (!isLog(getTile(world, tx, ty)) || isTreeTrunk(world, tx, ty)) continue;
       if (!found) found = new Set();
       if (found.has(key(tx, ty))) continue;
       for (const t of collectWood(world, tx, ty).tiles) found.add(key(t.tx, t.ty));

@@ -3,7 +3,7 @@ import { BLOCK, BENCHES, benchLevel } from '../content/blocks.js';
 import { RECIPES, BENCH_UPGRADES } from '../content/recipes.js';
 import { TOOLS, isTool } from '../content/tools.js';
 import { getTile, setTile, wrapDeltaX, wrapX } from '../world/index.js';
-import { addItem, removeItem, countItem } from '../inventory/inventory.js';
+import { addItem, removeItem, countItem, countFor, removeFor, takes } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
 import { recipeUnlocked, unlockedRecipes } from './unlocks.js';
@@ -28,14 +28,14 @@ export function nearbyChests(world, px, py, reach = CHEST_REACH) {
 
 export function chestCount(chests, id) {
   let n = 0;
-  for (const arr of chests) for (const s of arr) if (s && s.id === id) n += s.count;
+  for (const arr of chests) for (const s of arr) if (s && takes(id, s.id)) n += s.count;
   return n;
 }
 
 export function missingFor(inv, chests, recipe, batches = 1) {
   const miss = [];
   for (const [id, n] of recipe.in) {
-    const have = countItem(inv, id) + chestCount(chests, id);
+    const have = countFor(inv, id) + chestCount(chests, id);
     if (have < n * batches) miss.push({ id, need: n * batches, have });
   }
   return miss;
@@ -45,7 +45,7 @@ export function missingFor(inv, chests, recipe, batches = 1) {
 export function materialBatches(inv, chests, recipe) {
   let max = Infinity;
   for (const [id, n] of recipe.in) {
-    max = Math.min(max, Math.floor((countItem(inv, id) + chestCount(chests, id)) / n));
+    max = Math.min(max, Math.floor((countFor(inv, id) + chestCount(chests, id)) / n));
   }
   return Number.isFinite(max) ? max : 0;
 }
@@ -55,13 +55,13 @@ const copy = (arr) => arr.map(s => (s ? { ...s } : null));
 /** Use up one batch's materials, pockets first. */
 export function takeMaterials(inv, chests, recipe) {
   for (const [id, n] of recipe.in) {
-    const own = Math.min(n, countItem(inv, id));
-    if (own) removeItem(inv, id, own);
+    const own = Math.min(n, countFor(inv, id));
+    if (own) removeFor(inv, id, own);
     let rest = n - own;
     for (const arr of chests) {
       for (let i = arr.length - 1; i >= 0 && rest > 0; i--) {
         const s = arr[i];
-        if (!s || s.id !== id) continue;
+        if (!s || !takes(id, s.id)) continue;
         const take = Math.min(s.count, rest);
         s.count -= take;
         rest -= take;

@@ -131,6 +131,11 @@ function plant(g, item) {
     disc(g, 0.55, 0.46, 0.23, '#e8862e', 0.035, 0.19);
     line(g, [[0.55, 0.3], [0.55, 0.62]], '#b8601c', 0.03);
     stem(g, [[0.55, 0.28], [0.6, 0.18]], LEAF[0], 0.045);
+  } else if (item === 'sapling_pine' || item === 'sapling_spruce') {
+    stem(g, [[0.5, 0.66], [0.5, 0.42]], '#8b5a2b', 0.07);
+    for (const [y, rx] of [[0.46, 0.2], [0.3, 0.14], [0.17, 0.08]]) {
+      disc(g, 0.5, y, rx, item === 'sapling_pine' ? '#80a840' : '#2e706a', 0.025, 0.09);
+    }
   } else if (item === 'sapling') {
     stem(g, [[0.5, 0.66], [0.5, 0.36]], '#8b5a2b', 0.07);
     for (const [x, y, c] of [[0.36, 0.34, 0], [0.64, 0.34, 0], [0.5, 0.2, 1]]) disc(g, x, y, 0.17, LEAF[c]);
@@ -237,6 +242,125 @@ function vine(g, tail) {
   if (tail) disc(g, 0.5, 0.86, 0.09, LEAF[2], 0.03, 0.11);
 }
 
+/** Stalk, two leaves and a head, a little to one side of the tile. */
+function stalk(g, x, top) {
+  stem(g, [[x, 1], [x - 0.03, (1 + top) / 2], [x, top]], LEAF[0], 0.045);
+  disc(g, x - 0.12, 0.86, 0.1, LEAF[1], 0.025, 0.055);
+  disc(g, x + 0.1, 0.78, 0.09, LEAF[2], 0.025, 0.05);
+}
+
+function daisy(g) {
+  for (const [x, y, r] of [[0.36, 0.5, 0.085], [0.72, 0.68, 0.065]]) {
+    stalk(g, x, y);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      disc(g, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.66, '#fbf8ec', 0.02);
+    }
+    disc(g, x, y, r * 0.7, '#f2bc30', 0.02);
+  }
+}
+
+function poppy(g) {
+  for (const [x, y, r] of [[0.6, 0.48, 0.15], [0.28, 0.7, 0.1]]) {
+    stalk(g, x, y);
+    disc(g, x - r * 0.45, y, r * 0.75, '#e0483c');
+    disc(g, x + r * 0.45, y, r * 0.75, '#e0483c');
+    disc(g, x, y + r * 0.2, r * 0.8, '#f2604a', 0.02);
+    disc(g, x, y - r * 0.15, r * 0.3, '#3a2418', 0);
+  }
+}
+
+function bluebell(g) {
+  stem(g, [[0.42, 1], [0.38, 0.6], [0.48, 0.36], [0.68, 0.34]], LEAF[0], 0.045);
+  disc(g, 0.28, 0.84, 0.13, LEAF[1], 0.025, 0.055);
+  disc(g, 0.56, 0.82, 0.12, LEAF[2], 0.025, 0.055);
+  for (const [x, y] of [[0.3, 0.55], [0.52, 0.46], [0.7, 0.47]]) {
+    disc(g, x, y, 0.085, '#6a82e0', 0.03, 0.11);
+    disc(g, x, y + 0.085, 0.085, '#8ea4f2', 0.02, 0.04);
+  }
+}
+
+function mushroom(g) {
+  for (const [x, y, r] of [[0.4, 0.66, 0.23], [0.74, 0.82, 0.13]]) {
+    box(g, x - r * 0.35, y, r * 0.7, 1 - y, 0.04, '#f4e8c8', 0.03);
+    g.beginPath();
+    g.ellipse(x, y + 0.02, r, r * 0.9, 0, Math.PI, Math.PI * 2);
+    g.closePath();
+    g.fillStyle = '#d0443a';
+    g.fill();
+    g.strokeStyle = OUT;
+    g.lineWidth = 0.035;
+    g.stroke();
+    disc(g, x - r * 0.4, y - r * 0.4, r * 0.18, '#fbf8ec', 0);
+    disc(g, x + r * 0.3, y - r * 0.55, r * 0.14, '#fbf8ec', 0);
+    disc(g, x + r * 0.55, y - r * 0.18, r * 0.11, '#fbf8ec', 0);
+  }
+}
+
+/** Two or three jointed canes. `v` 1 is the top, with its spray of leaves. */
+function bamboo(g, v) {
+  const head = v === 1 || !v;
+  const canes = [[0.3, 0.13, '#8cbc48', 0.62, 0.12], [0.68, 0.1, '#6fa03c', 0.28, 0.3]];
+  for (const [x, wide, color, joint, top] of canes) {
+    const y = head ? top : 0;
+    bar(g, x - wide / 2 - 0.015, y, wide + 0.03, 1 - y, '#3f6a2a');
+    bar(g, x - wide / 2, y, wide, 1 - y, color);
+    bar(g, x - wide / 2 + 0.02, y, wide * 0.25, 1 - y, '#c4e27a');
+    const at = head ? Math.max(joint, top + 0.3) : joint;
+    bar(g, x - wide / 2 - 0.02, at, wide + 0.04, 0.05, '#3f6a2a');
+    bar(g, x - wide / 2 - 0.02, at - 0.025, wide + 0.04, 0.025, '#d6ec94');
+  }
+  const leaf = (x, y, a, color) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    disc(g, 0.15, 0, 0.17, color, 0.02, 0.045);
+    g.restore();
+  };
+  if (head) {
+    leaf(0.3, 0.14, -2.5, '#5c9a38');
+    leaf(0.3, 0.16, -0.5, '#86c04c');
+    leaf(0.32, 0.3, 2.6, '#6fae40');
+    leaf(0.68, 0.32, -2.2, '#86c04c');
+    leaf(0.66, 0.34, -0.2, '#5c9a38');
+    leaf(0.66, 0.46, 0.5, '#9ccc58');
+  } else if (v === 2) leaf(0.7, 0.3, -0.5, '#6fae40');
+  else if (v === 3) leaf(0.28, 0.62, 3.4, '#86c04c');
+}
+
+/** A ribbed green column with spines; see decorVariant for what `v` says. */
+function cactus(g, v) {
+  const head = !v || (v & 1);
+  const limb = (x, y, w, h, round) => {
+    box(g, x, y, w, h, round, '#3f9a48', 0.04);
+    bar(g, x + w * 0.22, y + 0.05, w * 0.12, h - 0.08, '#63bc5a');
+    bar(g, x + w * 0.66, y + 0.05, w * 0.12, h - 0.08, '#2f7c3c');
+  };
+  for (const [bit, side] of [[2, -1], [4, 1]]) {
+    if (!(v & bit) && !(v === 0 && side > 0)) continue;
+    box(g, side < 0 ? 0.08 : 0.62, 0.56, 0.3, 0.2, 0.08, '#3f9a48', 0.04);
+    limb(side < 0 ? 0.0 : 0.77, 0.04, 0.23, 0.72, 0.11);
+  }
+  limb(0.24, head ? 0.14 : -0.02, 0.52, head ? 0.88 : 1.04, head ? 0.25 : 0.02);
+  g.beginPath();
+  for (let y = head ? 0.36 : 0.16; y < 0.96; y += 0.24) {
+    for (const [x, dx] of [[0.24, -0.08], [0.76, 0.08], [0.5, 0.05]]) {
+      g.moveTo(x, y);
+      g.lineTo(x + dx, y - 0.05);
+    }
+  }
+  g.strokeStyle = '#f4f0c8';
+  g.lineWidth = 0.028;
+  g.stroke();
+  if (v & 8) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      disc(g, 0.5 + Math.cos(a) * 0.1, 0.13 + Math.sin(a) * 0.08, 0.085, '#f47ab4', 0.02);
+    }
+    disc(g, 0.5, 0.13, 0.06, '#ffd85a', 0.02);
+  }
+}
+
 function wool(g, hex) {
   box(g, 0, 0, 1, 1, 0.06, hex, 0);
   g.globalAlpha = 0.22;
@@ -321,6 +445,12 @@ export const DECOR_PAINTERS = {
   [BLOCK.WALL_LAMP]: wallLamp,
   [BLOCK.CANDLE]: candle,
   [BLOCK.HOUSE_SIGN]: houseSign,
+  [BLOCK.DAISY]: daisy,
+  [BLOCK.POPPY]: poppy,
+  [BLOCK.BLUEBELL]: bluebell,
+  [BLOCK.MUSHROOM]: mushroom,
+  [BLOCK.BAMBOO]: bamboo,
+  [BLOCK.CACTUS]: cactus,
 };
 COLORS.forEach((c, i) => {
   DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);
@@ -346,6 +476,20 @@ function houseSign(g) {
 
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
+  // Cactus: 16 marks one in the world; 1 the top, 2 and 4 an arm, 8 a flower.
+  if (id === BLOCK.CACTUS) {
+    let below = 0;
+    while (below < 6 && getTile(world, x, y + below + 1) === id) below++;
+    const head = getTile(world, x, y - 1) !== id;
+    let v = 16 + (head ? 1 : 0) + (head && (x * 11) % 3 === 0 ? 8 : 0);
+    // Arms leave the second length up, on a cactus at least three tall.
+    const second = below === 1 && !head;
+    if (second && (x * 7) % 5 < 3) v += 2;
+    if (second && (x * 13) % 5 < 2) v += 4;
+    return v;
+  }
+  // 1 is the leafy head; 2 to 4 are lengths of stalk, mixed so a grove is not ruled.
+  if (id === BLOCK.BAMBOO) return getTile(world, x, y - 1) !== id ? 1 : 2 + ((x * 5 + y * 3) % 3);
   if (id === BLOCK.LAMP_POST) return 1; // one cell of two, not the icon
   if (id === BLOCK.PLANT_POT) return potItem(world, x, y) || 0;
   if (id === BLOCK.SHELF) return getTile(world, x, y - 1) === BLOCK.CANDLE ? 1 : 0;

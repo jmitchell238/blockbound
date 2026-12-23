@@ -14,7 +14,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
@@ -781,7 +781,7 @@ export function gameUpdate(dt) {
     // Drops (floating)
     let dropId = meta && meta.drops;
     let dropN = 1;
-    if (result.mined.id === BLOCK.LEAVES && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
+    if (isLeaves(result.mined.id) && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, 'apple', 1);
     }
     if (result.mined.id === BLOCK.CHEST) {
@@ -854,12 +854,12 @@ export function gameUpdate(dt) {
 
     // Chop the base of a tree and the whole tree comes down. Anything left
     // hanging in the air reads as the game ignoring the tap.
-    if (result.mined.id === BLOCK.WOOD) {
+    if (isLog(result.mined.id)) {
       const felled = fellTree(world, result.mined.tx, result.mined.ty);
       for (const t of felled) {
         const fm = BLOCK_META[t.id];
         spawnBurst(s.particles, t.tx + 0.5, t.ty + 0.5, (fm && fm.color) || '#c4a060', 4);
-        if (t.id === BLOCK.LEAVES && fm && fm.fruitChance && Math.random() < fm.fruitChance) {
+        if (isLeaves(t.id) && fm && fm.fruitChance && Math.random() < fm.fruitChance) {
           spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, 'apple', 1);
         }
         if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
@@ -1096,7 +1096,7 @@ export function gameUpdate(dt) {
         unlockMilestone(world.meta, stats, ui, 'fed');
       }
     } else if (
-      tid === BLOCK.AIR || tid === BLOCK.WATER || tid === BLOCK.LEAVES
+      tid === BLOCK.AIR || tid === BLOCK.WATER || isLeaves(tid)
       || (slot && isTool(slot.id))
       || !slot
     ) {
@@ -1331,7 +1331,7 @@ function ripeNear(world, player) {
       const y = Math.floor(player.y - 0.5) + dy;
       const id = getTile(world, x, y);
       const d = Math.hypot(wrapDeltaX(player.x, x + 0.5), (player.y - 0.5) - (y + 0.5));
-      if (isCrop(id) && id !== BLOCK.SAPLING && d <= bestD && isRipe(world, x, y)) {
+      if (isCrop(id) && !isSapling(id) && d <= bestD && isRipe(world, x, y)) {
         best = { x, y };
         bestD = d;
       }
@@ -1382,12 +1382,12 @@ function cropTap(s, tx, ty, slot) {
   const kids = ui.controlMode === 'kids';
   if (isCrop(id)) {
     if (slot && isWallItem(slot.id)) return false;
-    if (id !== BLOCK.SAPLING && isRipe(world, x, y)) {
+    if (!isSapling(id) && isRipe(world, x, y)) {
       if (wallInReach(player, x, y)) pickCrop(s, x, y);
       else if (kids) toast(ui, queueUse(input, x, y) === 'cancel' ? 'Canceled' : 'Will pick that');
       else toast(ui, 'Too far away');
     } else {
-      toast(ui, id !== BLOCK.SAPLING ? BLOCK_META[id].name + ': still growing'
+      toast(ui, !isSapling(id) ? BLOCK_META[id].name + ': still growing'
         : isRipe(world, x, y) ? 'Sapling needs more room to grow' : 'Sapling: still growing');
       // Walking through a field must not stop at every plant.
       if (kids) setMoveTarget(input, x, y);

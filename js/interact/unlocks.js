@@ -1,6 +1,6 @@
 /** Which recipes the player has discovered, and what to try next. Pure. */
 import { isVillageChest } from '../world/villages.js';
-import { BLOCK, BENCHES } from '../content/blocks.js';
+import { BLOCK, BENCHES, isLog } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 
 const VISIBLE = RECIPES.filter(r => !r.hidden);
@@ -21,7 +21,12 @@ export function unlockedRecipes(known, creative) {
 function eachSlot(arrays, fn) {
   for (const arr of arrays) {
     if (!arr) continue;
-    for (const s of arr) if (s) fn(s.id);
+    for (const s of arr) {
+      if (!s) continue;
+      fn(s.id);
+      // Any log is Wood to a recipe, so it shows the same ones.
+      if (isLog(s.id)) fn(BLOCK.WOOD);
+    }
   }
 }
 

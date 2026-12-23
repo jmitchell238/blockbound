@@ -4,7 +4,7 @@
  */
 import { WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isFence } from '../content/blocks.js';
+import { BLOCK, isPlatform, isFence, isGrassy } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { getTile, getWall, wrapX, wrapDeltaX } from '../world/index.js';
 import { blocksWay } from '../world/trees.js';
@@ -131,7 +131,7 @@ export function grassSpot(world, x) {
   const col = wrapX(x);
   for (let y = world.surface[col] - 3; y < world.surface[col] + 4 && y < WORLD_H - 2; y++) {
     if (!stands(world, col, y)) continue;
-    if (getTile(world, col, y) !== BLOCK.GRASS || getWall(world, col, y - 1)) return null;
+    if (!isGrassy(getTile(world, col, y)) || getWall(world, col, y - 1)) return null;
     const air = (r) => getTile(world, col, r) === BLOCK.AIR;
     return air(y - 1) && air(y - 2) ? { x: col + 0.5, y } : null;
   }

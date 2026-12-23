@@ -10,7 +10,7 @@ import {
 } from './lampLight.js';
 import { drawShape } from './shapeArt.js';
 import { isShaped } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass } from '../content/blocks.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -435,7 +435,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || id === BLOCK.LEAVES || isGlass(id) || id === BLOCK.LADDER
+  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || isLeaves(id) || isGlass(id) || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -618,13 +618,13 @@ function isWetId(id) { return id === BLOCK.WATER; }
 function coversTerrain(id, side) {
   // A half block or slope is flush with its neighbours except across its open top.
   if (isShaped(id)) return side !== 4;
-  if (id === BLOCK.WOOD) return side !== 1;
+  if (isLog(id)) return side !== 1;
   return isTerrainBlock(id) || isCube(id) || id === BLOCK.WATER || id === BLOCK.LAVA || isGlass(id);
 }
 
 function hasFringe(id, above) {
-  if (id !== BLOCK.GRASS && id !== BLOCK.SNOW) return false;
-  if (above === BLOCK.WOOD || above === BLOCK.LEAVES) return true;
+  if (id !== BLOCK.GRASS && id !== BLOCK.SNOW && id !== BLOCK.MOSS) return false;
+  if (isLog(above) || isLeaves(above)) return true;
   return !coversTerrain(above, 1);
 }
 
@@ -834,7 +834,7 @@ function warmPieces(c, get) {
   for (let n = 0; n < 48 && c.warm.length && made === edgeTilesMade(); n++) {
     const [tx, ty] = c.warm.pop();
     const id = get(tx, ty);
-    if (isTerrainBlock(id) && id !== BLOCK.WOOD && getPatch(id)) edgePiece(get, id, tx, ty, patchCell(wrapX(tx), ty));
+    if (isTerrainBlock(id) && !isLog(id) && getPatch(id)) edgePiece(get, id, tx, ty, patchCell(wrapX(tx), ty));
   }
 }
 
@@ -848,7 +848,7 @@ function edgePiece(get, id, tx, ty, cell) {
       const other = get(tx + SIDE_STEPS[s][0], ty + SIDE_STEPS[s][1]);
       if (other === id || !isTerrainBlock(other) || blendRank(other) <= rank) continue;
       if (blends === NONE) blends = [0, 0, 0, 0];
-      blends[s] = other === BLOCK.GRASS ? BLOCK.DIRT : other;
+      blends[s] = other === BLOCK.GRASS || other === BLOCK.MOSS ? BLOCK.DIRT : other;
     }
   }
   return mask || blends !== NONE ? getEdgeTile(id, cell.u, cell.v, mask, blends) : null;
@@ -920,7 +920,7 @@ function paintStaticLayer(c, world, get, from, flow) {
   c.tilePx = tilePx;
 
   c.water = vis.filter(t => isWetId(t.id));
-  c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
+  c.leaves = vis.filter(t => isLeaves(t.id));
   // What the swaying leaves can reach is drawn live, over them; the rest is baked in.
   c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
   for (const t of c.decor) t.baked = !leavesNear(get, t.tx, t.ty);
@@ -961,7 +961,7 @@ function paintCells(c, world, get, vis, leaves) {
     const { id, tx, ty, wx, x, y, w, h } = t;
     if (!isTerrainBlock(id)) continue;
     const cell = patchCell(wx, ty);
-    if (id === BLOCK.WOOD) {
+    if (isLog(id)) {
       drawTrunk(tctx, t, cell, get);
       continue;
     }
@@ -1006,7 +1006,7 @@ function paintCells(c, world, get, vis, leaves) {
 /** Might a clump of leaves hang over this cell's picture? */
 function leavesNear(get, tx, ty) {
   for (let y = ty - 2; y <= ty + 2; y++) {
-    for (let x = tx - 1; x <= tx + 1; x++) if (get(x, y) === BLOCK.LEAVES) return true;
+    for (let x = tx - 1; x <= tx + 1; x++) if (isLeaves(get(x, y))) return true;
   }
   return false;
 }
@@ -1025,10 +1025,10 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
     t.wall = getWall(world, wx, ty);
     if (t.wall) {
       // A full block hides its wall; rounded corners and trunks let it through.
-      need = !isTerrainBlock(id) || id === BLOCK.WOOD || neighbourMask(get, tx, ty, coversTerrain) !== 0;
+      need = !isTerrainBlock(id) || isLog(id) || neighbourMask(get, tx, ty, coversTerrain) !== 0;
     } else if (isTerrainBlock(id)) {
       // Rounded corners and narrow trunks show what is behind them.
-      need = (id === BLOCK.WOOD && sheltered(wx, ty))
+      need = (isLog(id) && sheltered(wx, ty))
         || (neighbourMask(get, tx, ty, coversTerrain) !== 0
           && (open(tx, ty - 1) || open(tx + 1, ty) || open(tx, ty + 1) || open(tx - 1, ty)));
     } else {
@@ -1141,13 +1141,13 @@ function drawWaterTiles(tctx, vis, get, now) {
 /** Trunks are narrower than their tile and flare where they root. */
 function drawTrunk(tctx, t, cell, get) {
   const { tx, ty, x, y, w, h } = t;
-  const patch = getPatch(BLOCK.WOOD);
+  const patch = getPatch(t.id);
   if (!patch) {
-    fillTileColor(tctx, x, y, w, BLOCK.WOOD);
+    fillTileColor(tctx, x, y, w, t.id);
     return;
   }
-  const left = get(tx - 1, ty) === BLOCK.WOOD;
-  const right = get(tx + 1, ty) === BLOCK.WOOD;
+  const left = isLog(get(tx - 1, ty));
+  const right = isLog(get(tx + 1, ty));
   const u0 = cell.u * 128;
   const v0 = cell.v * 128;
   if (left || right) {
@@ -1156,8 +1156,8 @@ function drawTrunk(tctx, t, cell, get) {
     return;
   }
   const below = get(tx, ty + 1);
-  if (below !== BLOCK.WOOD && isTerrainBlock(below)) {
-    tctx.fillStyle = '#653d22';
+  if (!isLog(below) && isTerrainBlock(below)) {
+    tctx.fillStyle = t.id === BLOCK.WOOD ? '#653d22' : BLOCK_META[t.id].color;
     for (const dir of [-1, 1]) {
       const edge = x + w * (dir < 0 ? 0.09 : 0.91);
       tctx.beginPath();
@@ -1173,13 +1173,13 @@ function drawTrunk(tctx, t, cell, get) {
 
 /** Where two clumps of leaves meet at a corner, a knot hides the notch. */
 function leafSteps(leaves, get) {
-  const leaf = (tx, ty) => get(tx, ty) === BLOCK.LEAVES;
+  const leaf = (tx, ty) => isLeaves(get(tx, ty));
   const steps = [];
   for (const { tx, ty, x, y, w, h } of leaves) {
     for (const d of [-1, 1]) {
       for (const e of [-1, 1]) {
         if (leaf(tx + d, ty + e) && leaf(tx + d, ty) && get(tx, ty + e) === BLOCK.AIR) {
-          steps.push([x + (d > 0 ? w : 0) - d * w * 0.1, y + (e > 0 ? h : 0) + e * h * 0.1, w]);
+          steps.push([x + (d > 0 ? w : 0) - d * w * 0.1, y + (e > 0 ? h : 0) + e * h * 0.1, w, get(tx, ty)]);
         }
       }
     }
@@ -1189,12 +1189,11 @@ function leafSteps(leaves, get) {
 
 /** One layer of leaves. Only the lit clumps sway; the silhouette behind stays put. */
 function drawLeaves(tctx, leaves, get, now, layer, steps) {
-  const knot = steps.length ? mipFor(getLeafKnot(layer), steps[0][2]).img : null;
-  for (const [x, y, w] of steps) tctx.drawImage(knot, x - w / 2, y - w / 2, w, w);
+  for (const [x, y, w, id] of steps) tctx.drawImage(mipFor(getLeafKnot(layer, id), w).img, x - w / 2, y - w / 2, w, w);
   for (const t of leaves) {
     const { tx, ty, wx, x, y, w, h } = t;
-    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, (id) => id === BLOCK.LEAVES);
-    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4));
+    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, isLeaves);
+    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4), t.id);
     const m = mipFor(piece, w);
     const sway = layer ? Math.sin(now * 0.0013 + tx * 0.55 + ty * 0.35) * w * 0.028 : 0;
     tctx.drawImage(m.img, x - w * LEAF_PAD + sway, y - h * LEAF_PAD,
@@ -1637,10 +1636,10 @@ function paintLight(L, otx, oty, day, night, player) {
 
 /** Terrain types that should look seamless rather than toy-cubes. */
 export function isTerrainBlock(id) {
-  return id === BLOCK.GRASS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
+  return id === BLOCK.GRASS || id === BLOCK.MOSS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
     || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || id === BLOCK.PLANKS
-    || id === BLOCK.BRICK || id === BLOCK.WOOD || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
+    || id === BLOCK.BRICK || isLog(id) || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
 }
 
 /**
@@ -1889,7 +1888,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
   } else if (isCrop(id)) {
     const stage = world ? cropStage(world, wx, ty) : 3;
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, stage });
-    if (stage === 3 && id !== BLOCK.SAPLING) drawRipeTwinkle(ctx, sx, sy, ts, wx * 3 + ty, performance.now(), shade);
+    if (stage === 3 && !isSapling(id)) drawRipeTwinkle(ctx, sx, sy, ts, wx * 3 + ty, performance.now(), shade);
   } else {
     const face = getTileTex(id) || getCubeTex(id);
     if (isDrawable(face)) ctx.drawImage(face, sx, sy, ts, ts);
@@ -2399,7 +2398,7 @@ const MINI_Y = 48;
 const MINI_COLORS = (() => {
   const c = {};
   const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
-  set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES);
+  set(0x44aa88, BLOCK.GRASS, BLOCK.MOSS, BLOCK.BAMBOO, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES);
   set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
   set(0xccaa66, BLOCK.SANDSTONE);
   for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
@@ -2412,7 +2411,13 @@ const MINI_COLORS = (() => {
   set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
-  set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING);
+  set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING, BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING);
+  set(0xc86a30, BLOCK.PINE_WOOD);
+  set(0x4a2e1c, BLOCK.SPRUCE_WOOD);
+  set(0x8aa832, BLOCK.PINE_LEAVES);
+  set(0x2a7872, BLOCK.SPRUCE_LEAVES);
+  set(0xbfe0e4, BLOCK.SNOWY_SPRUCE_LEAVES);
+  set(0x2eb060, BLOCK.CACTUS);
   for (const id in BLOCK_META) if (BLOCK_META[id].decor) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   return c;
 })();

@@ -20,7 +20,7 @@ globalThis.localStorage ||= {
 const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
 const C = await load('js/core/constants.js');
-const { BLOCK, BLOCK_META, isPlatform } = await load('js/content/blocks.js');
+const { BLOCK, BLOCK_META, isPlatform, isLeaves } = await load('js/content/blocks.js');
 const V = await load('js/world/villages.js');
 const H = await load('js/world/house.js');
 const M = await load('js/interact/meta.js');
@@ -78,7 +78,7 @@ await section('it all stands up', () => {
       for (let i = 0; i < v.w; i++) {
         for (let y = 0; y <= v.g + 4; y++) {
           // Leaves at the edge may hang from a tree standing just outside.
-          const edge = (i < 4 || i >= v.w - 4) && at(i, y) === BLOCK.LEAVES;
+          const edge = (i < 4 || i >= v.w - 4) && isLeaves(at(i, y));
           if (at(i, y) !== BLOCK.AIR && !seen.has(i + ',' + y) && !edge) floating++;
         }
         if (Math.abs(W.wrapDeltaX(v.cx, xs[i])) < v.half) {

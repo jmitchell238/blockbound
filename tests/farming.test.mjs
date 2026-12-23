@@ -56,7 +56,7 @@ function field(seed = 1) {
 
 await section('Things', () => {
   const ids = Object.keys(CROPS).map(Number);
-  ok(ids.length === 5 && ids.every(id => id >= 50 && isCrop(id) && !BLOCK_META[id].solid && W.isLightTransparent(id)), 'five crops, ids 50 up, walk-through and see-through');
+  ok(ids.length === 7 && ids.every(id => id >= 50 && isCrop(id) && !BLOCK_META[id].solid && W.isLightTransparent(id)), 'four crops and three saplings, ids 50 up, walk-through and see-through');
   ok(ids.every(id => FURNITURE_IDS.includes(id)), 'each has pictures');
   const items = [...SEED_ITEMS, 'carrot', 'wheat', 'berries', 'pumpkin', 'soup', 'pie'];
   ok(items.every(id => ITEM_NAMES[id] && hasItemArt(id)), 'every item has a name and an icon');

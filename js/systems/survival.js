@@ -1,10 +1,34 @@
 import { getOff } from '../entities/riding.js';
 import { findSpawn } from '../player/index.js';
 import { toast } from '../ui/toast.js';
+import { getTile } from '../world/index.js';
+import { BLOCK } from '../content/blocks.js';
 import { sfxHurt } from '../audio/audio.js';
 import {
   getDifficulty, hungerDrainPerSec, starveHpPerSec, canSprint,
 } from '../core/difficulty.js';
+
+/** What one prick takes, and how long before the next. */
+const PRICK = 4;
+const PRICK_WAIT = 1.5;
+
+/** Walking into a cactus stings a little. Not in kids' controls, and it never kills. */
+function prick(s, dt) {
+  const { world, player, ui } = s;
+  s.prickT = Math.max(0, (s.prickT || 0) - dt);
+  if (s.prickT > 0 || ui.controlMode === 'kids') return;
+  const half = (player.w || 0.6) / 2;
+  for (let y = Math.floor(player.y - player.h + 0.05); y <= Math.floor(player.y - 0.05); y++) {
+    for (let x = Math.floor(player.x - half); x <= Math.floor(player.x + half); x++) {
+      if (getTile(world, x, y) !== BLOCK.CACTUS) continue;
+      s.prickT = PRICK_WAIT;
+      player.hp = Math.max(Math.min(player.hp, 1), player.hp - PRICK);
+      sfxHurt();
+      toast(ui, 'Ouch! Prickly!');
+      return;
+    }
+  }
+}
 
 /** Hunger, energy, passive regen, death/respawn — scaled by difficulty. */
 export function updateSurvival(s, dt) {
@@ -19,6 +43,8 @@ export function updateSurvival(s, dt) {
     player.canSprint = true;
     return;
   }
+
+  prick(s, dt);
 
   const moving = Math.abs(player.vx) > 0.15 || Math.abs(player.vy) > 0.5;
   const baseDrain = hungerDrainPerSec(diff, player.maxHunger);

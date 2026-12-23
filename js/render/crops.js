@@ -196,6 +196,25 @@ function paintSapling(g, stage) {
   }
 }
 
+/** A young conifer: tiers of needles that widen as it grows. */
+function paintConifer(g, stage, needles, lit, bark) {
+  mound(g);
+  const top = [0.62, 0.46, 0.3, 0.12][stage];
+  stem(g, 0.5, 0.92, 0.5, top + 0.1, bark, 0.06);
+  const tiers = stage + 1;
+  for (let i = 0; i < tiers; i++) {
+    const y = top + ((0.78 - top) * (i + 1)) / tiers;
+    const half = 0.1 + (0.26 * (i + 1)) / tiers;
+    g.beginPath();
+    g.moveTo(0.5, y - 0.22);
+    g.lineTo(0.5 + half, y);
+    g.lineTo(0.5 - half, y);
+    g.closePath();
+    g.fillStyle = i % 2 ? needles : lit;
+    g.fill();
+  }
+}
+
 /** block id → painter(g, stage), for the furniture cache. */
 export const CROP_PAINTERS = {
   [BLOCK.CARROT_CROP]: paintCarrot,
@@ -203,6 +222,8 @@ export const CROP_PAINTERS = {
   [BLOCK.BERRY_CROP]: paintBerry,
   [BLOCK.PUMPKIN_CROP]: paintPumpkin,
   [BLOCK.SAPLING]: paintSapling,
+  [BLOCK.PINE_SAPLING]: (g, stage) => paintConifer(g, stage, '#6a9030', '#96bc48', '#b4582a'),
+  [BLOCK.SPRUCE_SAPLING]: (g, stage) => paintConifer(g, stage, '#1f5652', '#33786e', '#48301f'),
 };
 
 /** A small glint on a crop that is ready to pick. */

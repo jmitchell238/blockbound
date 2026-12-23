@@ -151,6 +151,7 @@ export function creativeCatalog() {
     BLOCK.SLOPE_WOOD_L, BLOCK.SLOPE_STONE_L, BLOCK.SLOPE_BRICK_L, BLOCK.SLOPE_SANDSTONE_L,
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
+    BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING,
   ]);
   /** @type {Array<number|string>} */
   const out = [];

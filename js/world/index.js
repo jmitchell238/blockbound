@@ -3,13 +3,16 @@ import {
   WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
-import { makeRng, valueNoise1D, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass } from '../content/blocks.js';
+import { makeRng, noiseField2D } from '../core/rng.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog } from '../content/blocks.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
 import { placeTreasure } from './treasure.js';
 import { placeVillages } from './villages.js';
+import { planLand, SNOW_LINE, ROCK_LINE } from './land.js';
+import { carveUnderground } from './underground.js';
+import { plantTrees, plantByStart } from './flora.js';
 
 /**
  * Wrapping 2D tile world — the signature Blockheads feel:
@@ -34,7 +37,7 @@ export function makeWorld(seed) {
   const light = new Uint8Array(WORLD_W * WORLD_H);
   const walls = new Uint8Array(WORLD_W * WORLD_H); // back walls, content/walls.js
   const surface = new Int16Array(WORLD_W);
-  const biome = new Uint8Array(WORLD_W); // 0 forest, 1 desert, 2 snow, 3 plains
+  const biome = new Uint8Array(WORLD_W); // ids as in content/blocks.js BIOME_NAMES
   return {
     seed,
     w: WORLD_W,
@@ -280,12 +283,21 @@ export function isHazard(world, x, y) {
 /** Ground, ore, water and the molten floor, column by column from x0 to x1. */
 function columnFiller(world, rng, seed) {
   const w = WORLD_W;
-  const { tiles } = world;
+  const { tiles, surface: ground, land } = world;
   const ore = noiseField2D(seed + 50, 6, w, WORLD_H);
-  const sea = SURFACE_Y + 8;
+  // A lake and its banks are floored with sand, or here and there with clay.
+  const shore = (x) => {
+    for (let d = -2; d <= 2; d++) if (land.water[wrapX(x + d)]) return true;
+    return false;
+  };
+  const bare = noiseField2D(seed + 60, 7, w, WORLD_H);
   return (x) => {
-    const surface = world.surface[x];
+    const surface = ground[x];
     const bio = world.biome[x];
+    const sandy = bio === 1;
+    const beach = shore(x);
+    const wet = land.water[x];
+    const snowy = !sandy && (bio === 2 || surface <= SNOW_LINE);
     for (let y = 0, i = x; y < WORLD_H; y++, i += w) {
       let id = BLOCK.AIR;
       if (y >= WORLD_H - 2) {
@@ -297,28 +309,34 @@ function columnFiller(world, rng, seed) {
         id = BLOCK.LAVA;
       } else if (y > surface) {
         const depth = y - surface;
-        if (depth === 1) {
-          id = bio === 1 ? BLOCK.SAND : bio === 2 ? BLOCK.SNOW : BLOCK.GRASS;
-        } else if (depth < 5 + (bio === 1 ? 3 : 0)) {
-          id = bio === 1 ? BLOCK.SAND : BLOCK.DIRT;
-          if (bio !== 1 && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
+        if (beach && depth < 3) {
+          id = bare(x, 0) > 0.66 ? BLOCK.CLAY : BLOCK.SAND;
+        } else if (depth === 1) {
+          id = sandy ? BLOCK.SAND : snowy ? BLOCK.SNOW
+            : surface <= ROCK_LINE && bare(x, y) > 0.6 ? BLOCK.STONE : bio === BAMBOO_BIOME ? BLOCK.MOSS : BLOCK.GRASS;
+        } else if (depth < 5 + (sandy ? 3 : 0)) {
+          id = sandy ? BLOCK.SAND : BLOCK.DIRT;
+          if (!sandy && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
         } else {
           id = BLOCK.STONE;
           if (depth > 10) {
             const oreN = ore(x, y);
-            if (oreN > 0.78 && rng() < 0.35) id = BLOCK.COAL;
-            else if (depth > 18 && oreN > 0.82 && rng() < 0.22) id = BLOCK.COPPER;
-            else if (depth > 28 && oreN > 0.86 && rng() < 0.16) id = BLOCK.IRON;
-            else if (depth > 40 && oreN > 0.9 && rng() < 0.1) id = BLOCK.GOLD;
+            if (oreN > 0.78 && rng() < ORE.coal) id = BLOCK.COAL;
+            else if (depth > 18 && oreN > 0.82 && rng() < ORE.copper) id = BLOCK.COPPER;
+            else if (depth > 28 && oreN > 0.86 && rng() < ORE.iron) id = BLOCK.IRON;
+            else if (depth > 40 && oreN > 0.9 && rng() < ORE.gold) id = BLOCK.GOLD;
           }
         }
-      } else if (y > sea && surface > sea - 1) {
+      } else if (wet && y >= wet) {
         id = BLOCK.WATER;
       }
       tiles[i] = id;
     }
   };
 }
+
+/** Share of the likely rock that turns out to be each ore. */
+const ORE = { coal: 0.365, copper: 0.234, iron: 0.172, gold: 0.105 };
 
 function caveCarver(world, seed) {
   const w = WORLD_W;
@@ -336,133 +354,55 @@ function caveCarver(world, seed) {
   };
 }
 
+/** Columns worked between two chances to stop and let the screen paint. */
+const RUN = 32;
+
+/**
+ * Every step of making a world, stopping often to say how far it has got. Both
+ * ways of making one run exactly this, so they give the same world.
+ */
+function* buildWorld(world) {
+  const { seed } = world;
+  const rng = makeRng(seed);
+  world.land = planLand(world);
+  world.meta.land = 2;
+  yield 0.08;
+
+  const fill = columnFiller(world, rng, seed);
+  for (let x = 0; x < WORLD_W; x++) {
+    fill(x);
+    if (x % RUN === RUN - 1) yield 0.08 + 0.47 * ((x + 1) / WORLD_W);
+  }
+  const carve = caveCarver(world, seed);
+  for (let x = 0; x < WORLD_W; x++) {
+    carve(x);
+    if (x % RUN === RUN - 1) yield 0.55 + 0.17 * ((x + 1) / WORLD_W);
+  }
+  carveUnderground(world);
+  yield 0.76;
+  plantTrees(world);
+  yield 0.82;
+  ensureSpawn(world, Math.floor(WORLD_W / 2));
+  plantByStart(world);
+  placeVillages(world);
+  yield 0.87;
+  placeTreasure(world);
+  yield 0.9;
+  recomputeSkyLight(world);
+  yield 0.94;
+  floodLightAll(world);
+  world.dirtyLight = false;
+  world.lightDirtyCols = null;
+}
+
 /**
  * Generate a full wrapping world. Optional onProgress(0..1) for UI.
- * Strip-based so huge (16k) worlds don't feel like a permanent freeze.
  */
 export function generateWorld(seed, onProgress) {
   const world = makeWorld(seed | 0);
-  const rng = makeRng(seed);
   const report = typeof onProgress === 'function' ? onProgress : function () {};
-
-  // Noise wavelengths scale with circumference so biomes stay interesting
-  const s1 = Math.max(48, WORLD_W / 80);
-  const s2 = Math.max(18, WORLD_W / 220);
-  const s3 = Math.max(8, WORLD_W / 480);
-  const biomeScale = Math.max(64, WORLD_W / 64);
-
-  // —— Heightmap + biomes ——
-  for (let x = 0; x < WORLD_W; x++) {
-    const n1 = valueNoise1D(x, seed, s1);
-    const n2 = valueNoise1D(x + 1000, seed + 7, s2);
-    const n3 = valueNoise1D(x + 2000, seed + 13, s3);
-    let h = SURFACE_Y + Math.floor((n1 - 0.5) * 16 + (n2 - 0.5) * 7 + (n3 - 0.5) * 3);
-    h = Math.max(14, Math.min(WORLD_H - 36, h));
-    world.surface[x] = h;
-
-    const b = valueNoise1D(x, seed + 99, biomeScale);
-    if (b < 0.22) world.biome[x] = 1;
-    else if (b > 0.78) world.biome[x] = 2;
-    else if (b > 0.55 && b < 0.68) world.biome[x] = 3;
-    else world.biome[x] = 0;
-  }
-
-  // Wrap-aware smooth
-  for (let pass = 0; pass < 2; pass++) {
-    const next = new Int16Array(WORLD_W);
-    for (let x = 0; x < WORLD_W; x++) {
-      const a = world.surface[wrapX(x - 1)];
-      const b = world.surface[x];
-      const c = world.surface[wrapX(x + 1)];
-      next[x] = Math.round((a + b * 2 + c) / 4);
-    }
-    world.surface.set(next);
-  }
-
-  report(0.12);
-
-  // —— Fill columns (strip progress) ——
-  const strip = Math.max(256, Math.min(1024, Math.floor(WORLD_W / 16)));
-  const fill = columnFiller(world, rng, seed);
-  for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
-    const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) fill(x);
-    report(0.12 + 0.45 * (x1 / WORLD_W));
-  }
-
-  // —— Caves ——
-  const carve = caveCarver(world, seed);
-  for (let x0 = 0; x0 < WORLD_W; x0 += strip) {
-    const x1 = Math.min(WORLD_W, x0 + strip);
-    for (let x = x0; x < x1; x++) carve(x);
-    report(0.57 + 0.18 * (x1 / WORLD_W));
-  }
-
-  // —— Trees (density scales lightly so Epic isn't a solid forest wall) ——
-  const treeChanceBase = 0.12 * Math.min(1.2, 4096 / Math.max(1024, WORLD_W) * 1.1 + 0.3);
-  for (let x = 0; x < WORLD_W; x++) {
-    const bio = world.biome[x];
-    if (bio === 1) continue;
-    const surface = world.surface[x];
-    const ground = getTile(world, x, surface + 1);
-    if (ground !== BLOCK.GRASS && ground !== BLOCK.SNOW && ground !== BLOCK.DIRT) continue;
-    if (getTile(world, x, surface) !== BLOCK.AIR) continue;
-    const chance = bio === 0 ? treeChanceBase : bio === 3 ? treeChanceBase * 0.4 : treeChanceBase * 0.3;
-    if (rng() > chance) continue;
-    let clear = true;
-    for (let dx = -2; dx <= 2; dx++) {
-      if (getTile(world, x + dx, surface - 1) === BLOCK.WOOD) clear = false;
-    }
-    if (!clear) continue;
-    const trunkH = 3 + Math.floor(rng() * 3);
-    for (let ty = 0; ty < trunkH; ty++) {
-      const yy = surface - ty;
-      if (yy <= SKY_LIMIT) break;
-      const cur = getTile(world, x, yy);
-      if (cur === BLOCK.AIR || cur === BLOCK.LEAVES) {
-        world.tiles[idx(x, yy)] = BLOCK.WOOD;
-      }
-    }
-    const top = surface - trunkH;
-    const leafR = 2;
-    for (let dy = -leafR; dy <= 1; dy++) {
-      for (let dx = -leafR; dx <= leafR; dx++) {
-        if (Math.abs(dx) + Math.abs(dy) > leafR + 1) continue;
-        const lx = x + dx;
-        const ly = top + dy;
-        if (ly <= SKY_LIMIT || ly >= WORLD_H) continue;
-        if (getTile(world, lx, ly) === BLOCK.AIR) {
-          world.tiles[idx(lx, ly)] = BLOCK.LEAVES;
-        }
-      }
-    }
-  }
-  report(0.82);
-
-  // Cacti
-  for (let x = 0; x < WORLD_W; x++) {
-    if (world.biome[x] !== 1) continue;
-    if (rng() > 0.035) continue;
-    const surface = world.surface[x];
-    if (getTile(world, x, surface + 1) !== BLOCK.SAND) continue;
-    const h = 2 + Math.floor(rng() * 2);
-    for (let i = 0; i < h; i++) {
-      const yy = surface - i;
-      if (yy > SKY_LIMIT) world.tiles[idx(x, yy)] = BLOCK.LEAVES;
-    }
-  }
-
-  const spawnX = Math.floor(WORLD_W / 2);
-  ensureSpawn(world, spawnX);
-  placeVillages(world);
-  placeTreasure(world);
-  report(0.9);
-
-  recomputeSkyLight(world);
-  floodLightAll(world);
+  for (const p of buildWorld(world)) report(p);
   report(1);
-  world.dirtyLight = false;
-  world.lightDirtyCols = null;
   return world;
 }
 
@@ -487,115 +427,16 @@ export async function generateWorldAsync(seed, onProgress) {
   }
 
   const world = makeWorld(seed | 0);
-  const rng = makeRng(seed);
   const report = typeof onProgress === 'function' ? onProgress : function () {};
-  const s1 = Math.max(48, WORLD_W / 80);
-  const s2 = Math.max(18, WORLD_W / 220);
-  const s3 = Math.max(8, WORLD_W / 480);
-  const biomeScale = Math.max(64, WORLD_W / 64);
   // Work for a few frames' worth of time, then let the progress bar paint.
   let since = performance.now();
-  const due = () => performance.now() - since >= WORK_MS;
-  const rest = async (p) => {
+  for (const p of buildWorld(world)) {
+    if (performance.now() - since < WORK_MS) continue;
     report(p);
     await _yieldFrame();
     since = performance.now();
-  };
-
-  for (let x = 0; x < WORLD_W; x++) {
-    const n1 = valueNoise1D(x, seed, s1);
-    const n2 = valueNoise1D(x + 1000, seed + 7, s2);
-    const n3 = valueNoise1D(x + 2000, seed + 13, s3);
-    let h = SURFACE_Y + Math.floor((n1 - 0.5) * 16 + (n2 - 0.5) * 7 + (n3 - 0.5) * 3);
-    h = Math.max(14, Math.min(WORLD_H - 36, h));
-    world.surface[x] = h;
-    const b = valueNoise1D(x, seed + 99, biomeScale);
-    if (b < 0.22) world.biome[x] = 1;
-    else if (b > 0.78) world.biome[x] = 2;
-    else if (b > 0.55 && b < 0.68) world.biome[x] = 3;
-    else world.biome[x] = 0;
   }
-  for (let pass = 0; pass < 2; pass++) {
-    const next = new Int16Array(WORLD_W);
-    for (let x = 0; x < WORLD_W; x++) {
-      next[x] = Math.round((world.surface[wrapX(x - 1)] + world.surface[x] * 2 + world.surface[wrapX(x + 1)]) / 4);
-    }
-    world.surface.set(next);
-  }
-  await rest(0.1);
-
-  const fill = columnFiller(world, rng, seed);
-  for (let x = 0; x < WORLD_W; x++) {
-    fill(x);
-    if (due()) await rest(0.1 + 0.5 * ((x + 1) / WORLD_W));
-  }
-
-  const carve = caveCarver(world, seed);
-  for (let x = 0; x < WORLD_W; x++) {
-    carve(x);
-    if (due()) await rest(0.6 + 0.15 * ((x + 1) / WORLD_W));
-  }
-
-  // trees + cacti (reuse sync logic via second pass helpers)
-  const treeChanceBase = 0.12 * Math.min(1.2, 4096 / Math.max(1024, WORLD_W) * 1.1 + 0.3);
-  for (let x = 0; x < WORLD_W; x++) {
-    const bio = world.biome[x];
-    if (bio === 1) continue;
-    const surface = world.surface[x];
-    const ground = getTile(world, x, surface + 1);
-    if (ground !== BLOCK.GRASS && ground !== BLOCK.SNOW && ground !== BLOCK.DIRT) continue;
-    if (getTile(world, x, surface) !== BLOCK.AIR) continue;
-    const chance = bio === 0 ? treeChanceBase : treeChanceBase * 0.35;
-    if (rng() > chance) continue;
-    let clear = true;
-    for (let dx = -2; dx <= 2; dx++) {
-      if (getTile(world, x + dx, surface - 1) === BLOCK.WOOD) clear = false;
-    }
-    if (!clear) continue;
-    const trunkH = 3 + Math.floor(rng() * 3);
-    for (let ty = 0; ty < trunkH; ty++) {
-      const yy = surface - ty;
-      if (yy <= SKY_LIMIT) break;
-      const cur = getTile(world, x, yy);
-      if (cur === BLOCK.AIR || cur === BLOCK.LEAVES) world.tiles[idx(x, yy)] = BLOCK.WOOD;
-    }
-    const top = surface - trunkH;
-    for (let dy = -2; dy <= 1; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (Math.abs(dx) + Math.abs(dy) > 3) continue;
-        const ly = top + dy;
-        if (ly > SKY_LIMIT && ly < WORLD_H && getTile(world, x + dx, ly) === BLOCK.AIR) {
-          world.tiles[idx(x + dx, ly)] = BLOCK.LEAVES;
-        }
-      }
-    }
-    if (due()) await rest(0.75 + 0.1 * (x / WORLD_W));
-  }
-
-  for (let x = 0; x < WORLD_W; x++) {
-    if (world.biome[x] !== 1 || rng() > 0.035) continue;
-    const surface = world.surface[x];
-    if (getTile(world, x, surface + 1) !== BLOCK.SAND) continue;
-    const h = 2 + Math.floor(rng() * 2);
-    for (let i = 0; i < h; i++) {
-      const yy = surface - i;
-      if (yy > SKY_LIMIT) world.tiles[idx(x, yy)] = BLOCK.LEAVES;
-    }
-  }
-
-  ensureSpawn(world, Math.floor(WORLD_W / 2));
-  placeVillages(world);
-  if (due()) await rest(0.88);
-  placeTreasure(world);
-  if (due()) await rest(0.92);
-  recomputeSkyLight(world);
-  if (due()) await rest(0.95);
-  floodLightAll(world);
-  // The first picture of the world is slow to paint; do not add this to it.
-  if (due()) await rest(0.98);
   report(1);
-  world.dirtyLight = false;
-  world.lightDirtyCols = null;
   return world;
 }
 
@@ -621,7 +462,7 @@ export function ensureSpawn(world, sx) {
 function clearSpawnTrees(world, sx) {
   const trunkIn = (x) => {
     const base = world.surface[wrapX(x)] + 2;
-    for (let y = 0; y < base; y++) if (getTile(world, x, y) === BLOCK.WOOD) return true;
+    for (let y = 0; y < base; y++) if (isLog(getTile(world, x, y))) return true;
     return false;
   };
   const doomed = [];
@@ -636,7 +477,7 @@ function clearSpawnTrees(world, sx) {
       const base = world.surface[wrapX(sx + dx)] + 2;
       for (let y = 0; y < base; y++) {
         const id = getTile(world, sx + dx, y);
-        if ((id === BLOCK.WOOD && dx === t) || (id === BLOCK.LEAVES && mine)) {
+        if ((isLog(id) && dx === t) || (isLeaves(id) && mine)) {
           world.tiles[idx(sx + dx, y)] = BLOCK.AIR;
         }
       }
@@ -646,7 +487,7 @@ function clearSpawnTrees(world, sx) {
 
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
-    || t === BLOCK.TORCH || t === BLOCK.LANTERN || t === BLOCK.LEAVES || isGlass(t)
+    || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t) || isGlass(t)
     || t === BLOCK.HEART_CRYSTAL || isThin(t)
     || isPortal(t) || isCrop(t);
 }
@@ -669,7 +510,7 @@ export function recomputeSkyLight(world) {
   const emit = new Uint8Array(256);
   for (let t = 0; t < 256; t++) {
     clear[t] = isLightTransparent(t) ? 1 : 0;
-    dim[t] = t === BLOCK.LEAVES ? 2 : t === BLOCK.WATER ? 1 : 0;
+    dim[t] = isLeaves(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
     emit[t] = emitLight(t);
   }
   const sky = new Uint8Array(w).fill(15);
@@ -690,7 +531,7 @@ export function fillSkyColumn(world, x) {
     const t = world.tiles[idx(x, y)];
     const emit = emitLight(t);
     if (isLightTransparent(t)) {
-      if (t === BLOCK.LEAVES) sky = Math.max(0, sky - 2);
+      if (isLeaves(t)) sky = Math.max(0, sky - 2);
       else if (t === BLOCK.WATER) sky = Math.max(0, sky - 1);
       else if (isGlass(t)) sky = Math.max(0, sky - 0);
       L[idx(x, y)] = Math.max(sky, emit);
@@ -707,7 +548,7 @@ export function fillSkyColumn(world, x) {
  */
 export function lightBlocksPropagation(t) {
   if (t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
-      || t === BLOCK.TORCH || t === BLOCK.LANTERN || t === BLOCK.LEAVES
+      || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t)
       || t === BLOCK.CAMPFIRE || isCrop(t)) {
     return false;
   }

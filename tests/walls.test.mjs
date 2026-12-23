@@ -215,7 +215,7 @@ await section('Taps in a session', async () => {
   v.hotbar[0] = slot('wall_wood', 6);
   v.selected = 0;
   // A passing animal would take the tap for itself.
-  const calm = () => { s.ents.hostiles.length = 0; if (s.ents.critters) s.ents.critters.length = 0; };
+  const calm = () => { for (const k of ['hostiles', 'critters', 'animals']) if (s.ents[k]) s.ents[k].length = 0; };
   const tap = (tx, ty) => { calm(); input.tapPlace = { tx, ty }; GC.gameUpdate(1 / 60); };
   tap(px + 1, feet);
   ok(Wld.getWall(world, px + 1, feet) === WALL.WOOD && v.hotbar[0].count === 5, 'a tap puts up a wall');

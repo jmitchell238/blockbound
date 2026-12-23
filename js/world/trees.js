@@ -5,7 +5,7 @@
  * other wood is a build and stays solid. felling.js shares the shape test.
  * When in doubt the answer is "build", so a house never leaks.
  */
-import { BLOCK, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, isLeaves, isWalkThrough, isLog } from '../content/blocks.js';
 import { WORLD_H } from '../core/constants.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX } from './index.js';
 
@@ -35,7 +35,7 @@ export function collectWood(world, sx, sy, floorY = WORLD_H) {
       const ny = cur.ty + dy;
       if (ny >= floorY) continue; // never chase wood at or below the cut
       const k = key(nx, ny);
-      if (seen.has(k) || getTile(world, nx, ny) !== BLOCK.WOOD) continue;
+      if (seen.has(k) || !isLog(getTile(world, nx, ny))) continue;
       seen.add(k);
       out.push({ tx: nx, ty: ny });
     }
@@ -72,13 +72,13 @@ function looksLikeTree(world, tiles) {
     cols.set(t.tx, c);
   }
   const grove = !isTrunkWidth(tiles);
-  const leaf = (x, y) => getTile(world, x, y) === BLOCK.LEAVES;
+  const leaf = (x, y) => isLeaves(getTile(world, x, y));
   for (const [x, c] of cols) {
     if (c.n !== c.bottom - c.top + 1 || c.n > MAX_TRUNK_HEIGHT) return false;
     if (grove && c.n < 2) return false;
     const above = getTile(world, x, c.top - 1);
-    if (above !== BLOCK.AIR && above !== BLOCK.LEAVES) return false;
-    if (!(above === BLOCK.LEAVES || leaf(x - 1, c.top - 1) || leaf(x + 1, c.top - 1)
+    if (above !== BLOCK.AIR && !isLeaves(above)) return false;
+    if (!(isLeaves(above) || leaf(x - 1, c.top - 1) || leaf(x + 1, c.top - 1)
         || leaf(x - 1, c.top) || leaf(x + 1, c.top))) return false;
   }
   return true;
@@ -88,7 +88,7 @@ function looksLikeTree(world, tiles) {
 const cache = new WeakMap();
 
 export function isTreeTrunk(world, x, y) {
-  if (getTile(world, x, y) !== BLOCK.WOOD) return false;
+  if (!isLog(getTile(world, x, y))) return false;
   x = wrapX(Math.floor(x));
   y = Math.floor(y);
   let known = cache.get(world);
@@ -108,7 +108,7 @@ export function forgetTrees(world, x, y) {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       // The changed cell itself may have just stopped being wood.
-      if (getTile(world, x + dx, y + dy) === BLOCK.WOOD || known.has(key(x, y))) {
+      if (isLog(getTile(world, x + dx, y + dy)) || known.has(key(x, y))) {
         known.clear();
         return;
       }

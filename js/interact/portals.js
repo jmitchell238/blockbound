@@ -7,7 +7,7 @@
  */
 import { bodySolid } from '../world/trees.js';
 import { WORLD_H, SKY_LIMIT, MAGMA_Y, SURFACE_Y } from '../core/constants.js';
-import { BLOCK, BIOME_NAMES, PORTAL_CELLS, isPortal, isPlatform } from '../content/blocks.js';
+import { BLOCK, BIOME_NAMES, PORTAL_CELLS, isPortal, isPlatform, isLeaves } from '../content/blocks.js';
 import { tileKey } from '../content/items.js';
 import { getTile, setTile, isSolid, wrapX, wrapDeltaX } from '../world/index.js';
 
@@ -202,7 +202,7 @@ export function portalWay(fromX, fromY, toX, toY) {
   };
 }
 
-const GROUND = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY];
+const GROUND = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY, BLOCK.MOSS];
 
 /**
  * A new world's "Home" portal, beside where he starts. It looks for flat open
@@ -212,7 +212,7 @@ const GROUND = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BL
 export function placeHomePortal(world, spawn) {
   const clear = (x, y) => {
     const id = getTile(world, x, y);
-    return id === BLOCK.AIR || id === BLOCK.LEAVES;
+    return id === BLOCK.AIR || isLeaves(id);
   };
   let at = null;
   // Level with him if anywhere nearby is; never more than one step up or down.

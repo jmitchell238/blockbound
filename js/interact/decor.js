@@ -1,5 +1,5 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, setTile, isSolid, wrapX } from '../world/index.js';
@@ -8,7 +8,7 @@ import { isShaped } from '../world/shapes.js';
 /** A vine hangs from a full block, a platform, leaves or more vine. */
 export function vineHeld(world, x, y) {
   const above = getTile(world, x, y - 1);
-  return above === BLOCK.VINE || above === BLOCK.LEAVES || isPlatform(above)
+  return above === BLOCK.VINE || isLeaves(above) || isPlatform(above)
     || (isSolid(world, x, y - 1) && !isWalkThrough(above));
 }
 
@@ -20,6 +20,8 @@ export function decorSupported(world, id, x, y) {
   }
   // Nothing stands on a half block or a slope.
   const floor = (isSolid(world, x, y + 1) && !isShaped(getTile(world, x, y + 1))) || isPlatform(getTile(world, x, y + 1));
+  if (id === BLOCK.BAMBOO) return floor || getTile(world, x, y + 1) === BLOCK.BAMBOO;
+  if (id === BLOCK.CACTUS) return getTile(world, x, y + 1) === BLOCK.SAND || getTile(world, x, y + 1) === BLOCK.CACTUS;
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   const wall = !!getWall(world, x, y);
   if (id === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;

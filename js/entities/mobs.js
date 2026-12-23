@@ -3,7 +3,7 @@ import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isCrop, isFence, isThin, isGlass } from '../content/blocks.js';
+import { BLOCK, isPlatform, isCrop, isFence, isThin, isGlass, isLeaves, isLog } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
@@ -57,7 +57,7 @@ export function groundFeetY(world, x, preferY) {
   // If inside solid, push up
   // Never up out of wood: one caught in a trunk walks out instead.
   while (y > SKY_LIMIT && bodySolid(world, tx, Math.floor(y - 0.01))
-      && getTile(world, tx, Math.floor(y - 0.01)) !== BLOCK.WOOD) {
+      && !isLog(getTile(world, tx, Math.floor(y - 0.01)))) {
     y -= 1;
   }
   // Fall down until standing on something
@@ -86,7 +86,7 @@ export function wallAt(world, x, feetY, h, fromX) {
   const head = Math.floor(feetY - h + 0.1);
   // Wood in the column it already stands in cannot hold it there.
   const own = fromX != null && Math.floor(fromX) === tx;
-  const wall = (y) => bodySolid(world, tx, y) && !(own && getTile(world, tx, y) === BLOCK.WOOD);
+  const wall = (y) => bodySolid(world, tx, y) && !(own && isLog(getTile(world, tx, y)));
   return wall(mid) || wall(head);
 }
 
@@ -125,7 +125,7 @@ export function seedCritters(ents, world, n) {
     let feet = surface + 1;
     while (feet < WORLD_H - 1 && !isSolid(world, x, feet)) feet++;
     if (feet >= WORLD_H - 2) continue;
-    if (getTile(world, x, feet - 1) !== BLOCK.AIR && getTile(world, x, feet - 1) !== BLOCK.LEAVES) continue;
+    if (getTile(world, x, feet - 1) !== BLOCK.AIR && !isLeaves(getTile(world, x, feet - 1))) continue;
     const bio = world.biome[x];
     if (bio === 1 && Math.random() < 0.4) continue; // fewer in desert
     spawnCritter(ents, x, feet);
@@ -216,7 +216,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     const ty = Math.floor(y);
     const tile = getTile(world, tx, ty);
     if (tile === BLOCK.AIR || tile === BLOCK.WATER || tile === BLOCK.LADDER
-        || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || tile === BLOCK.LEAVES || isGlass(tile)
+        || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || isLeaves(tile) || isGlass(tile)
         || tile === BLOCK.CAMPFIRE || isFence(tile) || isPlatform(tile) || isCrop(tile) || isThin(tile)) {
       continue;
     }

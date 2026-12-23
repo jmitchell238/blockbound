@@ -10,7 +10,7 @@
  * mined a corner would be heartbreaking. So felling only fires when the
  * connected wood looks like a trunk: narrow, small, and wearing leaves.
  */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, isLeaves, isLog } from '../content/blocks.js';
 import { getTile, setTile, markLightDirty, wrapX, wrapDeltaX } from './index.js';
 import { collectWood, isTrunkWidth, NEIGHBOURS, key } from './trees.js';
 
@@ -34,7 +34,7 @@ const MAX_CANOPY_TILES = 320;
 export function fellTree(world, tx, ty) {
   tx = wrapX(Math.floor(tx));
   ty = Math.floor(ty);
-  if (getTile(world, tx, ty - 1) !== BLOCK.WOOD) return [];
+  if (!isLog(getTile(world, tx, ty - 1))) return [];
 
   const trunk = collectTrunk(world, tx, ty - 1, ty);
   if (!trunk) return [];
@@ -46,7 +46,7 @@ export function fellTree(world, tx, ty) {
   const cols = new Set();
   for (const t of trunk.concat(canopy)) {
     const id = getTile(world, t.tx, t.ty);
-    if (id !== BLOCK.WOOD && id !== BLOCK.LEAVES) continue;
+    if (!isLog(id) && !isLeaves(id)) continue;
     setTile(world, t.tx, t.ty, BLOCK.AIR, { silent: true });
     removed.push({ tx: t.tx, ty: t.ty, id });
     cols.add(t.tx);
@@ -77,7 +77,7 @@ function collectCanopy(world, trunk) {
       const nx = wrapX(t.tx + dx);
       const ny = t.ty + dy;
       const k = key(nx, ny);
-      if (seen.has(k) || getTile(world, nx, ny) !== BLOCK.LEAVES) continue;
+      if (seen.has(k) || !isLeaves(getTile(world, nx, ny))) continue;
       seen.add(k);
       queue.push({ tx: nx, ty: ny });
     }
@@ -92,7 +92,7 @@ function collectCanopy(world, trunk) {
       const ny = cur.ty + dy;
       const k = key(nx, ny);
       if (seen.has(k)) continue;
-      if (getTile(world, nx, ny) !== BLOCK.LEAVES) continue;
+      if (!isLeaves(getTile(world, nx, ny))) continue;
       if (!near(nx, ny)) continue;
       seen.add(k);
       queue.push({ tx: nx, ty: ny });

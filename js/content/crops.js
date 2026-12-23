@@ -8,6 +8,8 @@ export const CROPS = {
   [BLOCK.PUMPKIN_CROP]: { seed: 'seed_pumpkin', secs: 720, gives: [['pumpkin', 1], ['seed_pumpkin', 1]] },
   // Grows into a tree by itself, so there is nothing to pick.
   [BLOCK.SAPLING]:      { seed: 'sapling', secs: 600, gives: null },
+  [BLOCK.PINE_SAPLING]: { seed: 'sapling_pine', secs: 600, gives: null },
+  [BLOCK.SPRUCE_SAPLING]: { seed: 'sapling_spruce', secs: 600, gives: null },
 };
 
 export const SEED_ITEMS = Object.values(CROPS).map(c => c.seed);

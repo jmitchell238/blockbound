@@ -270,7 +270,8 @@ await section('Long random use on made worlds', () => {
       if (!plan.ok) continue;
       throws++;
       G.startGrapple(p, plan);
-      for (let i = 0; i < 50; i++) {
+      // The longest way round a corner is about 19 tiles, a bit over a second.
+      for (let i = 0; i < 90; i++) {
         P.updatePlayer(p, w, still(), DT, 1);
         if (!G.boxClear(w, p, p.x, p.y) && bad.length < 5) bad.push([seed, n, p.x, p.y]);
       }
