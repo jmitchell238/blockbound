@@ -68,7 +68,7 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
 } from '../audio/audio.js';
-import { save, library, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen, isCheatActive } from '../save/save.js';
+import { save, library, activeWorldId, claimSlot, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen, isCheatActive } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
 import { mapLayout, makeView, panView, zoomView, centreOn, minimapTapRect } from '../render/mapView.js';
 import { held } from '../input/input.js';
@@ -368,6 +368,7 @@ export async function enterPlay(continueSave, extra) {
     inp._touchAttack = false;
     inp._kidsMining = false;
   }
+  const slot = activeWorldId;
   session = await createSession({
     continueSave: !!continueSave,
     worldSizeId: extra.worldSizeId,
@@ -379,6 +380,7 @@ export async function enterPlay(continueSave, extra) {
   });
   // Apply saved control scheme immediately (pointer events read input.controlMode)
   if (session) {
+    claimSlot(session.world, slot);
     const mode = (save && save.controlMode) === 'classic' ? 'classic' : 'kids';
     session.ui.controlMode = mode;
     session.input.controlMode = mode;

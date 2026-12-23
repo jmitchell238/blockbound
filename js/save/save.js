@@ -695,10 +695,25 @@ export function clearWorldSave() {
   save.hasWorld = false;
 }
 
+/** Which slot each world being played belongs to. */
+const slotOf = new WeakMap();
+
+/** From now on this world is only ever saved into this slot. */
+export function claimSlot(world, id) {
+  if (world && id) slotOf.set(world, id);
+}
+
+/** False when saving now would put this world over a different one. */
+export const ownsActiveSlot = (world) => !slotOf.has(world) || slotOf.get(world) === activeWorldId;
+
 /**
  * Persist current session into the active world slot.
  */
 export function persistSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
+  if (!ownsActiveSlot(world)) {
+    console.warn('[blockbound] another world is picked; not saved over it');
+    return false;
+  }
   // Materials on the bench are saved as still his.
   return withHeldReturned(inv, ents, () => writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId));
 }

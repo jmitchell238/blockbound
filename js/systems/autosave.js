@@ -1,6 +1,6 @@
 import { DAY_LEN } from '../core/constants.js';
 import { flushLight, tickGravity } from '../world/index.js';
-import { persistSession } from '../save/save.js';
+import { persistSession, ownsActiveSlot } from '../save/save.js';
 import { dropUnsupported } from '../interact/decor.js';
 import { spawnDrop } from '../entities/state.js';
 import { toast } from '../ui/toast.js';
@@ -49,6 +49,8 @@ export function saveSession(s) {
   s.saveTimer = 0;
   // Being swapped for a spare copy: writing now would undo that.
   if (s.noSave) return false;
+  // Another world has been picked in the list: this one was saved on the way out.
+  if (!ownsActiveSlot(s.world)) return false;
   let ok;
   try {
     const { world, player, inv, stats, ents } = s;
