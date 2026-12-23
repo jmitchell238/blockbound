@@ -1323,12 +1323,16 @@ function drawMenuBackdrop(ctx, now) {
     // Never let the picture take the menu down with it.
     if (!drawMenuBackdrop.failed) console.warn('[blockbound] title scene', err);
     drawMenuBackdrop.failed = true;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#4d6fb0');
-    g.addColorStop(1, '#f0b48a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    paintMenuSky(ctx);
   }
+}
+
+function paintMenuSky(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#4d6fb0');
+  g.addColorStop(1, '#f0b48a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 /** Repaint the logo at real pixel size. `scale` is screen pixels per stage unit. */
@@ -1829,5 +1833,12 @@ saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null
 registerSW();
 checkRemoteVersion();
 
-loadTextures().catch(err => console.warn('texture load', err));
-requestAnimationFrame(frame);
+// The picture behind the menu takes a while to paint the first time. Put a sky
+// behind the logo and buttons first, so they are on screen while it does.
+requestAnimationFrame(() => {
+  if (ctx) paintMenuSky(ctx);
+  setTimeout(() => {
+    loadTextures().catch(err => console.warn('texture load', err));
+    requestAnimationFrame(frame);
+  });
+});

@@ -328,6 +328,16 @@ await section('Service worker precache list', () => {
   const missing = reachable.filter(f => !sw.includes(`'${f}'`));
   ok(reachable.length > 30, `walked the import graph (${reachable.length} files)`);
   ok(missing.length === 0, `every imported js file is precached (missing: ${missing.join(', ') || 'none'})`);
+
+  // index.html asks for them all at once; a stale list costs a download or a stall.
+  const html = read('index.html');
+  const listed = [...html.matchAll(/<link rel="modulepreload" href="([^"]*)"/g)].map(x => './' + x[1]).sort();
+  const wanted = reachable.filter(f => f !== './js/main.js');
+  const absent = wanted.filter(f => !listed.includes(f));
+  const extra = listed.filter((f, i) => !wanted.includes(f) || listed[i - 1] === f);
+  ok(absent.length === 0 && extra.length === 0,
+    `modulepreload lists the import graph; run scripts/preload-modules.mjs (absent: ${absent.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'})`);
+  ok(html.indexOf('rel="modulepreload"') < html.indexOf('</head>'), 'the preloads are in the head');
 });
 
 // A shaft with a ladder up the middle, cut through a stone floor.
