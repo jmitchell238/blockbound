@@ -35,7 +35,7 @@ function tiny(b) {
   brace(b, 7, -7, 1);
   b.gable(1, 9, -12, 'brick', 4);
   b.window(3, 4, -10, -9);
-  b.set(3, -8, BLOCK.BED);
+  b.bed(3, -8);
   b.set(5, -8, BLOCK.TABLE);
   b.set(6, -8, BLOCK.CHAIR);
   b.lamp(5, -10);
@@ -60,7 +60,7 @@ function small(b) {
   b.door(4, -8, 'oak', WALL.WOOD);
   b.gable(3, 13, -13, 'slate', 5);
   b.window(6, 7, -11, -10);
-  b.set(5, -9, BLOCK.BED);
+  b.bed(5, -9);
   b.set(7, -9, BLOCK.TABLE);
   b.set(8, -9, BLOCK.CHAIR);
   b.set(9, -9, BLOCK.CHEST);
@@ -94,7 +94,7 @@ function medium(b) {
   b.set(11, -17, BLOCK.YELLOW_GLASS); b.set(12, -17, BLOCK.YELLOW_GLASS);
   b.window(8, 9, -12, -11);
   b.window(13, 14, -12, -11);
-  b.set(7, -10, BLOCK.BED);
+  b.bed(7, -10);
   b.set(9, -10, BLOCK.RUG);
   b.set(10, -10, BLOCK.CHAIR);
   b.set(11, -10, BLOCK.TABLE);
@@ -154,12 +154,12 @@ function big(b) {
   b.lamp(19, -11);
   // bedroom
   b.window(14, 15, -16, -15);
-  b.set(12, -14, BLOCK.SOFT_BED);
-  b.set(13, -14, BLOCK.PLANT_POT);
+  b.bed(12, -14, BLOCK.SOFT_BED);
+  b.set(14, -14, BLOCK.PLANT_POT);
   b.set(15, -14, BLOCK.RUG);
   b.set(16, -14, BLOCK.RUG);
-  b.set(17, -14, BLOCK.BED);
-  b.set(18, -14, BLOCK.CHEST);
+  b.bed(17, -14);
+  b.set(19, -14, BLOCK.CHEST);
   b.set(17, -16, BLOCK.PICTURE);
   b.set(12, -16, BLOCK.BANNER);
   b.lamp(18, -16);
@@ -236,9 +236,9 @@ function giant(b) {
   // den
   b.window(7, 8, -12, -11);
   b.set(4, -10, BLOCK.CHEST);
-  b.set(7, -10, BLOCK.BED);
+  b.bed(7, -10);
   b.set(9, -10, BLOCK.RUG);
-  b.set(10, -10, BLOCK.SOFT_BED);
+  b.bed(10, -10, BLOCK.SOFT_BED);
   b.set(11, -12, BLOCK.PICTURE);
   b.lamp(6, -12); b.lamp(12, -12);
   // hall
@@ -316,7 +316,7 @@ function blossom(b) {
   b.set(5, -8, BLOCK.CHAIR); b.set(6, -8, BLOCK.TABLE); b.set(7, -8, BLOCK.CHAIR);
   b.pot(9, -8, BLOCK.BLOSSOM_LEAVES);
   b.lamp(16, -13); b.lamp(21, -13);
-  b.set(16, -12, BLOCK.SOFT_BED); b.set(18, -12, BLOCK.RUG); b.set(20, -12, BLOCK.CHEST);
+  b.bed(16, -12, BLOCK.SOFT_BED); b.set(18, -12, BLOCK.RUG); b.set(20, -12, BLOCK.CHEST);
   b.set(20, -13, BLOCK.PICTURE);
   const P = BLOCK.BLOSSOM_LEAVES;
   b.clump(12, -22, 7, 4.5, P);
@@ -353,7 +353,7 @@ function autumn(b) {
   b.set(11, floor - 7, BLOCK.YELLOW_GLASS); b.set(12, floor - 7, BLOCK.YELLOW_GLASS);
   b.set(11, floor - 6, BLOCK.YELLOW_GLASS); b.set(12, floor - 6, BLOCK.YELLOW_GLASS);
   b.window(9, 10, floor - 3, floor - 2);
-  b.set(8, floor - 1, BLOCK.PINE_BED);
+  b.bed(8, floor - 1, BLOCK.PINE_BED);
   b.set(10, floor - 1, BLOCK.PINE_CHAIR);
   b.set(11, floor - 1, BLOCK.PINE_TABLE);
   b.set(15, floor - 1, BLOCK.PINE_CHEST);
@@ -406,7 +406,7 @@ function snowy(b) {
   b.set(10, -9, BLOCK.SPRUCE_CHAIR);
   b.set(11, -9, BLOCK.SPRUCE_TABLE);
   b.set(12, -9, BLOCK.RUG);
-  b.set(13, -9, BLOCK.SOFT_BED);
+  b.bed(13, -9, BLOCK.SOFT_BED);
   b.set(15, -9, BLOCK.SPRUCE_CHEST);
   b.set(13, -11, BLOCK.PICTURE);
   b.lamp(16, -11);

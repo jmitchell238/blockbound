@@ -38,8 +38,8 @@ function barn(b) {
   b.set(16, -1, BLOCK.CHEST); b.set(18, -1, HAY); b.set(19, -1, HAY);
   b.lamp(3, -3); b.lamp(20, -4); b.lantern(7, -5); b.lantern(15, -5);
   // the loft
-  b.stamp(7, -8, ['.hh.......', 'hhhh....hh'], { h: HAY });
-  b.set(17, -7, BLOCK.BED); b.set(14, -7, BLOCK.CHEST); b.pot(13, -7, 'wheat');
+  b.stamp(7, -8, ['.hh......', 'hhhh....h'], { h: HAY });
+  b.bed(17, -7, BLOCK.BED, true); b.set(14, -7, BLOCK.CHEST); b.pot(13, -7, 'wheat');
   b.lantern(10, -11); b.lantern(12, -11); b.lamp(5, -10); b.lamp(17, -10);
   // the grain silo next door
   b.shell(23, 27, 0, 12, { side: BLOCK.STONE, base: BLOCK.STONE, top: BLOCK.STONE, back: WALL.STONE });
@@ -171,7 +171,7 @@ function windmill(b) {
   b.stamp(11, -6, ['.hh.', 'hhhh'], { h: HAY });
   b.pot(9, -5, 'wheat'); b.set(10, -5, BLOCK.CHEST); b.lamp(12, -7);
   // the miller sleeps at the top
-  b.set(10, -9, BLOCK.BED); b.set(11, -9, BLOCK.RUG); b.set(12, -9, BLOCK.TABLE); b.set(13, -9, BLOCK.CHAIR);
+  b.bed(10, -9); b.set(12, -9, BLOCK.TABLE); b.set(13, -9, BLOCK.CHAIR);
   b.set(13, -11, BLOCK.PICTURE); b.lamp(9, -11);
   // wheat all round
   b.garden(-1, 3, [BLOCK.WHEAT_CROP]);

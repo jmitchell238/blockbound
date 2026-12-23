@@ -122,6 +122,10 @@ export const BLOCK = {
 
   // The wishing well's crank and bucket, and the stout post that holds its beam.
   WELL_BUCKET: 273, WELL_POST: 274,
+
+  // The foot of a wide bed (ids 282 up; the other woods' are in TIMBER). Only
+  // ever written beside its head, never carried. The head keeps the bed's id.
+  SOFT_BED_FOOT: 289, GOLD_BED_FOOT: 290,
 };
 
 /**
@@ -134,21 +138,22 @@ export const BLOCK = {
  * `leaves` say whose crown it is, `tree` what its sapling grows into, `color`
  * and `top` paint the planks, `log` the trunk, `map` the trunk on a map and
  * `back` the back wall. `fenceWall` is the number of its background fence and
- * `gate` the id of its Fence Gate (275 up, outside the 18 in a row).
+ * `gate` the id of its Fence Gate (275 up, outside the 18 in a row), `foot` that of
+ * the foot of its bed (282 up, the same way).
  */
 export const TIMBER = {
-  oak: { name: 'Oak', wall: 1, fenceWall: 17, gate: 275, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
-  birch: { name: 'Birch', first: 201, wall: 13, fenceWall: 18, gate: 276, tree: 'birch', leaves: ['BIRCH_LEAVES'],
+  oak: { name: 'Oak', wall: 1, fenceWall: 17, gate: 275, foot: 282, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
+  birch: { name: 'Birch', first: 201, wall: 13, fenceWall: 18, gate: 276, foot: 283, tree: 'birch', leaves: ['BIRCH_LEAVES'],
     color: '#ddc995', top: '#f2e4bc', log: ['#dedacb', '#f4f1e6'], map: 0xe4e0d0, back: '#a89468' },
-  pine: { name: 'Pine', wall: 7, fenceWall: 19, gate: 277, tree: 'pine', leaves: ['PINE_LEAVES'],
+  pine: { name: 'Pine', wall: 7, fenceWall: 19, gate: 277, foot: 284, tree: 'pine', leaves: ['PINE_LEAVES'],
     color: '#c66a32', top: '#e08a4a', log: ['#b4582a', '#d0743c'], map: 0xc86a30, back: '#8a4824' },
-  spruce: { name: 'Spruce', wall: 8, fenceWall: 20, gate: 278, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
+  spruce: { name: 'Spruce', wall: 8, fenceWall: 20, gate: 278, foot: 285, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
     color: '#66493d', top: '#836455', log: ['#4a2e1c', '#5e3d26'], map: 0x3a2414, back: '#46332c' },
-  palm: { name: 'Palm', first: 219, wall: 14, fenceWall: 21, gate: 279, tree: 'palm', leaves: ['PALM_LEAVES'],
+  palm: { name: 'Palm', first: 219, wall: 14, fenceWall: 21, gate: 279, foot: 286, tree: 'palm', leaves: ['PALM_LEAVES'],
     color: '#bda04e', top: '#d8c074', log: ['#a5895a', '#c2a672'], map: 0xb49660, back: '#7e6a34' },
-  maple: { name: 'Maple', first: 237, wall: 15, fenceWall: 22, gate: 280, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
+  maple: { name: 'Maple', first: 237, wall: 15, fenceWall: 22, gate: 280, foot: 287, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
     color: '#a23c22', top: '#c2582e', log: ['#80776c', '#999086'], map: 0x8a8074, back: '#6e2a1a' },
-  cherry: { name: 'Cherry', first: 255, wall: 16, fenceWall: 23, gate: 281, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
+  cherry: { name: 'Cherry', first: 255, wall: 16, fenceWall: 23, gate: 281, foot: 288, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
     color: '#bc7474', top: '#d89694', log: ['#4e3034', '#684246'], map: 0x5a363c, back: '#80484c' },
 };
 const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
@@ -159,6 +164,7 @@ for (const [wood, row] of Object.entries(TIMBER)) {
 }
 for (const [wood, row] of Object.entries(TIMBER)) {
   BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'FENCE_GATE'] = row.gate;
+  BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'BED_FOOT'] = row.foot;
 }
 /** The wooden things of each wood, by name, in the order of WOODEN. */
 const NAMES = [...KINDS, 'FENCE_GATE'];
@@ -273,6 +279,10 @@ export const BLOCK_META = {
   [BLOCK.BED]:       { name: 'Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.BED, color: '#c45a6a', top: '#e87890', interact: 'bed' },
   [BLOCK.SOFT_BED]:  { name: 'Soft Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.SOFT_BED, color: '#5a86c8', top: '#8ab4e8', interact: 'bed' },
   [BLOCK.GOLD_BED]:  { name: 'Gold Bed', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.GOLD_BED, color: '#d8a520', top: '#ffd85a', interact: 'bed' },
+  // The other half of a wide bed. Breaking either half gives back the one bed.
+  [BLOCK.BED_FOOT]:  { name: 'Bed', solid: true, walkThrough: true, mine: 0.4, drops: null, color: '#c45a6a', top: '#e87890', interact: 'bed' },
+  [BLOCK.SOFT_BED_FOOT]: { name: 'Soft Bed', solid: true, walkThrough: true, mine: 0.4, drops: null, color: '#5a86c8', top: '#8ab4e8', interact: 'bed' },
+  [BLOCK.GOLD_BED_FOOT]: { name: 'Gold Bed', solid: true, walkThrough: true, mine: 0.4, drops: null, color: '#d8a520', top: '#ffd85a', interact: 'bed' },
   [BLOCK.CHEST]:     { name: 'Chest', solid: true, walkThrough: true, mine: 0.5, drops: BLOCK.CHEST, color: '#b8863a', top: '#d4a04a', interact: 'chest' },
   [BLOCK.HEART_CRYSTAL]: { name: 'Heart Crystal', solid: false, mine: 0.6, drops: 'heart_crystal', color: '#ff5c9a', light: 11 },
   [BLOCK.FURNACE]:   { name: 'Furnace', solid: true, walkThrough: true, mine: 0.7, drops: BLOCK.FURNACE, color: '#5a5a62', top: '#6e6e78', interact: 'furnace', light: 4 },
@@ -425,6 +435,8 @@ for (const wood of WOODS.slice(1)) {
     BLOCK_META[mine(oak)] = meta;
   }
   BLOCK_META[mine(BLOCK.SLOPE_WOOD)].left = mine(BLOCK.SLOPE_WOOD_L);
+  const foot = BLOCK_META[BLOCK.BED_FOOT];
+  BLOCK_META[ownId(wood, 'BED_FOOT')] = { ...foot, wood, name: t.name + ' ' + foot.name, color: t.color, top: t.top };
 }
 
 for (const [id, name, color, more] of [
@@ -495,9 +507,23 @@ export function isWalkThrough(id) {
   return !!(BLOCK_META[id] && BLOCK_META[id].walkThrough);
 }
 
+const BEDS = [...WOODS.map(w => [ownId(w, 'BED'), ownId(w, 'BED_FOOT')]),
+  [BLOCK.SOFT_BED, BLOCK.SOFT_BED_FOOT], [BLOCK.GOLD_BED, BLOCK.GOLD_BED_FOOT]];
+const FOOT_OF = new Map(BEDS);
+const HEAD_OF = new Map(BEDS.map(([head, foot]) => [foot, head]));
+/** Every foot tile: not a thing of its own, so never in a menu. */
+export const BED_FEET = [...HEAD_OF.keys()];
+
+/** A bed, or the head of a wide one: each bed has exactly one of these. */
 export function isBed(id) {
   return oakOf(id) === BLOCK.BED || id === BLOCK.SOFT_BED || id === BLOCK.GOLD_BED;
 }
+
+/** The foot tile that goes with a bed, or null. */
+export const footOf = (id) => FOOT_OF.get(id) ?? null;
+/** The bed a foot tile belongs to, or null for anything else. */
+export const headOf = (id) => HEAD_OF.get(id) ?? null;
+export const isBedFoot = (id) => HEAD_OF.has(id);
 
 export function isFence(id) {
   return oakOf(id) === BLOCK.FENCE;

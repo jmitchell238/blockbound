@@ -1,8 +1,8 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves, oakOf, isBed, isBedFoot } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, setTile, isSolid, wrapX } from '../world/index.js';
+import { getTile, getWall, setTile, isSolid, wrapX, wrapDeltaX, bedPair } from '../world/index.js';
 import { isShaped } from '../world/shapes.js';
 
 /** A vine hangs from a full block, a platform, leaves or more vine. */
@@ -47,6 +47,35 @@ export function decorSupported(world, id, x, y) {
   return floor;
 }
 
+/** A full block or a platform under it: what each half of a wide bed stands on. */
+const bedFloor = (world, x, y) => (isSolid(world, x, y + 1) && !isShaped(getTile(world, x, y + 1)))
+  || isPlatform(getTile(world, x, y + 1));
+
+/**
+ * Where a wide bed would go from a tap on (tx, ty): { x (head), fx (foot), left
+ * (head on the right) }, or null with no room. Without `turn` the foot goes the
+ * way he faces, else the other way. A way chosen with Turn is kept, and the
+ * tapped tile is the head, else the foot. `box` is his body, to stay out of.
+ */
+export function bedSpot(world, tx, ty, turn, facing = 1, box = null) {
+  const free = (x) => {
+    const id = getTile(world, x, ty);
+    if ((id !== BLOCK.AIR && id !== BLOCK.WATER) || !bedFloor(world, x, ty)) return false;
+    if (!box) return true;
+    const rel = (box.left + box.right) / 2 + wrapDeltaX((box.left + box.right) / 2, x + 0.5) - 0.5;
+    return !(box.right > rel && box.left < rel + 1 && box.bottom > ty && box.top < ty + 1);
+  };
+  const left = turn ?? facing < 0;
+  const tries = turn == null ? [[tx, left], [tx, !left]] : [[tx, left], [tx + (left ? 1 : -1), left]];
+  for (const [x, l] of tries) {
+    const fx = x + (l ? -1 : 1);
+    if (free(x) && free(fx)) return { x: wrapX(x), fx: wrapX(fx), left: l };
+  }
+  return null;
+}
+
+export const NO_BED_ROOM = 'A bed needs 2 spaces side by side, with floor under both';
+
 const BESIDE = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]];
 
 export function stillHeld(world, id, x, y) {
@@ -71,6 +100,14 @@ export function dropUnsupported(world, changed) {
       const x = wrapX(queue[i].x + dx);
       const y = queue[i].y + dy;
       const id = getTile(world, x, y);
+      // A wide bed falls when the floor under either half goes.
+      const bed = (isBed(id) || isBedFoot(id)) && bedPair(world, x, y);
+      if (bed && !(bedFloor(world, bed.x, y) && bedFloor(world, bed.fx, y))) {
+        setTile(world, bed.x, y, BLOCK.AIR);
+        fell.push({ x: bed.x, y, items: [bed.id] }, { x: bed.fx, y, items: [] });
+        queue.push({ x: bed.x, y }, { x: bed.fx, y });
+        continue;
+      }
       if (!isThin(id) || oakOf(id) === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
       const items = BLOCK_META[id].drops != null ? [BLOCK_META[id].drops] : [];
       if (id === BLOCK.PLANT_POT && potItem(world, x, y)) {

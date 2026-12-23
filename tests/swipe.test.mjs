@@ -71,7 +71,8 @@ await section('Creative', async () => {
   // From the second row up onto the first, so the finger lifts over another item.
   const lower = await page.evaluate(() => window.__s().ui.creativeHit.filter(h => h.kind === 'give').sort((a, b) => b.y - a.y || a.x - b.x)[0]);
   let before = await state();
-  await drag(mid(lower), { x: mid(lower).x + 4, y: mid(lower).y - 42 });
+  // Not by real touches: on a busy computer the finger would rest long enough to pick the item up.
+  await fling(mid(lower), { x: mid(lower).x + 4, y: mid(lower).y - 42 });
   await rest();
   let now = await state();
   ok(now.creative >= 1 && whole(now.creative), `a finger up the list scrolls it to a whole row (${now.creative})`);
@@ -181,6 +182,8 @@ await section('Craft', async () => {
   await settle();
   await drag(mid(tile), { x: tile.x + 90, y: tile.y + 20 });
   ok(same(before, await state()), 'nor does a sideways drag');
+  // A tap while the list still settles only stops it.
+  await rest();
   await tap(mid(tile));
   ok((await state()).chosen === 'stick', 'a tap chooses');
 });

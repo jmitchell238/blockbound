@@ -6,7 +6,7 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, STAINED } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, isBed, footOf, STAINED } from '../content/blocks.js';
 import { WOOD, TONES, inTone } from './woodTones.js';
 import { CROP_PAINTERS } from './crops.js';
 import { DECOR_PAINTERS } from './decorArt.js';
@@ -158,6 +158,65 @@ function paintBed(g, kind) {
     seg(g, 0.18, 0.765, 0.84, 0.765, k.lit, 0.03);
     seg(g, 0.18, 0.855, 0.84, 0.855, WOOD.shade, 0.025);
   }
+}
+
+/**
+ * A wide bed in one piece, `len` tiles long with the head at the left. Each tile
+ * draws its own half of this, so there is no seam in the middle.
+ */
+function paintWideBed(g, kind, len = 2) {
+  const k = { frame: WOOD.base, lit: WOOD.light, rail: WOOD.shade, ...(BED_LOOKS[kind] || BED_LOOKS.plain) };
+  const bulk = kind === 'timber' ? 0.06 : 0;
+  const end = len - 0.04;
+  // headboard and foot board, down to the floor
+  box(g, 0.04, 0.24 - bulk, 0.16 + bulk / 2, 0.74 + bulk, 0.07, k.frame);
+  seg(g, 0.085, 0.32 - bulk, 0.085, 0.9, k.lit, 0.03);
+  box(g, end - 0.14 - bulk / 2, 0.5 - bulk, 0.14 + bulk / 2, 0.48 + bulk, 0.06, k.frame);
+  seg(g, end - 0.095, 0.57 - bulk, end - 0.095, 0.9, k.lit, 0.03);
+  // side rail and mattress
+  box(g, 0.19, 0.75, end - 0.32, 0.14, 0.03, k.rail);
+  box(g, 0.19, 0.57, end - 0.32, 0.22, 0.07, '#f6efe4');
+  // pillow
+  box(g, 0.23, 0.42, 0.42, 0.2, 0.09, '#ffffff');
+  seg(g, 0.3, 0.565, 0.58, 0.565, '#cfdbee', 0.035);
+  // blanket
+  shape(g, (c) => {
+    c.moveTo(0.64, 0.53); c.quadraticCurveTo(len * 0.55, 0.46, end - 0.2, 0.52);
+    c.quadraticCurveTo(end - 0.11, 0.55, end - 0.11, 0.65); c.lineTo(end - 0.11, 0.78); c.lineTo(0.64, 0.78); c.closePath();
+  }, k.cover);
+  seg(g, 0.87, 0.545, end - 0.27, 0.56, k.hi, 0.045);
+  seg(g, 0.75, 0.735, end - 0.17, 0.735, k.low, 0.045);
+  box(g, 0.63, 0.51, 0.13, 0.28, 0.04, k.fold, 0.025);
+  if (kind === 'soft') {
+    // a second, puffy pillow
+    box(g, 0.27, 0.29, 0.32, 0.17, 0.08, '#cfe0ff');
+  } else if (kind === 'gold') {
+    dot(g, 0.12, 0.2, 0.085, '#ffd84a', 0.03);
+    dot(g, end - 0.07, 0.46, 0.07, '#ffd84a', 0.03);
+    for (const t of [0.3, 0.55, 0.8]) dot(g, 0.76 + (end - 0.87) * t, 0.64, 0.05, '#ffd84a', 0.02);
+  } else if (kind === 'timber') {
+    // a plank side board in front of the mattress
+    box(g, 0.19, 0.72, end - 0.32, 0.19, 0.03, k.frame);
+    seg(g, 0.24, 0.765, end - 0.19, 0.765, k.lit, 0.03);
+    seg(g, 0.24, 0.85, end - 0.19, 0.85, WOOD.shade, 0.025);
+  }
+}
+
+/** The small bed of old worlds, the head half of a wide one, or its slot picture. */
+function paintHead(g, kind, shape) {
+  if (shape === 'icon') {
+    // Shorter than it is placed, so it stands taller in a slot.
+    const k = 0.97 / 1.4;
+    g.translate(0.02, 0.5 - 0.6 * k);
+    g.scale(k, k);
+    paintWideBed(g, kind, 1.4);
+  } else if (shape) paintWideBed(g, kind);
+  else paintBed(g, kind);
+}
+
+function paintFoot(g, kind) {
+  g.translate(-1, 0);
+  paintWideBed(g, kind);
 }
 
 /** A treasure chest nobody has opened has gold bands and a glint. */
@@ -390,9 +449,12 @@ const PAINTERS = {
   [BLOCK.FENCE_GATE]: paintGate,
   [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
   [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
-  [BLOCK.BED]: (g) => paintBed(g, 'plain'),
-  [BLOCK.SOFT_BED]: (g) => paintBed(g, 'soft'),
-  [BLOCK.GOLD_BED]: (g) => paintBed(g, 'gold'),
+  [BLOCK.BED]: (g, shape) => paintHead(g, 'plain', shape),
+  [BLOCK.SOFT_BED]: (g, shape) => paintHead(g, 'soft', shape),
+  [BLOCK.GOLD_BED]: (g, shape) => paintHead(g, 'gold', shape),
+  [BLOCK.BED_FOOT]: (g) => paintFoot(g, 'plain'),
+  [BLOCK.SOFT_BED_FOOT]: (g) => paintFoot(g, 'soft'),
+  [BLOCK.GOLD_BED_FOOT]: (g) => paintFoot(g, 'gold'),
   [BLOCK.CHEST]: paintChest,
   [BLOCK.HEART_CRYSTAL]: paintHeartCrystal,
   [BLOCK.FURNACE]: paintFurnace,
@@ -422,9 +484,15 @@ Object.assign(PAINTERS, DECOR_PAINTERS);
 // Pine and spruce: the oak painter in that wood's colors.
 for (const wood of WOODS.slice(1)) {
   for (const oak of WOODEN) {
-    const paint = oak === BLOCK.BED ? (g) => paintBed(g, 'timber') : PAINTERS[oak];
+    const paint = oak === BLOCK.BED ? (g, shape) => paintHead(g, 'timber', shape)
+      : PAINTERS[oak];
     if (paint) PAINTERS[inWood(oak, wood)] = (g, arg) => inTone(wood, () => paint(g, arg));
   }
+}
+
+// Their feet, the same way (the soft and gold ones are above).
+for (const wood of WOODS.slice(1)) {
+  PAINTERS[footOf(inWood(BLOCK.BED, wood))] = (g) => inTone(wood, () => paintFoot(g, 'timber'));
 }
 
 export const FURNITURE_IDS = Object.keys(PAINTERS).map(Number);
@@ -574,6 +642,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
     : oak === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
     : oak === BLOCK.CHEST ? !!o.treasure
     : oak === BLOCK.FENCE_GATE ? !!o.doorOpen
+    : isBed(id) ? o.bed
     : (oak === BLOCK.DOOR || oak === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));
   const c = cachedPiece(id, open, px, bucket, o.flip);

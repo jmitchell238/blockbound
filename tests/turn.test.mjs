@@ -111,7 +111,9 @@ for (const mode of ['classic', 'kids']) {
   tap(x0 - 2, y);
   frame(90);
   ok(T.isFacingLeft(world, x0 + 2, y) && T.isFacingLeft(world, x0 - 2, y), `${mode}: the choice stays`);
-  hold(BLOCK.CHAIR); frame(); hold(BLOCK.BED); stand(); frame();
+  // A bed takes two tiles and follows the way he faces, so make room and look right.
+  clear();
+  hold(BLOCK.CHAIR); frame(); hold(BLOCK.BED); stand(); player.facing = 1; frame();
   tap(x0 + 1, y);
   frame(90);
   ok(W.getTile(world, x0 + 1, y) === BLOCK.BED && !T.isFacingLeft(world, x0 + 1, y), `${mode}: and is forgotten after holding another kind`);

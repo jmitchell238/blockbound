@@ -12,7 +12,7 @@ import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
+import { isBed, isBedFoot, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
 import { ART } from './woodTones.js';
 import { findTrees, drawTreeWood, hangingLeaves, treeHash, REACH_X } from './treeLimbs.js';
@@ -29,7 +29,7 @@ import { rarityOf } from '../content/rarity.js';
 import { ORES } from '../content/materials.js';
 import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
-  wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
+  wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid, bedPair,
 } from '../world/index.js';
 import {
   isRoofSolidId, isCaveOpenTile, isShelteredAir, caveAirColor,
@@ -253,27 +253,29 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
         const meta = BLOCK_META[id];
         const sx = (tx - cam.x) * ts + W / 2;
         const sy = (ty - cam.y) * ts + H / 2;
+        // Both halves of a wide bed are lit as its head is, or a seam shows.
+        const lx = isBedFoot(id) ? bedPair(world, wx, ty)?.x ?? wx : wx;
         let lvl = 8;
         try {
           lvl = (
-            sampleLight(world, wx + 0.2, ty + 0.2)
-            + sampleLight(world, wx + 0.8, ty + 0.2)
-            + sampleLight(world, wx + 0.2, ty + 0.8)
-            + sampleLight(world, wx + 0.8, ty + 0.8)
+            sampleLight(world, lx + 0.2, ty + 0.2)
+            + sampleLight(world, lx + 0.8, ty + 0.2)
+            + sampleLight(world, lx + 0.2, ty + 0.8)
+            + sampleLight(world, lx + 0.8, ty + 0.8)
           ) * 0.25;
         } catch (_) {}
-        const fl = emitterFlickerAt(wx + 0.5, ty + 0.5, emitters, now);
+        const fl = emitterFlickerAt(lx + 0.5, ty + 0.5, emitters, now);
         if (lvl > 2) lvl = Math.min(15, lvl * (0.92 + 0.1 * fl));
         let dayMul = lightToBrightness(lvl, { ambient: 0.08 });
         try {
-          const sheltered = shelteredNow(world, wx, ty);
-          const nearSurface = !sheltered && ty <= (world.surface[wx] || SURFACE_Y) + 1;
+          const sheltered = shelteredNow(world, lx, ty);
+          const nearSurface = !sheltered && ty <= (world.surface[lx] || SURFACE_Y) + 1;
           if (nearSurface && lvl >= 8) {
             const skyMul = 0.2 + 0.8 * sky.day;
             dayMul = Math.max(dayMul, skyMul * lightToBrightness(lvl, { ambient: 0.15 }));
           }
         } catch (_) {}
-        dayMul = roomShade(wx, ty, dayMul);
+        dayMul = roomShade(lx, ty, dayMul);
         const ao = 0;
         if (meta && !meta.solid && !isBench(id)) {
           deferred.push({ sx, sy, id, dayMul, wx, ty, ao });
@@ -2076,7 +2078,7 @@ function drawTurnMark(ctx, at, cam, ts) {
   const sy = (at.y - cam.y) * ts + H / 2;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(sx - 2, sy - 2, ts + 4, ts + 4, 6);
+  ctx.roundRect(sx - 2, sy - 2, ts * (at.w || 1) + 4, ts + 4, 6);
   ctx.strokeStyle = 'rgba(40, 24, 70, 0.75)';
   ctx.lineWidth = 4;
   ctx.stroke();
@@ -2094,7 +2096,10 @@ function drawTurnGhosts(ctx, ghosts, cam, ts) {
     const sx = (nearestViewX(cam.x, g.x) - cam.x) * ts + W / 2;
     const sy = (g.y - cam.y) * ts + H / 2;
     if (isSlopeKind(g.id)) drawShape(ctx, slopeFacing(g.id, g.left), sx, sy, ts, ts);
-    else drawFurniturePiece(ctx, sx, sy, ts, g.id, { flip: g.left, variant: 0 });
+    else {
+      drawFurniturePiece(ctx, sx, sy, ts, g.id, { flip: g.left, variant: 0, bed: g.fx != null ? 'wide' : null });
+      if (g.fx != null) drawFurniturePiece(ctx, sx + (g.left ? -ts : ts), sy, ts, footOf(g.id), { flip: g.left });
+    }
   }
   ctx.restore();
 }
@@ -2147,7 +2152,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
         ctx.restore();
       }
     }
-  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isBed(id) || oakOf(id) === BLOCK.CHEST
+  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isBed(id) || isBedFoot(id) || oakOf(id) === BLOCK.CHEST
       || id === BLOCK.FURNACE || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || oakOf(id) === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
@@ -2166,7 +2171,9 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       // A crystal gives its own light, so it never fades into the dark.
       light: id === BLOCK.HEART_CRYSTAL ? Math.max(0.9, shade) : shade, doorOpen, treasure,
       doorShape: oakOf(id) === BLOCK.DOOR && world && oakOf(getTile(world, wx, ty - 1)) !== BLOCK.DOOR_TOP ? 'short' : null,
-      seed: wx * 3 + (ty || 0), now: performance.now(), flip: isBed(id) && flipped(world, wx, ty),
+      seed: wx * 3 + (ty || 0), now: performance.now(), flip: (isBed(id) || isBedFoot(id)) && flipped(world, wx, ty),
+      // Without its foot beside it, a bed is a small one.
+      bed: isBed(id) && world && bedPair(world, wx, ty) ? 'wide' : null,
     });
   } else if (isCrop(id)) {
     const stage = world ? cropStage(world, wx, ty) : 3;
@@ -2608,6 +2615,7 @@ function drawGuide(ctx, ui) {
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
   if (oakOf(id) === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
+  if (isBed(id) && drawFurniturePiece(ctx, x, y, s, id, { bed: 'icon' })) return;
   if ((oakOf(id) === BLOCK.FENCE || isGate(id)) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))

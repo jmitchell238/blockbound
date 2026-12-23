@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -85,17 +85,38 @@ export function setTile(world, x, y, id, opts) {
   // has to be allowed to write stone here.
   if (world.tiles[i] === id) return true;
   const was = world.tiles[i];
+  // Half a wide bed never goes without the other. `keepPair` is for writing both.
+  const bed = !(opts && opts.keepPair) && (isBed(was) || isBedFoot(was)) ? bedPair(world, x, y) : null;
   world.tiles[i] = id;
   forgetTrees(world, x, y);
   // Which way a chair or bed faced goes with it.
   const turned = world.meta && world.meta.turned;
   if (turned) delete turned[tileKey(wrapX(x), y)];
+  if (bed) setTile(world, wrapX(x) === bed.x ? bed.fx : bed.x, y, BLOCK.AIR, { ...opts, keepPair: true });
   if (!opts || !opts.silent) markLightDirty(world, wrapX(x), y);
   // Any tile change can start or stop a flow — wake the neighbourhood.
   if (isLiquid(id) || isLiquid(was) || was === BLOCK.AIR || id === BLOCK.AIR) {
     scheduleCell(world, wrapX(x), y);
   }
   return true;
+}
+
+/**
+ * The wide bed at (x, y), given either half: { x (head), fx (foot), y, id (the
+ * head's), left (head on the right) }. Null for anything else, and for a small
+ * bed. Both halves carry the same meta.turned mark, so a foot points at one
+ * head and no other, and a small bed beside it never claims it.
+ */
+export function bedPair(world, x, y) {
+  y = Math.floor(y);
+  const id = getTile(world, x, y);
+  const head = isBed(id);
+  if (!head && !isBedFoot(id)) return null;
+  const turned = (world.meta && world.meta.turned) || {};
+  const left = !!turned[tileKey(wrapX(x), y)];
+  const other = wrapX(x + (head ? 1 : -1) * (left ? -1 : 1));
+  if (getTile(world, other, y) !== (head ? footOf(id) : headOf(id)) || !!turned[tileKey(other, y)] !== left) return null;
+  return head ? { x: wrapX(x), fx: other, y, id, left } : { x: other, fx: wrapX(x), y, id: headOf(id), left };
 }
 
 export function getWall(world, x, y) {

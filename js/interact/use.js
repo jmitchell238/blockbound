@@ -1,9 +1,9 @@
-import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, oakOf, isBedFoot } from '../content/blocks.js';
 import { FOOD, isFood } from '../content/tools.js';
 import {
   selectedSlot, removeItem, addItem, swapItem,
 } from '../inventory/inventory.js';
-import { getTile, setTile, isSolid, wrapX, wrapDeltaX } from '../world/index.js';
+import { getTile, setTile, isSolid, wrapX, wrapDeltaX, bedPair } from '../world/index.js';
 import { isDoorOpen } from './meta.js';
 import { HEART_HP } from './hearts.js';
 
@@ -41,14 +41,17 @@ export function nearInteract(world, meta, px, py) {
       const ty = y0 + dy;
       const t = getTile(world, tx, ty);
       const m = BLOCK_META[t];
-      if (!m || !m.interact) continue;
+      // A foot with no head is nothing to sleep in.
+      if (!m || !m.interact || (isBedFoot(t) && !bedPair(world, tx, ty))) continue;
       const d = Math.hypot(wrapDeltaX(px, tx + 0.5), (py - 0.8) - (ty + 0.5));
       if (d < bestD && d <= 2.6) {
         bestD = d;
         // Reaching for either half of a door works the handle. State lives on
         // the bottom half, so always report that cell.
         const isTop = oakOf(t) === BLOCK.DOOR_TOP;
-        best = { x: wrapX(tx), y: isTop ? ty + 1 : ty, id: t, kind: m.interact };
+        // Either half of a wide bed is that one bed, known by its head.
+        const bed = isBedFoot(t) ? bedPair(world, tx, ty) : null;
+        best = { x: bed ? bed.x : wrapX(tx), y: isTop ? ty + 1 : ty, id: bed ? bed.id : t, kind: m.interact };
       }
     }
   }

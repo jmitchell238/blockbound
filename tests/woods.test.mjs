@@ -209,6 +209,7 @@ await section('Placing and using, wood by wood', () => {
     ok(at && at.kind === 'door' && at.y === 79, `${w} door has a handle`);
     M.toggleDoor(world.meta, 25, 79);
     ok(!Wld.isSolid(world, 25, 79) && !Use.isSolidWorld(world, world.meta, 25, 78), `${w} door opens`);
+    p.facing = -1; // the foot goes the way he faces, clear of the slope below
     ok(put(BLOCK.BED, 19, 79) && B.isBed(Wld.getTile(world, 19, 79)), `${w} bed is a bed`);
     const sleeper = { hp: 1, maxHp: 100, energy: 0, maxEnergy: 100, hunger: 10, maxHunger: 100 };
     const night = Use.trySleep(sleeper, world, 0.9, { x: 19, y: 79 }, inWood(BLOCK.BED, w));

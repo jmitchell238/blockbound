@@ -2101,7 +2101,7 @@ console.log('\nPrefab tests');
   for (const id of ['starter-hut', 'treehouse', 'manor', 'castle', 'swimming-pool']) {
     const w = Wld.generateWorld(2468);
     w.meta = M.makeWorldMeta();
-    const before = Uint8Array.from(w.tiles);
+    const before = Uint16Array.from(w.tiles);
     const res = PL.placePrefab(w, Prefabs.getPrefab(id), 400, w.surface[400] - 1);
     ok(res.ok, `${id} places for the undo test`);
     ok(res.undo.length === res.placed.length,

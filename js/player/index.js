@@ -9,14 +9,14 @@ import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, fa
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key, trunkGives, notePlacedLog } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
-import { isFence, isGate, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isFence, isGate, isBed, footOf, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { isTurnable, isSlopeKind, isFurnitureTurnable, autoLeft, slopeFacing } from '../interact/turn.js';
 import { setTurned } from '../interact/meta.js';
 import { placePortal } from '../interact/portals.js';
-import { decorSupported } from '../interact/decor.js';
+import { decorSupported, bedSpot } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
 import {
-  getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop,
+  getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop, bedPair,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
 import { STEP, isShaped, shapeTop, shapedNear, surfaceIn, bodyFits, easeStep } from '../world/shapes.js';
@@ -511,8 +511,10 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
           const { weak } = p.mining;
           // Asked while the tree still stands.
           const tree = isLog(id) ? trunkGives(world, wrapX(tx), ty) : null;
+          // Asked while both halves of a bed are still there.
+          const bed = bedPair(world, tx, ty);
           setTile(world, tx, ty, BLOCK.AIR);
-          result.mined = { tx: wrapX(tx), ty, id, drop: weak ? null : meta.drops, weak, tree };
+          result.mined = { tx: wrapX(tx), ty, id, drop: weak ? null : meta.drops, weak, tree, bed };
           p.mining = null;
         }
       } else {
@@ -893,6 +895,17 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
   const rel = nearestTileX(p.x, placeTx);
   const box = playerAABB(p);
   if (!((meta.decor || meta.thin) && !meta.solid) && box.right > rel && box.left < rel + 1 && box.bottom > placeTy && box.top < placeTy + 1) return false;
+
+  // A bed is two tiles wide, with floor under both.
+  if (isBed(blockId)) {
+    const at = bedSpot(world, placeTx, placeTy, turn, p.facing, box);
+    if (!at) return false;
+    setTile(world, at.x, placeTy, blockId);
+    setTile(world, at.fx, placeTy, footOf(blockId));
+    if (world.meta) for (const x of [at.x, at.fx]) setTurned(world.meta, x, placeTy, at.left);
+    p.placeCooldown = 0.12;
+    return { tx: at.x, ty: placeTy };
+  }
 
   // Full blocks need a neighbor; attachables need support too (no floating mid-air torches)
   const skipSupport = meta && meta.platform;

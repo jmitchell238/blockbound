@@ -3,7 +3,7 @@
  * plaster and timber houses, one two-tier house, a gate at each end, a garden
  * with a pond and bridge, and a market stall. villages.js lays out the street.
  */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, footOf } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
 
 export const EAST_END = 7;
@@ -50,6 +50,13 @@ function post(p, x, g, tall) {
 /** Turn a chair to face left, toward its table. */
 export function faceLeft(p, x, y) {
   (p.meta.turned || (p.meta.turned = Object.create(null)))[p.key(x, y)] = 1;
+}
+
+/** A bed along the first two columns of a room, its head by the wall. */
+export function wideBed(p, col, y, bed, flip) {
+  p.set(col(0), y, bed);
+  p.set(col(1), y, footOf(bed));
+  if (flip) for (const i of [0, 1]) faceLeft(p, col(i), y);
 }
 
 /** Returns where its folk may live, as villages.js does. `x` is the left eave column. */
@@ -117,8 +124,8 @@ export function eastHouse(p, rng, x, g, plot, roof, pot) {
   // Furniture, from a bed at one end; mirrored half the time.
   const flip = rng() < 0.5;
   const col = (i) => (flip ? xb - 1 - i : xa + 1 + i);
-  set(col(0), g - 1, rng() < 0.6 ? BLOCK.BED : BLOCK.SOFT_BED);
-  set(col(1), g - 1, BLOCK.RUG);
+  wideBed(p, col, g - 1, rng() < 0.6 ? BLOCK.BED : BLOCK.SOFT_BED, flip);
+  if (inner >= 7) set(col(5), g - 1, BLOCK.RUG);
   set(col(2), g - 1, BLOCK.SPRUCE_TABLE);
   set(col(3), g - 1, BLOCK.SPRUCE_CHAIR);
   if (!flip) faceLeft(p, col(3), g - 1);
@@ -126,7 +133,7 @@ export function eastHouse(p, rng, x, g, plot, roof, pot) {
   set(col(1), g - high, BLOCK.PAPER_LANTERN);
   set(col(0), g - 2, BLOCK.SPRUCE_SHELF);
   if (inner >= 6) set(col(4), g - 2, rng() < 0.5 ? BLOCK.PICTURE : BLOCK.BANNER);
-  return { home: { x: mid, y: g - high }, chest: { x: inner >= 6 ? col(4) : col(1), y: g - 1 } };
+  return { home: { x: mid, y: g - high }, chest: { x: col(4), y: g - 1 } };
 }
 
 /** A tiled gate over the street, six columns from `x`; the name stands under it. */

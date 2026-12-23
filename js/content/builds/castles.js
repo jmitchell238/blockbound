@@ -38,7 +38,7 @@ function watchtower(b) {
   b.set(0, -15, BLOCK.PAPER_LANTERN); b.set(8, -15, BLOCK.PAPER_LANTERN);
   b.window(4, 5, -3, -2); b.window(4, 5, -7, -6); b.window(4, 5, -11, -10);
   b.set(5, -1, BLOCK.CHEST); b.set(6, -1, BLOCK.WORKBENCH);
-  b.set(4, -5, BLOCK.BED); b.set(6, -5, BLOCK.RUG);
+  b.bed(4, -5); b.set(6, -5, BLOCK.RUG);
   b.set(4, -9, BLOCK.CHAIR); b.set(5, -9, BLOCK.TABLE);
   b.set(6, -11, BLOCK.BANNER);
   for (const y of [-3, -7, -11]) b.lamp(3, y);
@@ -74,7 +74,7 @@ function fort(b) {
   b.gable(9, 23, -6, 'spruce');
   b.set(15, -8, BLOCK.YELLOW_GLASS); b.set(16, -8, BLOCK.YELLOW_GLASS); b.set(17, -8, BLOCK.YELLOW_GLASS);
   b.window(13, 14, -3, -2); b.window(18, 19, -3, -2);
-  b.set(11, -1, BLOCK.BED); b.set(13, -1, BLOCK.BED); b.set(15, -1, BLOCK.CHAIR);
+  b.bed(11, -1); b.bed(13, -1); b.set(15, -1, BLOCK.CHAIR);
   b.set(16, -1, BLOCK.TABLE); b.set(17, -1, BLOCK.CHAIR); b.set(20, -1, BLOCK.CHEST); b.set(21, -1, BLOCK.WORKBENCH);
   b.set(16, -3, BLOCK.BANNER); b.lamp(12, -3); b.lamp(20, -3);
   b.set(3, -3, BLOCK.PAPER_LANTERN); b.set(29, -3, BLOCK.PAPER_LANTERN);
@@ -121,15 +121,15 @@ function castle(b) {
   for (const x of [13, 19, 25]) b.lantern(x, -7);
   for (const x of [9, 29]) b.lamp(x, -3);
   // royal bedrooms upstairs
-  b.set(10, -9, BLOCK.SOFT_BED); b.set(12, -9, BLOCK.RUG); b.set(15, -9, BLOCK.CHEST);
-  b.set(18, -9, BLOCK.GOLD_BED); b.set(20, -9, BLOCK.RUG); b.set(22, -9, BLOCK.CHEST);
+  b.bed(10, -9, BLOCK.SOFT_BED); b.set(12, -9, BLOCK.RUG); b.set(15, -9, BLOCK.CHEST);
+  b.bed(18, -9, BLOCK.GOLD_BED); b.set(20, -9, BLOCK.RUG); b.set(22, -9, BLOCK.CHEST);
   b.set(25, -9, BLOCK.TABLE); b.set(26, -9, BLOCK.CHAIR); b.set(28, -9, BLOCK.PLANT_POT);
   b.set(16, -11, BLOCK.PICTURE); b.set(23, -11, BLOCK.BANNER); b.lamp(10, -11); b.lamp(28, -11);
   // tower rooms: armory, kitchen, library, lookout
   b.set(2, -1, BLOCK.WORKBENCH); b.set(3, -1, BLOCK.CHEST); b.lamp(4, -3);
   b.set(33, -1, BLOCK.FURNACE); b.set(34, -1, BLOCK.FURNACE); b.set(36, -1, BLOCK.TABLE); b.lamp(35, -3);
-  b.set(2, -5, BLOCK.BED); b.set(4, -5, BLOCK.RUG); b.lamp(3, -7);
-  b.set(33, -5, BLOCK.BED); b.set(35, -5, BLOCK.CHEST); b.lamp(32, -7);
+  b.bed(2, -5); b.set(4, -5, BLOCK.RUG); b.lamp(3, -7);
+  b.bed(33, -5); b.set(35, -5, BLOCK.CHEST); b.lamp(32, -7);
   for (const x of [1, 2, 3]) { b.set(x, -10, BLOCK.SHELF); b.set(x, -11, BLOCK.SHELF); }
   b.set(4, -9, BLOCK.CHAIR); b.set(5, -9, BLOCK.TABLE); b.lamp(7, -11);
   for (const x of [33, 34, 35]) { b.set(x, -10, BLOCK.SHELF); b.set(x, -11, BLOCK.SHELF); }
@@ -190,20 +190,20 @@ function grand(b) {
   // ballroom floor, then the royal bedroom
   b.set(22, -9, BLOCK.TABLE); b.set(23, -9, BLOCK.TABLE); b.set(24, -9, BLOCK.CHAIR); b.set(33, -9, BLOCK.CHAIR); b.set(34, -9, BLOCK.TABLE); b.set(35, -9, BLOCK.TABLE);
   b.pot(27, -9, BLOCK.BLOSSOM_LEAVES); b.pot(31, -9, BLOCK.BLOSSOM_LEAVES); b.lantern(29, -11); b.lamp(21, -11); b.lamp(37, -11);
-  b.set(23, -13, BLOCK.GOLD_BED); b.set(25, -13, BLOCK.RUG); b.set(27, -13, BLOCK.CHEST);
-  b.set(32, -13, BLOCK.GOLD_BED); b.set(34, -13, BLOCK.RUG); b.set(35, -13, BLOCK.CHEST);
+  b.bed(23, -13, BLOCK.GOLD_BED); b.set(25, -13, BLOCK.RUG); b.set(27, -13, BLOCK.CHEST);
+  b.bed(32, -13, BLOCK.GOLD_BED); b.set(34, -13, BLOCK.RUG); b.set(35, -13, BLOCK.CHEST);
   b.set(29, -15, BLOCK.PICTURE); b.lamp(21, -15); b.lamp(37, -15);
   // curtain halls: armory and kitchen
   b.set(8, -1, BLOCK.WORKBENCH); b.set(9, -1, BLOCK.CHEST); b.set(11, -1, BLOCK.CHEST); b.set(10, -2, BLOCK.BANNER); b.lamp(12, -3);
   b.set(46, -1, BLOCK.FURNACE); b.set(47, -1, BLOCK.FURNACE); b.set(49, -1, BLOCK.TABLE); b.set(50, -1, BLOCK.CHAIR); b.set(48, -2, BLOCK.SHELF); b.lamp(50, -3);
   // towers
   b.set(2, -1, BLOCK.CHEST); b.set(56, -1, BLOCK.CHEST);
-  b.set(2, -5, BLOCK.BED); b.set(55, -5, BLOCK.BED);
+  b.bed(1, -5); b.bed(57, -5, BLOCK.BED, true);
   b.set(2, -9, BLOCK.TABLE); b.set(56, -9, BLOCK.TABLE);
   for (const x of [1, 57]) for (const y of [-3, -7, -11]) b.lamp(x, y);
   for (const x of [15, 16]) { b.set(x, -6, BLOCK.SHELF); b.set(x, -7, BLOCK.SHELF); }
   for (const x of [42, 43]) { b.set(x, -6, BLOCK.SHELF); b.set(x, -7, BLOCK.SHELF); }
-  b.set(16, -9, BLOCK.BED); b.set(42, -9, BLOCK.SOFT_BED);
+  b.bed(15, -9); b.bed(43, -9, BLOCK.SOFT_BED, true);
   b.set(16, -13, BLOCK.CHEST); b.set(42, -13, BLOCK.CHEST);
   for (const y of [-3, -7, -11, -15]) { b.lamp(18, y); b.lamp(40, y); }
   // dungeon
@@ -245,7 +245,7 @@ function wizard(b) {
   b.set(4, -6, BLOCK.SHELF); b.set(5, -6, BLOCK.SHELF); b.set(4, -7, BLOCK.CANDLE); b.lamp(9, -7);
   for (const x of [5, 6]) { b.set(x, -10, BLOCK.SHELF); b.set(x, -11, BLOCK.SHELF); }
   b.set(9, -9, BLOCK.CHAIR); b.set(11, -10, BLOCK.PICTURE); b.lamp(9, -11);
-  b.set(4, -13, BLOCK.SOFT_BED); b.set(6, -13, BLOCK.RUG); b.set(8, -13, BLOCK.CHEST); b.set(5, -15, BLOCK.BANNER); b.lamp(9, -15);
+  b.bed(4, -13, BLOCK.SOFT_BED); b.set(6, -13, BLOCK.RUG); b.set(8, -13, BLOCK.CHEST); b.set(5, -15, BLOCK.BANNER); b.lamp(9, -15);
   b.set(-2, -1, BLOCK.MUSHROOM); b.set(16, -1, BLOCK.MUSHROOM);
   b.post(-1, -1); b.post(15, -1);
 }
@@ -288,14 +288,14 @@ function princess(b) {
   b.set(18, -3, BLOCK.PICTURE); b.set(12, -3, BLOCK.BANNER); b.set(24, -3, BLOCK.BANNER);
   b.lantern(14, -4); b.lantern(21, -4); b.lamp(7, -3); b.lamp(29, -3);
   // bedrooms
-  b.set(10, -6, BLOCK.GOLD_BED); b.set(12, -6, BLOCK.RUG); b.pot(14, -6, BLOCK.POPPY);
+  b.bed(10, -6, BLOCK.GOLD_BED); b.set(12, -6, BLOCK.RUG); b.pot(14, -6, BLOCK.POPPY);
   b.set(17, -6, BLOCK.TABLE); b.set(18, -6, BLOCK.CHAIR); b.set(20, -6, BLOCK.CHEST);
-  b.set(25, -6, BLOCK.SOFT_BED); b.set(27, -6, BLOCK.RUG); b.set(28, -6, BLOCK.CHEST);
+  b.bed(25, -6, BLOCK.SOFT_BED); b.set(27, -6, BLOCK.RUG); b.set(28, -6, BLOCK.CHEST);
   b.set(15, -8, BLOCK.PICTURE); b.set(24, -8, BLOCK.BANNER); b.lamp(9, -8); b.lamp(29, -8);
   b.set(16, -10, BLOCK.CHEST); b.set(19, -10, BLOCK.CHAIR); b.set(20, -10, BLOCK.TABLE); b.lamp(15, -11); b.lamp(21, -11);
   // towers
   b.set(3, -1, BLOCK.CHEST); b.set(33, -1, BLOCK.TABLE); b.set(32, -1, BLOCK.CHAIR);
-  b.set(4, -5, BLOCK.SOFT_BED); b.set(32, -5, BLOCK.BED);
+  b.bed(5, -5, BLOCK.SOFT_BED, true); b.bed(31, -5);
   for (const x of [3, 4]) { b.set(x, -10, BLOCK.SHELF); }
   b.set(32, -9, BLOCK.TABLE); b.set(31, -9, BLOCK.CHAIR);
   for (const y of [-3, -7, -11]) { b.lamp(5, y); b.lamp(31, y); }
@@ -329,7 +329,7 @@ function lighthouse(b) {
   b.window(6, 7, -3, -2); b.window(6, 7, -7, -6); b.window(6, 7, -11, -10);
   b.set(8, -1, BLOCK.CHEST); b.set(9, -1, BLOCK.WORKBENCH);
   b.set(6, -5, BLOCK.TABLE); b.set(7, -5, BLOCK.CHAIR);
-  b.set(6, -9, BLOCK.BED); b.set(8, -9, BLOCK.RUG);
+  b.bed(6, -9); b.set(8, -9, BLOCK.RUG);
   b.set(7, -13, BLOCK.CHAIR); b.set(8, -15, BLOCK.PICTURE);
   for (const y of [-3, -7, -11, -15]) b.lamp(9, y);
   // the keeper's cottage
@@ -344,7 +344,7 @@ function lighthouse(b) {
   b.row(11, 13, -7, BLOCK.SLATE_TILES);
   b.row(11, 14, -8, BLOCK.SLATE_TILES);
   b.window(15, 16, -3, -2);
-  b.set(13, -1, BLOCK.BED); b.set(17, -1, BLOCK.TABLE); b.set(18, -1, BLOCK.CHAIR); b.lamp(14, -3); b.lamp(18, -3);
+  b.bed(13, -1); b.set(17, -1, BLOCK.TABLE); b.set(18, -1, BLOCK.CHAIR); b.lamp(14, -3); b.lamp(18, -3);
   // rocks and the sea
   b.set(1, -1, BLOCK.SLOPE_STONE); b.row(-1, 1, 0, BLOCK.STONE);
   b.set(0, -1, BLOCK.HALF_STONE);
@@ -384,7 +384,7 @@ function clock(b) {
   b.window(5, 7, -3, -2); b.window(5, 7, -7, -6); b.window(5, 7, -11, -10);
   b.set(4, -1, BLOCK.CHAIR); b.set(5, -1, BLOCK.TABLE); b.set(9, -1, BLOCK.CHEST);
   b.set(5, -5, BLOCK.WORKBENCH); b.set(8, -5, BLOCK.TABLE); b.set(9, -5, BLOCK.CHAIR); b.set(8, -7, BLOCK.PICTURE);
-  b.set(5, -9, BLOCK.BED); b.set(7, -9, BLOCK.RUG); b.set(9, -9, BLOCK.CHEST); b.set(9, -11, BLOCK.BANNER);
+  b.bed(5, -9); b.set(7, -9, BLOCK.RUG); b.set(9, -9, BLOCK.CHEST); b.set(9, -11, BLOCK.BANNER);
   for (const y of [-3, -7, -11]) { b.lamp(3, y); b.lamp(10, y); }
   b.post(-3, -1); b.post(15, -1);
   b.tree(-6, 4); b.tree(18, 4);

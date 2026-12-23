@@ -3,13 +3,13 @@
  * A chair or bed facing left is an entry in meta.turned; a slope facing the
  * other way is simply its twin block.
  */
-import { BLOCK, BLOCK_META, isBed, oakOf, faced } from '../content/blocks.js';
-import { getTile, setTile, wrapX, wrapDeltaX } from '../world/index.js';
+import { BLOCK, BLOCK_META, isBed, isBedFoot, footOf, oakOf, faced } from '../content/blocks.js';
+import { getTile, setTile, wrapX, wrapDeltaX, bedPair } from '../world/index.js';
 import { shapeTop } from '../world/shapes.js';
 import { getTurned, setTurned } from './meta.js';
 
 const isSeat = (id) => oakOf(id) === BLOCK.CHAIR;
-export const isFurnitureTurnable = (id) => isSeat(id) || isBed(id);
+export const isFurnitureTurnable = (id) => isSeat(id) || isBed(id) || isBedFoot(id);
 const shapeOf = (id) => (BLOCK_META[id] ? BLOCK_META[id].shape : null);
 export const isSlopeKind = (id) => shapeOf(id) === 'up' || shapeOf(id) === 'down';
 export const isTurnable = (id) => isFurnitureTurnable(id) || isSlopeKind(id);
@@ -26,6 +26,8 @@ export const slopeFacing = (id, left) => ((shapeOf(id) === 'down') === left ? id
  */
 export function autoLeft(world, id, x, y, facing) {
   if (isSlopeKind(id)) return shapeOf(id) === 'down' || facing < 0;
+  // A bed's foot goes the way he faces.
+  if (isBed(id)) return facing < 0;
   if (!isSeat(id) || x == null) return false;
   const table = (dx) => oakOf(getTile(world, x + dx, y)) === BLOCK.TABLE;
   return table(-1) && !table(1);
@@ -51,7 +53,14 @@ function caught(id, tx, ty, b) {
 export function turnPlaced(world, x, y, bodies = []) {
   x = wrapX(x);
   const id = getTile(world, x, y);
-  if (isFurnitureTurnable(id)) {
+  const bed = (isBed(id) || isBedFoot(id)) && bedPair(world, x, y);
+  if (bed) {
+    // Head and foot change places within the same two tiles.
+    setTile(world, bed.x, y, footOf(bed.id), { keepPair: true });
+    setTile(world, bed.fx, y, bed.id, { keepPair: true });
+    setTurned(world.meta, bed.x, y, !bed.left);
+    setTurned(world.meta, bed.fx, y, !bed.left);
+  } else if (isFurnitureTurnable(id) && !isBedFoot(id)) {
     setTurned(world.meta, x, y, !getTurned(world.meta, x, y));
   } else if (isSlopeKind(id)) {
     const next = twinOf(id);

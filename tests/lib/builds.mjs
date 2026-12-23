@@ -455,8 +455,27 @@ await section('On hills, sand, snow, beside water and across the seam', () => {
     slowest.ms = Math.min(slowest.ms, performance.now() - t0);
     P.undoPrefab(world, res.undo);
   }
-  ok(slowest.ms < 250, `the slowest placement takes ${slowest.ms.toFixed(0)} ms (${slowest.tag})`);
+  // A slower computer than ours is allowed longer, by as much as it is slower at a fixed
+  // piece of work, which took 19 ms where the 250 ms was set.
+  const pace = Math.max(1, yardstick() / 19);
+  ok(slowest.ms < 250 * pace, `the slowest placement takes ${slowest.ms.toFixed(0)} ms of ${(250 * pace).toFixed(0)} (${slowest.tag})`);
 });
+/** The best of a few goes at walking a world-sized grid the way placing does. */
+function yardstick() {
+  const w = 1200, h = 400;
+  const grid = new Uint16Array(w * h);
+  let best = Infinity;
+  for (let go = 0; go < 5; go++) {
+    const t0 = performance.now();
+    let sum = go;
+    for (let pass = 0; pass < 20; pass++) {
+      for (let x = 0; x < w; x++) for (let y = 1; y < h; y++) sum = (sum + (grid[x + y * w] = (sum ^ grid[x + (y - 1) * w]) & 1023)) | 0;
+    }
+    best = Math.min(best, performance.now() - t0);
+    if (sum === 0.5) break;
+  }
+  return best;
+}
 function ground_(b, pf) { return b.y0 + pf.grid.ground; }
 function landTopWas(before, x) {
   for (let y = 2; y < base.h; y++) {

@@ -5,7 +5,7 @@
  * row itself, -1 the first row standing on it, +1 the first row under it. A build
  * with nothing at y >= 0 stands ON the ground; a house floor is at y = 0.
  */
-import { BLOCK, WOODS, LOG_OF, inWood, isLog, isBed, oakOf, woodOfLeaves } from '../blocks.js';
+import { BLOCK, WOODS, LOG_OF, inWood, isLog, isBed, isBedFoot, footOf, oakOf, woodOfLeaves } from '../blocks.js';
 import { WALL } from '../walls.js';
 
 /** The log of the tree that wears these leaves; oak under any other. */
@@ -96,6 +96,14 @@ export class Build {
     this.col(x0, floor - h, floor - 1, side);
     this.col(x1, floor - h, floor - 1, side);
     this.room(x0 + 1, x1 - 1, floor, h, back);
+  }
+
+  /** A bed with its head at (x, y): the foot to its right, or to its left when turned. */
+  bed(x, y, kind = BLOCK.BED, turned = false) {
+    const fx = x + (turned ? -1 : 1);
+    this.set(x, y, kind);
+    this.set(fx, y, footOf(kind));
+    if (turned) { this.turn(x, y); this.turn(fx, y); }
   }
 
   /** A two tall door standing on `floor`. In a wall with a back wall behind it, so no gap shows. */
@@ -346,7 +354,7 @@ export class Build {
     const table = (x, y) => oakOf(this.id(x, y)) === BLOCK.TABLE;
     const turned = [...this.cells.values()].filter((c) => {
       const chair = oakOf(c.id) === BLOCK.CHAIR;
-      if (!chair && !isBed(c.id)) return false;
+      if (!chair && !isBed(c.id) && !isBedFoot(c.id)) return false;
       return this.facing.get(k(c.x, c.y)) ?? (chair && table(c.x - 1, c.y) && !table(c.x + 1, c.y));
     });
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

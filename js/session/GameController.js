@@ -14,16 +14,16 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
-import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
+import { canPot, potItem, setPot, dropVines, bedSpot, NO_BED_ROOM } from '../interact/decor.js';
 import { isBlockItem, tileKey, itemName, ingredientName } from '../content/items.js';
 import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
 import {
-  generateWorldAsync, deserializeWorld, getTile, getWall, setTile, flushLight, scheduleGravityNear,
+  generateWorldAsync, deserializeWorld, getTile, getWall, setTile, flushLight, scheduleGravityNear, bedPair,
   wrapDeltaX, wrapX, isSolid, isClimbable,
 } from '../world/index.js';
 import {
@@ -804,7 +804,8 @@ export function gameUpdate(dt) {
         if (oakOf(placeId) === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
         scheduleGravityNear(world, placed.tx, placed.ty, 6);
       } else {
-        toast(ui, (placeId === BLOCK.PORTAL && portalProblem(world, tx, ty)) || 'Can’t build there');
+        toast(ui, (placeId === BLOCK.PORTAL && portalProblem(world, tx, ty))
+          || (noBedRoom(world, placeId, tx, ty, turn) ? NO_BED_ROOM : 'Can’t build there'));
       }
     } else {
       toast(ui, 'Need more blocks');
@@ -884,6 +885,13 @@ export function gameUpdate(dt) {
       if (door === BLOCK.DOOR_TOP) {
         spawnDrop(ents, mx + 0.5, my + 0.5, inWood(BLOCK.DOOR, woodOf(result.mined.id)), 1);
       }
+    }
+    // Either half of a wide bed takes the whole bed and hands back one.
+    const bed = result.mined.bed;
+    if (bed) {
+      gone.push({ x: result.mined.tx === bed.x ? bed.fx : bed.x, y: bed.y });
+      // The foot has no drop of its own.
+      if (isBedFoot(result.mined.id)) spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, bed.id, 1);
     }
     // A gate dug out takes its open state with it, so the next one starts shut.
     if (isGate(result.mined.id)) delete world.meta.openDoors[tileKey(result.mined.tx, result.mined.ty)];
@@ -1062,6 +1070,10 @@ export function gameUpdate(dt) {
         }
       } else if (slot && slot.id === BLOCK.PORTAL && tid === BLOCK.AIR && portalProblem(world, ptx, pty)) {
         toast(ui, portalProblem(world, ptx, pty));
+      } else if (slot && (tid === BLOCK.AIR || tid === BLOCK.WATER) && !(input.kidsQueue || []).length
+          && noBedRoom(world, slot.id, ptx, pty, chosenTurn(ui, slot.id))) {
+        // Queued jobs may be about to make the room, so only with none.
+        toast(ui, NO_BED_ROOM);
       } else if (slot && isBlockItem(slot.id) && (tid === BLOCK.AIR || tid === BLOCK.WATER
           || isAttachableBlock(slot.id))) {
         // Stage a build (or cancel if same tile already staged)
@@ -1149,6 +1161,7 @@ export function gameUpdate(dt) {
     } else if (slot && isBlockItem(slot.id)) {
       const placed = tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id));
       if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
+      if (!placed && noBedRoom(world, slot.id, ptx, pty, chosenTurn(ui, slot.id))) toast(ui, NO_BED_ROOM);
       if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, slot.id);
         sfxPlace();
@@ -1933,6 +1946,9 @@ const TURN_FAR = 12;
 const mineQueued = (input, x, y) => (input.kidsQueue || [])
   .some((a) => a.kind === 'mine' && wrapX(a.tx) === wrapX(x) && a.ty === y);
 
+/** A bed with nowhere to go from a tap on this tile, wherever he stands. */
+const noBedRoom = (world, id, x, y, turn) => isBed(id) && !bedSpot(world, Math.floor(x), Math.floor(y), turn);
+
 /** The way chosen with Turn for this kind of thing, if it was. */
 const chosenTurn = (ui, id) => (ui.turnChoice && ui.turnChoice.id === id ? ui.turnChoice.left : undefined);
 
@@ -2019,20 +2035,30 @@ export function turnStep(s, dt = 0) {
   ui.turnHeld = held == null ? null : { id: held, left: way(held, hover) };
   // Faint pictures of what is about to go down, each the way it will face.
   const ghosts = [];
-  const ghost = (id, x, y, left) => {
+  const ghost = (id, x, y, left, turn, facing, box) => {
+    if (isBed(id)) {
+      // Both tiles, where it would really go.
+      const at = bedSpot(world, x, y, turn, facing, box);
+      if (at) ghosts.push({ id, x: at.x, y, left: at.left, fx: at.fx });
+      return;
+    }
     const t = getTile(world, x, y);
     if (t === BLOCK.AIR || t === BLOCK.WATER) ghosts.push({ id, x, y, left });
   };
   const cell = input.pointerDown && input.placeTx != null ? { x: wrapX(input.placeTx), y: input.placeTy } : hover;
-  if (held != null && !menu && cell && inReach(cell)) ghost(held, cell.x, cell.y, way(held, cell));
+  if (held != null && !menu && cell && inReach(cell)) {
+    ghost(held, cell.x, cell.y, way(held, cell), chosenTurn(ui, held), player.facing, playerAABB(player));
+  }
   for (const a of input.kidsQueue || []) {
     if (a.kind !== 'place' || !isTurnable(a.blockId)) continue;
     const toward = wrapDeltaX(player.x, a.tx + 0.5) < 0 ? -1 : 1;
-    ghost(a.blockId, a.tx, a.ty, a.left ?? autoLeft(world, a.blockId, a.tx, a.ty,
-      isSlopeKind(a.blockId) ? toward : player.facing));
+    const facing = isSlopeKind(a.blockId) || isBed(a.blockId) ? toward : player.facing;
+    ghost(a.blockId, a.tx, a.ty, a.left ?? autoLeft(world, a.blockId, a.tx, a.ty, facing), a.left, facing);
   }
   ui.turnGhosts = ghosts;
-  ui.turnMark = target;
+  // A wide bed is marked round both halves.
+  const wide = target && bedPair(world, target.x, target.y);
+  ui.turnMark = wide ? { x: wide.left ? wide.fx : wide.x, y: target.y, w: 2 } : target;
 }
 
 /** Use a Heart Crystal from any slot, saying what happened. */
@@ -2169,7 +2195,7 @@ function updateHotbar(s) {
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
       const item = isCrop(id) ? CROPS[id].seed
-        : oakOf(id) === BLOCK.DOOR_TOP ? inWood(BLOCK.DOOR, woodOf(id)) : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
+        : oakOf(id) === BLOCK.DOOR_TOP ? inWood(BLOCK.DOOR, woodOf(id)) : isBedFoot(id) ? headOf(id) : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
       pickToHotbar(inv, [item, drops].filter(v => v != null));
     } else if (!menu && getWall(world, tx, ty)) {
       pickToHotbar(inv, [WALL_TYPES[getWall(world, tx, ty)].item]);
@@ -4106,7 +4132,7 @@ export function undoLastPrefab() {
     return;
   }
   const { world, ui } = session;
-  undoPrefab(world, ui.lastPrefabUndo);
+  for (const b of undoPrefab(world, ui.lastPrefabUndo)) spawnDrop(session.ents, b.x + 0.5, b.y + 0.5, b.id, 1);
   spillDecor(session, ui.lastPrefabUndo);
   ui.lastPrefabUndo = null;
   toast(session.ui, 'Build undone');

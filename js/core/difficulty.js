@@ -5,7 +5,7 @@
  * (movement nudges rate slightly around that target).
  */
 import { SEED_ITEMS } from '../content/crops.js';
-import { BLOCK, SAPLING_OF, oakOf, variantsOf } from '../content/blocks.js';
+import { BLOCK, SAPLING_OF, BED_FEET, oakOf, variantsOf } from '../content/blocks.js';
 import { TOOLS, FOOD, DEBUG_ITEMS } from '../content/tools.js';
 import { MATERIALS } from '../content/materials.js';
 import { WALL_ITEMS } from '../content/walls.js';
@@ -153,6 +153,8 @@ export function creativeCatalog() {
     BLOCK.SLOPE_WOOD_L, BLOCK.SLOPE_STONE_L, BLOCK.SLOPE_BRICK_L, BLOCK.SLOPE_SANDSTONE_L,
     BLOCK.JADE_ROOF_L, BLOCK.SLATE_ROOF_L,
     ...variantsOf(BLOCK.DOOR_TOP), ...variantsOf(BLOCK.SLOPE_WOOD_L),
+    // So are the feet of beds.
+    ...BED_FEET,
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
     ...Object.values(SAPLING_OF),

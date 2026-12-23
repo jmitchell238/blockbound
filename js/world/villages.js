@@ -11,7 +11,7 @@ import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
 import { WORLD_H, SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
 import {
-  EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves, faceLeft,
+  EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves, faceLeft, wideBed,
 } from './eastVillage.js';
 import { EAST_NAMES, EAST_LOOKS, eastVillageNames } from '../content/eastFolk.js';
 
@@ -293,16 +293,16 @@ function cottage(p, rng, x, g, plot, style) {
   const flip = rng() < 0.5;
   const col = (i) => (flip ? xb - 1 - i : xa + 1 + i);
   const bed = pickOf(rng, [BLOCK.BED, BLOCK.BED, BLOCK.SOFT_BED]);
-  set(col(0), g - 1, bed);
+  wideBed(p, col, g - 1, bed, flip);
   set(col(2), g - 1, BLOCK.TABLE);
   set(col(3), g - 1, BLOCK.CHAIR);
   if (!flip) faceLeft(p, col(3), g - 1);
-  set(col(1), g - 1, BLOCK.RUG);
+  if (inner >= 7) set(col(5), g - 1, BLOCK.RUG);
   if (inner >= 6) pot(p, col(inner - 1), g, pickOf(rng, [BLOCK.LEAVES, 'seed_berry', 'berries', 'carrot']));
   set(col(2), g - high, BLOCK.WALL_LAMP);
   set(col(0), g - 2, BLOCK.SHELF);
   if (inner >= 6) set(col(4), g - 2, BLOCK.PICTURE);
-  const chestAt = inner >= 6 ? col(4) : col(1);
+  const chestAt = col(4);
   return { home: { x: mid, y: g - high }, chest: { x: chestAt, y: g - 1 } };
 }
 

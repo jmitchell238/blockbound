@@ -60,7 +60,7 @@ function bakery(b) {
   b.window(13, 14, -3, -2);
   b.lantern(6, -4); b.lantern(12, -4);
   // the baker's room
-  b.set(3, -6, BLOCK.BED); b.set(5, -6, BLOCK.RUG); b.set(7, -6, BLOCK.CHEST);
+  b.bed(3, -6); b.set(5, -6, BLOCK.RUG); b.set(7, -6, BLOCK.CHEST);
   b.set(9, -6, BLOCK.TABLE); b.set(10, -6, BLOCK.CHAIR); b.pot(12, -6, BLOCK.POPPY);
   b.window(5, 6, -7, -7); b.window(11, 12, -7, -7);
   b.lamp(8, -8); b.lamp(14, -8);
@@ -100,7 +100,7 @@ function shop(b) {
   // the stock room and the keeper's corner
   for (const x of [3, 4, 5]) b.set(x, -6, BLOCK.CHEST);
   b.set(3, -7, BLOCK.SHELF); b.set(4, -7, BLOCK.SHELF); b.set(5, -7, BLOCK.SHELF);
-  b.set(8, -6, BLOCK.BED); b.set(10, -6, BLOCK.TABLE); b.set(11, -6, BLOCK.CHAIR); b.set(13, -6, BLOCK.RUG);
+  b.bed(8, -6); b.set(10, -6, BLOCK.TABLE); b.set(11, -6, BLOCK.CHAIR); b.set(13, -6, BLOCK.RUG);
   b.window(8, 9, -8, -7); b.lamp(6, -8); b.lamp(12, -8);
   pavement(b, 1, 17);
 }
@@ -270,7 +270,7 @@ function fireStation(b) {
   // office downstairs, bunks upstairs
   b.set(9, -1, BLOCK.TABLE); b.set(10, -1, BLOCK.CHAIR); b.set(12, -1, BLOCK.CHEST); b.set(14, -1, BLOCK.WORKBENCH);
   b.set(10, -3, BLOCK.PICTURE); b.lamp(8, -3); b.lamp(13, -4);
-  b.set(9, -6, BLOCK.BED); b.set(11, -6, BLOCK.BED); b.set(13, -6, BLOCK.BED);
+  b.bed(9, -6); b.bed(11, -6); b.bed(13, -6);
   b.set(10, -8, BLOCK.BANNER); b.lamp(8, -8); b.lamp(14, -8);
   b.window(12, 13, -8, -7);
   b.set(5, -1, BLOCK.CHEST); b.lamp(5, -3); b.lamp(5, -8); b.lamp(5, -13);
@@ -310,7 +310,7 @@ function inn(b) {
   nameboard(b, 3, -4, 'The Sleepy Moon', 'spruce');
   // five bedrooms
   const bedroom = (x, floor, bed) => {
-    b.set(x, floor - 1, bed); b.set(x + 2, floor - 1, BLOCK.RUG); b.set(x + 4, floor - 1, BLOCK.CHEST);
+    b.bed(x, floor - 1, bed); b.set(x + 2, floor - 1, BLOCK.RUG); b.set(x + 4, floor - 1, BLOCK.CHEST);
     b.set(x + 1, floor - 3, BLOCK.PICTURE); b.lamp(x + 3, floor - 3);
   };
   bedroom(3, -5, BLOCK.BED);
@@ -385,7 +385,7 @@ function townGate(b) {
   // guard rooms
   b.set(5, -1, BLOCK.TABLE); b.set(6, -1, BLOCK.CHAIR); b.set(22, -1, BLOCK.CHAIR); b.set(23, -1, BLOCK.TABLE);
   for (const x of [3, 25]) { b.lamp(x, -3); b.lamp(x, -8); b.lamp(x, -13); }
-  b.set(4, -6, BLOCK.BED); b.set(6, -6, BLOCK.CHEST); b.set(24, -6, BLOCK.BED); b.set(22, -6, BLOCK.CHEST);
+  b.bed(4, -6); b.set(6, -6, BLOCK.CHEST); b.bed(24, -6); b.set(22, -6, BLOCK.CHEST);
   b.set(12, -6, BLOCK.TABLE); b.set(13, -6, BLOCK.CHAIR); b.set(16, -6, BLOCK.WORKBENCH);
   b.set(14, -8, BLOCK.BANNER); b.lamp(10, -8); b.lamp(18, -8);
   b.set(5, -11, BLOCK.CHEST); b.set(23, -11, BLOCK.CHEST);

@@ -37,6 +37,8 @@ import { respawn } from '../systems/survival.js';
 import { spillDecor } from '../systems/autosave.js';
 import { drawOverlay } from '../render/debugOverlay.js';
 import { findSpawn } from '../player/index.js';
+import { bedSpot } from '../interact/decor.js';
+import { setTurned } from '../interact/meta.js';
 import { ensureAutoCopy } from './worldCopies.js';
 import { enterShrine } from '../shrine/session.js';
 import { getSession } from './GameController.js';
@@ -288,7 +290,12 @@ RUN.setHome = (s) => {
   const y = Math.floor(player.y) - 1;
   // A home is a bed: put one here if there is none close by.
   const near = findSpawn(world, { ...player, spawnX: x, spawnY: y });
-  if (!near.atBed && getTile(world, x, y) === BLOCK.AIR) setTile(world, x, y, BLOCK.BED);
+  const spot = !near.atBed && bedSpot(world, x, y, undefined, player.facing);
+  if (spot) {
+    setTile(world, spot.x, y, BLOCK.BED);
+    setTile(world, spot.fx, y, BLOCK.BED_FOOT);
+    for (const at of [spot.x, spot.fx]) setTurned(world.meta, at, y, spot.left);
+  }
   player.spawnX = x;
   player.spawnY = y;
   return findSpawn(world, player).atBed ? 'Home is here now' : 'No room for a bed here';

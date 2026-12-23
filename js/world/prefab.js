@@ -7,10 +7,10 @@
  */
 import { WORLD_H, SKY_LIMIT } from '../core/constants.js';
 import {
-  BLOCK, BLOCK_META, isPortal, oakOf, isLeaves, isLog, isFlora, isGrassy,
+  BLOCK, BLOCK_META, isPortal, oakOf, isLeaves, isLog, isFlora, isGrassy, isBed, isBedFoot,
 } from '../content/blocks.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, setTile, setWall, wrapX, markLightDirty, flushLight } from './index.js';
+import { getTile, getWall, setTile, setWall, wrapX, markLightDirty, flushLight, bedPair } from './index.js';
 import { isTreeTrunk, collectWood, NEIGHBOURS } from './trees.js';
 import { bodyFits } from './shapes.js';
 import { ORES } from '../content/materials.js';
@@ -125,6 +125,16 @@ function recorder(world) {
     x = wrapX(x);
     if (y < 0 || y >= WORLD_H - 1 || locked(x, y)) return false;
     const key = tileKey(x, y);
+    // Built over half a bed: the other half goes too, noted so Undo brings both back.
+    const bed = bedPair(world, x, y);
+    if (bed) {
+      const other = x === bed.x ? bed.fx : bed.x;
+      if (!seen.has(tileKey(other, y))) put(other, y, BLOCK.AIR);
+    }
+    return put(x, y, id, wall);
+  };
+  const put = (x, y, id, wall) => {
+    const key = tileKey(x, y);
     let at = seen.get(key);
     if (at === undefined) {
       const before = { x, y, id: getTile(world, x, y), wall: getWall(world, x, y) };
@@ -138,7 +148,7 @@ function recorder(world) {
     }
     placed[at].id = id;
     for (const name of TILE_META) if (meta && meta[name]) delete meta[name][key];
-    setTile(world, x, y, id, { silent: true });
+    setTile(world, x, y, id, { silent: true, keepPair: true });
     if (wall !== undefined) setWall(world, x, y, wall);
     columns.add(x);
     return true;
@@ -308,6 +318,11 @@ export function placePrefab(world, prefab, tx, ty, opts) {
     const door = oakOf(cell.id);
     // A door goes in whole or not at all.
     if ((door === BLOCK.DOOR && rec.locked(x, y - 1)) || (door === BLOCK.DOOR_TOP && rec.locked(x, y + 1))) continue;
+    // So does a bed.
+    if ((isBed(cell.id) || isBedFoot(cell.id)) && [-1, 1].some((d) => {
+      const other = grid.idAt(cell.c + d, cell.r);
+      return (isBed(other) || isBedFoot(other)) && isBed(other) !== isBed(cell.id) && rec.locked(wrapX(x + d), y);
+    })) continue;
     if (!rec.write(x, y, cell.id, cell.wall)) continue;
     wrote++;
     if (!lowest.has(x)) lowest.set(x, y);
@@ -332,11 +347,27 @@ export function placePrefab(world, prefab, tx, ty, opts) {
   return { ok: true, placed: rec.placed, undo: rec.undo, bounds, reason: null };
 }
 
-/** Put back exactly what was there before the build. */
+/**
+ * Put back exactly what was there before the build. Returns the beds that stood
+ * half in and half out, put there since: each is taken up whole, to be handed
+ * back.
+ */
 export function undoPrefab(world, undo) {
-  if (!Array.isArray(undo)) return;
+  if (!Array.isArray(undo)) return [];
   const meta = world.meta;
   const columns = new Set();
+  const inside = new Set(undo.map((u) => tileKey(u.x, u.y)));
+  const spilled = [];
+  for (const { x, y } of undo) {
+    const bed = bedPair(world, x, y);
+    if (!bed) continue;
+    const other = wrapX(x) === bed.x ? bed.fx : bed.x;
+    if (inside.has(tileKey(other, y))) continue;
+    // setTile takes both halves.
+    setTile(world, x, y, BLOCK.AIR, { silent: true });
+    columns.add(other);
+    spilled.push({ x: other, y, id: bed.id });
+  }
   for (let i = undo.length - 1; i >= 0; i--) {
     const { x, y, id, wall, meta: had } = undo[i];
     const now = getTile(world, x, y);
@@ -344,7 +375,7 @@ export function undoPrefab(world, undo) {
     if (isPortal(now)) continue;
     const key = tileKey(x, y);
     if (oakOf(now) === BLOCK.CHEST && meta && meta.chests && meta.chests[key] && meta.chests[key].some(Boolean)) continue;
-    setTile(world, x, y, id, { silent: true });
+    setTile(world, x, y, id, { silent: true, keepPair: true });
     if (wall !== undefined) setWall(world, x, y, wall);
     for (const name of TILE_META) {
       if (meta && meta[name]) delete meta[name][key];
@@ -356,6 +387,7 @@ export function undoPrefab(world, undo) {
   world.decorRev = (world.decorRev || 0) + 1;
   for (const x of columns) markLightDirty(world, x, 0);
   flushLight(world);
+  return spilled;
 }
 
 /** After a build, never leave him shut inside a block: lift him to the first space. */
