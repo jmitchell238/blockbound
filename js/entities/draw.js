@@ -7,7 +7,7 @@
  */
 import { drawShape } from '../render/shapeArt.js';
 import { W, H } from '../core/constants.js';
-import { BLOCK, isDecor, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, isDecor, BLOCK_META, oakOf } from '../content/blocks.js';
 import { getSoftTex, getCubeTex } from '../textures/textures.js';
 import { wrapDeltaX } from '../world/index.js';
 import { drawItemCached } from '../render/iconCache.js';
@@ -600,7 +600,7 @@ function dropIcon(ctx, id, cx, cy, s) {
   } else if (BLOCK_META[id] && BLOCK_META[id].shape) {
     drawShape(ctx, id, x, y, s, s);
     return;
-  } else if (FURNITURE_DROP.has(id) || isDecor(id)) {
+  } else if (FURNITURE_DROP.has(oakOf(id)) || isDecor(id)) {
     drawFurniturePiece(ctx, x, y, s, id, { light: 1 });
     return;
   }

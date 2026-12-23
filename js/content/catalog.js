@@ -1,5 +1,5 @@
 /** The Creative catalogue's groups and search. Pure. */
-import { BLOCK, isDecor } from './blocks.js';
+import { BLOCK, isDecor, oakOf } from './blocks.js';
 import { FOOD, isArmour, isTool } from './tools.js';
 import { SEED_ITEMS } from './crops.js';
 import { WALL_ITEMS } from './walls.js';
@@ -28,7 +28,7 @@ export function creativeGroup(id) {
   if (FARM.includes(id)) return 'farm';
   if (isArmour(id)) return 'wear';
   if (isTool(id) || GEAR.includes(id)) return 'tools';
-  if (HOME.includes(id)) return 'home';
+  if (HOME.includes(oakOf(id))) return 'home';
   if (isDecor(id)) return 'decor';
   if (FOOD[id]) return 'food';
   return 'blocks';

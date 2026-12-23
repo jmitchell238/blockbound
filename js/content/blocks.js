@@ -100,7 +100,46 @@ export const BLOCK = {
   // The two conifers, each with its own wood (PINE_LEAVES is 125 above).
   PINE_WOOD: 137, SPRUCE_WOOD: 138, SPRUCE_LEAVES: 139, SNOWY_SPRUCE_LEAVES: 140,
   CACTUS: 141, PINE_SAPLING: 142, SPRUCE_SAPLING: 143,
+
+  // Everything made of wood, again in pine and spruce (ids 160 and 180 up); see WOODEN.
+  PINE_PLANKS: 160, PINE_DOOR: 161, PINE_DOOR_TOP: 162, PINE_FENCE: 163, PINE_HALF: 164,
+  PINE_SLOPE: 165, PINE_SLOPE_L: 166, PINE_PLATFORM: 167, PINE_LADDER: 168, PINE_TABLE: 169,
+  PINE_CHAIR: 170, PINE_SHELF: 171, PINE_CHEST: 172, PINE_BED: 173, PINE_HOUSE_SIGN: 174,
+  PINE_SIGN: 175,
+  SPRUCE_PLANKS: 180, SPRUCE_DOOR: 181, SPRUCE_DOOR_TOP: 182, SPRUCE_FENCE: 183, SPRUCE_HALF: 184,
+  SPRUCE_SLOPE: 185, SPRUCE_SLOPE_L: 186, SPRUCE_PLATFORM: 187, SPRUCE_LADDER: 188,
+  SPRUCE_TABLE: 189, SPRUCE_CHAIR: 190, SPRUCE_SHELF: 191, SPRUCE_CHEST: 192, SPRUCE_BED: 193,
+  SPRUCE_HOUSE_SIGN: 194, SPRUCE_SIGN: 195,
 };
+
+/** The kinds of wood. Oak is the plain one, with the old ids and names. */
+export const WOODS = ['oak', 'pine', 'spruce'];
+/** Every wooden block, by its oak id. */
+export const WOODEN = [BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.FENCE, BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD,
+  BLOCK.SLOPE_WOOD_L, BLOCK.PLATFORM, BLOCK.LADDER, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF, BLOCK.CHEST, BLOCK.BED,
+  BLOCK.HOUSE_SIGN, BLOCK.SIGN];
+const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
+  'SHELF', 'CHEST', 'BED', 'HOUSE_SIGN', 'SIGN'];
+const OAK_OF = new Map();
+const WOOD_OF = new Map(WOODEN.map(id => [id, 'oak']));
+const IN_WOOD = { oak: new Map(WOODEN.map(id => [id, id])) };
+for (const wood of WOODS.slice(1)) {
+  IN_WOOD[wood] = new Map();
+  WOODEN.forEach((oak, i) => {
+    const id = BLOCK[wood.toUpperCase() + '_' + KINDS[i]];
+    IN_WOOD[wood].set(oak, id);
+    OAK_OF.set(id, oak);
+    WOOD_OF.set(id, wood);
+  });
+}
+/** The oak block a pine or spruce one behaves as; anything else is itself. Ask this wherever any wood counts. */
+export const oakOf = (id) => OAK_OF.get(id) ?? id;
+/** 'oak', 'pine' or 'spruce', or null for a block that comes in one kind only. */
+export const woodOf = (id) => WOOD_OF.get(id) || null;
+/** The same thing in another wood. */
+export const inWood = (id, wood) => IN_WOOD[wood]?.get(oakOf(id)) ?? id;
+/** The pine and spruce ones of an oak block, if it has them. */
+export const variantsOf = (id) => (WOOD_OF.get(id) === 'oak' ? WOODS.slice(1).map(w => IN_WOOD[w].get(id)) : []);
 
 /** What the shapes are made of: name, full block, color, digging time. */
 export const SHAPE_MATS = [
@@ -276,7 +315,28 @@ for (const [id, name, mat] of [[BLOCK.ARCH_STONE, 'Stone Arch', 1], [BLOCK.ARCH_
 BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a' };
 
 /** A slope placed facing left is the other block; the item stays the same. */
-export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up' ? id + 4 : id);
+export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up'
+  ? BLOCK_META[id].left || id + 4 : id);
+
+// Last, so each is a copy of the finished oak one: only the name, colors and ids differ.
+const TIMBER = {
+  pine: { name: 'Pine', color: '#c66a32', top: '#e08a4a', sill: '#b4602c' },
+  spruce: { name: 'Spruce', color: '#66493d', top: '#836455', sill: '#5a4034' },
+};
+for (const wood of WOODS.slice(1)) {
+  const t = TIMBER[wood];
+  const mine = (id) => inWood(id, wood);
+  for (const oak of WOODEN) {
+    const from = BLOCK_META[oak];
+    const meta = { ...from, wood, name: from.name === 'Wood Half Block' || from.name === 'Wood Slope'
+      ? from.name.replace('Wood', t.name) : t.name + ' ' + from.name, color: t.color };
+    if (from.top) meta.top = t.top;
+    if (from.drops != null) meta.drops = mine(from.drops);
+    if (from.shape) meta.material = { name: t.name, from: mine(BLOCK.PLANKS), color: t.color, top: t.top, mine: from.mine };
+    BLOCK_META[mine(oak)] = meta;
+  }
+  BLOCK_META[mine(BLOCK.SLOPE_WOOD)].left = mine(BLOCK.SLOPE_WOOD_L);
+}
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */
@@ -336,11 +396,11 @@ export function isWalkThrough(id) {
 }
 
 export function isBed(id) {
-  return id === BLOCK.BED || id === BLOCK.SOFT_BED || id === BLOCK.GOLD_BED;
+  return oakOf(id) === BLOCK.BED || id === BLOCK.SOFT_BED || id === BLOCK.GOLD_BED;
 }
 
 export function isFence(id) {
-  return id === BLOCK.FENCE;
+  return oakOf(id) === BLOCK.FENCE;
 }
 
 export function isGravityBlock(id) {

@@ -15,6 +15,8 @@ export const VILLAGERS = [
       { give: ['apple', 2], get: ['seed_wheat', 3] },
       { give: ['wheat', 3], get: ['seed_carrot', 2] },
       { give: ['carrot', 4], get: ['wheat', 3] },
+      // Worlds made before there were pines have none to start from.
+      { give: ['apple', 3], get: ['sapling_pine', 1] },
     ],
     look: { hair: 2, shirt: 2, trousers: 2, boots: 1, hat: 2, hatColour: 2 },
     skin: 1, bib: '#4373b8',
@@ -51,6 +53,7 @@ export const VILLAGERS = [
       { give: [BLOCK.CLAY, 4], get: [BLOCK.RED_TILE, 6] },
       { give: [BLOCK.WOOD, 6], get: ['wool', 2] },
       { give: [BLOCK.PLANKS, 6], get: [BLOCK.WALL_LAMP, 1] },
+      { give: [BLOCK.LEAVES, 6], get: ['sapling_spruce', 1] },
     ],
     look: { hair: 4, shirt: 3, trousers: 3, boots: 5, hat: 1, hatColour: 3 },
     skin: 3, bib: '#8a5a2e',

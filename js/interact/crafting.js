@@ -1,12 +1,12 @@
 /** Crafting from the player's pockets plus nearby chests, and the recipe list behind the menu. Pure. */
-import { BLOCK, BENCHES, benchLevel } from '../content/blocks.js';
+import { BLOCK, BENCHES, WOODS, benchLevel, oakOf } from '../content/blocks.js';
 import { RECIPES, BENCH_UPGRADES } from '../content/recipes.js';
 import { TOOLS, isTool } from '../content/tools.js';
 import { getTile, setTile, wrapDeltaX, wrapX } from '../world/index.js';
 import { addItem, removeItem, countItem, countFor, removeFor, takes } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
-import { recipeUnlocked, unlockedRecipes } from './unlocks.js';
+import { recipeUnlocked, unlockedRecipes, familyOf } from './unlocks.js';
 
 export const CHEST_REACH = 6;
 
@@ -18,7 +18,7 @@ export function nearbyChests(world, px, py, reach = CHEST_REACH) {
   for (const key in chests) {
     const [x, y] = key.split(',').map(Number);
     if (Math.hypot(wrapDeltaX(px, x + 0.5), (py - 0.5) - (y + 0.5)) > reach) continue;
-    if (getTile(world, x, y) !== BLOCK.CHEST) continue;
+    if (oakOf(getTile(world, x, y)) !== BLOCK.CHEST) continue;
     // Treasure stays shut until the player opens it.
     if (world.meta.treasure && world.meta.treasure[key]) continue;
     out.push(chests[key]);
@@ -26,16 +26,16 @@ export function nearbyChests(world, px, py, reach = CHEST_REACH) {
   return out;
 }
 
-export function chestCount(chests, id) {
+export function chestCount(chests, id, exact) {
   let n = 0;
-  for (const arr of chests) for (const s of arr) if (s && takes(id, s.id)) n += s.count;
+  for (const arr of chests) for (const s of arr) if (s && takes(id, s.id, exact)) n += s.count;
   return n;
 }
 
 export function missingFor(inv, chests, recipe, batches = 1) {
   const miss = [];
-  for (const [id, n] of recipe.in) {
-    const have = countFor(inv, id) + chestCount(chests, id);
+  for (const [id, n, exact] of recipe.in) {
+    const have = countFor(inv, id, exact) + chestCount(chests, id, exact);
     if (have < n * batches) miss.push({ id, need: n * batches, have });
   }
   return miss;
@@ -44,8 +44,8 @@ export function missingFor(inv, chests, recipe, batches = 1) {
 /** Most batches the materials allow, ignoring room. */
 export function materialBatches(inv, chests, recipe) {
   let max = Infinity;
-  for (const [id, n] of recipe.in) {
-    max = Math.min(max, Math.floor((countFor(inv, id) + chestCount(chests, id)) / n));
+  for (const [id, n, exact] of recipe.in) {
+    max = Math.min(max, Math.floor((countFor(inv, id, exact) + chestCount(chests, id, exact)) / n));
   }
   return Number.isFinite(max) ? max : 0;
 }
@@ -54,14 +54,14 @@ const copy = (arr) => arr.map(s => (s ? { ...s } : null));
 
 /** Use up one batch's materials, pockets first. */
 export function takeMaterials(inv, chests, recipe) {
-  for (const [id, n] of recipe.in) {
-    const own = Math.min(n, countFor(inv, id));
-    if (own) removeFor(inv, id, own);
+  for (const [id, n, exact] of recipe.in) {
+    const own = Math.min(n, countFor(inv, id, exact));
+    if (own) removeFor(inv, id, own, exact);
     let rest = n - own;
     for (const arr of chests) {
       for (let i = arr.length - 1; i >= 0 && rest > 0; i--) {
         const s = arr[i];
-        if (!s || !takes(id, s.id)) continue;
+        if (!s || !takes(id, s.id, exact)) continue;
         const take = Math.min(s.count, rest);
         s.count -= take;
         rest -= take;
@@ -151,6 +151,20 @@ export function upgradeBench(inv, chests, world, up) {
 }
 
 /**
+ * Which wood of one thing to offer: one that can be made now (the wood he last
+ * picked first), else that pick, else the one he is closest to having.
+ */
+function bestKind(rows, wood, held) {
+  const picked = rows.find(r => r.recipe.wood === wood || (!r.recipe.wood && wood === 'oak'));
+  if (picked && picked.can) return picked;
+  const can = rows.find(r => r.can);
+  if (can) return can;
+  if (picked) return picked;
+  const share = (r) => r.recipe.in.reduce((t, [id, n, exact]) => t + Math.min(1, held(id, exact) / n), 0) / r.recipe.in.length;
+  return rows.reduce((a, b) => (share(b) > share(a) ? b : a));
+}
+
+/**
  * Everything the Craft tab shows. Reads only, so drawing and clicking see the
  * same list.
  */
@@ -176,9 +190,23 @@ export function craftView(inv, world, player, ui, creative) {
     };
   };
   const all = unlockedRecipes(known, creative).map(row);
-  const tabs = CRAFT_TABS.filter(t => t.id === 'all' || all.some(r => recipeTabId(r.recipe) === t.id));
+  // One tile for each thing: its woods are kept together behind it.
+  const families = new Map();
+  for (const r of all) {
+    const key = familyOf(r.recipe);
+    if (!families.has(key)) families.set(key, []);
+    families.get(key).push(r);
+  }
+  for (const rows of families.values()) rows.sort((a, b) => WOODS.indexOf(a.recipe.wood || 'oak') - WOODS.indexOf(b.recipe.wood || 'oak'));
+  const held = (id, exact) => countFor(inv, id, exact) + chestCount(chests, id, exact);
+  const tiles = [...families.values()].sort((a, b) => ORDER.get(familyOf(a[0].recipe)) - ORDER.get(familyOf(b[0].recipe)))
+    .map(rows => {
+      const shown = rows.find(r => r.recipe.id === ui.craftSelected) || bestKind(rows, ui.craftWood, held);
+      return { ...shown, can: rows.some(r => r.can), fresh: rows.some(r => r.fresh), kinds: rows.length };
+    });
+  const tabs = CRAFT_TABS.filter(t => t.id === 'all' || tiles.some(r => recipeTabId(r.recipe) === t.id));
   const tab = tabs.some(t => t.id === ui.craftTab) ? ui.craftTab : 'all';
-  const inTab = all.filter(r => tab === 'all' || recipeTabId(r.recipe) === tab);
+  const inTab = tiles.filter(r => tab === 'all' || recipeTabId(r.recipe) === tab);
   const list = inTab.filter(r => r.can).concat(ui.craftCanOnly ? [] : inTab.filter(r => !r.can));
   // A recipe reached by a jump stays chosen even if a filter hides its tile.
   const upgrade = benchUpgrade(world, player, ui.benchAt);
@@ -187,10 +215,22 @@ export function craftView(inv, world, player, ui, creative) {
     || all.find(r => r.recipe.id === ui.craftSelected)
     || list[0] || null;
   const count = selected && ui.craftCountFor === selected.recipe.id ? Math.max(1, ui.craftCount | 0) : 1;
-  return { all, tabs, tab, list, selected, count, chests, upgrade };
+  const woods = (selected && families.get(familyOf(selected.recipe))) || [];
+  return { all, tabs, tab, list, selected, count, chests, upgrade, woods: woods.length > 1 ? woods : [] };
 }
 
-/** The unlocked recipe that makes `id`, if any. */
+const ORDER = new Map(RECIPES.map((r, i) => [r.id, i]));
+
+/** The recipe to show for a thing named by its oak recipe, when a hint or ingredient asks for any wood. */
+export function anyWoodRecipe(inv, world, player, ui, creative, id) {
+  const view = craftView(inv, world, player, { ...ui, craftSelected: null, craftTab: 'all', craftCanOnly: false }, creative);
+  const tile = view.list.find(r => familyOf(r.recipe) === id);
+  return tile ? tile.recipe.id : id;
+}
+
+/** The unlocked recipe that makes `id`, if any; failing that the same thing in another wood. */
 export function recipeFor(id, known, creative) {
-  return RECIPES.find(r => !r.hidden && r.out[0] === id && (creative || recipeUnlocked(r, known))) || null;
+  const open = (r) => !r.hidden && (creative || recipeUnlocked(r, known));
+  return RECIPES.find(r => r.out[0] === id && open(r))
+    || RECIPES.find(r => oakOf(r.out[0]) === id && open(r)) || null;
 }

@@ -14,7 +14,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
@@ -42,9 +42,9 @@ import {
   setTorchFacing, clearTorchFacing, setLanternMode, clearLanternMode,
 } from '../interact/index.js';
 import { outdoors, launchFirework, updateFireworks } from '../render/fireworks.js';
-import { craftView, craftBatches, materialBatches, maxBatches, missingFor, canFit, nearbyChests, benchUpgrade, upgradeBench } from '../interact/crafting.js';
+import { craftView, craftBatches, materialBatches, maxBatches, missingFor, canFit, nearbyChests, benchUpgrade, upgradeBench, anyWoodRecipe } from '../interact/crafting.js';
 import { makeQueue, addJob, cancelJob, endQueue, stepQueue, ITEM_SECS } from '../interact/craftQueue.js';
-import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
+import { seedKnown, learnFromInventory, unlockMessage, progress, familyOf } from '../interact/unlocks.js';
 import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
 import { watchAwards, grantOwned } from '../interact/milestones.js';
 import { guideLayout, pauseLayout, awardsLayout } from '../render/guideLayout.js';
@@ -730,12 +730,12 @@ export function gameUpdate(dt) {
           setLanternMode(world.meta, placed.tx, placed.ty, placed.attach || 'hang');
           unlockMilestone(world.meta, stats, ui, 'first_lantern');
         }
-        if (placeId === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
+        if (oakOf(placeId) === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
         notePlaced(world.meta, placeId, placed.tx, placed.ty);
         if (isBed(placeId)) unlockMilestone(world.meta, stats, ui, 'first_bed');
         if (placeId === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
         if (placeId === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
-        if (placeId === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
+        if (oakOf(placeId) === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
         scheduleGravityNear(world, placed.tx, placed.ty, 6);
       } else {
         toast(ui, (placeId === BLOCK.PORTAL && portalProblem(world, tx, ty)) || 'Can’t build there');
@@ -784,7 +784,7 @@ export function gameUpdate(dt) {
     if (isLeaves(result.mined.id) && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, 'apple', 1);
     }
-    if (result.mined.id === BLOCK.CHEST) {
+    if (oakOf(result.mined.id) === BLOCK.CHEST) {
       const slots = getChest(world.meta, result.mined.tx, result.mined.ty);
       for (const sl of slots) {
         if (sl) spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.3, sl.id, sl.count);
@@ -793,21 +793,22 @@ export function gameUpdate(dt) {
     }
     // Break either half of a door and the whole door goes, leaving one item.
     // A lone half is unusable and cannot be mined into anything sensible.
-    if (result.mined.id === BLOCK.DOOR || result.mined.id === BLOCK.DOOR_TOP) {
+    const door = oakOf(result.mined.id);
+    if (door === BLOCK.DOOR || door === BLOCK.DOOR_TOP) {
       const mx = result.mined.tx;
       const my = result.mined.ty;
-      const otherY = result.mined.id === BLOCK.DOOR ? my - 1 : my + 1;
-      const otherWanted = result.mined.id === BLOCK.DOOR ? BLOCK.DOOR_TOP : BLOCK.DOOR;
+      const otherY = door === BLOCK.DOOR ? my - 1 : my + 1;
+      const otherWanted = inWood(door === BLOCK.DOOR ? BLOCK.DOOR_TOP : BLOCK.DOOR, woodOf(result.mined.id));
       if (getTile(world, mx, otherY) === otherWanted) {
         setTile(world, mx, otherY, BLOCK.AIR);
         gone.push({ x: mx, y: otherY });
       }
-      const baseY = result.mined.id === BLOCK.DOOR ? my : otherY;
+      const baseY = door === BLOCK.DOOR ? my : otherY;
       delete world.meta.openDoors[tileKey(mx, baseY)];
       // The top half has no drop of its own, so breaking it still hands back
       // the door the player built.
-      if (result.mined.id === BLOCK.DOOR_TOP) {
-        spawnDrop(ents, mx + 0.5, my + 0.5, BLOCK.DOOR, 1);
+      if (door === BLOCK.DOOR_TOP) {
+        spawnDrop(ents, mx + 0.5, my + 0.5, inWood(BLOCK.DOOR, woodOf(result.mined.id)), 1);
       }
     }
     if (isLampPost(result.mined.id)) {
@@ -824,8 +825,8 @@ export function gameUpdate(dt) {
       breakPortal(world, result.mined.tx, result.mined.ty, result.mined.id);
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, BLOCK.PORTAL, 1);
     }
-    if (result.mined.id === BLOCK.HOUSE_SIGN) forgetSign(world.meta, result.mined.tx, result.mined.ty);
-    if (result.mined.id === BLOCK.SIGN) {
+    if (oakOf(result.mined.id) === BLOCK.HOUSE_SIGN) forgetSign(world.meta, result.mined.tx, result.mined.ty);
+    if (oakOf(result.mined.id) === BLOCK.SIGN) {
       clearSignText(world.meta, result.mined.tx, result.mined.ty);
     }
     if (result.mined.id === BLOCK.PLANT_POT) {
@@ -992,7 +993,7 @@ export function gameUpdate(dt) {
             if (slot.id === BLOCK.LANTERN) {
               setLanternMode(world.meta, placed.tx, placed.ty, placed.attach || 'hang');
             }
-            if (slot.id === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
+            if (oakOf(slot.id) === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
             scheduleGravityNear(world, placed.tx, placed.ty, 6);
           } else {
             const r = queuePlace(input, ptx, pty, slot.id);
@@ -1076,8 +1077,8 @@ export function gameUpdate(dt) {
           setLanternMode(world.meta, bx, by, placed.attach || 'hang');
         }
         if (slot.id === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
-        if (slot.id === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
-        if (slot.id === BLOCK.CHEST) getChest(world.meta, bx, by);
+        if (oakOf(slot.id) === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
+        if (oakOf(slot.id) === BLOCK.CHEST) getChest(world.meta, bx, by);
         scheduleGravityNear(world, bx, by, 6);
       }
     } else if (slot && isArmour(slot.id) && !isHostileNearPlayer(ents, player, 2.8)) {
@@ -1913,7 +1914,7 @@ function updateHotbar(s) {
     if (!menu && id !== BLOCK.AIR) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
       const item = isCrop(id) ? CROPS[id].seed
-        : id === BLOCK.DOOR_TOP ? BLOCK.DOOR : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
+        : oakOf(id) === BLOCK.DOOR_TOP ? inWood(BLOCK.DOOR, woodOf(id)) : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
       pickToHotbar(inv, [item, drops].filter(v => v != null));
     } else if (!menu && getWall(world, tx, ty)) {
       pickToHotbar(inv, [WALL_TYPES[getWall(world, tx, ty)].item]);
@@ -2525,7 +2526,7 @@ function openTalk(s, walker) {
 }
 
 function openHouseAt(s, x, y) {
-  if (getTile(s.world, x, y) !== BLOCK.HOUSE_SIGN) return false;
+  if (oakOf(getTile(s.world, x, y)) !== BLOCK.HOUSE_SIGN) return false;
   noteSign(s.world.meta, wrapX(x), y);
   s.ui.folkPress = null;
   s.ui.folkHit = [];
@@ -2963,17 +2964,26 @@ function chooseRecipe(s, id) {
   const ui = s.ui;
   ui.craftSelected = id;
   ui.craftCountFor = null;
-  if (s.world.meta.fresh) delete s.world.meta.fresh[id];
+  const fresh = s.world.meta.fresh;
+  if (!fresh) return;
+  // Looking at one wood of a thing is looking at it.
+  const of = id.replace(/_(pine|spruce)$/, '');
+  for (const key of [of, of + '_pine', of + '_spruce']) delete fresh[key];
 }
 
-/** Choose a recipe from a hint or an ingredient and bring its tile into view. */
-function jumpToRecipe(s, id) {
+/**
+ * Choose a recipe from a hint or an ingredient and bring its tile into view.
+ * With `anyWood`, whichever wood of it he can best make.
+ */
+function jumpToRecipe(s, id, anyWood) {
   const ui = s.ui;
+  if (anyWood) id = anyWoodRecipe(s.inv, s.world, s.player, ui, ui.creative, id);
   ui.craftTab = 'all';
   ui.craftCanOnly = false;
   chooseRecipe(s, id);
   const view = craftView(s.inv, s.world, s.player, ui, ui.creative);
-  const n = view.list.findIndex(row => row.recipe.id === id);
+  const want = view.selected && familyOf(view.selected.recipe);
+  const n = view.list.findIndex(row => familyOf(row.recipe) === want);
   // Six across on every screen (see craftLayout).
   if (n >= 0) ui.craftScroll = Math.max(0, Math.floor(n / 6) - 1);
 }
@@ -3551,6 +3561,9 @@ export function gameClickCraft(x, y) {
   } else if (h.kind === 'select') {
     ui.craftBack = [];
     chooseRecipe(s, h.id);
+  } else if (h.kind === 'wood') {
+    ui.craftWood = h.wood;
+    chooseRecipe(s, h.id);
   } else if (h.kind === 'upgrade') {
     ui.craftBack = [];
     ui.craftSelected = h.id;
@@ -3558,11 +3571,11 @@ export function gameClickCraft(x, y) {
     doUpgrade(s);
   } else if (h.kind === 'next') {
     ui.craftBack = [];
-    jumpToRecipe(s, h.id);
+    jumpToRecipe(s, h.id, true);
   } else if (h.kind === 'ingredient') {
     const from = craftView(inv, s.world, s.player, ui, ui.creative).selected;
     if (from) (ui.craftBack || (ui.craftBack = [])).push(from.recipe.id);
-    jumpToRecipe(s, h.id);
+    jumpToRecipe(s, h.id, h.anyWood);
   } else if (h.kind === 'back') {
     const id = ui.craftBack && ui.craftBack.pop();
     if (id) jumpToRecipe(s, id);

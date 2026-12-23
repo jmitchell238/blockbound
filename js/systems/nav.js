@@ -10,7 +10,7 @@
 import { isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
 import { blocksWay, bodySolid } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
 /** Clear when this close to a pure go-target (tiles). */
@@ -466,7 +466,7 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
       for (let dxL = -1; dxL <= 1; dxL++) {
         const lx = Math.floor(player.x) + dxL;
         const ly = Math.floor(player.y) + dyL;
-        if (getTile(world, lx, ly) === BLOCK.LADDER || isClimbable(world, lx, ly)) {
+        if (oakOf(getTile(world, lx, ly)) === BLOCK.LADDER || isClimbable(world, lx, ly)) {
           const ldx = wrapDeltaX(player.x, lx + 0.5);
           if (Math.abs(ldx) > 0.15) {
             input.left = ldx < 0;

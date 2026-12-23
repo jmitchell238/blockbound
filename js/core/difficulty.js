@@ -5,7 +5,7 @@
  * (movement nudges rate slightly around that target).
  */
 import { SEED_ITEMS } from '../content/crops.js';
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, oakOf, variantsOf } from '../content/blocks.js';
 import { TOOLS, FOOD } from '../content/tools.js';
 import { WALL_ITEMS } from '../content/walls.js';
 import { addItem } from '../inventory/inventory.js';
@@ -149,15 +149,17 @@ export function creativeCatalog() {
     BLOCK.LAMP_TOP, // written by the Lamp Post
     // A slope facing left is the same item as the one facing right.
     BLOCK.SLOPE_WOOD_L, BLOCK.SLOPE_STONE_L, BLOCK.SLOPE_BRICK_L, BLOCK.SLOPE_SANDSTONE_L,
+    ...variantsOf(BLOCK.DOOR_TOP), ...variantsOf(BLOCK.SLOPE_WOOD_L),
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
     BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING,
   ]);
   /** @type {Array<number|string>} */
   const out = [];
+  // The pine and spruce ones stand right after the oak one.
   for (const id of Object.values(BLOCK)) {
-    if (typeof id !== 'number' || skip.has(id)) continue;
-    out.push(id);
+    if (typeof id !== 'number' || skip.has(id) || oakOf(id) !== id) continue;
+    out.push(id, ...variantsOf(id));
   }
   for (const id of Object.keys(TOOLS)) {
     if (id === 'hand') continue;

@@ -4,7 +4,7 @@
  */
 
 import { WORLD_H, SKY_LIMIT } from '../core/constants.js';
-import { BLOCK, BLOCK_META, isPortal } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPortal, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { getTile, setTile, wrapX, flushLight } from './index.js';
 
 /**
@@ -171,14 +171,15 @@ export function placePrefab(world, prefab, tx, ty, opts) {
   // tall. Grow each one upward so structures ship with doorways you can
   // actually walk through — unless the prefab already drew the upper half.
   for (const p of placed.slice()) {
-    if (p.id !== BLOCK.DOOR) continue;
-    if (getTile(world, p.x, p.y - 1) === BLOCK.DOOR_TOP || isPortal(getTile(world, p.x, p.y - 1))) continue;
+    if (oakOf(p.id) !== BLOCK.DOOR) continue;
+    if (oakOf(getTile(world, p.x, p.y - 1)) === BLOCK.DOOR_TOP || isPortal(getTile(world, p.x, p.y - 1))) continue;
     // Record the previous tile first — an undo that misses this cell would
     // leave a door top floating with nothing under it.
     const wasAbove = getTile(world, p.x, p.y - 1);
-    if (setTile(world, p.x, p.y - 1, BLOCK.DOOR_TOP)) {
+    const top = inWood(BLOCK.DOOR_TOP, woodOf(p.id));
+    if (setTile(world, p.x, p.y - 1, top)) {
       undoArray.push({ x: p.x, y: p.y - 1, id: wasAbove });
-      placed.push({ x: p.x, y: p.y - 1, id: BLOCK.DOOR_TOP });
+      placed.push({ x: p.x, y: p.y - 1, id: top });
     }
   }
 

@@ -1,5 +1,5 @@
 import { TOOLS } from '../content/tools.js';
-import { BLOCK, isLeaves, isLog } from '../content/blocks.js';
+import { BLOCK, isLeaves, isLog, oakOf } from '../content/blocks.js';
 import { isTool } from '../content/tools.js';
 
 export const HOTBAR_SIZE = 8;
@@ -101,24 +101,28 @@ export function countItem(inv, id) {
   return n;
 }
 
-/** A recipe or a trade that asks for Wood takes a log of any tree. */
-export const takes = (want, have) => have === want || (want === BLOCK.WOOD && isLog(have));
+/**
+ * A recipe or a trade that asks for Wood takes a log of any tree, and Planks of
+ * any kind. `exact` is for the things made in each wood, which want their own.
+ */
+export const takes = (want, have, exact) => have === want
+  || (!exact && ((want === BLOCK.WOOD && isLog(have)) || (want === BLOCK.PLANKS && oakOf(have) === BLOCK.PLANKS)));
 
-export function countFor(inv, want) {
+export function countFor(inv, want, exact) {
   let n = 0;
-  for (const s of inv.hotbar) if (s && takes(want, s.id)) n += s.count;
-  for (const s of inv.bag) if (s && takes(want, s.id)) n += s.count;
+  for (const s of inv.hotbar) if (s && takes(want, s.id, exact)) n += s.count;
+  for (const s of inv.bag) if (s && takes(want, s.id, exact)) n += s.count;
   return n;
 }
 
-/** removeItem for a recipe: ordinary Wood goes first, then the other logs. */
-export function removeFor(inv, want, count) {
+/** removeItem for a recipe: the ordinary kind goes first, then the others. */
+export function removeFor(inv, want, count, exact) {
   const own = Math.min(count, countItem(inv, want));
   if (own) removeItem(inv, want, own);
   let rest = count - own;
   for (const arr of [inv.hotbar, inv.bag]) {
     for (const s of arr) {
-      if (rest <= 0 || !s || !takes(want, s.id)) continue;
+      if (rest <= 0 || !s || !takes(want, s.id, exact)) continue;
       const n = Math.min(s.count, rest);
       removeItem(inv, s.id, n);
       rest -= n;
@@ -162,15 +166,15 @@ export function toolPowerFor(toolId, blockId) {
   let power = t.power || 1;
   if (t.mineBonus && t.mineBonus.indexOf(blockId) >= 0) power *= 1.35;
   if ((toolId === 'wood_axe' || toolId === 'stone_axe') &&
-      (isLog(blockId) || isLeaves(blockId) || blockId === BLOCK.PLANKS)) {
+      (isLog(blockId) || isLeaves(blockId) || oakOf(blockId) === BLOCK.PLANKS)) {
     power *= 1.2;
   }
   return power;
 }
 
 export function canCraft(inv, recipe) {
-  for (const [id, n] of recipe.in) {
-    if (countFor(inv, id) < n) return false;
+  for (const [id, n, exact] of recipe.in) {
+    if (countFor(inv, id, exact) < n) return false;
   }
   return true;
 }
@@ -181,7 +185,7 @@ export function craft(inv, recipe) {
   // All-or-nothing, as in swapItem: a full bag must not eat the ingredients.
   const copy = (arr) => arr.map(s => (s ? { ...s } : null));
   const trial = { hotbar: copy(inv.hotbar), bag: copy(inv.bag) };
-  for (const [id, n] of recipe.in) removeFor(trial, id, n);
+  for (const [id, n, exact] of recipe.in) removeFor(trial, id, n, exact);
   if (addItem(trial, outId, isTool(outId) ? 1 : outN) > 0) return false;
   inv.hotbar.splice(0, inv.hotbar.length, ...trial.hotbar);
   inv.bag.splice(0, inv.bag.length, ...trial.bag);

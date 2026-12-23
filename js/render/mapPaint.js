@@ -36,6 +36,7 @@ const COLORS = (() => {
   set(0x8a6038, BLOCK.DIRT);
   set(0x74481f, BLOCK.WOOD);
   set(0xc99a58, BLOCK.PLANKS);
+  for (const id in BLOCK_META) if (BLOCK_META[id].wood) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   set(0x858894, BLOCK.STONE);
   set(0xe6cf84, BLOCK.SAND);
   set(0xf1f5ff, BLOCK.SNOW);

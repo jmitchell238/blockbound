@@ -322,11 +322,11 @@ console.log('pine and spruce wood');
   ok(from(BLOCK.PINE_LEAVES).has('sapling_pine') && from(BLOCK.SPRUCE_LEAVES).has('sapling_spruce')
     && from(BLOCK.SNOWY_SPRUCE_LEAVES).has('sapling_spruce') && !from(BLOCK.PINE_LEAVES).has('sapling'), 'their leaves drop their own saplings');
   ok([BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD].every(id => BLOCK_META[id].drops === id && isLog(id)), 'each log drops itself');
-  const planks = RECIPES.find(r => r.id === 'planks');
-  for (const id of [BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD]) {
+  for (const [id, wood, planks] of [[BLOCK.PINE_WOOD, 'pine', BLOCK.PINE_PLANKS], [BLOCK.SPRUCE_WOOD, 'spruce', BLOCK.SPRUCE_PLANKS]]) {
     const inv = I.makeInventory();
     I.addItem(inv, id, 1);
-    ok(I.craft(inv, planks) && I.countItem(inv, BLOCK.PLANKS) === 4 && !I.countItem(inv, id), BLOCK_META[id].name + ' makes 4 Planks');
+    const r = RECIPES.find(q => q.id === 'planks_' + wood);
+    ok(I.craft(inv, r) && I.countItem(inv, planks) === 4 && !I.countItem(inv, id), BLOCK_META[id].name + ' makes 4 of its own planks');
   }
   const world = use(worlds[4]);
   const n = {};

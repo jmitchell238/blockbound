@@ -1,4 +1,6 @@
-import { BLOCK, COLORS, BENCHES } from './blocks.js';
+import { BLOCK, COLORS, BENCHES, variantsOf } from './blocks.js';
+
+const everyWood = (ids) => ids.flatMap(id => [id, ...variantsOf(id)]);
 
 /** What each kind of tool digs: Auto tool picks by it and it earns the bonus. */
 export const TOOL_BLOCKS = {
@@ -6,13 +8,13 @@ export const TOOL_BLOCKS = {
     BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i),
     BLOCK.SANDSTONE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK,
     ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],
-  axe: [BLOCK.WOOD, BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
+  axe: everyWood([BLOCK.WOOD, BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
     BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD, BLOCK.SLOPE_WOOD_L, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
-    BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP],
+    BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP]),
   shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.MOSS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
 };
 // An axe is quick through these too, though Auto tool saves its wear.
-const AXE_BONUS = [...TOOL_BLOCKS.axe, BLOCK.FENCE, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
+const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE]), BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
   BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.BAMBOO,
   BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES, BLOCK.CACTUS];
 
@@ -102,7 +104,7 @@ export const ITEM_NAMES = {
   wool: 'Wool',
   fish: 'Raw Fish',
   cooked_fish: 'Cooked Fish',
-  wall_wood: 'Wood Wall',
+  wall_wood: 'Wood Wall', wall_pine: 'Pine Wall', wall_spruce: 'Spruce Wall',
   wall_stone: 'Stone Wall',
   wall_brick: 'Brick Wall',
   wall_glass: 'Glass Wall',

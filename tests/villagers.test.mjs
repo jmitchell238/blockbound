@@ -183,8 +183,8 @@ console.log('Trading');
   ok(V.doTrade(full, trade, itemName) === 'Your bag is full!' && JSON.stringify(full) === before, 'a full bag is refused, nothing lost');
   full.bag[0] = { id: 'wheat', count: 3 };
   ok(V.doTrade(full, trade, itemName) === '' && I.countItem(full, 'seed_carrot') === 2, 'the emptied slot is used');
-  ok(VILLAGERS.every(v => v.trades.length >= 2 && v.trades.length <= 3
-    && v.trades.every(t => [t.give, t.get].every(([id, n]) => n > 0 && itemName(id) !== String(id) && itemName(id) !== 'Item'))), 'real things, two or three each');
+  ok(VILLAGERS.every(v => v.trades.length >= 2 && v.trades.length <= 4
+    && v.trades.every(t => [t.give, t.get].every(([id, n]) => n > 0 && itemName(id) !== String(id) && itemName(id) !== 'Item'))), 'real things, two to four each');
 }
 
 /*

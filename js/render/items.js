@@ -528,7 +528,12 @@ PAINT.bucket_water = (g) => paintBucket(g, true);
  * it cannot be taken for the block it is made from.
  */
 function paintWall(g, kind) {
+  // The posts, rail and skirting are wood: oak except in a pine or spruce room.
+  const [post, rail, skirt] = { pine: ['#9c4722', '#c96430', '#e8894a'], spruce: ['#4a332c', '#66493d', '#866858'] }[kind]
+    || ['#8a5c30', '#a8763f', '#d9a865'];
+  const boards = kind === 'wood' || kind === 'pine' || kind === 'spruce';
   const [face, seam] = {
+    pine: ['#b05a2c', '#63280f'], spruce: ['#584036', '#2a1b16'],
     wood: ['#9a7446', '#5a3d20'], stone: ['#848c9c', '#4a505e'], brick: ['#a8503f', '#5a2a22'],
     glass: ['#b9e2f7', '#5c86a4'], sand: ['#c7ac68', '#86703c'], dirt: ['#7a5436', '#4a3020'],
   }[kind];
@@ -541,7 +546,7 @@ function paintWall(g, kind) {
   g.lineWidth = 0.04;
   g.beginPath();
   const seg = (x0, y0, x1, y1) => { g.moveTo(x0, y0); g.lineTo(x1, y1); };
-  if (kind === 'wood') {
+  if (boards) {
     for (const x of [0.36, 0.5, 0.64]) seg(x, 0.14, x, 0.76);
   } else if (kind === 'stone' || kind === 'brick') {
     const rows = kind === 'stone' ? [0.45] : [0.3, 0.45, 0.6];
@@ -561,12 +566,12 @@ function paintWall(g, kind) {
   } else if (kind === 'glass') {
     stroke(g, (c) => { c.moveTo(0.3, 0.45); c.lineTo(0.5, 0.25); c.moveTo(0.36, 0.6); c.lineTo(0.66, 0.3); }, '#ffffff', 0.06);
   }
-  bar(0.06, 0.08, 0.12, 0.84, '#8a5c30');
-  bar(0.82, 0.08, 0.12, 0.84, '#8a5c30');
-  bar(0.18, 0.08, 0.64, 0.09, '#a8763f');
-  bar(0.18, 0.74, 0.64, 0.16, '#d9a865');
+  bar(0.06, 0.08, 0.12, 0.84, post);
+  bar(0.82, 0.08, 0.12, 0.84, post);
+  bar(0.18, 0.08, 0.64, 0.09, rail);
+  bar(0.18, 0.74, 0.64, 0.16, skirt);
 }
-for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt']) PAINT['wall_' + k] = (g) => paintWall(g, k);
+for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', 'pine', 'spruce']) PAINT['wall_' + k] = (g) => paintWall(g, k);
 
 function paintArmour(g, piece, m) {
   if (piece === 'helmet') {

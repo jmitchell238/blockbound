@@ -2,7 +2,7 @@
  * Is this a house? A flood fill from the House Sign, so it only runs when asked
  * or now and then, and it stops as soon as the space is too big to be a room.
  */
-import { BLOCK, BLOCK_META, isPlatform } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, oakOf } from '../content/blocks.js';
 import { getTile, getWall, wrapX } from './index.js';
 
 export const ROOM_MIN = 12;
@@ -11,7 +11,7 @@ export const ROOM_MAX = 400;
 const BARE_ALLOWED = 0.1;
 
 const LIGHTS = new Set([BLOCK.TORCH, BLOCK.LANTERN, BLOCK.CAMPFIRE, BLOCK.WALL_LAMP, BLOCK.CANDLE]);
-const isDoor = (id) => id === BLOCK.DOOR || id === BLOCK.DOOR_TOP;
+const isDoor = (id) => oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP;
 
 /** Walls, floors and roofs. Doors count as closed whether open or not. */
 function closes(id) {
@@ -73,11 +73,11 @@ export function checkHouse(world, x, y) {
     for (const [cx, cy] of cells) {
       const id = getTile(world, cx, cy);
       if (LIGHTS.has(id)) light = true;
-      if (id === BLOCK.TABLE) table = true;
-      if (id === BLOCK.CHAIR) chair = true;
+      if (oakOf(id) === BLOCK.TABLE) table = true;
+      if (oakOf(id) === BLOCK.CHAIR) chair = true;
       if (!getWall(world, cx, cy)) bare++;
       const under = getTile(world, cx, cy + 1);
-      if (under !== BLOCK.TABLE && seen.has(cx + ',' + (cy - 1)) && canStand(world, cx, cy + 1)) {
+      if (oakOf(under) !== BLOCK.TABLE && seen.has(cx + ',' + (cy - 1)) && canStand(world, cx, cy + 1)) {
         stand.push([cx, cy + 1]);
       }
     }

@@ -1,5 +1,5 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves, oakOf } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, setTile, isSolid, wrapX } from '../world/index.js';
@@ -24,8 +24,8 @@ export function decorSupported(world, id, x, y) {
   if (id === BLOCK.CACTUS) return getTile(world, x, y + 1) === BLOCK.SAND || getTile(world, x, y + 1) === BLOCK.CACTUS;
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   const wall = !!getWall(world, x, y);
-  if (id === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;
-  if (id === BLOCK.CANDLE) return floor || getTile(world, x, y + 1) === BLOCK.SHELF;
+  if (oakOf(id) === BLOCK.SHELF || id === BLOCK.PICTURE || id === BLOCK.WALL_LAMP) return wall || side;
+  if (id === BLOCK.CANDLE) return floor || oakOf(getTile(world, x, y + 1)) === BLOCK.SHELF;
   if (id === BLOCK.BANNER) {
     return wall || side || isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1));
   }
@@ -56,7 +56,7 @@ export function dropUnsupported(world, changed) {
       const x = wrapX(queue[i].x + dx);
       const y = queue[i].y + dy;
       const id = getTile(world, x, y);
-      if (!isThin(id) || id === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
+      if (!isThin(id) || oakOf(id) === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
       const items = BLOCK_META[id].drops != null ? [BLOCK_META[id].drops] : [];
       if (id === BLOCK.PLANT_POT && potItem(world, x, y)) {
         items.push(potItem(world, x, y));

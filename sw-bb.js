@@ -20,6 +20,7 @@ const ASSETS = [
   './js/render/queueDraw.js',
   './js/render/pads.js',
   './js/render/decorArt.js',
+  './js/render/woodTones.js',
   './js/render/lampLight.js',
   './js/render/fireworks.js',
   './js/content/crops.js',
