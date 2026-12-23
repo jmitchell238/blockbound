@@ -322,7 +322,7 @@ export function eastVariant(world, id, x, y) {
   const at = (dx, dy) => getTile(world, x + dx, y + dy);
   if (id === BLOCK.PLASTER) {
     return 16 | (framed(at(-1, 0)) ? 0 : 1) | (framed(at(1, 0)) ? 0 : 2) | (framed(at(0, -1)) ? 0 : 4)
-      | (BLOCK_META[at(0, 1)].solid && !framed(at(0, 1)) && !isRoof(at(0, 1)) ? 8 : 0);
+      | (BLOCK_META[at(0, 1)]?.solid && !framed(at(0, 1)) && !isRoof(at(0, 1)) ? 8 : 0);
   }
   if (id === BLOCK.JADE_TILES || id === BLOCK.SLATE_TILES) {
     return 16 | (isRoof(at(0, 1)) ? 0 : 1) | (isRoof(at(0, -1)) ? 0 : 2);

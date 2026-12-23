@@ -2,7 +2,7 @@
  * Treasure chests and heart crystals in caves, for newly made worlds only.
  * It draws from its own random stream, so the rest of the world is unchanged.
  */
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { rollLoot, addRare } from '../content/loot.js';
 import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
@@ -28,7 +28,7 @@ export function placeTreasure(world) {
   // No lists built here: it is asked of every cave floor in the world.
   const wet = (x, y) => liquid(at(x - 1, y)) || liquid(at(x + 1, y)) || liquid(at(x, y - 1)) || liquid(at(x, y));
 
-  const floor = new Uint8Array(256);
+  const floor = new Uint8Array(BLOCK_TABLE_SIZE);
   for (const id of [BLOCK.STONE, BLOCK.DIRT, BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD]) floor[id] = 1;
   // The first row in each column deep enough under it and the ground either side.
   const tops = new Int16Array(w);

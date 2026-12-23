@@ -75,7 +75,7 @@ A world is flat typed arrays of size `WORLD_W × WORLD_H`:
 
 | Array | Type | Meaning |
 |---|---|---|
-| `tiles` | `Uint8Array` | block id per cell |
+| `tiles` | `Uint16Array` | block id per cell; tables indexed by id are `BLOCK_TABLE_SIZE` long |
 | `light` | `Uint8Array` | computed light level per cell |
 | `surface` | `Int16Array` | terrain height per column |
 | `biome` | `Uint8Array` | 0 forest, 1 desert, 2 snow, 3 plains |
@@ -90,7 +90,7 @@ A world is flat typed arrays of size `WORLD_W × WORLD_H`:
 | Vast | 8,192 | ~25 min lap |
 | Epic | 16,384 | Blockheads 1× |
 
-At Epic that is ~4 MB of tiles. `js/core/worldSize.js` exports `WORLD_W` as a
+At Epic that is ~4 MB of tiles (two bytes each). `js/core/worldSize.js` exports `WORLD_W` as a
 live binding reassigned by `applyWorldSize()` at generation and load time.
 
 > **Invariant.** Anything that captures `WORLD_W` into a module-level constant

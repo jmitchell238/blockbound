@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -21,7 +21,7 @@ import { plantTrees, plantByStart } from './flora.js';
  * walk left or right long enough and you return to where you started.
  *
  * Scale notes:
- * - Tiles + light are flat Uint8Arrays (WORLD_W × WORLD_H). At 16384×128 ≈ 4MB.
+ * - Tiles (Uint16) + light (Uint8) are flat, WORLD_W × WORLD_H. At 16384×128 ≈ 4MB + 2MB.
  * - Render is view-local (always cheap).
  * - Lighting after gen is column-local so mining/placing stays fast at Epic size.
  */
@@ -35,7 +35,7 @@ export function clampY(y) {
 }
 
 export function makeWorld(seed) {
-  const tiles = new Uint8Array(WORLD_W * WORLD_H);
+  const tiles = new Uint16Array(WORLD_W * WORLD_H); // block ids
   const light = new Uint8Array(WORLD_W * WORLD_H);
   const walls = new Uint8Array(WORLD_W * WORLD_H); // back walls, content/walls.js
   const surface = new Int16Array(WORLD_W);
@@ -513,10 +513,10 @@ export function recomputeSkyLight(world) {
   const T = world.tiles;
   const w = WORLD_W;
   // What fillSkyColumn asks of a tile, looked up once per kind.
-  const clear = new Uint8Array(256);
-  const dim = new Uint8Array(256);
-  const emit = new Uint8Array(256);
-  for (let t = 0; t < 256; t++) {
+  const clear = new Uint8Array(BLOCK_TABLE_SIZE);
+  const dim = new Uint8Array(BLOCK_TABLE_SIZE);
+  const emit = new Uint8Array(BLOCK_TABLE_SIZE);
+  for (let t = 0; t < BLOCK_TABLE_SIZE; t++) {
     clear[t] = isLightTransparent(t) ? 1 : 0;
     dim[t] = isLeaves(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
     emit[t] = emitLight(t);
@@ -680,8 +680,8 @@ export function floodLightAll(world) {
   const T = world.tiles;
   const w = WORLD_W;
   const end = w * WORLD_H;
-  const pass = new Uint8Array(256);
-  for (let t = 0; t < 256; t++) pass[t] = !lightBlocksPropagation(t) || emitLight(t) > 0 ? 1 : 0;
+  const pass = new Uint8Array(BLOCK_TABLE_SIZE);
+  for (let t = 0; t < BLOCK_TABLE_SIZE; t++) pass[t] = !lightBlocksPropagation(t) || emitLight(t) > 0 ? 1 : 0;
   const queue = [];
   for (let v = 0; v < 16; v++) queue.push([]);
 
@@ -800,17 +800,15 @@ export function wrapDeltaX(from, to) {
 /** [value, count, ...] runs. */
 function packRuns(data) {
   const rle = [];
-  let prev = data[0];
-  let count = 1;
-  for (let i = 1; i < data.length; i++) {
-    if (data[i] === prev && count < 65535) count++;
-    else {
-      rle.push(prev, count);
-      prev = data[i];
-      count = 1;
-    }
+  const n = data.length;
+  for (let i = 0; i < n;) {
+    const v = data[i];
+    const stop = Math.min(n, i + 65535);
+    let j = i + 1;
+    while (j < stop && data[j] === v) j++;
+    rle.push(v, j - i);
+    i = j;
   }
-  rle.push(prev, count);
   return rle;
 }
 

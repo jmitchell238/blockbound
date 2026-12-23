@@ -17,7 +17,7 @@
  *
  * Ids are permanent: a world remembers them in meta.added as { n, at }.
  */
-import { BLOCK, BLOCK_META, isLeaves, isFlora, isLog, isGravityBlock } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaves, isFlora, isLog, isGravityBlock, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { ORES } from '../content/materials.js';
 import { WORLD_H, MAGMA_Y } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
@@ -43,7 +43,7 @@ export const missingAdditions = (meta, rows) => rows.filter(
 export const siteSpot = (world, id) => world.meta.added?.[id]?.at?.[0] || null;
 
 const set = (list) => {
-  const t = new Uint8Array(256);
+  const t = new Uint8Array(BLOCK_TABLE_SIZE);
   for (const id of list) t[id] = 1;
   return t;
 };

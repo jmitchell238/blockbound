@@ -120,6 +120,13 @@ export const BLOCK = {
   SHRINE_WALL: 196, SHRINE_DOOR: 197, SHRINE_VINE: 198, ROOT: 199, SHRINE_LEAVES: 200,
 };
 
+/**
+ * Length of every lookup table indexed by block id: past the largest id, with
+ * room to spare. A world holds ids in 16 bits, so none may pass 65535. An id off
+ * the end of a table reads as nothing: not clear, not rock, not natural.
+ */
+export const BLOCK_TABLE_SIZE = Math.max(2048, ...Object.values(BLOCK).map(id => id + 1));
+
 /** The kinds of wood. Oak is the plain one, with the old ids and names. */
 export const WOODS = ['oak', 'pine', 'spruce'];
 /** Every wooden block, by its oak id. */

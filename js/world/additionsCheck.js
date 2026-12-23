@@ -3,7 +3,7 @@
  * kept. It shares only the margins with additions.js and looks for itself, so
  * that one mistake there cannot also pass here. Pure.
  */
-import { BLOCK, isLeaves, isFlora, isLog } from '../content/blocks.js';
+import { BLOCK, isLeaves, isFlora, isLog, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { WORLD_H, MAGMA_Y } from '../core/constants.js';
 import { CELL, isExplored, unpackExplored } from '../interact/explored.js';
 import { MARGINS } from './additions.js';
@@ -16,7 +16,7 @@ const KEPT = [BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD, BLOCK.MAGMA, BLO
 const mod = (n, m) => ((n % m) + m) % m;
 const grows = (t) => isLog(t) || isLeaves(t) || isFlora(t) || t === BLOCK.CACTUS || t === BLOCK.BAMBOO;
 /** The same questions as lists to look a block up in: asked of every cell of a world. */
-const table = (test) => Uint8Array.from({ length: 256 }, (_, t) => (test(t) ? 1 : 0));
+const table = (test) => Uint8Array.from({ length: BLOCK_TABLE_SIZE }, (_, t) => (test(t) ? 1 : 0));
 const isSoil = table(t => SOIL.includes(t));
 const isRock = table(t => ROCK.includes(t));
 const isBare = table(t => BARE.includes(t));

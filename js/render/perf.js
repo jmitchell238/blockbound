@@ -24,7 +24,7 @@ export function makeRegionWatch(isSoft) {
     const k = x0 + ',' + top + ',' + w + ',' + rows + ',' + worldW;
     let same = k === key && data === src;
     if (!last || last.length < w * rows) {
-      last = new Uint8Array(w * rows);
+      last = new Uint16Array(w * rows); // wide enough for block ids
       same = false;
     }
     let col = ((x0 % worldW) + worldW) % worldW;
