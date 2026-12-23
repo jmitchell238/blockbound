@@ -1244,3 +1244,13 @@ button.ward-new { display: flex; flex-direction: column; align-items: center; ju
 .ward-ask { display: flex; flex-direction: column; gap: 10px; }
 .ward-ask .field-input { font-size: 16px; min-height: 44px; }
 .ward-slot .create-plus, .ward-new .create-plus { font-size: 2.2rem; line-height: 1; }
+@media (max-height: 480px) {
+  .mc-worlds-header .menu-sub { display: none; }
+  .mc-worlds-header .who-btn { margin-top: 4px; min-height: 44px; }
+  .ward-card { gap: 6px; padding: 8px 10px; }
+  .ward-card .menu-title { font-size: 1.05rem; }
+}
+@media (max-height: 700px) {
+  body.portrait .view-editor .ward-preview { height: 140px; }
+  .view-editor .menu-title { display: none; }
+}

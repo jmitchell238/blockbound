@@ -29,7 +29,7 @@ const L = await load('js/interact/look.js');
 const { heroGear } = await load('js/render/hero/gear.js');
 const { recipeUnlocked } = await load('js/interact/unlocks.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
-const { bagLayout, lookLayout } = await load('js/render/menuLayout.js');
+const { bagLayout } = await load('js/render/menuLayout.js');
 
 const piece = (id, durability) => ({ id, count: 1, durability: durability ?? TOOLS[id].durability });
 const set = (metal) => ARMOUR_PIECES.map(p => piece(metal + '_' + p));
@@ -102,9 +102,6 @@ await section('Layout fits, targets are big', () => {
     const B = bagLayout(w, h);
     const list = [...B.wornSlots, B.hero, B.look, B.info, ...B.bagSlots];
     ok(list.every(r => inside(r, B.body)) && apart(list) && B.wornSlots.every(r => r.w >= 38) && B.look.h >= 34, `backpack ${w}x${h}`);
-    const K = lookLayout(w, h);
-    const all = [...K.rows.flatMap(r => r.swatches), ...K.hats, K.hero, K.armour, K.done];
-    ok(all.every(r => inside(r, K.body)) && apart(all) && K.rows.every(r => r.swatches.every(s => s.w >= 38)), `look page ${w}x${h}`);
   }
 });
 
@@ -168,11 +165,10 @@ await section('Hits, death and the look', () => {
   ok(player.hp > 0 && v.worn.every(Boolean), 'collapsing keeps them');
   openBag();
   tap(ui.bagHit.find(h => h.kind === 'look'));
-  tap(ui.bagHit.find(h => h.kind === 'swatch' && h.key === 'shirt' && h.v === 2));
-  tap(ui.bagHit.find(h => h.kind === 'swatch' && h.key === 'hat' && h.v === 4));
-  ok(player.look.shirt === 2 && player.look.hat === 4, 'choices are kept on him');
-  tap(ui.bagHit.find(h => h.kind === 'lookDone'));
-  ok(!ui.lookOpen && ui.bagHit.some(h => h.kind === 'slot'), 'Done goes back to the backpack');
+  ok(ui.lookOpen, 'Look asks for the dressing room, which main.js shows');
+  ui.lookOpen = false;
+  player.look = L.setLook(L.setLook(player.look, 'shirt', 2), 'hat', 4);
+  ok(player.look.shirt === 2 && player.look.hat === 4, 'choices are kept');
   Save.persistSession(s.world, player, v, s.timeOfDay, s.stats, ents, 'normal');
 });
 

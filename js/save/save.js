@@ -487,6 +487,8 @@ export function getWorldMeta(id) {
 }
 
 export function selectWorld(id) {
+  // Read afresh at the next save: whoever is playing may have changed.
+  seats = { worldId: null, who: null, others: {} };
   activeWorldId = id || null;
   library.selectedWorldId = activeWorldId;
   writeLibrary();
