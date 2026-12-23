@@ -10,6 +10,9 @@ import {
 } from '../interact/look.js';
 import { makeModel, paintLook } from './heroPicture.js';
 
+/** Look changes the editor can step back through. */
+const UNDO_MAX = 50;
+
 const COLOUR_WORDS = {
   skin: 'Skin', eyes: 'Eye color', hair: 'Hair color', shirt: 'Color', trousers: 'Color', boots: 'Shoe color',
   hatColour: 'Hat color', accent: 'Color',
@@ -52,7 +55,7 @@ export function makeWardrobe({ root, onChange }) {
   let view = null;
   let done = null;              // leaves the wardrobe
   let inPlay = false;
-  let edit = null;              // { slot, name, look, isNew, newPlayer, tab, model }
+  let edit = null;              // { slot, name, look, past, isNew, newPlayer, tab, model }
   let pictures = [];            // still ones, painted once they have a size
   let moving = null;            // the large preview
   let clock = 0, last = 0, stale = false;
@@ -260,13 +263,27 @@ export function makeWardrobe({ root, onChange }) {
       isNew: !c,
       name: c ? c.name : C.SLOT_NAMES[slot],
       look: c ? c.look : BOY,
+      past: [],
       tab: edit ? edit.tab : 'hair',
     };
     dress();
   }
 
   function setDraft(look) {
-    edit.look = cleanLook(look);
+    const next = cleanLook(look);
+    // Tapping what is already worn is not a step to undo.
+    if (JSON.stringify(next) === JSON.stringify(cleanLook(edit.look))) return;
+    edit.past.push(edit.look);
+    if (edit.past.length > UNDO_MAX) edit.past.shift();
+    wear(next);
+  }
+
+  function undo() {
+    if (edit.past.length) wear(edit.past.pop());
+  }
+
+  function wear(look) {
+    edit.look = look;
     if (!edit.isNew) {
       C.setChar(me(), edit.slot, edit);
       changed();
@@ -362,10 +379,13 @@ export function makeWardrobe({ root, onChange }) {
     const face = (edit.look && edit.look.face) || 0;
     const armour = edit.look && edit.look.hideArmour;
     const preset = (look) => setDraft({ ...look, hideArmour: armour });
+    const back = button('secondary ward-undo', 'Undo', undo);
+    back.disabled = !edit.past.length;
     quick.append(
       button('secondary ward-boy' + (face ? '' : ' chosen'), 'Boy', () => preset(BOY)),
       button('secondary ward-girl' + (face ? ' chosen' : ''), 'Girl', () => preset(GIRL)),
       button('secondary ward-surprise', 'Surprise me', () => preset(surpriseLook(face))),
+      back,
     );
     left.append(big, quick);
     if (inPlay) {

@@ -325,5 +325,96 @@ await section('Every choice draws in every pose with every armor', async () => {
     && heroGear({ bottom: 2 }, armor[1]).skirt === 'skirt', 'leg armor covers bare legs and the skirt stays on top');
 });
 
+/** Just enough of a page for the wardrobe to build itself and be tapped. */
+function fakeElement(tag) {
+  const heard = {};
+  const e = {
+    tag, className: '', text: '', kids: [], dataset: {}, style: {}, attrs: {}, disabled: false, value: '', scrollTop: 0,
+    append(...k) { e.kids.push(...k); },
+    set textContent(v) { e.text = String(v); e.kids = []; },
+    get textContent() { return e.text; },
+    addEventListener(type, fn) { heard[type] = fn; },
+    fire(type) { if (heard[type]) heard[type]({ stopPropagation() {}, key: '' }); },
+    setAttribute(k, v) { e.attrs[k] = v; },
+    focus() {}, select() {}, blur() {},
+    classList: {
+      add: (c) => { if (!e.has(c)) e.className += ' ' + c; },
+      remove: (c) => { e.className = e.className.split(' ').filter(x => x !== c).join(' '); },
+      toggle: (c, on) => (on ? e.classList.add(c) : e.classList.remove(c)),
+      contains: (c) => e.has(c),
+    },
+    has: (c) => e.className.split(' ').includes(c),
+    all: (c) => e.kids.filter(k => k && k.has).flatMap(k => [...(k.has(c) ? [k] : []), ...k.all(c)]),
+    querySelector: (sel) => e.all(sel.split(/[ .]/)[1])[0] || null,
+  };
+  return e;
+}
+
+await section('Undo in the look editor', async () => {
+  wipe();
+  Save.loadSave();
+  globalThis.document = { createElement: fakeElement };
+  globalThis.addEventListener ||= () => {};
+  const { makeWardrobe } = await load('js/ui/charactersScreen.js');
+  const card = fakeElement('div'), dialog = fakeElement('div'), screen = fakeElement('div');
+  screen.querySelector = (sel) => (sel === '.ward-card' ? card : dialog);
+  const wardrobe = makeWardrobe({ root: screen, onChange: () => {} });
+  const find = (cls) => card.all(cls)[0];
+  const tap = (cls) => { const b = find(cls); if (!b.disabled) b.fire('click'); };
+  const stored = (slot = 0) => JSON.stringify(library().players[0].chars[slot].look);
+  const can = () => !find('ward-undo').disabled;
+  const custom = L.cleanLook({ style: 3, hair: 2, shirt: 4, hat: 1, hideArmour: true });
+  const reset = () => { C.setChar(C.currentPlayer(lib()), 0, { name: 'Mine', look: custom }); Save.saveLibrary(); };
+
+  for (const inPlay of [false, true]) {
+    const where = inPlay ? 'over the game' : 'from the title';
+    const open = () => { wardrobe.close(); wardrobe.open({ done: () => {}, inPlay }); if (!inPlay) tap('ward-change'); };
+    reset();
+    open();
+    ok(find('ward-undo') && !can(), `${where}: nothing to undo at the start`);
+    tap('ward-girl');
+    ok(stored() !== JSON.stringify(custom) && can(), `${where}: Girl replaces the look, and Undo is ready`);
+    tap('ward-undo');
+    ok(stored() === JSON.stringify(custom) && !can(), `${where}: one Undo gives exactly the custom look, saved too`);
+
+    const seen = [stored()];
+    for (const b of ['ward-boy', 'ward-girl', 'ward-surprise']) { tap(b); seen.push(stored()); }
+    tap('ward-girl');
+    tap('ward-girl');
+    seen.push(stored());
+    let same = true;
+    for (let i = seen.length - 2; i >= 0; i--) {
+      tap('ward-undo');
+      if (stored() !== seen[i]) same = false;
+    }
+    ok(same && !can(), `${where}: several undos step back one change at a time, and a repeat tap is not a step`);
+
+    for (let i = 0; i < 60; i++) tap(i % 2 ? 'ward-boy' : 'ward-girl');
+    let steps = 0;
+    while (can() && steps < 100) { tap('ward-undo'); steps++; }
+    ok(steps === 50, `${where}: the last 50 changes are kept`);
+  }
+
+  reset();
+  wardrobe.close();
+  wardrobe.open({ done: () => {} });
+  tap('ward-change');
+  tap('ward-girl');
+  find('ward-input').value = 'Sunday';
+  find('ward-input').fire('input');
+  tap('ward-undo');
+  ok(library().players[0].chars[0].name === 'Sunday' && stored() === JSON.stringify(custom), 'Undo leaves the name alone');
+
+  tap('ward-girl');
+  card.all('ward-chip')[1].fire('click');
+  ok(!can(), 'another look slot starts a fresh history');
+  tap('ward-girl');
+  ok(can(), 'a new look can be undone too');
+  tap('ward-undo');
+  tap('ward-done');
+  ok(library().players[0].chars[1].look === null, 'and Done saves what Undo went back to');
+  wardrobe.close();
+});
+
 console.log(failed ? `\n${failed} FAILED` : '\nAll character tests passed');
 process.exit(failed ? 1 : 0);

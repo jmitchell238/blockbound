@@ -1213,8 +1213,7 @@ button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
   background: linear-gradient(180deg, #7fbfe6 0%, #bfe3f2 78%, #6fbf45 78%, #5aa336 100%);
 }
 .ward-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.ward-quick button { padding: 6px; }
-.ward-quick .ward-surprise { grid-column: 1 / -1; }
+.ward-quick button { min-height: 36px; padding: 6px; }
 button.chosen, .ward-slot.chosen, .ward-player.chosen { outline: 3px solid #ffe28a; outline-offset: -1px; }
 .ward-name { font-weight: 800; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
 
