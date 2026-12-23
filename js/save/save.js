@@ -671,6 +671,57 @@ export function deleteWorld(id) {
   return true;
 }
 
+/** A world's list entry and its save text as stored, for a backup file. */
+export function worldForBackup(id) {
+  const meta = getWorldMeta(id);
+  if (!meta) return null;
+  let text = null;
+  try { text = localStorage.getItem(worldDataKey(id)); } catch (_) {}
+  return { meta, save: text };
+}
+
+export function markBackedUp(ids, at = Date.now()) {
+  for (const meta of library.worlds) if (ids.includes(meta.id)) meta.backedUpAt = at;
+  writeLibrary();
+}
+
+/**
+ * Add a world read from a backup file, always as a new one. The world is
+ * written and read back before the list names it; if anything fails, only what
+ * was written here is taken out again and nothing else has changed.
+ * @returns {{ok:true, id:string} | {ok:false, why:'room'|'unsure'}}
+ */
+export function addImportedWorld({ meta, save: text, players = [] }) {
+  let id = null;
+  try {
+    const stored = localStorage.getItem(LIBRARY_KEY);
+    // A list that cannot be read must not be written over.
+    if (stored) {
+      try { JSON.parse(stored); } catch (_) { return { ok: false, why: 'unsure' }; }
+    }
+    let free;
+    do free = newWorldId(); while (getWorldMeta(free) || localStorage.getItem(worldDataKey(free)) != null);
+    id = free;
+    const key = worldDataKey(id);
+    localStorage.setItem(key, text);
+    if (localStorage.getItem(key) !== text) throw new Error('read back differs');
+    const next = {
+      ...library,
+      worlds: [...library.worlds, { ...meta, id, hasData: true }],
+      players: [...(library.players || []), ...players],
+      selectedWorldId: id,
+    };
+    localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
+    library = next;
+  } catch (e) {
+    console.warn('[blockbound] world not brought in', e);
+    if (id) removeWorldPayload(id);
+    return { ok: false, why: 'room' };
+  }
+  selectWorld(id);
+  return { ok: true, id };
+}
+
 /** Clear active payload without deleting meta (unused). */
 export function clearWorldSave() {
   if (!activeWorldId) {

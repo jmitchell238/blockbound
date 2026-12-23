@@ -2171,7 +2171,7 @@ export function gameRender(ctx) {
     // Name something the player can actually do. Children on an iPad have no
     // Esc key, and the old line offered nothing else.
     words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
-      W / 2, panel.y + 180, panel.w - 24, 13, '#c4e6d2', 'center', 600);
+      W / 2, panel.y + 230, panel.w - 24, 13, '#c4e6d2', 'center', 600);
   }
 }
 

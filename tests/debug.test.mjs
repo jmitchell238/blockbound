@@ -341,8 +341,9 @@ await section('Creatures', async () => {
     step();
     ok(panda.state === pose, 'panda ' + pose);
   }
+  const had = s.ents.hostiles.length;   // one may have wandered in by itself
   await dbg('hostile');
-  ok(s.ents.hostiles.length === 1, 'a monster appears');
+  ok(s.ents.hostiles.length === had + 1, 'a monster appears');
   await dbg('freeze', true);
   const where = () => JSON.stringify([...s.ents.animals, ...s.ents.hostiles].map(a => [a.x, a.y]));
   const was = where();

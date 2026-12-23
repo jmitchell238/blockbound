@@ -44,11 +44,15 @@ export function bannerRect(W, H) {
 }
 
 export function pauseLayout(W, H) {
-  const panel = rect(W / 2 - 160, H / 2 - 100, 320, 200);
+  // Held upright, the Bag, Craft and Use buttons stand below the middle.
+  const top = W > H ? H / 2 - 125 : Math.max(56, H / 2 - 240);
+  const panel = rect(W / 2 - 160, top, 320, 250);
   return {
     panel,
     keep: rect(panel.x + 40, panel.y + 54, panel.w - 80, 48),
     awards: rect(panel.x + 40, panel.y + 112, panel.w - 80, 40),
+    // A real button is laid here (main.js), not drawn on the canvas.
+    backup: rect(panel.x + 40, panel.y + 162, panel.w - 80, 44),
   };
 }
 

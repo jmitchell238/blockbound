@@ -93,7 +93,8 @@ const exitState = (page, card, exit) => page.evaluate(([card, exit]) => {
   const clear = [[0.5, 0.5], [0.1, 0.2], [0.9, 0.2], [0.1, 0.8], [0.9, 0.8]]
     .every(([u, v]) => b.contains(document.elementFromPoint(r.x + r.width * u, r.y + r.height * v)));
   const others = [...c.querySelectorAll('button')].filter(e => e !== b && e.offsetParent
-    && /^\W*(back|close|cancel)\b/i.test(e.textContent));
+    // "Back up" saves a copy; it is no way out.
+    && /^\W*(back(?! up)|close|cancel)\b/i.test(e.textContent));
   return {
     at: [r.x, r.y, r.width, r.height].map(Math.round).join(),
     inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5

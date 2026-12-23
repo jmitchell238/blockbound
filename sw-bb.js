@@ -49,6 +49,8 @@ const ASSETS = [
   './js/interact/grapple.js',
   './js/interact/look.js',
   './js/save/characters.js',
+  './js/save/backup.js',
+  './js/ui/backupPanel.js',
   './js/ui/charactersScreen.js',
   './js/ui/colorPicker.js',
   './js/ui/heroPicture.js',

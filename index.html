@@ -148,6 +148,7 @@
   <link rel="modulepreload" href="js/render/tiles.js" />
   <link rel="modulepreload" href="js/render/titleScene.js" />
   <link rel="modulepreload" href="js/render/woodTones.js" />
+  <link rel="modulepreload" href="js/save/backup.js" />
   <link rel="modulepreload" href="js/save/characters.js" />
   <link rel="modulepreload" href="js/save/copies.js" />
   <link rel="modulepreload" href="js/save/save.js" />
@@ -161,6 +162,7 @@
   <link rel="modulepreload" href="js/systems/survival.js" />
   <link rel="modulepreload" href="js/systems/weather.js" />
   <link rel="modulepreload" href="js/textures/textures.js" />
+  <link rel="modulepreload" href="js/ui/backupPanel.js" />
   <link rel="modulepreload" href="js/ui/buildMenu.js" />
   <link rel="modulepreload" href="js/ui/charactersScreen.js" />
   <link rel="modulepreload" href="js/ui/cheatPanel.js" />
@@ -280,6 +282,8 @@
         <div class="mc-worlds-footer menu-foot">
           <button id="btnPlayWorld" class="primary" type="button" disabled>Play Selected World</button>
           <button id="btnWorldAwards" class="secondary" type="button" disabled>Achievements</button>
+          <button id="btnBringIn" class="secondary" type="button">Bring in a world</button>
+          <button id="btnBackupAll" class="secondary" type="button">Back up all worlds</button>
         </div>
       </div>
     </div>
@@ -318,7 +322,11 @@
         </div>
         </div>
         <div class="menu-foot">
-          <button id="btnEditSave" class="primary" type="button">Save Name</button>
+          <p class="backup-when" id="editBackupLine">Backed up: never</p>
+          <div class="edit-foot-row">
+            <button id="btnEditBackup" class="secondary" type="button">Back up this world</button>
+            <button id="btnEditSave" class="primary" type="button">Save Name</button>
+          </div>
         </div>
       </div>
     </div>
@@ -441,6 +449,23 @@
         </div>
       </div>
     </div>
+
+    <!-- BACKUPS (overlay, filled by js/ui/backupPanel.js) -->
+    <div class="screen menu-screen backup-screen hidden" id="backupPanel">
+      <div class="menu-card backup-card" role="dialog" aria-modal="true" aria-labelledby="backupTitle">
+        <header class="menu-head">
+          <button id="btnBackupClose" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title" id="backupTitle">Back Up</h2>
+        </header>
+        <div class="menu-body" aria-live="polite"></div>
+        <div class="menu-foot"></div>
+      </div>
+    </div>
+    <!-- No accept list: a narrow one greys the file out on an iPad. -->
+    <input id="backupFile" class="backup-input" type="file" tabindex="-1" aria-hidden="true" />
+
+    <!-- Over the pause window, where the canvas leaves room for it. -->
+    <button id="btnPauseBackup" class="secondary pause-backup hidden" type="button">Back up this world</button>
 
     <!-- SIGN TEXT EDITOR (overlay) -->
     <div class="screen menu-screen hidden" id="signPanel">

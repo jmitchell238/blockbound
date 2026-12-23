@@ -67,6 +67,9 @@ export const playerById = (lib, id) => (lib.players || []).find(p => p.id === id
 export const activePlayers = (lib) => (lib.players || []).filter(p => !p.removed);
 export const removedPlayers = (lib) => (lib.players || []).filter(p => p.removed);
 export const currentPlayer = (lib) => playerById(lib, lib.playerId);
+/** A character record from outside, made sound. The caller checks its id. */
+export const cleanRecord = (raw) => cleanPlayer(raw, 1);
+
 export const chosenChar = (player) => (player && player.chars[player.chosen]) || null;
 export const chosenLook = (lib) => {
   const c = chosenChar(currentPlayer(lib));

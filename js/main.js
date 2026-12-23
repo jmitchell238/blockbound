@@ -42,6 +42,10 @@ import {
   debugDt, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
+import { makeBackupPanel } from './ui/backupPanel.js';
+import { backedUpWhen } from './save/backup.js';
+import { worldForBackup, activeWorldId, sessionSaveText } from './save/save.js';
+import { pauseLayout } from './render/guideLayout.js';
 
 import { saveOnLeave } from './systems/autosave.js';
 
@@ -98,6 +102,8 @@ let screenName = 'title';
 let openingWorld = false;
 /** The characters screens; made in wireUI. */
 let wardrobe = null;
+/** Backing up and bringing in; made in wireUI. */
+let backups = null;
 /** Resizing empties the canvas, so the held picture has to be painted again. */
 let canvasEmpty = true;
 
@@ -241,6 +247,8 @@ function eventToStage(e) {
 
 function setScreen(name) {
   screenName = name;
+  if (backups) backups.close();
+  syncPauseBackup(null);
   const isPlay = name === 'play';
   document.body.classList.toggle('is-playing', isPlay);
   if (!isPlay) syncBlockSearch(null);
@@ -306,6 +314,38 @@ function syncTurnButton(session) {
     placeChrome(cv);
   }
 }
+
+/** 'Back up this world' on the pause window, never in a shrine's room. */
+function syncPauseBackup(s) {
+  const btn = document.getElementById('btnPauseBackup');
+  const show = !!(screenName === 'play' && s && s.paused && !s.shrine && !s.noSave && !backups.isOpen && !wardrobe.isOpen);
+  btn.classList.toggle('hidden', !show);
+  if (!show) return;
+  const r = pauseLayout(W, H).backup;
+  const at = `left:${r.x / W * 100}%;top:${r.y / H * 100}%;width:${r.w / W * 100}%;height:${r.h / H * 100}%`;
+  if (btn.dataset.at !== at) {
+    btn.dataset.at = at;
+    btn.style.cssText = at;
+  }
+}
+
+/** The open world exactly as it is now, without saving over anything. */
+function playingWorld() {
+  const s = getSession();
+  const meta = getWorldMeta(activeWorldId);
+  const t = s.stats;
+  return [{
+    id: activeWorldId,
+    meta: {
+      ...meta, lastPlayed: Date.now(), difficultyId: s.difficultyId,
+      blocksMined: t.blocksMined | 0, distanceWalked: t.distanceWalked || 0,
+      circumnavigations: t.circumnavigations | 0, milestones: t.milestones | 0,
+    },
+    save: sessionSaveText(s.world, s.player, s.inv, s.timeOfDay, s.ents),
+  }];
+}
+
+const storedWorld = (id) => ({ id, ...worldForBackup(id) });
 
 /**
  * The undo button only exists while there is a build to take back.
@@ -631,6 +671,11 @@ function renderWorldList() {
     nameEl.className = 'world-card-name';
     nameEl.textContent = w.name || 'World';
 
+    const backedEl = document.createElement('span');
+    backedEl.className = 'world-card-backup';
+    const backed = backedUpWhen(w.backedUpAt);
+    backedEl.textContent = backed === 'never' ? 'Never backed up' : 'Backed up ' + backed;
+
     const modeEl = document.createElement('span');
     const diff = getDifficulty(w.difficultyId);
     modeEl.className = 'world-card-mode ' + diff.id;
@@ -646,6 +691,7 @@ function renderWorldList() {
     body.appendChild(nameEl);
     body.appendChild(modeEl);
     body.appendChild(metaEl);
+    body.appendChild(backedEl);
 
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
@@ -686,6 +732,7 @@ function renderWorldList() {
 
 function updateWorldActionButtons() {
   const has = !!selectedListId;
+  document.getElementById('btnBackupAll').disabled = !listWorlds().length;
   const awards = document.getElementById('btnWorldAwards');
   if (awards) awards.disabled = !has;
   const play = document.getElementById('btnPlayWorld');
@@ -721,7 +768,13 @@ function showEditWorld(id) {
     ].filter(Boolean).join(' · ');
   }
   if (hint) hint.textContent = 'Copy this seed to recreate the same terrain in a new world.';
+  updateBackupLine();
   setScreen('edit');
+}
+
+function updateBackupLine() {
+  const meta = getWorldMeta(editingWorldId);
+  if (meta) document.getElementById('editBackupLine').textContent = 'Backed up: ' + backedUpWhen(meta.backedUpAt);
 }
 
 function saveEditName() {
@@ -1039,7 +1092,7 @@ function closeMenuPanels() {
 
 /** A panel with its own typing or buttons is up, so game keys wait. */
 function textPanelOpen() {
-  return ['signPanel', 'prefabsPanel', 'screenChars', 'cheatPanel', 'debugPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
+  return ['signPanel', 'prefabsPanel', 'screenChars', 'cheatPanel', 'debugPanel', 'backupPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
 /** Keep the real search input over the box drawn in the Creative window. */
@@ -1078,7 +1131,7 @@ function syncChromeForPanels(session) {
   const ui = session && session.ui;
   const builds = !document.getElementById('prefabsPanel').classList.contains('hidden');
   // Look and the sign box are on the stage, which the buttons float above.
-  const open = builds || menuPanelOpen() || wardrobe.isOpen || !document.getElementById('signPanel').classList.contains('hidden') || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
+  const open = builds || menuPanelOpen() || wardrobe.isOpen || backups.isOpen || !document.getElementById('signPanel').classList.contains('hidden') || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1343,6 +1396,7 @@ function frameBody(now) {
     syncTouchActButton(s);
     syncTurnButton(s);
     syncUndoBuildButton(s);
+    syncPauseBackup(s);
     syncSignPanel();
     syncChromeForPanels(s);
     if (ctx) {
@@ -1437,6 +1491,42 @@ function wireUI() {
   document.getElementById('btnPlayWorld').addEventListener('click', () => {
     playSelectedWorld();
   });
+  backups = makeBackupPanel({
+    root: document.getElementById('backupPanel'),
+    input: document.getElementById('backupFile'),
+    onChange: () => {
+      if (screenName === 'worlds') renderWorldList();
+      else if (screenName === 'edit') updateBackupLine();
+    },
+    onBrought: (id) => {
+      selectedListId = id;
+      renderWorldList();
+      const grid = document.getElementById('worldGrid');
+      const card = grid.querySelector('.world-card.selected');
+      if (card) grid.scrollTop = card.offsetTop - grid.offsetTop;
+    },
+  });
+  document.getElementById('btnBringIn').addEventListener('click', () => backups.pick());
+  document.getElementById('btnBackupAll').addEventListener('click', () => {
+    backups.backup(() => listWorlds().map(w => storedWorld(w.id)));
+  });
+  document.getElementById('btnEditBackup').addEventListener('click', () => {
+    backups.backup(() => [storedWorld(editingWorldId)]);
+  });
+  document.getElementById('btnPauseBackup').addEventListener('click', () => backups.backup(playingWorld));
+  // Ahead of the game's keys, which would swallow these.
+  window.addEventListener('keydown', e => {
+    if (backups.isOpen) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      backups.close();
+    } else {
+      const s = screenName === 'play' ? getSession() : null;
+      const onIt = document.activeElement?.id === 'btnPauseBackup' && (e.key === 'Enter' || e.key === ' ');
+      if (!s || !s.paused || !(e.key === 'Tab' || onIt)) return;
+    }
+    e.stopImmediatePropagation();
+  }, true);
   document.getElementById('btnWorldAwards').addEventListener('click', async () => {
     await playSelectedWorld();
     openAwards();
@@ -1619,6 +1709,9 @@ function wireUI() {
     if (inside && inside.shrine) inside.shrine.leave();
     const s = getSession();
     if (s) saveSession(s);
+    // Put the game away. Left behind, Back on the title screen wrote it over
+    // whichever world had been picked in the list since.
+    enterMenu();
     showWorlds();
   });
   bindPlayChrome('btnResetRoom', () => {
