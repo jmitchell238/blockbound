@@ -10,7 +10,8 @@ export const ROOM_MAX = 400;
 /** Share of the room that may be without a back wall (two tiles at least). */
 const BARE_ALLOWED = 0.1;
 
-const LIGHTS = new Set([BLOCK.TORCH, BLOCK.LANTERN, BLOCK.CAMPFIRE, BLOCK.WALL_LAMP, BLOCK.CANDLE]);
+const LIGHTS = new Set([BLOCK.TORCH, BLOCK.LANTERN, BLOCK.CAMPFIRE, BLOCK.WALL_LAMP, BLOCK.CANDLE,
+  BLOCK.PAPER_LANTERN, BLOCK.STONE_LANTERN]);
 const isDoor = (id) => oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP;
 
 /** Walls, floors and roofs. Doors count as closed whether open or not. */

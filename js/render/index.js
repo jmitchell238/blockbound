@@ -1689,6 +1689,10 @@ function collectEmitters(world, startTX, startTY, tilesX, tilesY) {
         power = 1.05; reach = 11; kind = 'lantern';
       } else if (id === BLOCK.CANDLE) {
         power = 0.6; reach = 7; kind = 'torch';
+      } else if (id === BLOCK.PAPER_LANTERN) {
+        power = 0.9; reach = 9; kind = 'paper';
+      } else if (id === BLOCK.STONE_LANTERN) {
+        power = 0.6; reach = 7; kind = 'lantern';
       } else {
         continue;
       }
@@ -1782,6 +1786,7 @@ const BLOOM = {
   lava: { g: 90, b: 20, core: 0.16, mid: 2.1, out: 3.8 },
   fire: { g: 90, b: 20, core: 0.16, mid: 2.1, out: 3.8 },
   furnace: { g: 110, b: 28, core: 0.1, mid: 1.5, out: 2.6 },
+  paper: { g: 95, b: 45, core: 0.16, mid: 2, out: 3.6 },
 };
 
 function drawEmitterBlooms(ctx, world, cam, ts, emitters, now) {

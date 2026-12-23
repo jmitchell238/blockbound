@@ -100,6 +100,11 @@ export const BLOCK = {
   // The two conifers, each with its own wood (PINE_LEAVES is 125 above).
   PINE_WOOD: 137, SPRUCE_WOOD: 138, SPRUCE_LEAVES: 139, SNOWY_SPRUCE_LEAVES: 140,
   CACTUS: 141, PINE_SAPLING: 142, SPRUCE_SAPLING: 143,
+  // East Asian building (ids 144-159), what the Bamboo Forest villages are made of.
+  JADE_ROOF: 144, JADE_ROOF_L: 145, SLATE_ROOF: 146, SLATE_ROOF_L: 147,
+  JADE_TILES: 148, SLATE_TILES: 149, JADE_EAVE: 150, SLATE_EAVE: 151, ROOF_RIDGE: 152,
+  PLASTER: 153, PAPER_SCREEN: 154, PAPER_LANTERN: 155, STONE_LANTERN: 156,
+  RED_POST: 157, RED_BRIDGE: 158, GARDEN_TREE: 159,
 
   // Everything made of wood, again in pine and spruce (ids 160 and 180 up); see WOODEN.
   PINE_PLANKS: 160, PINE_DOOR: 161, PINE_DOOR_TOP: 162, PINE_FENCE: 163, PINE_HALF: 164,
@@ -260,7 +265,8 @@ BENCHES.slice(1).forEach((id, i) => {
 export const benchLevel = (id) => BENCHES.indexOf(id) + 1;
 export const isBench = (id) => benchLevel(id) > 0;
 /** Clear or stained: light, sky and neighbors treat them alike. */
-export const isGlass = (id) => id === BLOCK.GLASS || (id >= BLOCK.RED_GLASS && id <= BLOCK.BLUE_GLASS);
+export const isGlass = (id) => id === BLOCK.GLASS || (id >= BLOCK.RED_GLASS && id <= BLOCK.BLUE_GLASS)
+  || id === BLOCK.PAPER_SCREEN;
 
 for (const [id, name, color, top] of [
   [BLOCK.PINE_LEAVES, 'Pine Leaves', '#678c30', '#80a840'],
@@ -318,6 +324,28 @@ BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops
 export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up'
   ? BLOCK_META[id].left || id + 4 : id);
 
+// Tiled roofs. `roof` is the colour of the glaze; the pictures are in render/eastArt.js.
+for (const [roof, name, color, up, down, eave, tiles] of [
+  ['jade', 'Jade', '#2f8a70', BLOCK.JADE_ROOF, BLOCK.JADE_ROOF_L, BLOCK.JADE_EAVE, BLOCK.JADE_TILES],
+  ['slate', 'Slate', '#46536a', BLOCK.SLATE_ROOF, BLOCK.SLATE_ROOF_L, BLOCK.SLATE_EAVE, BLOCK.SLATE_TILES],
+]) {
+  const piece = (id, label, shape, drops, more) => {
+    BLOCK_META[id] = { name: name + ' ' + label, solid: true, shape, mine: 0.6, drops, color, roof, ...more };
+  };
+  piece(up, 'Roof', 'up', up, { left: down });
+  piece(down, 'Roof', 'down', up);
+  piece(eave, 'Eave', 'half', eave, { eave: true });
+  decor(tiles, name + ' Roof Tiles', color, 0.6, { solid: true, thin: false, cube: true, roof });
+}
+BLOCK_META[BLOCK.ROOF_RIDGE] = { name: 'Roof Ridge', solid: true, shape: 'half', mine: 0.6, drops: BLOCK.ROOF_RIDGE, color: '#2c3644', roof: 'ridge' };
+decor(BLOCK.PLASTER, 'Plaster Wall Block', '#ece0c6', 0.5, { solid: true, thin: false, cube: true });
+decor(BLOCK.PAPER_SCREEN, 'Paper Screen', '#f4ead2', 0.3, { solid: true, thin: false, cube: true });
+decor(BLOCK.PAPER_LANTERN, 'Paper Lantern', '#e0433a', 0.2, { mount: true, light: 12 });
+decor(BLOCK.STONE_LANTERN, 'Stone Lantern', '#a9b0ba', 0.6, { light: 9 });
+decor(BLOCK.RED_POST, 'Red Post', '#b23a2e', 0.4);
+// A half-height deck with its rail: up and over without a jump.
+decor(BLOCK.RED_BRIDGE, 'Garden Bridge', '#c2412f', 0.3, { solid: true, shape: 'half', bridge: true });
+decor(BLOCK.GARDEN_TREE, 'Garden Tree Trunk', '#6e4c3c', 0.5);
 // Last, so each is a copy of the finished oak one: only the name, colors and ids differ.
 const TIMBER = {
   pine: { name: 'Pine', color: '#c66a32', top: '#e08a4a', sill: '#b4602c' },

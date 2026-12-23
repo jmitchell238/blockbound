@@ -197,6 +197,7 @@ const BLOCK_USES = {
   ...Object.fromEntries(SHAPE_MATS.flatMap((m, i) => [
     [BLOCK.HALF_WOOD + i, 'Walk up onto it'], [BLOCK.SLOPE_WOOD + i, 'Faces the way you face'],
   ])),
+  [BLOCK.BAMBOO]: 'Red pandas love to munch it',
   [BLOCK.ARCH_STONE]: 'A curve under a roof or bridge',
   [BLOCK.ARCH_BRICK]: 'A curve under a roof or bridge',
   [BLOCK.VINE]: 'Hangs down. You can climb it',

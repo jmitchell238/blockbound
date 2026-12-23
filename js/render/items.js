@@ -536,6 +536,7 @@ function paintWall(g, kind) {
     pine: ['#b05a2c', '#63280f'], spruce: ['#584036', '#2a1b16'],
     wood: ['#9a7446', '#5a3d20'], stone: ['#848c9c', '#4a505e'], brick: ['#a8503f', '#5a2a22'],
     glass: ['#b9e2f7', '#5c86a4'], sand: ['#c7ac68', '#86703c'], dirt: ['#7a5436', '#4a3020'],
+    plaster: ['#e8dcbc', '#b49c70'], screen: ['#f7efd6', '#8a5e3c'], timber: ['#e0d2ae', '#6d432a'], moon: ['#e0d2ae', '#6d432a'],
   }[kind];
   const bar = (x, y, w, h, color) => {
     shape(g, (c) => { c.rect(x, y, w, h); }, color, 0.035);
@@ -554,6 +555,9 @@ function paintWall(g, kind) {
     [0.14, ...rows].forEach((y, i) => {
       for (const x of i % 2 ? [0.36, 0.64] : [0.5]) seg(x, y, x, rows[i] || 0.76);
     });
+  } else if (kind === 'screen') {
+    for (const x of [0.36, 0.5, 0.64]) seg(x, 0.14, x, 0.76);
+    for (const y of [0.34, 0.54]) seg(0.14, y, 0.86, y);
   } else if (kind === 'sand') {
     for (const y of [0.34, 0.55]) seg(0.14, y, 0.86, y);
   }
@@ -566,12 +570,17 @@ function paintWall(g, kind) {
   } else if (kind === 'glass') {
     stroke(g, (c) => { c.moveTo(0.3, 0.45); c.lineTo(0.5, 0.25); c.moveTo(0.36, 0.6); c.lineTo(0.66, 0.3); }, '#ffffff', 0.06);
   }
+  if (kind === 'timber') bar(0.43, 0.14, 0.14, 0.62, '#7a4a2c');
+  if (kind === 'moon') {
+    shape(g, (c) => { c.arc(0.5, 0.45, 0.25, 0, Math.PI * 2); }, '#a8cbd6', 0.06);
+    stroke(g, (c) => { c.moveTo(0.5, 0.2); c.lineTo(0.5, 0.7); c.moveTo(0.25, 0.45); c.lineTo(0.75, 0.45); }, '#6d432a', 0.045);
+  }
   bar(0.06, 0.08, 0.12, 0.84, post);
   bar(0.82, 0.08, 0.12, 0.84, post);
   bar(0.18, 0.08, 0.64, 0.09, rail);
   bar(0.18, 0.74, 0.64, 0.16, skirt);
 }
-for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', 'pine', 'spruce']) PAINT['wall_' + k] = (g) => paintWall(g, k);
+for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', 'pine', 'spruce', 'plaster', 'screen', 'timber', 'moon']) PAINT['wall_' + k] = (g) => paintWall(g, k);
 
 function paintArmour(g, piece, m) {
   if (piece === 'helmet') {

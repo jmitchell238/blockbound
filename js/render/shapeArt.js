@@ -1,6 +1,7 @@
 /** Half blocks, slopes and arches, painted from the full block's own material. */
 import { BLOCK_META, SHAPE_MATS } from '../content/blocks.js';
 import { getPatch, patchCell, mipFor } from './tiles.js';
+import { drawEastShape } from './eastArt.js';
 
 /** Fill the current path with the material, lined up with its neighbours. */
 function fillMaterial(g, mat, x, y, w, h, wx, ty) {
@@ -42,6 +43,7 @@ function corner(g, mat, box, side, width, dir) {
  */
 export function drawShape(g, id, x, y, w, h, wx = 0, ty = 0, held = null) {
   const meta = BLOCK_META[id];
+  if (meta.roof || meta.bridge) return drawEastShape(g, meta, x, y, w, h, held);
   const mat = meta.material || SHAPE_MATS[meta.mat];
   if (meta.shape === 'arch') {
     const box = [x, y, w, h, wx, ty];

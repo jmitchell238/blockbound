@@ -20,7 +20,7 @@ globalThis.localStorage ||= {
 const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
 const C = await load('js/core/constants.js');
-const { BLOCK, BLOCK_META, isPlatform, isLeaves } = await load('js/content/blocks.js');
+const { BLOCK, BLOCK_META, isPlatform, isLeaves, oakOf } = await load('js/content/blocks.js');
 const V = await load('js/world/villages.js');
 const H = await load('js/world/house.js');
 const M = await load('js/interact/meta.js');
@@ -83,7 +83,8 @@ await section('it all stands up', () => {
         }
         if (Math.abs(W.wrapDeltaX(v.cx, xs[i])) < v.half) {
           if (at(i, v.g) === BLOCK.AIR || at(i, v.g + 1) === BLOCK.AIR) gaps++;
-          if (at(i, v.g) === BLOCK.WATER && !isPlatform(at(i, v.g - 1))) wet++;
+          // Water under the street has a lid or a bridge to walk over.
+          if (at(i, v.g) === BLOCK.WATER && !isPlatform(at(i, v.g - 1)) && !BLOCK_META[at(i, v.g - 1)].bridge) wet++;
         }
       }
       // Every house is a real house.
@@ -111,7 +112,7 @@ await section('it all stands up', () => {
       }
       for (let i = 0; i < v.w; i++) {
         for (let y = v.g - 8; y < v.g; y++) {
-          if (at(i, y) !== BLOCK.DOOR) continue;
+          if (oakOf(at(i, y)) !== BLOCK.DOOR) continue;
           doors++;
           if (!from.has(xs[i] + ',' + (y + 1))) unreached++;
         }

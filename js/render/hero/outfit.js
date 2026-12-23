@@ -123,6 +123,22 @@ export function drawTopDetail(ctx, C, top, torso) {
     }
     ctx.stroke();
     ctx.restore();
+  } else if (top === 5) {
+    // A cross-collared robe: one side folded over the other, and a wide sash.
+    const band = (pts, width, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      ctx.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+      ctx.stroke();
+    };
+    band([0.074, -0.252, 0.05, -0.19, 0.012, -0.165], 0.03, C.stripe);
+    band([-0.04, -0.258, 0.02, -0.17, 0.082, -0.092], 0.04, OUT);
+    band([-0.04, -0.258, 0.02, -0.17, 0.082, -0.092], 0.028, C.stripe);
+    band([-0.092, -0.068, 0.005, -0.038, 0.096, -0.068], 0.062, OUT);
+    band([-0.09, -0.068, 0.005, -0.04, 0.094, -0.068], 0.048, C.accent);
+    band([0.04, -0.052, 0.046, -0.01, 0.036, 0.022], 0.016, C.stripe);
   } else if (top === 4) {
     // Dress: a sash and a little collar.
     ctx.strokeStyle = C.accent;

@@ -75,10 +75,9 @@ import { toast } from '../ui/toast.js';
 import { updateSurvival } from '../systems/survival.js';
 import {
   noteSign, forgetSign, notePlaced, noteCooked, moveIn, syncWalkers, stepWalker, tendHouses, checkResident,
-  residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning,
+  residents, residentName, walkerNear, walkerAtTile, doTrade, isNight, isMorning, tradesOf,
 } from '../interact/villagers.js';
 import { tickVillages } from '../interact/townsfolk.js';
-import { villagerOf } from '../content/villagers.js';
 import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
 import { updateCamera, clampCamY } from '../systems/camera.js';
@@ -1717,7 +1716,8 @@ function animalTap(s, a) {
     const held = selectedSlot(inv);
     if (held && isWeapon(held.id) && !a.fed) return false;
     toast(ui, a.kind === 'chicken' ? 'Hold some seeds to feed it'
-      : a.kind === 'donkey' ? 'Hold a Carrot to feed it' : 'Hold some Wheat to feed it');
+      : a.kind === 'donkey' ? 'Hold a Carrot to feed it'
+      : a.kind === 'redpanda' ? 'Hold some Bamboo to feed it' : 'Hold some Wheat to feed it');
     return true;
   }
   if (Math.hypot(wrapDeltaX(player.x, a.x), player.y - a.y) < 2.8) return doAnimal(s, a);
@@ -2573,7 +2573,7 @@ function folkPointer(s, x, y, phase) {
   if (!h || key !== pressed) return true;
   if (h.kind === 'close') ui.folkOpen = null;
   else if (h.kind === 'trade') {
-    const trade = villagerOf(ui.folkOpen.kind).trades[h.i];
+    const trade = tradesOf(ui.folkOpen.resident)[h.i];
     const why = doTrade(s.inv, trade, itemName);
     if (why) toast(ui, why);
     else {

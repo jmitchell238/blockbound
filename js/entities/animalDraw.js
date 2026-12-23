@@ -23,7 +23,7 @@ function makeSurface(w, h) {
 }
 
 /** Draw `paint(g)`, which stays inside the box, from the store when there is a canvas. */
-function chunk(ctx, m, name, x, y, w, h, paint) {
+export function chunk(ctx, m, name, x, y, w, h, paint) {
   const at = m.hurtT > 0 || typeof ctx.getTransform !== 'function' ? null : ctx.getTransform();
   // A little over the screen's own sharpness, so a turned head stays crisp.
   const ppu = at ? Math.ceil(Math.hypot(at.a, at.b) * 1.3 * 4) / 4 : 0;
@@ -55,7 +55,7 @@ function chunk(ctx, m, name, x, y, w, h, paint) {
 }
 
 /** How far the head is down (0..1) while eating, with a little chewing. */
-function pose(m) {
+export function pose(m) {
   const v = vitals(m);
   const eating = m.state === 'eat';
   const walking = !!m.moving;
@@ -69,14 +69,14 @@ function pose(m) {
 }
 
 /** A leg from hip to foot; `off` is its place in the walk cycle. */
-function leg(ctx, p, hx, hy, off, width, color, hoof) {
+export function leg(ctx, p, hx, hy, off, width, color, hoof) {
   const [sx, sy] = p.walking ? footAt(p.phase + off, 20, 10, 0.6) : [0, 0];
   const foot = [hx + sx, -5 + sy];
   limb(ctx, [[hx, hy], foot], width, color);
   if (hoof) limb(ctx, [[foot[0], foot[1] - 1], [foot[0] + 2, foot[1] + 1]], width, hoof);
 }
 
-function collar(ctx, m, x, y, rx, ry, rot) {
+export function collar(ctx, m, x, y, rx, ry, rot) {
   ctx.save();
   ctx.translate(x, y);
   chunk(ctx, m, 'collar' + rx + ',' + ry + ',' + rot, -24, -24, 48, 56, (g) => paintCollar(g, 0, 0, rx, ry, rot));
@@ -89,7 +89,7 @@ function paintCollar(ctx, x, y, rx, ry, rot) {
   part(ctx, (c) => oval(c, x, y + ry + 3, 4.5, 4.5), '#ffd24a', '#d99a1e');
 }
 
-function hearts(ctx, m, top) {
+export function hearts(ctx, m, top) {
   if (!(m.loveT > 0)) return;
   const t = 1.4 - m.loveT;
   for (let i = 0; i < 3; i++) {

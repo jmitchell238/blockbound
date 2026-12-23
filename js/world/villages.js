@@ -10,6 +10,10 @@ import { VILLAGERS } from '../content/villagers.js';
 import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
 import { WORLD_H, SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
+import {
+  EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves,
+} from './eastVillage.js';
+import { EAST_NAMES, EAST_LOOKS, eastVillageNames } from '../content/eastFolk.js';
 
 /** No village ground this close (in columns) to where the player starts. */
 export const SPAWN_CLEAR = 60;
@@ -65,7 +69,12 @@ const GAP = 2;
 
 const pickOf = (rng, list) => list[Math.floor(rng() * list.length)];
 
-function makeLayout(rng, cottages) {
+function makeLayout(rng, cottages, east) {
+  if (east) {
+    const plots = eastPlots(rng, cottages);
+    const built = EAST_END * 2 + plots.reduce((n, p) => n + p.w, 0) + EAST_GAP * (plots.length - 1);
+    return { plots, built, cottages, east };
+  }
   const plan = PLANS[cottages].slice();
   if (rng() < 0.5) plan.reverse();
   const plots = plan.map((type) => {
@@ -368,28 +377,44 @@ function build(world, p, sv, rng, site, layout, name, used) {
   dropLooseLeaves(p, gx0, gw, SKY_LIMIT, g + margin);
 
   const palette = PALETTES[bio];
+  const east = !!layout.east;
+  const roofs = east ? eastRoofs(rng) : null;
   const path = bio === 1 ? BLOCK.STONE : BLOCK.SANDSTONE;
   for (let i = 0; i < built; i++) p.set(x0 + i, g, path);
 
   const homes = [];
-  let x = x0 + END;
+  const gap = east ? EAST_GAP : GAP;
+  let x = x0 + (east ? EAST_END : END);
   const shift = Math.floor(rng() * palette.length);
   layout.plots.forEach((plot, k) => {
-    if (plot.type === 'C') homes.push(cottage(p, rng, x, g, plot, STYLES[palette[(shift + homes.length) % palette.length]]));
+    if (east && plot.type === 'C') homes.push(eastHouse(p, rng, x, g, plot, roofs[homes.length % 2], pot));
+    else if (east && plot.type === 'well') eastWell(p, x, g, roofs[0]);
+    else if (east && plot.type === 'stall') eastStall(p, rng, x, g, roofs[1], pot);
+    else if (east && plot.type === 'garden') eastGarden(p, x, g);
+    else if (plot.type === 'C') homes.push(cottage(p, rng, x, g, plot, STYLES[palette[(shift + homes.length) % palette.length]]));
     else if (plot.type === 'well') well(p, x, g, STYLES[palette[shift]]);
     else if (plot.type === 'field') field(p, rng, x, g, plot.w);
     else pen(p, x, g, plot.w, bio);
     plot.x = x;
     x += plot.w;
     if (k < layout.plots.length - 1) {
-      if (k % 2 === 1) lampPost(p, x, g);
-      x += GAP;
+      if (east) eastBetween(p, x, g, k);
+      else if (k % 2 === 1) lampPost(p, x, g);
+      x += gap;
     }
   });
-  sign(p, x0 + 1, g, name);
-  lampPost(p, x0 + 3, g);
-  lampPost(p, x0 + built - 4, g);
-  sign(p, x0 + built - 2, g, name);
+  if (east) {
+    eastGroves(p, rng, world.surface, x0, built, margin + EDGE);
+    for (const at of [x0, x0 + built - 6]) {
+      eastGate(p, at, g, roofs[0]);
+      sign(p, at + 2, g, name);
+    }
+  } else {
+    sign(p, x0 + 1, g, name);
+    lampPost(p, x0 + 3, g);
+    lampPost(p, x0 + built - 4, g);
+    sign(p, x0 + built - 2, g, name);
+  }
 
   const chestHome = pickOf(rng, homes);
   const { x: cx, y: cy } = chestHome.chest;
@@ -402,12 +427,15 @@ function build(world, p, sv, rng, site, layout, name, used) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
+  const looks = EAST_LOOKS.map((_, i) => i);
   const folk = homes.slice(0, kinds.length).map((h, i) => {
-    const pool = FOLK_NAMES[kinds[i]];
+    const pool = east ? EAST_NAMES : FOLK_NAMES[kinds[i]];
     let n = Math.floor(rng() * pool.length);
     for (let t = 0; t < pool.length && used.has(pool[n]); t++) n = (n + 1) % pool.length;
     used.add(pool[n]);
-    return { kind: kinds[i], sx: p.wrap(h.home.x), sy: h.home.y, name: pool[n], village: true };
+    const f = { kind: kinds[i], sx: p.wrap(h.home.x), sy: h.home.y, name: pool[n], village: true };
+    if (east) f.wear = looks.splice(Math.floor(rng() * looks.length), 1)[0];
+    return f;
   });
   const animals = layout.plots.find(q => q.type === 'pen');
 
@@ -417,6 +445,7 @@ function build(world, p, sv, rng, site, layout, name, used) {
     cx: p.wrap(x0 + (built >> 1)), half: Math.ceil(built / 2),
     pen: [p.wrap(animals.x + 1), animals.w - 2],
     chest, folk,
+    ...(east ? { style: 'bamboo' } : {}),
   };
 }
 
@@ -437,6 +466,7 @@ export function placeVillages(world) {
   const list = [];
   const names = [];
   for (const a of FIRST) for (const b of LAST) names.push(a + ' ' + b);
+  const eastNames = eastVillageNames();
   const used = new Set();
 
   const clearOfStart = (c, built) => gapOf(w, c, spawn) - built / 2 > SPAWN_CLEAR + 16;
@@ -446,15 +476,16 @@ export function placeVillages(world) {
   const apart = Math.max(150, share / 2);
   const free = (c, built) => clearOfStart(c, built) && list.every(v => gapOf(w, c, v.cx) >= apart);
 
-  const put = (find) => {
+  const put = (find, east = false) => {
     // Fewer cottages fit where the ground is rougher.
-    const most = small ? 3 : 2 + Math.floor(rng() * 4);
+    const most = small ? 3 : 2 + Math.floor(rng() * (east ? 3 : 4));
     for (const limit of [FLAT, ROUGH]) {
       for (let cottages = most; cottages >= 2; cottages--) {
-        const layout = makeLayout(rng, cottages);
+        const layout = makeLayout(rng, cottages, east);
         const site = find(layout.built, limit);
         if (!site) continue;
-        const name = names.splice(Math.floor(rng() * names.length), 1)[0];
+        const pool = east ? eastNames : names;
+        const name = pool.splice(Math.floor(rng() * pool.length), 1)[0];
         const v = build(world, p, sv, rng, site, layout, name, used);
         list.push(v);
         // Later villages see the new ground and keep their distance.
@@ -468,17 +499,23 @@ export function placeVillages(world) {
   // One village of every world stands in a Bamboo Forest, the first if it can.
   const inBamboo = (c, built) => free(c, built)
     && [-built / 2, 0, built / 2].every(d => world.biome[p.wrap(Math.round(c + d))] === BAMBOO_BIOME);
+  // Away from the Bamboo Forest, so that its buildings are only ever its own.
+  const bambooAt = (c) => world.biome[p.wrap(Math.round(c))] === BAMBOO_BIOME;
+  const open = (c, built) => free(c, built) && !bambooAt(c);
   // The first is a fair walk from the start.
-  const first = put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, inBamboo))
-    || put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, free))
+  const first = put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, inBamboo), true)
+    || put((built, limit) => search(sv, world, rng, spawn, near[0], near[1], built, limit, open))
     || put((built, limit) => search(sv, world, rng, spawn, 0, w >> 1, built, limit, free));
   // The rest share out the way round.
   const from = first ? first.cx : spawn;
   for (let n = 1; n < target; n++) {
     const at = from + Math.round(n * share);
     const reach = Math.floor(share / 3);
-    const farther = (c, built) => free(c, built) && (!first || gapOf(w, c, spawn) > near[1]);
-    put((built, limit) => search(sv, world, rng, at, 0, reach, built, limit, farther));
+    const far = (c) => !first || gapOf(w, c, spawn) > near[1];
+    const farther = (c, built) => open(c, built) && far(c);
+    const bamboo = (c, built) => inBamboo(c, built) && far(c);
+    put((built, limit) => search(sv, world, rng, at, 0, reach, built, limit, bamboo), true)
+      || put((built, limit) => search(sv, world, rng, at, 0, reach, built, limit, farther));
   }
   if (list.length) world.meta.villages = list;
 }
@@ -506,7 +543,8 @@ export function packVillages(list) {
     name: String(v.name || 'Village'), found: v.found ? 1 : 0,
     x: v.x, w: v.w, g: v.g, cx: v.cx, half: v.half, pen: v.pen, chest: v.chest,
     folk: (v.folk || []).filter(f => f && known.has(f.kind))
-      .map(f => ({ kind: f.kind, sx: f.sx, sy: f.sy, name: f.name })),
+      .map(f => ({ kind: f.kind, sx: f.sx, sy: f.sy, name: f.name, ...(Number.isInteger(f.wear) ? { wear: f.wear } : {}) })),
+    ...(v.style === 'bamboo' ? { style: v.style } : {}),
   }));
   return out.length ? out : undefined;
 }

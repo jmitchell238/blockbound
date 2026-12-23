@@ -4,7 +4,7 @@
  */
 import { BLOCK, inWood } from './blocks.js';
 
-export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, DIRT: 6, PINE: 7, SPRUCE: 8 };
+export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, DIRT: 6, PINE: 7, SPRUCE: 8, PLASTER: 9, SCREEN: 10, TIMBER: 11, MOON: 12 };
 
 /** kind -> item id, display name and the front block it is made from. */
 export const WALL_TYPES = {
@@ -16,6 +16,10 @@ export const WALL_TYPES = {
   [WALL.DIRT]:  { item: 'wall_dirt', name: 'Dirt Wall', from: BLOCK.DIRT, color: '#5c3d26' },
   [WALL.PINE]:  { item: 'wall_pine', name: 'Pine Wall', from: inWood(BLOCK.PLANKS, 'pine'), color: '#8a4824' },
   [WALL.SPRUCE]: { item: 'wall_spruce', name: 'Spruce Wall', from: inWood(BLOCK.PLANKS, 'spruce'), color: '#46332c' },
+  [WALL.PLASTER]: { item: 'wall_plaster', name: 'Plaster Wall', from: BLOCK.PLASTER, color: '#d6c9ab' },
+  [WALL.SCREEN]: { item: 'wall_screen', name: 'Screen Wall', from: BLOCK.PAPER_SCREEN, color: '#ded3b4' },
+  [WALL.TIMBER]: { item: 'wall_timber', name: 'Timber Post Wall', from: BLOCK.SPRUCE_WOOD, color: '#b8a07c' },
+  [WALL.MOON]: { item: 'wall_moon', name: 'Moon Window', from: BLOCK.RED_POST, color: '#c9b48e' },
 };
 
 export const WALL_ITEMS = Object.values(WALL_TYPES).map(t => t.item);

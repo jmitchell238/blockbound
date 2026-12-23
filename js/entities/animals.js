@@ -1,5 +1,5 @@
 /**
- * Sheep, chickens and cows. y = feet. Wild ones come and go like rabbits; fed
+ * Sheep, chickens, cows, donkeys and red pandas. y = feet. Wild ones come and go like rabbits; fed
  * ones turn tame, are saved, and give gifts timed by world.meta.clock.
  */
 import { WORLD_H } from '../core/constants.js';
@@ -10,13 +10,20 @@ import { getTile, getWall, wrapX, wrapDeltaX } from '../world/index.js';
 import { blocksWay } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep } from '../world/shapes.js';
 import { addItem, swapItem, selectedSlot } from '../inventory/inventory.js';
+import { isBambooForest } from '../world/land.js';
 
 export const ANIMALS = {
   sheep:   { name: 'Sheep', w: 0.9, h: 0.8, speed: 1.0, hp: 8, gift: 'wool', count: 2, wait: 240 },
   chicken: { name: 'Chicken', w: 0.5, h: 0.55, speed: 1.2, hp: 8, gift: 'egg', count: 1, wait: 200 },
   cow:     { name: 'Cow', w: 1.1, h: 1.0, speed: 0.85, hp: 8, gift: 'bucket_milk', count: 1, wait: 150 },
   donkey:  { name: 'Donkey', w: 1.1, h: 1.28, speed: 1.1, hp: 8 },
+  // Bamboo Forest only. No gift: a friend to pet.
+  redpanda: { name: 'Red Panda', w: 0.85, h: 0.78, speed: 0.9, hp: 8 },
 };
+export const PANDA_NAMES = ['Momo', 'Tofu', 'Mochi', 'Maple', 'Sesame', 'Peaches', 'Biscuit', 'Clover',
+  'Ginger', 'Plum', 'Acorn', 'Pumpkin', 'Hazel', 'Poppy', 'Rusty', 'Dumpling', 'Juniper', 'Honey',
+  'Pepper', 'Apricot', 'Noodle', 'Sunny', 'Berry', 'Pebble'];
+export const PANDA_WILD = 3;
 export const ANIMAL_KINDS = Object.keys(ANIMALS);
 export const MAX_TAME = 24;
 export const WILD_CAP = 5;
@@ -24,8 +31,8 @@ const NEAR = 40;       // they appear within this
 const GONE = 70;       // wild ones this far away wander off for good
 const SIM = 60;        // further than this, nothing moves
 
-export const likes = (kind, item) => (kind === 'chicken' ? SEED_ITEMS.includes(item)
-  : item === (kind === 'donkey' ? 'carrot' : 'wheat'));
+const FOOD_OF = { sheep: 'wheat', cow: 'wheat', donkey: 'carrot', redpanda: BLOCK.BAMBOO };
+export const likes = (kind, item) => (kind === 'chicken' ? SEED_ITEMS.includes(item) : item === FOOD_OF[kind]);
 /** Donkeys are a rarer sight than the others. */
 export function wildKind(r = Math.random()) {
   return r >= 0.9 ? 'donkey' : ANIMAL_KINDS[Math.floor((r / 0.9) * 3)];
@@ -143,7 +150,9 @@ function trySpawn(ents, world, px, min, max) {
   const x = Math.floor(px) + side * (min + Math.floor(Math.random() * (max - min)));
   const spot = grassSpot(world, x);
   if (!spot) return false;
-  const kind = wildKind();
+  let kind = wildKind();
+  if (isBambooForest(world, spot.x) && Math.random() < 0.65
+    && ents.animals.filter(a => a.kind === 'redpanda' && !a.tame).length < PANDA_WILD) kind = 'redpanda';
   ents.animals.push(makeAnimal(kind, spot.x, spot.y));
   return true;
 }
@@ -202,7 +211,8 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
       }
     } else {
       a.timer -= dt;
-      if (a.timer <= 0) {
+      if (a.timer <= 0 && a.kind === 'redpanda') pandaMood(a, day);
+      else if (a.timer <= 0) {
         const r = Math.random();
         const home = a.tame ? wrapDeltaX(a.x, a.homeX) : 0;
         a.state = !day ? 'idle' : r < 0.45 ? 'walk' : r < 0.65 ? 'eat' : 'idle';
@@ -226,6 +236,19 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
     settle(a, world, dt);
     if (a.lift || a.y !== wasY) { if (onShapes(world, a, a.x)) easeStep(a, wasY, dt); else delete a.lift; }
   }
+}
+
+/** What a red panda does next: it sits, munches, looks about and naps in the day. */
+export function pandaMood(a, day, r = Math.random()) {
+  const s = day
+    ? (r < 0.36 ? 'walk' : r < 0.52 ? 'sit' : r < 0.72 ? 'munch' : r < 0.84 ? 'nap' : 'idle')
+    : (r < 0.2 ? 'walk' : r < 0.5 ? 'sit' : r < 0.65 ? 'munch' : 'idle');
+  a.state = s;
+  if (s === 'walk') {
+    const home = a.tame ? wrapDeltaX(a.x, a.homeX) : 0;
+    a.facing = Math.abs(home) > 3 ? Math.sign(home) : (Math.random() < 0.5 ? -1 : 1);
+  }
+  a.timer = s === 'nap' ? 7 + Math.random() * 7 : s === 'walk' ? 1.5 + Math.random() * 2.5 : 3 + Math.random() * 4;
 }
 
 /**
@@ -266,6 +289,7 @@ export function nearAnimal(ents, player, inv, clock) {
 export function animalVerb(a, inv, clock) {
   const held = selectedSlot(inv);
   if (held && likes(a.kind, held.id) && !a.tame) return 'Feed';
+  if (a.kind === 'redpanda') return a.tame && !(held && likes(a.kind, held.id)) ? 'Pet' : null;
   if (a.kind === 'donkey') return a.tame ? 'Ride' : null;
   if (held && likes(a.kind, held.id)) return null;
   if (!a.tame || (clock || 0) < a.ready) return null;
@@ -283,10 +307,13 @@ export function useAnimal(ents, world, a, inv, player) {
   a.facing = wrapDeltaX(a.x, player.x) < 0 ? -1 : 1;
   // A friendly donkey is for riding, whatever is in his hand.
   if (a.kind === 'donkey' && a.tame) return { ok: false, ride: true, msg: null };
+  const called = a.name || def.name;
+  // A nap or a meal is put down for him.
+  if (a.kind === 'redpanda' && (a.tame || (held && likes(a.kind, held.id)))) { a.state = 'sit'; a.timer = 3; }
   if (held && likes(a.kind, held.id)) {
     if (a.tame) {
       a.loveT = 1.4;
-      return { ok: true, msg: def.name + ' is happy to follow you' };
+      return { ok: true, msg: called + ' is happy to follow you' };
     }
     if (a.eatT > 0) return { ok: false, msg: null };
     const need = a.need || (Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3);
@@ -303,9 +330,17 @@ export function useAnimal(ents, world, a, inv, player) {
     a.tame = true;
     a.homeX = a.x;
     a.ready = 0;
+    if (a.kind === 'redpanda') {
+      a.name = pandaName(ents);
+      return { ok: true, fed: true, tamed: true, msg: a.name + ' the Red Panda is your friend now!' };
+    }
     return { ok: true, fed: true, tamed: true, msg: 'The ' + def.name.toLowerCase() + ' is your friend now!' };
   }
   if (!a.tame) return null;
+  if (a.kind === 'redpanda') {
+    a.loveT = 1.4;
+    return { ok: true, pet: true, msg: called + ' loves a gentle pat' };
+  }
   if (clock < a.ready) {
     return {
       ok: false,
@@ -331,6 +366,13 @@ export function useAnimal(ents, world, a, inv, player) {
   };
 }
 
+/** A name no other friend of his has. */
+function pandaName(ents) {
+  const used = new Set(ents.animals.map(a => a.name));
+  const free = PANDA_NAMES.filter(n => !used.has(n));
+  return free[Math.floor(Math.random() * free.length)] || PANDA_NAMES[0];
+}
+
 function roomFor(inv, id, count) {
   const copy = (arr) => arr.map(s => (s ? { ...s } : null));
   return addItem({ hotbar: copy(inv.hotbar), bag: copy(inv.bag) }, id, count) === 0;
@@ -341,6 +383,7 @@ export function saveAnimals(ents) {
   return (ents.animals || []).filter(a => a.tame).map(a => ({
     k: a.kind, x: a.x, y: a.y, home: a.homeX, ready: Math.round(a.ready),
     ...(a.ridden ? { r: 1 } : {}),
+    ...(a.name ? { n: a.name } : {}),
   }));
 }
 
@@ -354,6 +397,7 @@ export function loadAnimals(list) {
     a.homeX = Number.isFinite(d.home) ? d.home : d.x;
     a.ready = d.ready || 0;
     if (d.r) a.ridden = true;   // the session puts him back on
+    if (typeof d.n === 'string') a.name = d.n.slice(0, 20);
     out.push(a);
   }
   return out;

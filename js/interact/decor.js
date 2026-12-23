@@ -20,6 +20,15 @@ export function decorSupported(world, id, x, y) {
   }
   // Nothing stands on a half block or a slope.
   const floor = (isSolid(world, x, y + 1) && !isShaped(getTile(world, x, y + 1))) || isPlatform(getTile(world, x, y + 1));
+  if (id === BLOCK.PAPER_LANTERN) {
+    return isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1)) || !!getWall(world, x, y)
+      || isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
+  }
+  // Posts and trunks stand on one another; a bridge holds on to its neighbours.
+  if (id === BLOCK.RED_POST || id === BLOCK.GARDEN_TREE) {
+    return floor || getTile(world, x, y + 1) === id || (id === BLOCK.RED_POST && isSolid(world, x, y + 1));
+  }
+  if (id === BLOCK.RED_BRIDGE) return floor || isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   if (id === BLOCK.BAMBOO) return floor || getTile(world, x, y + 1) === BLOCK.BAMBOO;
   if (id === BLOCK.CACTUS) return getTile(world, x, y + 1) === BLOCK.SAND || getTile(world, x, y + 1) === BLOCK.CACTUS;
   const side = isSolid(world, x - 1, y) || isSolid(world, x + 1, y);

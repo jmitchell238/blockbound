@@ -7,6 +7,7 @@ import { BLOCK, COLORS, oakOf } from '../content/blocks.js';
 import { WOOD, TONES } from './woodTones.js';
 import { getTile } from '../world/index.js';
 import { potItem } from '../interact/decor.js';
+import { EAST_PAINTERS, eastVariant } from './eastArt.js';
 
 const OUT = '#3a2418';
 const STONE = { light: '#d3d8e0', base: '#b4bbc6', shade: '#868f9f' };
@@ -430,6 +431,7 @@ function trampoline(g) {
 }
 
 export const DECOR_PAINTERS = {
+  ...EAST_PAINTERS,
   [BLOCK.LAMP_POST]: lampPost,
   [BLOCK.LAMP_TOP]: lampHead,
   [BLOCK.TRAMPOLINE]: trampoline,
@@ -477,6 +479,7 @@ function houseSign(g) {
 
 export function decorVariant(world, id, x, y) {
   if (!world) return id === BLOCK.VINE ? 1 : 0;
+  if (id >= BLOCK.JADE_ROOF && id <= BLOCK.GARDEN_TREE) return eastVariant(world, id, x, y);
   // Cactus: 16 marks one in the world; 1 the top, 2 and 4 an arm, 8 a flower.
   if (id === BLOCK.CACTUS) {
     let below = 0;

@@ -1041,6 +1041,19 @@ function drawHat(ctx, hat, colour) {
     }), '#ffffff', LINE * 0.8);
     return;
   }
+  if (hat === 'douli') {
+    // The wide woven cone that keeps off sun and rain.
+    const cone = headShape((M, Q) => {
+      M(-1.95, -0.52); Q(-0.9, -1.05, -0.06, -2.06); Q(0.9, -1.1, 1.92, -0.62); Q(0, -0.8, -1.95, -0.52);
+    });
+    paint(ctx, cone, '#e6c272', LINE * 0.9);
+    headLine(ctx, '#b98e44', 0.014, (M, Q) => {
+      for (const x of [-1.25, -0.6, 0.55, 1.2]) { M(-0.06, -2.0); Q(x * 0.55, -1.35, x * 1.15, -0.86); }
+      M(-1.05, -1.04); Q(0, -1.42, 1.0, -1.08);
+    });
+    headLine(ctx, '#fbe3a4', 0.022, (M, Q) => { M(-1.45, -0.8); Q(-0.75, -1.2, -0.28, -1.72); });
+    return;
+  }
   const straw = hat === 'straw';
   const top = hat === 'beanie' ? -1.84 : -1.66;
   const edge = hat === 'beanie' ? -0.4 : -0.55;

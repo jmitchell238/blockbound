@@ -4,6 +4,8 @@ import { wrapDeltaX } from '../world/index.js';
 import { villagerOf } from '../content/villagers.js';
 import { tone, heroGear } from './hero/gear.js';
 import { drawHero } from './hero/draw.js';
+import { EAST_LOOKS } from '../content/eastFolk.js';
+import { cleanLook } from '../interact/look.js';
 
 const SKINS = ['#f8c9a1', '#e8b088', '#c68a5e', '#9a6440'];
 const GEARS = new Map();
@@ -29,6 +31,37 @@ export function villagerGear(kind) {
   return gear;
 }
 
+/** A Bamboo Forest villager: cross-collared robe, sash and sometimes a wide straw hat. */
+export function eastGear(kind, wear) {
+  const key = 'east:' + kind + wear;
+  let gear = GEARS.get(key);
+  if (gear) return gear;
+  const v = EAST_LOOKS[wear % EAST_LOOKS.length];
+  const base = heroGear(cleanLook({
+    skin: v.skin, hair: v.hair, style: v.style, eyes: 1, face: v.face | 0, extra: v.extra | 0, trousers: 1, boots: 1,
+  }));
+  const robe = v.robe;
+  gear = {
+    ...base,
+    colours: {
+      ...base.colours,
+      shirt: robe, shirtHi: tone(robe, 0.22), shirtLo: tone(robe, -0.2),
+      shirtFar: tone(robe, -0.25), shirtFarLo: tone(robe, -0.4),
+      cloth: robe, clothLo: tone(robe, -0.2), clothHi: v.trim,
+      accent: tone(robe, -0.42), accentLo: tone(robe, -0.55), stripe: v.trim,
+    },
+    spriteKey: base.spriteKey + ':e' + wear,
+    top: 5,
+    skirt: 'dress',
+    bare: false,
+    hat: v.hat ? 'douli' : null,
+    covered: !!v.hat,
+    bib: kind === 'baker' ? '#f4efe0' : kind === 'builder' ? '#8a5a2e' : null,
+  };
+  GEARS.set(key, gear);
+  return gear;
+}
+
 export const onScreen = (cam, ts, v) => Math.abs(wrapDeltaX(cam.x, v.x)) * ts <= W / 2 + ts * 2
   && Math.abs(v.y - cam.y) * ts <= H / 2 + ts * 3;
 
@@ -48,7 +81,7 @@ export function drawFolk(ctx, folk, cam, ts, frozen) {
       y: (v.y + (v.lift || 0) - cam.y) * ts + H / 2,
       h: v.h * ts * 1.12,
       dt,
-      gear: villagerGear(v.kind),
+      gear: v.resident && v.resident.wear != null ? eastGear(v.kind, v.resident.wear) : villagerGear(v.kind),
     });
     n++;
   }

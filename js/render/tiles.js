@@ -8,6 +8,7 @@
  */
 import { BLOCK, BLOCK_META, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
+import { paintEastWall } from './eastArt.js';
 import { TONES } from './woodTones.js';
 
 export const TILE_PX = 128;
@@ -1258,6 +1259,8 @@ export function getBuiltWall(kind) {
     for (let i = 0; i < 46; i++) {
       fill(i % 3 ? '#3b2718' : '#66462d', 2 + rng() * 56, 2 + rng() * 56, 3 + rng() * 4, 3 + rng() * 3);
     }
+  } else if (kind >= WALL.PLASTER) {
+    paintEastWall(c, kind);
   } else if (kind === WALL.GLASS) {
     fill('rgba(180,222,248,0.26)', 0, 0, 64, 64);
     c.strokeStyle = 'rgba(62,92,118,0.9)';

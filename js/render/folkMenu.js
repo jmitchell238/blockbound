@@ -4,8 +4,9 @@
  */
 import { W, H } from '../core/constants.js';
 import { villagerOf, VILLAGERS } from '../content/villagers.js';
+import { EAST_LINES } from '../content/eastFolk.js';
 import { itemName } from '../content/items.js';
-import { houseAt, livesIn, residents, residentName, spareCount } from '../interact/villagers.js';
+import { houseAt, livesIn, residents, residentName, tradesOf, spareCount } from '../interact/villagers.js';
 import { windowRect } from './menuLayout.js';
 import { words, box, outline, button, shade, windowBox, closeButton } from './menus.js';
 import { drawItemIcon } from './index.js';
@@ -103,13 +104,15 @@ function drawTalk(ctx, ui, inv, hits) {
   const resident = open.resident;
   const narrow = W <= H;
   const rowH = narrow ? 92 : 62;
-  const win = frame(ctx, ui, 108 + v.trades.length * (rowH + 8) + 6, resident.name ? resident.name + ' the ' + v.job : residentName(v.kind), hits);
-  const say = resident.bad != null ? 'My house needs ' + resident.need + '.' : v.lines[open.line % v.lines.length];
+  const win = frame(ctx, ui, 108 + trades.length * (rowH + 8) + 6, resident.name ? resident.name + ' the ' + v.job : residentName(v.kind), hits);
+  const lines = resident.wear != null ? EAST_LINES : v.lines;
+  const trades = tradesOf(resident);
+  const say = resident.bad != null ? 'My house needs ' + resident.need + '.' : lines[open.line % lines.length];
   const bubble = { x: win.x + 12, y: win.y + 50, w: win.w - 24, h: 46 };
   box(ctx, bubble, 12, '#f2fff7');
   words(ctx, say, bubble.x + bubble.w / 2, bubble.y + 29, bubble.w - 20, 15, '#12301f', 'center', 700);
   let y = bubble.y + bubble.h + 10;
-  v.trades.forEach((t, i) => {
+  trades.forEach((t, i) => {
     const r = { x: win.x + 12, y, w: win.w - 24, h: rowH };
     box(ctx, r, 10, '#0c2116');
     outline(ctx, r, 10, '#2f5c41', 1.5);

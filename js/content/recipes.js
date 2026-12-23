@@ -94,6 +94,20 @@ export const RECIPES = [
     in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
   { id: 'stone_arch', name: 'Stone Arch ×2', station: 'hand', in: [[BLOCK.STONE, 1]], out: [BLOCK.ARCH_STONE, 2] },
   { id: 'brick_arch', name: 'Brick Arch ×2', station: 'hand', in: [[BLOCK.BRICK, 1]], out: [BLOCK.ARCH_BRICK, 2] },
+  { id: 'jade_roof', name: 'Jade Roof ×4', station: 'hand', in: [[BLOCK.CLAY, 2], [BLOCK.LEAVES, 2]], out: [BLOCK.JADE_ROOF, 4] },
+  { id: 'jade_eave', name: 'Jade Eave ×2', station: 'hand', in: [[BLOCK.JADE_ROOF, 2]], out: [BLOCK.JADE_EAVE, 2] },
+  { id: 'jade_tiles', name: 'Jade Roof Tiles', station: 'hand', in: [[BLOCK.JADE_ROOF, 1]], out: [BLOCK.JADE_TILES, 1] },
+  { id: 'slate_roof', name: 'Slate Roof ×4', station: 'hand', in: [[BLOCK.CLAY, 2], [BLOCK.STONE, 1]], out: [BLOCK.SLATE_ROOF, 4] },
+  { id: 'slate_eave', name: 'Slate Eave ×2', station: 'hand', in: [[BLOCK.SLATE_ROOF, 2]], out: [BLOCK.SLATE_EAVE, 2] },
+  { id: 'slate_tiles', name: 'Slate Roof Tiles', station: 'hand', in: [[BLOCK.SLATE_ROOF, 1]], out: [BLOCK.SLATE_TILES, 1] },
+  { id: 'roof_ridge', name: 'Roof Ridge ×2', station: 'hand', in: [[BLOCK.CLAY, 1], [BLOCK.STONE, 1]], out: [BLOCK.ROOF_RIDGE, 2] },
+  { id: 'plaster', name: 'Plaster ×4', station: 'hand', in: [[BLOCK.CLAY, 1], [BLOCK.SAND, 1]], out: [BLOCK.PLASTER, 4] },
+  { id: 'paper_screen', name: 'Paper Screen ×2', station: 'hand', in: [['stick', 2], [BLOCK.LEAVES, 2]], out: [BLOCK.PAPER_SCREEN, 2] },
+  { id: 'paper_lantern', name: 'Paper Lantern ×2', station: 'hand', in: [[BLOCK.TORCH, 1], ['stick', 2], ['apple', 1]], out: [BLOCK.PAPER_LANTERN, 2] },
+  { id: 'stone_lantern', name: 'Stone Lantern', station: 'workbench', in: [[BLOCK.STONE, 3], [BLOCK.TORCH, 1]], out: [BLOCK.STONE_LANTERN, 1] },
+  { id: 'red_post', name: 'Red Post ×4', station: 'hand', in: [[BLOCK.PLANKS, 2], ['apple', 1]], out: [BLOCK.RED_POST, 4] },
+  { id: 'red_bridge', name: 'Garden Bridge ×3', station: 'hand', in: [[BLOCK.PLANKS, 3], ['apple', 1]], out: [BLOCK.RED_BRIDGE, 3] },
+  { id: 'garden_tree', name: 'Garden Tree Trunk ×2', station: 'hand', in: [['stick', 3], [BLOCK.LEAVES, 1]], out: [BLOCK.GARDEN_TREE, 2] },
   // One front block makes four back walls, so they unlock with the block.
   // The pine and spruce walls are added with the other woods, below.
   ...Object.values(WALL_TYPES).filter(w => woodOf(w.from) === null || woodOf(w.from) === 'oak').map(w => (

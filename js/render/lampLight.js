@@ -13,6 +13,8 @@ export const LAMPS = {
   [BLOCK.LAMP_TOP]: lamp([255, 205, 110], 1, 8.5),
   [BLOCK.WALL_LAMP]: lamp([255, 188, 85], 0.95, 8),
   [BLOCK.CANDLE]: lamp([255, 172, 75], 0.75, 5.5),
+  [BLOCK.PAPER_LANTERN]: lamp([255, 128, 70], 0.95, 7.5),
+  [BLOCK.STONE_LANTERN]: lamp([255, 190, 90], 0.75, 5.5),
   [BLOCK.FURNACE]: lamp([255, 75, 40], 0.35, 3.5),
   [BLOCK.LAVA]: lamp([255, 70, 35], 0.45, 4),
   [BLOCK.MAGMA]: lamp([255, 70, 35], 0.3, 3),
