@@ -5,7 +5,7 @@
  */
 import { W, H, WORLD_H } from '../core/constants.js';
 import { words, box, outline, button, shade, windowBox, closeButton } from './menus.js';
-import { mapLayout, mapMarks, placeMarks, tall, fixView, MARK } from './mapView.js';
+import { mapLayout, mapMarks, placeMarks, tall, shownY, fixView, MARK } from './mapView.js';
 import { paintColumns } from './mapPaint.js';
 
 const SOFT = '#c4e6d2';
@@ -14,9 +14,9 @@ const FOG = '#1d2a25';
 
 const SLOTS = 2048;
 /** Painting time a frame may take; the rest follows on the next ones. */
-const PAINT_MS = 12;
+const PAINT_MS = 8;
 /** Columns painted between looks at the clock. */
-const BATCH = 48;
+const BATCH = 32;
 
 let pic = null;
 
@@ -81,7 +81,7 @@ function drawPicture(ctx, world, open, area) {
   }
 
   const ty = tall(p);
-  const top = area.y + area.h / 2 - view.cy * ty;
+  const top = area.y + area.h / 2 - shownY(view, area) * ty;
   ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < n;) {
     const slot = wrap(u0 + i) % SLOTS;
@@ -100,7 +100,7 @@ function drawFog(ctx, view, area) {
   ctx.fillStyle = 'rgba(196,230,210,0.10)';
   const gap = 22;
   const ox = ((-view.cx * view.zoom) % gap + gap) % gap;
-  const oy = ((-view.cy * tall(view.zoom)) % gap + gap) % gap;
+  const oy = ((-shownY(view, area) * tall(view.zoom)) % gap + gap) % gap;
   for (let y = area.y + oy, row = 0; y < area.y + area.h - 2; y += gap, row++) {
     for (let x = area.x + (ox + (row & 1) * gap / 2) % gap; x < area.x + area.w - 2; x += gap) ctx.fillRect(x, y, 2, 2);
   }

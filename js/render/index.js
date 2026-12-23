@@ -388,7 +388,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     if (ui.mapOpen) drawBigMap(ctx, world, ui, player, ui.folk);
     else releaseBigMap();
     if (!ui.hideHud) drawGuide(ctx, ui);
-    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.mapOpen) {
+    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
       drawInvDragGhost(ctx, ui);
       drawHoverTip(ctx, ui);
       drawMenuToast(ctx, ui);
@@ -2522,6 +2522,18 @@ export function drawMinimap(ctx, world, player, cam, folk) {
 
   // Player blip
   ctx.fillStyle = '#fff';
+
+  // Two corners: this map opens up.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const right = r.x + r.w - 5;
+  const low = r.y + r.h - 5;
+  ctx.moveTo(right - 7, low); ctx.lineTo(right, low); ctx.lineTo(right, low - 7);
+  ctx.moveTo(r.x + 5, r.y + 12); ctx.lineTo(r.x + 5, r.y + 5); ctx.lineTo(r.x + 12, r.y + 5);
+  ctx.stroke();
+  ctx.restore();
   ctx.fillRect(mx + mw / 2 - 2, my + mh / 2 - 2, 4, 4);
   ctx.strokeStyle = '#7dffa0';
   ctx.strokeRect(mx - 4.5, my - 4.5, mw + 8, mh + 8);
