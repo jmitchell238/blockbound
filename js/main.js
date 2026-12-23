@@ -1067,6 +1067,7 @@ function syncChromeForPanels(session) {
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
+    layer.classList.toggle('in-shrine', !!(session && session.shrine));
     layer.classList.toggle('hud-hidden', !!(ui && ui.hideHud));
   }
   syncBlockSearch(ui);
@@ -1591,9 +1592,16 @@ function wireUI() {
   }
 
   bindPlayChrome('btnMenu', () => {
+    // Out of a shrine first, so the save is the real world's.
+    const inside = getSession();
+    if (inside && inside.shrine) inside.shrine.leave();
     const s = getSession();
     if (s) saveSession(s);
     showWorlds();
+  });
+  bindPlayChrome('btnLeaveShrine', () => {
+    const s = getSession();
+    if (s && s.shrine) s.shrine.leave();
   });
   bindPlayChrome('btnCraft', () => {
     const s = getSession();

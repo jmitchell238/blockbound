@@ -69,6 +69,8 @@ export function placeChrome(canvas) {
   const byId = (id, r) => put(document.getElementById(id), r);
   byId('btnMenu', L.menu);
   byId('btnBag', L.bag);
+  // In a shrine there is no backpack, and Leave stands in its place.
+  byId('btnLeaveShrine', L.bag);
   byId('btnCraft', L.craft);
   byId('btnCreative', L.blocks);
   byId('btnFly', L.fly);

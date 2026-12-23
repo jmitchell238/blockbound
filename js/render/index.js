@@ -2172,12 +2172,14 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
 
   const now = performance.now();
   const fx = hudEffects(inv, player, now);
+  // In a shrine nothing is carried and nothing drains: only the pads and words.
+  const bare = !!ui.shrine;
 
   // Health and hunger ride just above the hotbar rather than top-left, so all
   // the survival state a player reads mid-play sits in one band at the bottom.
   // Creative has no survival bars, and needs no badge saying so: the ✈ Fly
   // button only exists in creative, which already tells you where you are.
-  if (!isCreative) {
+  if (!isCreative && !bare) {
     const { hp, hp2, hunger, energy } = hud.bars;
     const total = Math.round(player.maxHp / 10);
     const top = total > 10 ? hp2 : hp;
@@ -2256,7 +2258,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   // same numbers (bb-37u).
   const { tray } = hud;
   const numbers = hud.slots.map(r => (ui.keyHints ? (ui.slotKeys ? ui.slotKeys[r.i] : r.i + 1) : null));
-  drawCached(ctx, 'hotbar', tray.x - 6, tray.y - 6, tray.w + 12, tray.h + 12,
+  if (!bare) drawCached(ctx, 'hotbar', tray.x - 6, tray.y - 6, tray.w + 12, tray.h + 12,
     JSON.stringify([inv.hotbar, inv.selected, fx.pop, numbers]), (g) => {
       drawTray(g, tray);
       // The selected slot is drawn last: it is larger and overlaps its neighbours.
@@ -2268,7 +2270,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
         }, drawItemIcon);
       }
     });
-  if (fx.name) {
+  if (fx.name && !bare) {
     ctx.globalAlpha = fx.nameAlpha;
     ctx.font = '700 11.5px system-ui';
     const spot = hotbarNameSpot(W, H, HOTBAR_SIZE, inv.selected, widthOf(fx.name));
@@ -2297,7 +2299,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
       sx + ',' + sy, (g) => drawStick(g, sx, sy));
     const pad = attackPad(player.canFly && player.flying);
     const held = !!ui.attackHeld;
-    drawCached(ctx, 'hit', W - pad.right - pad.r - 4, H - pad.up - pad.r - 4, pad.r * 2 + 8, pad.r * 2 + 8,
+    if (!bare) drawCached(ctx, 'hit', W - pad.right - pad.r - 4, H - pad.up - pad.r - 4, pad.r * 2 + 8, pad.r * 2 + 8,
       held + ',' + padArtReady(), (g) => drawRoundPad(g, W - pad.right, H - pad.up, pad.r, 'hit', 'HIT', held));
 
     // JUMP / UP pad — high contrast so kids can spot it on iPad

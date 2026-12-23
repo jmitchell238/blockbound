@@ -97,7 +97,11 @@ async function press(opt, value) {
   if (!s) return;
   if (opt.id === 'items') { sub = 'items'; search = ''; body().scrollTop = 0; return draw(); }
   const r = await runDebug(s, opt.id, value);
-  if (getSession() !== s) return;
+  if (getSession() !== s) {
+    // Into a shrine: the game swapped, and the menu must not hold the new one.
+    if (opt.close && r.ok) closeDebugMenu();
+    return;
+  }
   if (opt.id === 'copyInfo') return copy(r.msg);
   say(r.msg);
   if (r.msg) toast(s.ui, r.msg);

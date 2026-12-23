@@ -59,7 +59,8 @@ await section('The copy comes first', async () => {
   GC.gameUpdate(0.001);
   Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
   ok(kept.size === 0, 'playing makes no copies');
-  for (const o of DEBUG_OPTIONS.filter(q => q.look && q.id !== 'items')) await dbg(o.id, true);
+  // Entering a shrine swaps the game; tests/shrine.test.mjs has it.
+  for (const o of DEBUG_OPTIONS.filter(q => q.look && !['items', 'enterShrine'].includes(q.id))) await dbg(o.id, true);
   ok(kept.size === 0, 'looking at things makes none either');
   for (const [id] of SHOW_LAYERS) await dbg('show_' + id, false);
   await dbg('overlay', false);
@@ -478,7 +479,7 @@ await section('In Creative and in the catalog', async () => {
   ok(ids.every(id => T.canRun(id)), 'every option has an action');
   ok(new Set(DEBUG_OPTIONS.map(o => o.id)).size === DEBUG_OPTIONS.length, 'ids are unique');
   ok(DEBUG_TABS.every(t => DEBUG_OPTIONS.some(o => o.tab === t.id)), 'every tab has something');
-  const missed = ids.filter(id => !used.has(id));
+  const missed = ids.filter(id => !used.has(id) && id !== 'enterShrine');
   ok(!missed.length, 'every option was tried (' + (missed.join() || 'all') + ')');
   const c = await world('creative', 'Creative one');
   const r = await T.runDebug(c, 'hurt');

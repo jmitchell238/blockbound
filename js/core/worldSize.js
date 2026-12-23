@@ -13,9 +13,12 @@ export const WORLD_SIZE_PRESETS = [
 /** Mutable so New World size / load can change circumference without rewrite. */
 export let WORLD_W = 4096;
 
-export function applyWorldSize(w) {
+/** Widths only a shrine may be. Not presets, so no save of one is ever opened. */
+const SHRINE_WIDTHS = [256, 512];
+
+export function applyWorldSize(w, { shrine = false } = {}) {
   const n = w | 0;
-  const allowed = WORLD_SIZE_PRESETS.some(p => p.w === n);
+  const allowed = WORLD_SIZE_PRESETS.some(p => p.w === n) || (shrine && SHRINE_WIDTHS.includes(n));
   WORLD_W = allowed ? n : 4096;
   return WORLD_W;
 }

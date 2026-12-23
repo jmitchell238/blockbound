@@ -419,7 +419,14 @@ export async function enterPlay(continueSave, extra) {
   return session;
 }
 
+/** Set the game being played aside for another: the shrine's way in and out. */
+export function swapSession(next) {
+  session = next;
+}
+
 export function enterMenu() {
+  // Out of the shrine first, so what gets saved is the real world.
+  if (session && session.shrine) session.shrine.leave();
   if (session && !session.noSave) {
     stopCrafting(session);
     try {
@@ -446,9 +453,24 @@ export function debugDt(s, dt) {
   return d.hold ? 0 : d.slow ? dt * 0.25 : dt;
 }
 
+/** Zoom — wheel (delta) or iPad pinch (absolute). */
+export function applyZoom({ input, ui, cam }) {
+  if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
+    ui.zoom = Math.max(0.55, Math.min(2.0, input.zoomAbsolute));
+    cam.zoom = ui.zoom;
+    input.zoomAbsolute = null;
+  } else if (input.zoomDelta) {
+    ui.zoom = Math.max(0.55, Math.min(2.0, (ui.zoom || 1) + input.zoomDelta * 0.1));
+    cam.zoom = ui.zoom;
+    input.zoomDelta = 0;
+  }
+}
+
 export function gameUpdate(dt) {
   if (!session) return;
   const s = session;
+  // A shrine has its own short update: no farming, survival, cheats or autosave.
+  if (s.shrine) return s.shrine.update(s, dt);
   const { world, player, inv, input, ui, cam, stats, ents } = s;
 
   if (ui.toastT > 0) ui.toastT -= dt;
@@ -500,16 +522,7 @@ export function gameUpdate(dt) {
   if (ui.mapOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.mapOpen = null;
   if (ui.mapOpen) mapKeys(s, dt);
 
-  // Zoom — wheel (delta) or iPad pinch (absolute)
-  if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
-    ui.zoom = Math.max(0.55, Math.min(2.0, input.zoomAbsolute));
-    cam.zoom = ui.zoom;
-    input.zoomAbsolute = null;
-  } else if (input.zoomDelta) {
-    ui.zoom = Math.max(0.55, Math.min(2.0, (ui.zoom || 1) + input.zoomDelta * 0.1));
-    cam.zoom = ui.zoom;
-    input.zoomDelta = 0;
-  }
+  applyZoom(s);
   // Don't dig / place while pinching
   if (input.pinching) {
     input.mineTx = null;
@@ -2046,6 +2059,7 @@ export function gameRender(ctx) {
   if (s.input) {
     s.input._touchUI = s.ui.showTouch;
     s.input._hudHidden = !!s.ui.hideHud;
+    s.input._noBar = !!s.ui.shrine;
     s.ui.slotKeys = s.inv.hotbar.map((_, i) => keyLabel(s.input.bindings['slot' + (i + 1)]));
   }
   // Number labels on the hotbar only where there are number keys to press.
@@ -2065,7 +2079,7 @@ export function gameRender(ctx) {
     windowBox(ctx, panel);
     words(ctx, 'Paused', W / 2, panel.y + 38, panel.w - 24, 26, '#f2fff7', 'center', 800);
     button(ctx, P.keep, 'Keep playing', 'green', 18);
-    button(ctx, P.awards, 'Achievements', 'slate', 15);
+    if (!s.shrine) button(ctx, P.awards, 'Achievements', 'slate', 15);
     // Name something the player can actually do. Children on an iPad have no
     // Esc key, and the old line offered nothing else.
     words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
@@ -2411,7 +2425,7 @@ export function stowHotbarToBag(s) {
  * Held state (movement keys, sprint) is deliberately left alone — it re-reads
  * from the keyboard every frame anyway.
  */
-function clearLatchedInput(input) {
+export function clearLatchedInput(input) {
   input.craftToggle = false;
   input.mapToggle = false;
   input.bagToggle = false;
@@ -2824,6 +2838,7 @@ export function openAwards() {
 
 /** A tap while paused. Returns true when it opened the Achievements window. */
 export function pauseTap(x, y) {
+  if (session && session.shrine) return false;
   const r = pauseLayout(W, H).awards;
   if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
   openAwards();

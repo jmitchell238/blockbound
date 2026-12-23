@@ -104,7 +104,7 @@ function leave(run) {
 /** What each button does. */
 export function runCheat(id) {
   const s = getSession();
-  if (!s) return;
+  if (!s || s.shrine) return;
   if (id === 'heal') { cheatHealFeed(); say(s.ui.toast); }
   else if (id === 'daytime') { const p = cheatSetDaytime(); if (p) say('It is ' + p.name.toLowerCase()); }
   else if (id === 'weather') {

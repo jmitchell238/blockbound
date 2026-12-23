@@ -115,6 +115,9 @@ export const BLOCK = {
   SPRUCE_SLOPE: 185, SPRUCE_SLOPE_L: 186, SPRUCE_PLATFORM: 187, SPRUCE_LADDER: 188,
   SPRUCE_TABLE: 189, SPRUCE_CHAIR: 190, SPRUCE_SHELF: 191, SPRUCE_CHEST: 192, SPRUCE_BED: 193,
   SPRUCE_HOUSE_SIGN: 194, SPRUCE_SIGN: 195,
+
+  // Only inside a shrine (ids 196 up): never carried, dug, built or saved.
+  SHRINE_WALL: 196, SHRINE_DOOR: 197, SHRINE_VINE: 198, ROOT: 199, SHRINE_LEAVES: 200,
 };
 
 /** The kinds of wood. Oak is the plain one, with the old ids and names. */
@@ -366,6 +369,15 @@ for (const wood of WOODS.slice(1)) {
   }
   BLOCK_META[mine(BLOCK.SLOPE_WOOD)].left = mine(BLOCK.SLOPE_WOOD_L);
 }
+
+for (const [id, name, color, more] of [
+  [BLOCK.SHRINE_WALL, 'Shrine Wall', '#54604f', { solid: true }],
+  [BLOCK.SHRINE_DOOR, 'Shrine Door', '#c9a04a', { solid: true }],
+  // Climbed, and light passes it, like the vine; the root is a floor to walk on.
+  [BLOCK.SHRINE_VINE, 'Shrine Vine', '#5fbf4a', { solid: false, thin: true, climb: true }],
+  [BLOCK.ROOT, 'Root', '#9a6b3a', { solid: true }],
+  [BLOCK.SHRINE_LEAVES, 'Shrine Leaves', '#2f7a38', { solid: true }],
+]) BLOCK_META[id] = { name, color, mine: 99, drops: null, ...more };
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */

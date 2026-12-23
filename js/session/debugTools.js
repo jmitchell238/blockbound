@@ -37,6 +37,7 @@ import { spillDecor } from '../systems/autosave.js';
 import { drawOverlay } from '../render/debugOverlay.js';
 import { findSpawn } from '../player/index.js';
 import { ensureAutoCopy } from './worldCopies.js';
+import { enterShrine } from '../shrine/session.js';
 import { getSession } from './GameController.js';
 import { moveTo, standSpot, setTimeOfDay, showAllMap, unlockAllRecipes } from './debugActions.js';
 
@@ -51,6 +52,10 @@ const GET = {};
 
 /* ---------- Info and Show ---------- */
 
+RUN.enterShrine = () => {
+  const r = enterShrine('forest');
+  return r.ok ? 'In the shrine' : r.why;
+};
 RUN.overlay = (s, v) => { show(s).info = !!v; draws(s); return v ? 'Info is on the screen' : 'Info is off'; };
 GET.overlay = (s) => !!(s.dbg && s.dbg.show && s.dbg.show.info);
 for (const [id, name] of SHOW_LAYERS) {
@@ -662,6 +667,7 @@ export async function runDebug(s, id, value) {
   const run = RUN[id];
   if (!run || !s || s !== getSession()) return { ok: false, msg: 'Nothing to do' };
   const opt = getOption(id);
+  if (s.shrine && !(opt && opt.look)) return { ok: false, msg: 'Not while in a shrine' };
   if (!(opt && opt.look)) {
     const kept = await ensureAutoCopy(s);
     if (!kept.ok) return { ok: false, msg: kept.why + '. Nothing was changed' };

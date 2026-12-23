@@ -156,6 +156,7 @@ export function creativeCatalog() {
     // Crops are grown from the seed items, never carried as blocks.
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
     BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING,
+    BLOCK.SHRINE_WALL, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_LEAVES,
   ]);
   /** @type {Array<number|string>} */
   const out = [];

@@ -34,6 +34,8 @@ export function activeSwitches() {
 
 /** Set what the player can do from the switches. Run each frame. */
 export function applyCheats(s, creative) {
+  // Cheats do nothing in a shrine.
+  if (s.shrine) return NONE;
   const c = activeSwitches();
   const p = s.player;
   // Coming out of the air when a switch goes off must not hurt.

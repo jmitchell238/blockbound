@@ -366,8 +366,8 @@ export function padAt(input, p) {
     && p.x > W - 220 && p.x < W - 130
     && p.y > H - 220 && p.y < H - 100;
   const hit = attackPad(input._flyPads);
-  const inAttack = padsOn && Math.hypot(p.x - (W - hit.right), p.y - (H - hit.up)) < hit.r + 4;
-  const inHotbar = !input._hudHidden && p.y > H - 70;
+  const inAttack = padsOn && !input._noBar && Math.hypot(p.x - (W - hit.right), p.y - (H - hit.up)) < hit.r + 4;
+  const inHotbar = !input._hudHidden && !input._noBar && p.y > H - 70;
   // Stick + jump only — HTML chrome buttons are separate DOM and don't need a canvas dead-zone.
   // (A wide dead-zone here blocked mining/placing on the lower world.)
   return inHotbar ? 'hotbar' : inAttack ? 'attack' : inJump ? 'jump' : inFlyDown ? 'down' : inStick ? 'stick' : null;

@@ -17,6 +17,7 @@ export const DEBUG_TABS = [
   { id: 'progress', label: 'Progress' },
   { id: 'states', label: 'States' },
   { id: 'saves', label: 'Saves' },
+  { id: 'shrines', label: 'Shrines' },
 ];
 
 /** Picture layers drawn over the game. */
@@ -36,6 +37,9 @@ const choice = (tab, group, id, label, options, more) => item(tab, group, 'choic
 const slider = (tab, group, id, label, min, max, more) => item(tab, group, 'slider', id, label, { min, max, step: 1, ...more });
 
 export const DEBUG_OPTIONS = [
+  // A look: the world is saved on the way in, and nothing in it changes.
+  button('shrines', 'Forest Shrine', 'enterShrine', 'Enter the shrine', { look: true, close: true }),
+
   toggle('info', 'On screen', 'overlay', 'Info overlay', { look: true }),
   button('info', 'On screen', 'copyInfo', 'Copy as text', { look: true }),
 
