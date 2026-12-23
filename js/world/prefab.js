@@ -203,9 +203,9 @@ function cutTrees(world, rec, trunks) {
 }
 
 /** Make one column end at row `top`, cutting or filling as needed. */
-function levelColumn(world, rec, x, top, turf) {
+function levelColumn(world, rec, x, top, turf, felled = false) {
   // Whole trees first, while their shape can still be told.
-  let cut = cutTrees(world, rec, trunksIn(world, [x], top));
+  let cut = cutTrees(world, rec, trunksIn(world, [x], top)) || felled;
   for (let y = SKY_LIMIT; y < top; y++) {
     const id = getTile(world, x, y);
     if (id === BLOCK.AIR || !isNatural(world, x, y, id)) continue;
@@ -248,8 +248,10 @@ function prepare(world, rec, b, ty, turf) {
     if (beside && builtOn(world, x, ty + 4)) continue;
     flat.push(x);
   }
-  cutTrees(world, rec, trunksIn(world, flat, ty));
-  for (const x of flat) levelColumn(world, rec, x, ty, turf);
+  const trunks = trunksIn(world, flat, ty);
+  cutTrees(world, rec, trunks);
+  const felled = new Set(trunks.map(t => t[0]));
+  for (const x of flat) levelColumn(world, rec, x, ty, turf, felled.has(x));
   for (const side of [-1, 1]) {
     for (let d = 1; d <= MAX_SLOPE; d++) {
       const x = wrapX(side < 0 ? b.x0 - MARGIN - d : b.x0 + b.w - 1 + MARGIN + d);

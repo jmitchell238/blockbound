@@ -119,10 +119,11 @@ function coop(b) {
   b.window(5, 5, -4, -3, WALL.GLASS);
   b.lamp(2, -4); b.lamp(8, -4);
   b.pen(2, 8, -1);
-  // the run: posts and a top rail, with the gate at the end
-  b.pen(11, 17);
+  // the run: a board fence behind it, a rail along the top, and the gate at the end
+  b.pen(12, 17);
   for (let x = 10; x <= 19; x++) b.set(x, -3, BLOCK.FENCE);
-  for (const x of [11, 14, 17]) b.set(x, -2, BLOCK.FENCE);
+  b.walls(12, 17, -2, -1, WALL.WOOD);
+  b.col(11, -2, -1, BLOCK.FENCE); b.set(19, -2, BLOCK.FENCE);
   gate(b, 18, 1);
   b.set(13, -1, BLOCK.HALF_STONE); b.set(14, -1, BLOCK.HALF_STONE);
   b.set(16, -1, STRAW);
@@ -303,7 +304,7 @@ function wishingWell(b) {
   for (const x of [6, 10]) b.col(x, -4, -2, BLOCK.FENCE);
   b.gable(5, 11, -5, 'brick');
   b.lantern(8, -4);
-  b.set(8, -9, BLOCK.YELLOW_WOOL);
+  b.set(8, -8, BLOCK.BRICK); b.set(8, -9, BLOCK.YELLOW_WOOL);
   b.row(3, 4, 0, BLOCK.SANDSTONE); b.row(12, 13, 0, BLOCK.SANDSTONE);
   b.sign(3, -1, 'Make a wish');
   b.pot(12, -1, BLOCK.BLUEBELL);

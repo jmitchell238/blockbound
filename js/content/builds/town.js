@@ -297,7 +297,7 @@ function inn(b) {
   b.gable(22, 26, -9, 'spruce');
   b.gable(4, 22, -13, 'spruce', 6);
   b.stamp(11, -18, ['.yy.', 'yy..', 'yy..', 'yy..', '.yy.'], { y: BLOCK.YELLOW_TILE });
-  b.chimney(7, -21, -17, BLOCK.STONE, BLOCK.HALF_STONE);
+  b.chimney(7, -21, -16, BLOCK.STONE, BLOCK.HALF_STONE);
   for (const x of [5, 9, 13, 21]) b.walls(x, x, -4, -1, WALL.TIMBER);
   // the dining room and the kitchen
   for (const x of [5, 12]) { b.set(x, -1, BLOCK.CHAIR); b.row(x + 1, x + 3, -1, BLOCK.TABLE); b.set(x + 4, -1, BLOCK.CHAIR); }
@@ -373,7 +373,7 @@ function townGate(b) {
   for (const x of [0, 20]) {
     b.row(x - 1, x + 9, -15, S);
     b.gable(x - 1, x + 9, -16, 'brick');
-    b.flag(x + 4, -22, BLOCK.BLUE_WOOL);
+    b.set(x + 4, -21, BLOCK.BRICK); b.flag(x + 4, -22, BLOCK.BLUE_WOOL);
   }
   // a golden shield over the gate
   b.stamp(12, -16, ['rrrrr', 'ryyyr', 'ryryr', '.ryr.', '..r..'], { r: BLOCK.RED_TILE, y: BLOCK.YELLOW_TILE });
