@@ -287,6 +287,8 @@ function gardenHouse(b) {
   b.row(25, 32, 0, BLOCK.WATER); b.row(25, 32, 1, BLOCK.WATER);
   b.row(24, 33, 2, BLOCK.STONE); b.col(24, 0, 1, BLOCK.STONE); b.col(33, 0, 1, BLOCK.STONE);
   b.row(24, 33, -1, BLOCK.RED_BRIDGE);
+  // by each bank a plank instead, which a swimmer can jump up through from the bottom
+  for (const x of [25, 32]) b.set(x, -1, BLOCK.MAPLE_PLATFORM);
   b.set(22, -1, BLOCK.STONE_LANTERN); b.set(34, -1, BLOCK.STONE_LANTERN);
   b.row(20, 23, 0, BLOCK.SANDSTONE);
   for (const [x, high] of [[35, 6], [36, 8], [38, 5]]) b.col(x, -high, -1, BLOCK.BAMBOO);

@@ -185,16 +185,17 @@ export function eastGarden(p, x, g) {
   const cane = (i, tall) => { for (let y = g - tall; y < g; y++) set(x + i, y, BLOCK.BAMBOO); };
   // a mossy lawn either side of the water
   for (const i of [0, 1, 7, 8, 9, 10]) set(x + i, g, BLOCK.MOSS);
-  cane(0, 4);
-  set(x + 1, g - 1, BLOCK.STONE_LANTERN);
+  set(x, g - 1, BLOCK.STONE_LANTERN);
   for (let i = 2; i <= 6; i++) {
     set(x + i, g, BLOCK.WATER);
     set(x + i, g + 1, BLOCK.WATER);
     set(x + i, g + 2, BLOCK.STONE);
-    set(x + i, g - 1, BLOCK.RED_BRIDGE);
   }
+  // the bridge starts on each bank; by each bank is a plank instead, which a
+  // swimmer can jump up through from the bottom, so nobody is shut in underneath
+  for (const i of [1, 3, 4, 5, 7]) set(x + i, g - 1, BLOCK.RED_BRIDGE);
+  for (const i of [2, 6]) set(x + i, g - 1, BLOCK.MAPLE_PLATFORM);
   for (const i of [1, 7]) set(x + i, g + 1, BLOCK.STONE);
-  set(x + 7, g - 1, BLOCK.POPPY);
   for (let y = g - 3; y < g; y++) set(x + 8, y, BLOCK.GARDEN_TREE);
   for (const [y, l, r] of [[g - 4, 6, 10], [g - 5, 6, 10], [g - 6, 7, 9]]) {
     for (let i = l; i <= r; i++) set(x + i, y, BLOCK.BLOSSOM_LEAVES);

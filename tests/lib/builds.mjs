@@ -11,11 +11,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 /** How many test files share the builds; each takes every PARTS-th one. */
-export const PARTS = 2;
+export const PARTS = 3;
 let failed = 0;
 const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
 /** One line for a rule, with the builds that break it. */
-const rule = (bad, m) => ok(!bad.length, bad.length ? `${m} -- ${bad.slice(0, 6).join('; ')}${bad.length > 6 ? ` (+${bad.length - 6})` : ''}` : m);
+const rule = (bad, m) => ok(!bad.length, bad.length ? `${m} -- ${bad.slice(0, +process.env.ALL || 6).join('; ')}${bad.length > 6 ? ` (+${bad.length - 6})` : ''}` : m);
 async function section(name, fn) {
   console.log('\n' + name);
   try { await fn(); } catch (e) { ok(false, `${name}: ${e.stack || e.message}`); }
@@ -210,12 +210,14 @@ await section('Nothing floats or hangs on nothing', () => {
     const seen = new Set();
     const queue = [];
     const x0 = b.x0 - 3, x1 = b.x0 + b.w + 3;
-    for (let x = x0; x <= x1; x++) { seen.add(x + ',' + (GROUND + 6)); queue.push([x, GROUND + 6]); }
+    // From ground below the whole build, however deep it is dug.
+    const deep = Math.max(GROUND + 6, b.y0 + b.h);
+    for (let x = x0; x <= x1; x++) { seen.add(x + ',' + deep); queue.push([x, deep]); }
     for (let i = 0; i < queue.length; i++) {
       const [x, y] = queue[i];
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const a = x + dx, c = y + dy;
-        if (a < x0 || a > x1 || c < 0 || c > GROUND + 6 || seen.has(a + ',' + c)) continue;
+        if (a < x0 || a > x1 || c < 0 || c > deep || seen.has(a + ',' + c)) continue;
         const id = W.getTile(world, a, c);
         if ((id === BLOCK.AIR || id === BLOCK.WATER) && !W.getWall(world, a, c)) continue;
         seen.add(a + ',' + c);
@@ -270,7 +272,7 @@ await section('Rooms and homes', () => {
     }
     const homely = pf.group === 'Houses' || pf.group === 'Tree Houses' || (pf.group === 'Town' && !pf.outdoor);
     if (homely && !house) home.push(pf.id);
-    if (pf.group !== 'Fun' && !pf.outdoor && !pf.grid.rooms.length) low.push(pf.id + ' has no room');
+    if (!pf.outdoor && !pf.grid.rooms.length) low.push(pf.id + ' has no room');
   }
   rule(low, 'rooms are at least 3 tall');
   rule(wall, 'rooms have a back wall everywhere');
@@ -341,6 +343,310 @@ await section('Crops, lamps, water and trees', () => {
   rule(fall, 'no sand or snow with nothing under it');
   rule(spill, 'water stays where it was put');
   rule(fell, 'digging one log of a house or a tree house takes only that log');
+});
+
+// ── Playing on them, with the real player's movement ─────────────────────────
+const press = (o) => ({ left: false, right: false, up: false, down: false, jump: false, stickX: 0, stickY: 0, ...o });
+const step = (p, world, o) => Player.updatePlayer(p, world, press(o), 1 / 60, 1);
+/** A player standing with his feet on top of row `row`. */
+function stand(x, row) {
+  const p = Player.makePlayer(W.wrapX(x), row);
+  p.onGround = true;
+  return p;
+}
+const openAll = (world, pf, b) => {
+  for (const c of cellsOf(pf, b)) if (oakOf(c.id) === BLOCK.DOOR) world.meta.openDoors[tileKey(c.x, c.y)] = true;
+};
+/** Out of the water, on his own feet. */
+const dry = (world, p) => p.onGround && !p.swimming
+  && W.getTile(world, Math.floor(p.x), Math.floor(p.y - 0.05)) !== BLOCK.WATER
+  && W.getTile(world, Math.floor(p.x), Math.floor(p.y + 0.05)) !== BLOCK.WATER;
+
+/**
+ * Each body of water in these cells: its two ends and its deepest spot, and
+ * which of them he cannot get out from, pushing either way. With `ends`, each
+ * end must have a way out on its own side.
+ */
+function stuckInWater(world, cells, ends = false) {
+  const left = new Set(cells.filter(c => W.getTile(world, c.x, c.y) === BLOCK.WATER).map(c => c.x + ',' + c.y));
+  const bad = [];
+  for (const first of left) {
+    const body = [first];
+    left.delete(first);
+    for (let i = 0; i < body.length; i++) {
+      const [x, y] = body[i].split(',').map(Number);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = (x + dx) + ',' + (y + dy);
+        if (left.delete(k)) body.push(k);
+      }
+    }
+    const at = body.map(k => k.split(',').map(Number));
+    const by = (f) => at.reduce((a, c) => (f(c) > f(a) ? c : a));
+    const west = by(([x, y]) => -x * 100 - y), east = by(([x, y]) => x * 100 - y), deep = by(([, y]) => y);
+    for (const [name, [x, y], ways] of [['west end', west, ends ? ['left'] : ['left', 'right']], ['east end', east, ends ? ['right'] : ['left', 'right']], ['deepest', deep, ['left', 'right']]]) {
+      // Jump held down, or else tapped, as a child does when holding it gets nowhere.
+      const out = [false, true].some(tap => ways.some((way) => {
+        const p = stand(x, y + 1);
+        p.onGround = false;
+        for (let i = 0; i < 900; i++) {
+          const on = !tap || i % 100 < 20;
+          step(p, world, { jump: on, up: on, [way]: true });
+          if (dry(world, p)) return true;
+        }
+        return false;
+      }));
+      if (!out) bad.push(`${name} at ${x},${y}`);
+    }
+  }
+  return bad;
+}
+
+await section('Water: a way out at both ends', () => {
+  const bad = [];
+  for (const pf of MINE) {
+    const { world, b } = onFlat(pf);
+    openAll(world, pf, b);
+    // A pool to swim in is got out of at both ends.
+    const found = stuckInWater(world, cellsOf(pf, b), pf.id === 'swimming-pool');
+    for (const m of found) bad.push(`${pf.id}: ${m}`);
+  }
+  rule(bad, 'from both ends and the deepest spot of any water he swims out');
+});
+
+if (part === 0) await section('(that rule can fail)', () => {
+  const world = flat();
+  const cells = [];
+  for (let x = 500; x < 504; x++) for (let y = GROUND + 4; y < GROUND + 6; y++) { W.setTile(world, x, y, BLOCK.WATER); cells.push({ x, y }); }
+  for (let x = 500; x < 504; x++) for (let y = GROUND; y < GROUND + 4; y++) W.setTile(world, x, y, BLOCK.AIR);
+  const got = stuckInWater(world, cells);
+  ok(got.length === 3, `a pit with its water four below the rim is reported (${got.join('; ')})`);
+});
+
+if (part === 0) await section('The village pond and well, and bridges over ponds', async () => {
+  const East = await load('js/world/eastVillage.js');
+  const bad = [];
+  for (const [name, make] of [['pond', East.eastGarden], ['well', East.eastWell]]) {
+    const world = flat();
+    make({ set: (x, y, id) => W.setTile(world, x, y, id), wall: () => {}, at: (x, y) => W.getTile(world, x, y), wrap: W.wrapX }, 500, GROUND, ['jade', 'slate']);
+    const cells = [];
+    for (let x = 495; x < 520; x++) for (let y = GROUND - 2; y < GROUND + 4; y++) if (W.getTile(world, x, y) === BLOCK.WATER) cells.push({ x, y });
+    if (!cells.length) bad.push(`${name}: no water`);
+    for (const m of stuckInWater(world, cells)) bad.push(`village ${name}: ${m}`);
+    if (name === 'pond') bad.push(...overBridge(world, 498, 510));
+  }
+  const house = onFlat(getPrefab('garden-house'));
+  const span = cellsOf(getPrefab('garden-house'), house.b).filter(c => c.id === BLOCK.RED_BRIDGE).map(c => c.x);
+  bad.push(...overBridge(house.world, Math.min(...span) - 1.5, Math.max(...span) + 1.5));
+  rule(bad, 'he swims out of them, and walks over their bridges both ways');
+});
+
+/** He walks from west to east and back over a bridge with gaps of open water. */
+function overBridge(world, west, east) {
+  const bad = [];
+  for (const [from, to, way] of [[west, east, 'right'], [east, west, 'left']]) {
+    const p = stand(from - 0.5, GROUND);
+    const there = () => (way === 'right' ? p.x >= to : p.x <= to);
+    for (let i = 0; i < 600 && !there(); i++) step(p, world, { [way]: true });
+    if (!there() || Math.abs(p.y - GROUND) > 0.55) bad.push(`stopped going ${way} at ${p.x.toFixed(1)}, ${(p.y - GROUND).toFixed(1)}`);
+  }
+  return bad;
+}
+
+await section('Dug-in rooms are dry and closed but for the way in', () => {
+  const open = [], bare = [], deep = [];
+  for (const pf of MINE) {
+    const { world, b } = built.get(pf.id);
+    const under = cellsOf(pf, b).filter(c => c.y > GROUND);
+    for (const c of under) {
+      const id = W.getTile(world, c.x, c.y);
+      if (id === BLOCK.AIR) {
+        if (!H.checkHouse(world, c.x, c.y).closed) open.push(`${pf.id} ${c.x - b.x0},${c.y - b.y0}`);
+        if (!W.getWall(world, c.x, c.y)) bare.push(`${pf.id} ${c.x - b.x0},${c.y - b.y0}`);
+      }
+      // A pond beside a room is one deep: digging it open wets a floor and no more.
+      if (pf.group === 'Secret & Underground' && id === BLOCK.WATER && W.getTile(world, c.x, c.y - 1) === BLOCK.WATER) deep.push(pf.id);
+    }
+  }
+  rule(open, 'nothing dug out is open to the sky');
+  rule(bare, 'every dug out spot has a back wall');
+  rule(deep, 'water underground is never over one deep');
+});
+
+/** Walk the bridge from the left bank to the right and back, over a gap eight deep. Returns what went wrong. */
+function crossing(pf, spoil) {
+  const world = flat();
+  const x = 500;
+  const lo = x + pf.span, hi = x + pf.grid.w - 1 - pf.span;
+  for (let c = lo; c <= hi; c++) for (let y = GROUND; y < GROUND + 8; y++) world.tiles[W.idx(c, y)] = BLOCK.AIR;
+  const res = P.placePrefab(world, pf, x, GROUND, { growDir: 1 });
+  if (!res.ok) return res.reason;
+  const b = res.bounds;
+  openAll(world, pf, b);
+  if (spoil) spoil(world, lo, hi);
+  for (let c = lo; c <= hi; c++) if (W.getTile(world, c, GROUND + 4) !== BLOCK.AIR) return 'the gap was filled';
+  const p = stand(b.x0 - 2, GROUND);
+  for (const [way, there] of [['right', () => p.x > b.x0 + b.w + 1], ['left', () => p.x < b.x0 - 1]]) {
+    for (let i = 0; i < 900 && !there(); i++) {
+      step(p, world, { [way]: true });
+      if (p.y > GROUND + 0.7) return `fell in going ${way} at ${(p.x - b.x0).toFixed(1)}`;
+    }
+    if (!there()) return `stopped going ${way} at ${(p.x - b.x0).toFixed(1)}`;
+  }
+  return '';
+}
+
+await section('Bridges span a gap and can be crossed both ways', () => {
+  const bad = [];
+  for (const pf of MINE.filter(p => p.span)) { const m = crossing(pf); if (m) bad.push(`${pf.id}: ${m}`); }
+  rule(bad, 'over a gap eight deep, bank to bank and back');
+});
+
+if (part === 0) await section('(that rule can fail)', () => {
+  const m = crossing(getPrefab('bridge'), (world, lo) => {
+    for (let y = GROUND - 2; y <= GROUND + 1; y++) for (let x = lo + 2; x < lo + 6; x++) W.setTile(world, x, y, BLOCK.AIR);
+  });
+  ok(/fell in/.test(m), `a bridge with planks missing is reported (${m})`);
+});
+
+const mine = (id) => MINE.some(p => p.id === id);
+
+if (mine('playground') || mine('water-park')) await section('Slides are slid down', () => {
+  for (const [id, slope] of [['playground', B.inWood(BLOCK.SLOPE_WOOD_L, 'maple')], ['water-park', BLOCK.JADE_ROOF_L]]) {
+    if (!mine(id)) continue;
+    const pf = getPrefab(id);
+    const { world, b } = onFlat(pf);
+    openAll(world, pf, b);
+    const run = cellsOf(pf, b).filter(c => c.id === slope).sort((a, c) => a.x - c.x);
+    const top = run[0], end = run[run.length - 1];
+    ok(run.length >= 6 && run.every((c, i) => c.x === top.x + i && c.y === top.y + i), `${id}: an unbroken slide ${run.length} long`);
+    const p = stand(top.x - 1, top.y);
+    let air = 0;
+    for (let i = 0; i < 600 && p.x < end.x + 1.2; i++) { step(p, world, { right: true }); if (!p.onGround && !p.swimming) air++; }
+    ok(p.x >= end.x + 1.2 && p.y >= GROUND - 0.05 && p.hp === p.maxHp && air < 12, `${id}: from the top to the bottom, unhurt (${air} frames in the air)`);
+  }
+});
+
+if (mine('trampoline-park')) await section('The trampolines bounce him to every ledge', () => {
+  const pf = getPrefab('trampoline-park');
+  const { world, b } = onFlat(pf);
+  const cells = cellsOf(pf, b);
+  const all = cells.filter(c => c.id === BLOCK.TRAMPOLINE).sort((a, c) => a.x - c.x);
+  const tramps = all.filter((t, i) => !i || t.x > all[i - 1].x + 1);
+  ok(tramps.length === 3, `${tramps.length} places to bounce`);
+  const p = stand(b.x0 - 1, GROUND);
+  let from = GROUND;
+  for (const t of tramps) {
+    // The top of the next tower: the first whole block a few columns on.
+    let to = b.y0;
+    while (!W.isSolid(world, t.x + 3, to) || isDecor(W.getTile(world, t.x + 3, to)) && !B.isCube(W.getTile(world, t.x + 3, to)) || isWalkThrough(W.getTile(world, t.x + 3, to))) to++;
+    let up = false;
+    for (let i = 0; i < 900 && !(p.onGround && Math.abs(p.y - to) < 0.05 && p.x > t.x + 1.5); i++) {
+      const middle = all.some(a => a.x === t.x + 1 && a.y === t.y) ? t.x + 1 : t.x + 0.5;
+      if (p.bounced && p.y < to - 0.2) up = true;
+      else if (p.onGround) up = false;
+      const way = up ? 'right' : p.x < middle - 0.15 ? 'right' : p.x > middle + 0.15 ? 'left' : null;
+      step(p, world, { jump: p.onGround && p.y > t.y + 0.5 && Math.abs(p.x - middle) < 1.6, ...(way ? { [way]: true } : {}) });
+    }
+    ok(p.onGround && Math.abs(p.y - to) < 0.05 && p.hp === p.maxHp, `from ${GROUND - from} up to ${GROUND - to} up, unhurt (at ${(GROUND - p.y).toFixed(1)})`);
+    from = to;
+  }
+});
+
+if (mine('jump-course')) await section('The jump course: run it, miss, and try again', () => {
+  const pf = getPrefab('jump-course');
+  const { world, b } = onFlat(pf);
+  const water = (x, y) => W.getTile(world, x, y) === BLOCK.WATER;
+  const p = stand(b.x0 - 1, GROUND);
+  let swam = 0;
+  const done = () => p.onGround && p.y < GROUND - 3.5 && p.x > b.x0 + b.w - 12;
+  for (let i = 0; i < 2400 && !done(); i++) {
+    const ahead = Math.floor(p.x + 0.55);
+    const bouncy = (x) => W.getTile(world, x, GROUND - 1) === BLOCK.TRAMPOLINE;
+    const hop = water(ahead, GROUND) || water(ahead, Math.floor(p.y - 0.05)) || (bouncy(ahead) && !bouncy(Math.floor(p.x)));
+    step(p, world, { right: true, jump: p.onGround && hop });
+    if (p.swimming) { if (!swam) console.log('    wet at', (p.x - b.x0).toFixed(1)); swam++; }
+  }
+  ok(done(), `he can jump his way to the winner's stand (at ${(p.x - b.x0).toFixed(1)}, ${(GROUND - p.y).toFixed(1)} up)`);
+  ok(!swam && p.hp === p.maxHp, `without getting wet (${swam})`);
+  const hurt = [];
+  const cells = cellsOf(pf, b);
+  // Dropping from as high as a jump carries him over any of the water.
+  for (const c of cells.filter(c => c.y === GROUND && water(c.x, c.y))) {
+    const q = stand(c.x, GROUND - 2.5);
+    q.onGround = false;
+    for (let i = 0; i < 200; i++) step(q, world, {});
+    if (q.hp < q.maxHp) hurt.push(`drop at ${c.x - b.x0}`);
+  }
+  // Every bounce, let go of early or late, to either side.
+  for (const t of cells.filter(c => c.id === BLOCK.TRAMPOLINE)) {
+    for (const way of ['left', 'right']) {
+      for (let n = 0; n <= 90; n += 3) {
+        const q = stand(t.x, t.y);
+        for (let i = 0; i < 90; i++) step(q, world, i < n ? { [way]: true } : {});
+        if (q.hp < q.maxHp) hurt.push(`bounce at ${t.x - b.x0} ${way} ${n}: ${q.maxHp - q.hp}`);
+      }
+    }
+  }
+  rule(hurt, 'no miss hurts him');
+});
+
+if (mine('swimming-pool')) await section('Off the diving board', () => {
+  const pf = getPrefab('swimming-pool');
+  const { world, b } = onFlat(pf);
+  const board = cellsOf(pf, b).filter(c => c.id === B.inWood(BLOCK.PLATFORM, 'birch') && c.y === GROUND - 1 && W.getTile(world, c.x, GROUND) === BLOCK.WATER);
+  const tip = Math.min(...board.map(c => c.x));
+  const p = stand(tip + 1, GROUND - 1);
+  for (let i = 0; i < 300; i++) step(p, world, i < 30 ? { left: true } : {});
+  ok(board.length >= 3 && p.y > GROUND + 1 && p.hp === p.maxHp, 'walking off the end is a deep splash that does not hurt');
+});
+
+if (mine('maze')) await section('The maze: one true way, and never a trap', () => {
+  const pf = getPrefab('maze');
+  const fresh = () => { const m = onFlat(pf); openAll(m.world, pf, m.b); return m; };
+  const { world, b } = fresh();
+  const flag = cellsOf(pf, b).filter(c => c.id === BLOCK.BANNER);
+  const ex = explore(world, b);
+  const reached = (e, q) => { for (let y = q.y0; y <= q.y1; y++) for (let x = q.x0; x <= q.x1; x++) if (e.both(W.wrapX(b.x0 + x), b.y0 + y)) return true; return false; };
+  ok(flag.length > 0 && flag.every(c => [0, 1, 2].some(d => ex.both(c.x, c.y + d))), 'the flag room can be reached, and left');
+  const trap = [...ex.reach].filter((k) => { const [x, y] = k.split(',').map(Number); return !ex.both(x, y); });
+  ok(!trap.length, `every spot he can get to, he can get back from (${trap.slice(0, 3)})`);
+  // Shut any one door or ladder and some room is cut off: so there is no second way round.
+  const ways = cellsOf(pf, b).filter(c => (oakOf(c.id) === BLOCK.DOOR || (isLadder(c.id) && W.getTile(world, c.x, c.y + 1) !== c.id && isLadder(W.getTile(world, c.x, c.y - 1)))) && c.x > b.x0 + 4);
+  const loops = [];
+  for (const w of ways) {
+    const m = fresh();
+    for (const dy of isLadder(w.id) ? [-3, -4] : [0, -1]) W.setTile(m.world, w.x, w.y + dy, BLOCK.STONE);
+    const e = explore(m.world, m.b);
+    if (pf.grid.rooms.every(q => reached(e, q))) loops.push(`${w.x - b.x0},${w.y - b.y0}`);
+  }
+  ok(pf.grid.rooms.length === 20 && ways.length === 19 && !loops.length, `20 rooms, ${ways.length} ways between them, none spare (${loops})`);
+  // And the real player walks it to the flag.
+  const goal = flag[0];
+  const walk = walker(world);
+  const start = [W.wrapX(b.x0 - 2), GROUND - 1];
+  const from = new Map([[start.join(), null]]);
+  const queue = [start];
+  let at = null;
+  for (let i = 0; i < queue.length && !at; i++) {
+    const [x, y] = queue[i];
+    if (x === goal.x && y >= goal.y && y <= goal.y + 2) { at = queue[i]; break; }
+    for (const n of walk.moves(x, y)) if (!from.has(n.join())) { from.set(n.join(), queue[i]); queue.push(n); }
+  }
+  const path = [];
+  for (let n = at; n; n = from.get(n.join())) path.unshift(n);
+  const p = stand(start[0], GROUND);
+  let k = 1;
+  for (let i = 0; i < 6000 && k < path.length; i++) {
+    const [x, y] = path[k];
+    const dx = x + 0.5 - p.x, dy = y + 1 - p.y;
+    // Let go early: he slides on a little.
+    const aim = dx - p.vx * 0.12;
+    if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.25) { k++; continue; }
+    // On a ladder he holds up to step off its top, as a thumb on the stick does.
+    const climbing = W.isClimbable(world, Math.floor(p.x), Math.floor(p.y - 0.5));
+    step(p, world, { left: aim < -0.1, right: aim > 0.1, up: (dy < -0.1 && Math.abs(dx) < 0.25) || (climbing && dy < 0.05), down: dy > 0.1 && Math.abs(dx) < 0.25 });
+  }
+  ok(path.length > 20 && k === path.length, `the real player walks the way to the flag (${k} of ${path.length}${k < path.length ? ` stuck at ${(p.x - b.x0).toFixed(1)},${(p.y - b.y0).toFixed(1)} going to ${path[k][0] - b.x0},${path[k][1] - b.y0}` : ''})`);
 });
 
 await section('Pens hold real animals when the gates are shut', () => {
