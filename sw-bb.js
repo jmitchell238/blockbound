@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.123';
+const CACHE = 'blockbound-1.9.124';
 
 const ASSETS = [
   './',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/interact/decor.js',
   './js/interact/craftQueue.js',
   './js/render/queueDraw.js',
+  './js/render/pads.js',
   './js/render/decorArt.js',
   './js/render/lampLight.js',
   './js/render/fireworks.js',
@@ -129,6 +130,7 @@ const ASSETS = [
   './icons/icon-512.png',
   './apple-touch-icon.png',
   './art/cover.jpg',
+  './art/buttons.webp',
 ];
 
 function precacheAll(cache) {

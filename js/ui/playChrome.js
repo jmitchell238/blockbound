@@ -6,20 +6,20 @@ import { W, H } from '../core/constants.js';
 import { CHROME, chromeLayout } from '../render/hudLayout.js';
 import { actionFor, keyLabel } from '../input/keys.js';
 
-const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round">${body}</svg>`;
+/** A picture from art/buttons.webp; css/style.css says where each one is. */
+const pic = (name) => `<i class="pic pic-${name}" aria-hidden="true"></i>`;
 
-/** Hand-drawn icons for the buttons made from code (the fixed ones are in index.html). */
+/** Pictures for the buttons made from code (the fixed ones are in index.html). */
 export const ICONS = {
-  sun: svg('<circle cx="12" cy="12" r="5" fill="#ffd24a"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3" stroke="#ffd24a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
-  moon: svg('<path d="M15 2a10 10 0 1 0 7 14 8.5 8.5 0 0 1-7-14z" fill="#e8eeff"/>'),
-  heart: svg('<path d="M12 21C5 16 2 12.500 2 8.500A5 5 0 0 1 12 6a5 5 0 0 1 10 2.500C22 12.500 19 16 12 21z" fill="#ff5560"/>'),
-  house: svg('<path d="M2 11L12 3l10 8v2H2z" fill="#e0603c"/><path d="M5 13h14v8H5z" fill="#d9a86a"/><path d="M10 15h4v6h-4z" fill="#6b4526"/>'),
+  morning: pic('morning'), midday: pic('midday'), evening: pic('evening'), night: pic('night'),
+  heart: pic('heal'), house: pic('build'),
 };
 
 /** Icon over a short word, with a corner for the key letter. */
 export function faceButton(btn, icon, word) {
   btn.innerHTML = icon + '<span class="lbl"></span><kbd class="key"></kbd>';
   btn.querySelector('.lbl').textContent = word;
+  btn.classList.toggle('long-word', word.length > 6);
 }
 
 export function setWord(btn, word) {

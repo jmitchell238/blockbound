@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.123" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.124" />
   <script>
     (function () {
-      var BUILD = '1.9.123';
+      var BUILD = '1.9.124';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -109,6 +109,7 @@
   <link rel="modulepreload" href="js/render/mapView.js" />
   <link rel="modulepreload" href="js/render/menuLayout.js" />
   <link rel="modulepreload" href="js/render/menus.js" />
+  <link rel="modulepreload" href="js/render/pads.js" />
   <link rel="modulepreload" href="js/render/perf.js" />
   <link rel="modulepreload" href="js/render/portalArt.js" />
   <link rel="modulepreload" href="js/render/portalLayout.js" />
@@ -368,20 +369,20 @@
 
   <!-- OUTSIDE #stage: fixed to the iPad viewport so canvas/letterbox never steals taps -->
   <div id="playChrome" class="play-chrome-layer" aria-hidden="true">
-    <button id="btnMenu" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z" fill="#fff"/></svg><span class="lbl">Menu</span><kbd class="key"></kbd></button>
-    <button id="btnCraft" class="icon-btn chrome-btn play-chrome craft-btn hidden" type="button" title="Craft"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M10.500 9l3 3-8.500 9.500-3-3z" fill="#b57a42"/><path d="M8 5.500L12.500 1l10 9-3.500 4-3-2.500-2 2z" fill="#c9d3dc"/></svg><span class="lbl">Craft</span><kbd class="key"></kbd></button>
-    <button id="btnBag" class="icon-btn chrome-btn play-chrome bag-btn hidden" type="button" title="Backpack"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M8 7V5a4 3 0 0 1 8 0v2h-2.500V5.500h-3V7z" fill="#8a5a2e"/><path d="M5 11a7 5 0 0 1 14 0v10H5z" fill="#c98a48"/><path d="M8 14h8v5H8z" fill="#8a5a2e"/><path d="M11 13h2v3h-2z" fill="#ffd873"/></svg><span class="lbl">Bag</span><kbd class="key"></kbd></button>
-    <button id="btnCreative" class="icon-btn chrome-btn play-chrome creative-btn hidden" type="button" title="Creative blocks"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2l10 5-10 5L2 7z" fill="#8be05c"/><path d="M2 7l10 5v10L2 17z" fill="#8a5a2e"/><path d="M22 7l-10 5v10l10-5z" fill="#6b4526"/></svg><span class="lbl">Blocks</span><kbd class="key"></kbd></button>
-    <button id="btnFly" class="icon-btn chrome-btn play-chrome fly-btn hidden" type="button" title="Toggle fly"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M2 19C3 9 11 3 22 3c-1 4-3 5-5 5.500 2 .500 2 1 2 1-1 3-4 4-6 4 1.500 1 1.500 1 1.500 1-2 3-6 4-9 3l-2 4z" fill="#e8f6ff"/></svg><span class="lbl">Fly</span><kbd class="key"></kbd></button>
+    <button id="btnMenu" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Menu"><i class="pic pic-menu" aria-hidden="true"></i><span class="lbl">Menu</span><kbd class="key"></kbd></button>
+    <button id="btnCraft" class="icon-btn chrome-btn play-chrome craft-btn hidden" type="button" title="Craft"><i class="pic pic-craft" aria-hidden="true"></i><span class="lbl">Craft</span><kbd class="key"></kbd></button>
+    <button id="btnBag" class="icon-btn chrome-btn play-chrome bag-btn hidden" type="button" title="Backpack"><i class="pic pic-bag" aria-hidden="true"></i><span class="lbl">Bag</span><kbd class="key"></kbd></button>
+    <button id="btnCreative" class="icon-btn chrome-btn play-chrome creative-btn hidden" type="button" title="Creative blocks"><i class="pic pic-blocks" aria-hidden="true"></i><span class="lbl">Blocks</span><kbd class="key"></kbd></button>
+    <button id="btnFly" class="icon-btn chrome-btn play-chrome fly-btn hidden" type="button" title="Toggle fly"><i class="pic pic-fly" aria-hidden="true"></i><span class="lbl">Fly</span><kbd class="key"></kbd></button>
     <div id="cheatsChrome"></div>
-    <button id="btnUndoLastBuild" class="icon-btn chrome-btn play-chrome undo-build-btn hidden" type="button" title="Undo the last build"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#14221c" stroke-width="1.4" stroke-linejoin="round"><path d="M9 3L2 9.500 9 16v-4c6-1 9 2 8 9 6-5 6-16-8-14z" fill="#ffd9a0"/></svg><span class="lbl">Undo</span><kbd class="key"></kbd></button>
-    <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><span class="lbl">Use</span><kbd class="key"></kbd></button>
+    <button id="btnUndoLastBuild" class="icon-btn chrome-btn play-chrome undo-build-btn hidden" type="button" title="Undo the last build"><i class="pic pic-undo" aria-hidden="true"></i><span class="lbl">Undo</span><kbd class="key"></kbd></button>
+    <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><i class="pic" aria-hidden="true"></i><span class="lbl">Use</span><kbd class="key"></kbd></button>
   </div>
 
   <!-- Creative search: a real input laid over the box the canvas draws, so touch gets a keyboard. -->
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.123"></script>
+  <script type="module" src="js/main.js?v=1.9.124"></script>
 </body>
 </html>

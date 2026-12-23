@@ -270,6 +270,7 @@ function syncTouchActButton(session) {
   const act = session.ui.touchAct;
   btn.classList.remove('hidden', 'act-use', 'act-eat', 'act-hit', 'act-boat');
   setWord(btn, act.label || 'Use');
+  btn.classList.toggle('long-word', (act.label || '').length > 4);
   if (act.kind === 'eat') btn.classList.add('act-eat');
   else if (act.kind === 'attack') btn.classList.add('act-hit');
   else if (act.label === 'Sail' || act.label === 'Leave') btn.classList.add('act-boat');
@@ -1097,7 +1098,7 @@ function syncCheatChrome(session) {
 
 /** The clock button shows the time it last set. */
 function showPhase(btn, phase) {
-  faceButton(btn, phase.id === 'night' ? ICONS.moon : ICONS.sun, phase.name);
+  faceButton(btn, ICONS[phase.id], phase.name);
 }
 
 function resetInput() {

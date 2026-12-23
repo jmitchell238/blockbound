@@ -80,7 +80,7 @@ import { tickVillages } from '../interact/townsfolk.js';
 import { villagerOf } from '../content/villagers.js';
 import { onScreen } from '../render/folkDraw.js';
 import { planGrapple, hookTarget, startGrapple } from '../interact/grapple.js';
-import { updateCamera } from '../systems/camera.js';
+import { updateCamera, clampCamY } from '../systems/camera.js';
 import { updateFish, scareFish } from '../entities/fish.js';
 import {
   ROD, planCast, castSpot, startFishing, lineLost, stepFishing, pull, makeStock, refillStock, rollCatch, landCatch,
@@ -320,8 +320,8 @@ export function snapCameraToPlayer(s) {
   const p = s.player;
   s.cam.x = Number.isFinite(p.x) ? p.x : 0;
   s.cam.y = Number.isFinite(p.y) ? p.y - 1.2 : SURFACE_Y;
-  s.cam.y = Math.max(8, Math.min(WORLD_H - 8, s.cam.y));
   s.cam.zoom = (s.ui && s.ui.zoom) || 1;
+  s.cam.y = clampCamY(s.cam.y, s.cam.zoom);
   if (s.input) {
     s.input.camUserPanned = false;
     s.input._panning = false;

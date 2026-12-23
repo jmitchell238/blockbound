@@ -666,32 +666,80 @@ button.ghost.danger {
   cursor: pointer;
   -webkit-tap-highlight-color: rgba(125, 255, 160, 0.35);
 }
+/*
+ * A chunky block: dark outline, a lit rim, a face that glows behind the picture
+ * and a darker name plate along the bottom.
+ */
 .chrome-btn:not(.hidden) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 0 0 3px;
+  justify-content: flex-end;
+  padding: 0;
 }
 .chrome-btn {
-  --top: #55677c;
-  --bottom: #40506a;
-  --lip: #232d42;
-  background: linear-gradient(180deg, var(--top), var(--bottom));
-  border: 2px solid #14221c;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 4px 0 var(--lip), 0 7px 12px rgba(0, 0, 0, 0.35);
-  font-size: max(11px, calc(var(--btn) * 0.21));
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --rim: #a9bcd0;
+  --top: #7187a0;
+  --bottom: #45566f;
+  --plate: #2d3a50;
+  --lip: #1c2536;
+  background:
+    linear-gradient(180deg, transparent 69%, var(--plate) 69.5%),
+    radial-gradient(75% 62% at 50% 34%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, var(--top), var(--bottom) 72%);
+  border: 2px solid #17120e;
+  box-shadow:
+    inset 0 0 0 max(2px, calc(var(--btn) * 0.035)) var(--rim),
+    inset 0 0 0 max(3px, calc(var(--btn) * 0.055)) rgba(0, 0, 0, 0.28),
+    0 calc(var(--btn) * 0.07) 0 var(--lip),
+    0 calc(var(--btn) * 0.07) 0 2px #17120e,
+    0 calc(var(--btn) * 0.13) 12px rgba(0, 0, 0, 0.4);
+  font-size: max(11px, calc(var(--btn) * 0.2));
+  text-shadow: 0 1px 0 #17120e, 0 0 3px rgba(0, 0, 0, 0.75);
 }
 .chrome-btn:active {
-  transform: translateY(3px);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 var(--lip);
+  transform: translateY(calc(var(--btn) * 0.055));
+  box-shadow:
+    inset 0 0 0 max(2px, calc(var(--btn) * 0.035)) var(--rim),
+    inset 0 3px 8px rgba(0, 0, 0, 0.35),
+    0 1px 0 2px #17120e;
 }
-.chrome-btn svg {
-  width: 52%;
-  height: 52%;
+.chrome-btn .lbl {
+  position: relative;
+  height: 29%;
+  display: flex;
+  align-items: center;
+  padding-bottom: calc(var(--btn) * 0.035);
+}
+.chrome-btn.long-word .lbl { font-size: 0.82em; letter-spacing: -0.02em; }
+
+/* Pictures: a 4 by 4 sheet. --px and --py pick the column and the row. */
+.play-chrome .pic {
+  display: block;
   pointer-events: none;
+  background: url("../art/buttons.webp") calc(var(--px, 0) * 33.3333%) calc(var(--py, 0) * 33.3333%) / 400% 400% no-repeat;
 }
+/* A little bigger than the face, so it stands out over the rim. */
+.chrome-btn .pic {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 72%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.pic-bag { --px: 0; --py: 0; }
+.pic-craft { --px: 1; --py: 0; }
+.pic-blocks { --px: 2; --py: 0; }
+.pic-fly { --px: 3; --py: 0; }
+.pic-undo { --px: 0; --py: 1; }
+.pic-build { --px: 1; --py: 1; }
+.pic-heal { --px: 2; --py: 1; }
+.pic-morning { --px: 3; --py: 1; }
+.pic-midday { --px: 0; --py: 2; }
+.pic-evening { --px: 1; --py: 2; }
+.pic-night { --px: 2; --py: 2; }
+.pic-menu { --px: 3; --py: 2; }
 .chrome-btn .lbl { white-space: nowrap; }
 
 /* The key letter, only while a keyboard or mouse is in use. */
@@ -712,8 +760,8 @@ button.ghost.danger {
 }
 body.has-keys .play-chrome .key:not(:empty) { display: block; }
 
-.craft-btn { --top: #6fc04c; --bottom: #46932f; --lip: #24561c; }
-.bag-btn { --top: #a8794a; --bottom: #80582f; --lip: #48301a; }
+.craft-btn { --rim: #b9ec84; --top: #7ccb52; --bottom: #3f8f33; --plate: #286326; --lip: #173d18; }
+.bag-btn { --rim: #edc78c; --top: #c99557; --bottom: #8b5a2f; --plate: #5f3b1e; --lip: #3a2312; }
 .craft-btn.has-new::after {
   content: '';
   position: absolute;
@@ -725,52 +773,58 @@ body.has-keys .play-chrome .key:not(:empty) { display: block; }
   background: #ffcf3f;
   border: 2px solid #3a2800;
 }
-.creative-btn { --top: #3f8a5a; --bottom: #2a6340; --lip: #173a26; }
-.fly-btn { --top: #3f7fc0; --bottom: #2a5c92; --lip: #17395e; }
+.creative-btn { --rim: #8fe0b4; --top: #48a578; --bottom: #256a4c; --plate: #174a35; --lip: #0e2e21; }
+.fly-btn { --rim: #9ad2ff; --top: #4c97de; --bottom: #275f9f; --plate: #1a4375; --lip: #10294a; }
 .fly-btn.is-on {
-  --top: #6ab4f0;
-  --bottom: #3f86c4;
-  box-shadow: 0 0 0 3px rgba(150, 215, 255, 0.8), 0 4px 0 var(--lip);
+  --rim: #fff3a8;
+  --top: #7cc6ff;
+  --bottom: #3f8fd6;
+  outline: 3px solid rgba(255, 236, 130, 0.9);
+  outline-offset: 1px;
 }
 /* Instant builds can be taken back while the mistake is still in view. */
-.undo-build-btn { --top: #9a5a22; --bottom: #6e3c12; --lip: #3f2208; }
+#cheatBtnbuild { --rim: #ffd59a; --top: #cf9a63; --bottom: #8a5a38; --plate: #5c3a24; --lip: #382214; }
+#cheatBtnheal { --rim: #ffb3b3; --top: #d9696e; --bottom: #983a48; --plate: #6a2432; --lip: #40141f; }
+#cheatBtndaytime { --rim: #a9c6ff; --top: #6b8be0; --bottom: #41549f; --plate: #2c3a75; --lip: #1a234a; }
+.undo-build-btn { --rim: #ffc98a; --top: #d07a3a; --bottom: #92461c; --plate: #632c10; --lip: #3b1a09; }
 
 /* Big iPad action (Use / Eat / Hit) — no keyboard needed */
 .touch-act-btn {
+  --rim: #ffeaa6;
+  --top: #f6bf4a;
+  --bottom: #b9741a;
+  --plate: #7a480d;
   position: fixed;
   z-index: 210;
   /* Menu buttons are full-width blocks; this one is a round pad. */
   margin: 0;
-  padding: 4px;
+  padding: 0 4px;
   border-radius: 50%;
-  background: rgba(125, 255, 160, 0.95);
-  color: #0a1f12;
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  font-size: max(14px, calc(var(--btn) * 0.3));
+  background:
+    radial-gradient(70% 60% at 50% 32%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, var(--top), var(--bottom));
+  color: #fff;
+  border: 2px solid #17120e;
+  font-size: max(13px, calc(var(--btn) * 0.25));
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 #17120e, 0 0 3px #17120e, 0 0 3px #17120e;
   pointer-events: auto;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 5px rgba(0, 0, 0, 0.22), 0 6px 16px rgba(0, 0, 0, 0.45);
   text-align: center;
   touch-action: manipulation;
 }
-.touch-act-btn:not(.hidden) { display: flex; align-items: center; justify-content: center; }
-.touch-act-btn.act-use {
-  background: rgba(255, 200, 80, 0.95);
-  color: #2a1a00;
-}
-.touch-act-btn.act-eat {
-  background: rgba(255, 140, 100, 0.95);
-  color: #2a0a00;
-}
-.touch-act-btn.act-hit {
-  background: rgba(220, 60, 60, 0.95);
-  color: #fff;
-}
-.touch-act-btn.act-boat {
-  background: rgba(80, 160, 220, 0.95);
-  color: #041820;
-}
+.touch-act-btn:not(.hidden) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.touch-act-btn .pic { width: 52%; aspect-ratio: 1; margin-bottom: -4%; }
+.touch-act-btn.long-word { font-size: max(11px, calc(var(--btn) * 0.185)); }
+.touch-act-btn:active { transform: translateY(2px); }
+.touch-act-btn.act-use .pic { --px: 2; --py: 3; }
+.touch-act-btn.act-eat { --rim: #ffc7a0; --top: #f0874f; --bottom: #a8451d; }
+.touch-act-btn.act-eat .pic { --px: 3; --py: 3; }
+.touch-act-btn.act-hit { --rim: #ffb9a6; --top: #d9604e; --bottom: #8a2a26; }
+.touch-act-btn.act-hit .pic { --px: 1; --py: 3; }
+.touch-act-btn.act-boat { --rim: #b4e2ff; --top: #58a8e0; --bottom: #22609c; }
+.touch-act-btn.act-boat .pic { display: none; }
 .play-chrome-layer.hud-hidden .play-chrome { display: none !important; }
 
 /* Read by playChrome.js to keep the buttons clear of notches. */

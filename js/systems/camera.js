@@ -3,6 +3,19 @@ import { WORLD_W } from '../core/worldSize.js';
 import { wrapDeltaX } from '../world/index.js';
 import { HOTBAR_SLOT, BAR_H, BAR_LIFT } from '../render/hudLayout.js';
 
+/** The part of the screen the bars and the hotbar cover, with a margin. */
+const HUD_PX = BAR_H + BAR_LIFT + HOTBAR_SLOT + TILE;
+
+/**
+ * Keep the view in the world. At the very bottom it may look a little past the
+ * end, far enough that someone standing on the bedrock is above the hotbar.
+ */
+export function clampCamY(y, zoom) {
+  const floor = WORLD_H - 2; // the top of the bedrock
+  const above = (H / 2 - HUD_PX) / (TILE * (zoom || 1));
+  return Math.max(8, Math.min(Math.max(WORLD_H - 8, floor - above), y));
+}
+
 /**
  * Soft lag-follow camera (Blockheads-style).
  * Kids mode: free pan — drag the screen to look around; camera only
@@ -38,7 +51,7 @@ export function updateCamera(s, dt) {
   const follow = Math.min(1, dt * 2.4);
   cam.x += (targetX - cam.x) * follow;
   cam.y += (targetY - cam.y) * follow;
-  cam.y = Math.max(8, Math.min(WORLD_H - 8, cam.y));
+  cam.y = clampCamY(cam.y, cam.zoom);
 }
 
 /**
@@ -76,7 +89,7 @@ function updateKidsCamera(s, dt) {
 
   // Free-look: leave the camera where they dragged it
   if (freelook) {
-    cam.y = Math.max(8, Math.min(WORLD_H - 8, cam.y));
+    cam.y = clampCamY(cam.y, cam.zoom);
     if (ui) ui.cam = cam;
     return;
   }
@@ -88,8 +101,7 @@ function updateKidsCamera(s, dt) {
   // accounts for the hotbar + bars + margin so the player's sprite is fully
   // visible above the UI.
   const edgeY_up = halfH * 0.72;
-  const hudHeightPx = BAR_H + BAR_LIFT + HOTBAR_SLOT + TILE; // include margin
-  const edgeY_down = hudHeightPx / ts; // convert to game tiles
+  const edgeY_down = HUD_PX / ts; // convert to game tiles
   let pullX = 0;
   let pullY = 0;
   if (dx > edgeX) pullX = dx - edgeX;
@@ -132,6 +144,6 @@ function updateKidsCamera(s, dt) {
   // If player issues a new walk target, allow soft follow again
   // (camUserPanned cleared when setMoveTarget runs)
 
-  cam.y = Math.max(8, Math.min(WORLD_H - 8, cam.y));
+  cam.y = clampCamY(cam.y, cam.zoom);
   if (ui) ui.cam = cam;
 }

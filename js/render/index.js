@@ -4,6 +4,7 @@ import {
 import { WORLD_W } from '../core/worldSize.js';
 import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
 import { decorVariant } from './decorArt.js';
+import { drawRoundPad, padArtReady } from './pads.js';
 import {
   LAMPS, LAMP_REACH, HELMET, HERO, falloff, nightShade, makeLampField, fillLampField,
 } from './lampLight.js';
@@ -221,6 +222,16 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     } catch (err) {
       console.warn('[blockbound] terrain', err);
       drawSimpleTerrainFallback(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY);
+    }
+
+    // Nothing lies below the bedrock: dark rock, not the sky behind it.
+    const end = (WORLD_H - cam.y) * ts + H / 2;
+    if (end < H) {
+      const deep = ctx.createLinearGradient(0, end - 1, 0, end + ts * 2);
+      deep.addColorStop(0, '#2b2530');
+      deep.addColorStop(1, '#120f16');
+      ctx.fillStyle = deep;
+      ctx.fillRect(0, end - 1, W, H - end + 1);
     }
 
     const deferred = [];
@@ -2184,15 +2195,15 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     const pad = attackPad(player.canFly && player.flying);
     const held = !!ui.attackHeld;
     drawCached(ctx, 'hit', W - pad.right - pad.r - 4, H - pad.up - pad.r - 4, pad.r * 2 + 8, pad.r * 2 + 8,
-      held, (g) => drawAttackPad(g, pad, held));
+      held + ',' + padArtReady(), (g) => drawRoundPad(g, W - pad.right, H - pad.up, pad.r, 'hit', 'HIT', held));
 
     // JUMP / UP pad — high contrast so kids can spot it on iPad
     const jx = W - JUMP.right;
     const jy = H - JUMP.up;
     const jr = kids ? 50 : 46;
     const flying = !!player.flying;
-    drawCached(ctx, 'jump', jx - jr - 4, jy - jr - 4, jr * 2 + 8, jr * 2 + 8, flying,
-      (g) => drawJumpPad(g, jx, jy, jr, flying, flying ? 'UP' : 'JUMP'));
+    drawCached(ctx, 'jump', jx - jr - 4, jy - jr - 4, jr * 2 + 8, jr * 2 + 8, flying + ',' + padArtReady(),
+      (g) => drawRoundPad(g, jx, jy, jr, flying ? 'up' : 'jump', flying ? 'UP' : 'JUMP'));
     // Next frame's minimap frame is stroked with whatever width is left here.
     ctx.lineWidth = 3.5;
 
@@ -2200,22 +2211,8 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     if (flying) {
       const dx = W - DOWN_PAD.right;
       const dy = H - DOWN_PAD.up;
-      ctx.fillStyle = 'rgba(20, 50, 90, 0.78)';
-      ctx.beginPath();
-      ctx.arc(dx, dy, DOWN_PAD.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(120, 190, 255, 0.9)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = '#e8f6ff';
-      ctx.font = '800 18px system-ui';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('▼', dx, dy - 6);
-      ctx.font = '800 12px system-ui';
-      ctx.fillStyle = '#9fd4ff';
-      ctx.fillText('DOWN', dx, dy + 12);
-      ctx.textBaseline = 'alphabetic';
+      drawCached(ctx, 'down', dx - DOWN_PAD.r - 4, dy - DOWN_PAD.r - 4, DOWN_PAD.r * 2 + 8, DOWN_PAD.r * 2 + 8, 0,
+        (g) => drawRoundPad(g, dx, dy, DOWN_PAD.r, 'down', 'DOWN'));
     }
   }
 
@@ -2298,13 +2295,20 @@ function drawStick(ctx, dx, dy) {
   const y = H - STICK.up;
   const held = Math.hypot(dx, dy) > 0.05;
   ctx.save();
-  ctx.fillStyle = 'rgba(20, 50, 32, 0.45)';
-  ctx.strokeStyle = held ? 'rgba(125, 255, 160, 0.95)' : 'rgba(125, 255, 160, 0.6)';
-  ctx.lineWidth = 3;
+  // The same dark line and lit rim as the round pads, over a see-through dish.
+  const ring = (r, width, color) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  ctx.fillStyle = 'rgba(16, 36, 24, 0.45)';
   ctx.beginPath();
   ctx.arc(x, y, STICK.r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
+  ring(STICK.r, 6, 'rgba(23, 18, 14, 0.8)');
+  ring(STICK.r, 3, held ? '#d8ffb8' : 'rgba(196, 245, 154, 0.8)');
   for (const side of [-1, 1]) {
     ctx.fillStyle = dx * side > 0.2 ? '#e8fff0' : 'rgba(232, 255, 240, 0.55)';
     ctx.beginPath();
@@ -2313,61 +2317,21 @@ function drawStick(ctx, dx, dy) {
     ctx.lineTo(x + side * 34, y + 7);
     ctx.fill();
   }
-  ctx.fillStyle = held ? 'rgba(160, 255, 190, 0.95)' : 'rgba(125, 255, 160, 0.7)';
-  ctx.beginPath();
-  ctx.arc(x + dx * 28, y + dy * 28, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawJumpPad(ctx, jx, jy, jr, flying, label) {
-  ctx.fillStyle = flying ? 'rgba(20, 50, 90, 0.78)' : 'rgba(20, 50, 32, 0.72)';
-  ctx.beginPath();
-  ctx.arc(jx, jy, jr, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = flying ? 'rgba(120, 190, 255, 0.95)' : 'rgba(125, 255, 160, 0.95)';
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-  // Inner fill
-  const jg = ctx.createRadialGradient(jx, jy - 6, 4, jx, jy, 40);
-  if (flying) {
-    jg.addColorStop(0, 'rgba(120, 190, 255, 0.55)');
-    jg.addColorStop(1, 'rgba(40, 90, 150, 0.35)');
-  } else {
-    jg.addColorStop(0, 'rgba(125, 255, 160, 0.55)');
-    jg.addColorStop(1, 'rgba(40, 120, 70, 0.35)');
-  }
-  ctx.fillStyle = jg;
-  ctx.beginPath();
-  ctx.arc(jx, jy, jr - 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e8fff0';
-  ctx.font = '800 20px system-ui';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('▲', jx, jy - 10);
-  ctx.font = '800 13px system-ui';
-  ctx.fillStyle = flying ? '#9fd4ff' : '#7dffa0';
-  ctx.fillText(label, jx, jy + 14);
-  ctx.textBaseline = 'alphabetic';
-}
-
-function drawAttackPad(ctx, pad, held) {
-  const x = W - pad.right;
-  const y = H - pad.up;
-  ctx.save();
-  ctx.fillStyle = held ? 'rgba(170, 50, 40, 0.9)' : 'rgba(70, 22, 20, 0.72)';
-  ctx.strokeStyle = 'rgba(255, 140, 120, 0.95)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(x, y, pad.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  drawItemIcon(ctx, x - 15, y - 26, 30, 'iron_sword');
-  ctx.fillStyle = '#ffe3dc';
-  ctx.font = '800 13px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('HIT', x, y + 21);
+  const kx = x + dx * 28;
+  const ky = y + dy * 28;
+  const knob = (r, fill) => {
+    ctx.beginPath();
+    ctx.arc(kx, ky, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ctx.globalAlpha = held ? 1 : 0.88;
+  knob(23.5, '#17120e');
+  knob(21.5, '#c4f59a');
+  const face = ctx.createLinearGradient(0, ky - 19, 0, ky + 19);
+  face.addColorStop(0, '#8ad860');
+  face.addColorStop(1, '#2f7a2c');
+  knob(18.5, face);
   ctx.restore();
 }
 

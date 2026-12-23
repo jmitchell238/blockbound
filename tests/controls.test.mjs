@@ -1,20 +1,10 @@
-/**
- * Screen buttons and hotkeys: the key list, button placement at every size, and
- * real key presses, clicks and taps in Chrome.
- */
-import fs from 'fs';
-import http from 'http';
+/** Hotkeys: the key list, and real key presses and the key screen in Chrome. */
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { SHOTS, open, hook, until, frames, ui, ok, section, finish } from './lib/gamePage.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
-let failed = 0;
-const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
-async function section(name, fn) {
-  console.log('\n' + name);
-  try { await fn(); } catch (e) { ok(false, `${name}: ${e.stack || e.message}`); }
-}
 
 const K = await load('js/input/keys.js');
 const In = await load('js/input/input.js');
@@ -81,177 +71,6 @@ await section('Thrown things', async () => {
   }
   const back = inv.hotbar.concat(inv.bag).find(s => s && s.id === 'wood_pick');
   ok(ents.drops.length === 0 && back && back.durability === 7, 'and comes back just as worn');
-});
-
-// —— In Chrome ——
-let chromium;
-try {
-  ({ chromium } = await import('playwright-core'));
-} catch {
-  console.error('This test needs playwright-core. Run: npm ci');
-  process.exit(1);
-}
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
-const server = http.createServer((req, res) => {
-  let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (rel.endsWith('/')) rel += 'index.html';
-  fs.readFile(path.join(root, rel), (err, data) => {
-    if (err) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream' });
-    res.end(data);
-  });
-});
-await new Promise(done => server.listen(0, '127.0.0.1', done));
-const url = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const watchdog = setTimeout(() => { console.error('  ✗ ran past 110 s'); process.exit(1); }, 110000);
-const SHOTS = process.env.SHOTS;
-
-const touchDevice = (width, height) => ({ viewport: { width, height }, hasTouch: true, isMobile: true });
-
-async function open(options, { creative = false } = {}) {
-  const context = await browser.newContext({ serviceWorkers: 'block', ...options });
-  const page = await context.newPage();
-  // The game runs slower than real time on a slow machine, so leave plenty of room.
-  page.setDefaultTimeout(25000);
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(url);
-  if (creative) {
-    await page.evaluate(async () => (await import('/js/save/save.js')).setCheatsEnabled(true));
-  }
-  await hook(page);
-  const go = options.hasTouch ? (s) => page.tap(s) : (s) => page.click(s);
-  await go('#btnSingleplayer');
-  await go('.create-card-tile');
-  await page.fill('#inputSeed', 'bluebell');
-  await go('#sizeRow [data-size="tour"]');
-  if (creative) await go('#diffRow [data-diff="creative"]');
-  await go('#btnCreatePlay');
-  await until(page, () => window.__s() && window.__s().player.onGround);
-  return { context, page, errors, go };
-}
-
-function hook(page) {
-  return page.evaluate(async () => {
-    const m = await import('/js/session/index.js');
-    window.__s = () => m.getSession();
-  });
-}
-
-const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling: 'raf' });
-/** Two frames, so a key press has reached the game. */
-const frames = (page) => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-const ui = (page) => page.evaluate(() => {
-  const s = window.__s();
-  const u = s.ui;
-  return u.bagOpen ? 'bag' : u.craftOpen ? 'craft' : u.creativeOpen ? 'creative' : u.chestOpen ? 'chest' : s.paused ? 'paused' : 'play';
-});
-
-/** Every screen button shown at once, against each other and everything drawn. */
-function placement(page) {
-  return page.evaluate(async () => {
-    const C = await import('/js/core/constants.js');
-    const H = await import('/js/render/hudLayout.js');
-    const { W } = C;
-    const Hh = C.H;
-    const cv = document.getElementById('cv').getBoundingClientRect();
-    const k = cv.width / W;
-    const units = (r) => ({ x: (r.left - cv.left) / k, y: (r.top - cv.top) / k, w: r.width / k, h: r.height / k });
-    const buttons = [...document.querySelectorAll('#playChrome button')].map(el => {
-      const was = el.classList.contains('hidden');
-      el.classList.remove('hidden');
-      const r = el.getBoundingClientRect();
-      if (was) el.classList.add('hidden');
-      return { id: el.id, px: Math.min(r.width, r.height), css: r, ...units(r) };
-    });
-    const bad = [];
-    const rects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-    const circle = (a, c) => Math.hypot(c.x - Math.max(a.x, Math.min(a.x + a.w, c.x)),
-      c.y - Math.max(a.y, Math.min(a.y + a.h, c.y))) < c.r;
-    const hud = H.hudLayout(W, Hh, 8);
-    const boxes = {
-      hotbar: hud.tray,
-      hearts: hud.bars.hp,
-      hunger: hud.bars.hunger,
-      minimap: { x: W - 104, y: 32, w: 96, h: 64 },
-    };
-    const circles = [];
-    for (const flying of [false, true]) {
-      const hit = H.attackPad(flying);
-      circles.push(['HIT', W - hit.right, Hh - hit.up, hit.r]);
-    }
-    circles.push(['stick', H.STICK.x, Hh - H.STICK.up, H.STICK.r], ['JUMP', W - H.JUMP.right, Hh - H.JUMP.up, 50],
-      ['DOWN', W - H.DOWN_PAD.right, Hh - H.DOWN_PAD.up, H.DOWN_PAD.r]);
-    for (let i = 0; i < buttons.length; i++) {
-      const a = buttons[i];
-      if (a.px < 44 - 0.5) bad.push(`${a.id} only ${a.px.toFixed(0)}px`);
-      if (a.x < 0 || a.y < 0 || a.x + a.w > W + 0.5 || a.y + a.h > Hh + 0.5) bad.push(`${a.id} off screen`);
-      for (const [name, r] of Object.entries(boxes)) if (rects(a, r)) bad.push(`${a.id} on ${name}`);
-      for (const [name, x, y, r] of circles) if (circle(a, { x, y, r })) bad.push(`${a.id} on ${name}`);
-      for (const b of buttons.slice(i + 1)) {
-        const p = a.css;
-        const q = b.css;
-        const dx = Math.max(q.left - p.right, p.left - q.right);
-        const dy = Math.max(q.top - p.bottom, p.top - q.bottom);
-        if (Math.max(dx, dy) < 7.5) bad.push(`${a.id} crowds ${b.id}`);
-      }
-    }
-    return { bad: [...new Set(bad)], count: buttons.length, size: buttons.find(b => b.id === 'btnBag').px };
-  });
-}
-
-await section('Buttons at every size (creative, with cheats)', async () => {
-  for (const [w, h] of [[640, 400], [844, 390], [1180, 820], [1280, 800], [1920, 1080], [390, 600], [390, 844], [820, 1180]]) {
-    const { context, page, errors } = await open(touchDevice(w, h), { creative: true });
-    await frames(page);
-    const r = await placement(page);
-    ok(r.count === 10 && r.bad.length === 0 && !errors.length,
-      `${w}x${h}: ${r.count} buttons, ${r.size.toFixed(0)}px, clear (${r.bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/creative-${w}x${h}.png` });
-    await context.close();
-  }
-});
-
-await section('Taps on the buttons', async () => {
-  const { context, page, errors, go } = await open(touchDevice(390, 844), { creative: true });
-  await go('#btnBag');
-  await until(page, () => window.__s().ui.bagOpen);
-  ok(true, 'Bag opens the backpack');
-  const badges = () => page.locator('.play-chrome .key:visible').count();
-  ok(await badges() === 0, 'no key letters while using touch');
-  const closeWindow = () => page.evaluate(() => { const u = window.__s().ui; u.bagOpen = u.craftOpen = u.creativeOpen = false; });
-  await closeWindow();
-  await page.waitForTimeout(400);
-  await go('#btnCraft');
-  await until(page, () => window.__s().ui.craftOpen);
-  ok(true, 'Craft opens crafting');
-  await closeWindow();
-  await page.waitForTimeout(400);
-  await go('#btnCreative');
-  await until(page, () => window.__s().ui.creativeOpen);
-  ok(true, 'Blocks opens the creative catalogue');
-  await closeWindow();
-  await page.waitForTimeout(400);
-  await go('#btnFly');
-  await until(page, () => window.__s().player.flying);
-  await frames(page);
-  ok((await page.textContent('#btnFly')).includes('Flying') && await page.locator('#btnFly svg').count() === 1,
-    'Fly flies and keeps its picture');
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/flying-390x844.png` });
-  const time = await page.evaluate(() => window.__s().timeOfDay);
-  await go('#cheatBtndaytime');
-  await until(page, (t) => Math.abs(window.__s().timeOfDay - t) > 0.05, time);
-  ok(await page.locator('#cheatBtndaytime svg').count() === 1, 'the time button works and keeps a picture');
-  await go('#cheatBtnbuild');
-  ok(await page.isVisible('#prefabsPanel'), 'Build opens the builds list');
-  await go('#btnClosePrefabs');
-  await page.waitForTimeout(400);
-  await go('#btnMenu');
-  await page.waitForSelector('#screenWorlds:not(.hidden)');
-  ok(errors.length === 0, `Menu leaves to the world list (${errors.join(' | ') || 'no errors'})`);
-  await context.close();
 });
 
 await section('Keys in the game', async () => {
@@ -425,8 +244,4 @@ await section('Options > Controls', async () => {
   await context.close();
 });
 
-clearTimeout(watchdog);
-await browser.close();
-server.close();
-console.log(failed ? `\n${failed} controls checks failed` : '\nAll controls tests passed');
-process.exit(failed ? 1 : 0);
+await finish('controls');

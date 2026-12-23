@@ -1,5 +1,5 @@
 /**
- * Run every tests/*.mjs as its own process. `--unit` leaves out the browser test.
+ * Run every tests/*.mjs as its own process (tests/lib holds shared helpers). `--unit` leaves out the browser test.
  */
 import fs from 'fs';
 import path from 'path';
