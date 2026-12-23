@@ -3,7 +3,7 @@
  * and the painter then does exactly what it always did.
  */
 import { TOOLS } from '../../content/tools.js';
-import { SWATCHES, HATS } from '../../interact/look.js';
+import { SWATCHES, HATS, DRESS } from '../../interact/look.js';
 
 export const METAL = {
   copper: { light: '#ffc59a', base: '#e2804a', shade: '#a84d24', deep: '#80391a' },
@@ -23,8 +23,26 @@ export function tone(hex, f) {
   return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
+const cloth = (c) => ({ cloth: c, clothLo: tone(c, -0.18), clothHi: tone(c, 0.35) });
+
 function colours(look, legs, boots) {
   const out = {};
+  if (look.skin) {
+    const c = SWATCHES.skin[look.skin];
+    // Deeper skins need a gentler cheek and a nose line that still shows.
+    Object.assign(out, {
+      skin: c, skinLo: tone(c, -0.14), skinFar: tone(c, -0.12), skinFarLo: tone(c, -0.25),
+      nose: tone(c, -0.26), blush: look.skin > 3 ? 'rgba(214,70,66,0.24)' : 'rgba(240,104,92,0.3)',
+    });
+  }
+  if (look.eyes) out.iris = SWATCHES.eyes[look.eyes];
+  if (look.accent) {
+    const c = SWATCHES.accent[look.accent];
+    Object.assign(out, { accent: c, accentLo: tone(c, -0.22) });
+  }
+  if (look.top === DRESS) Object.assign(out, cloth(SWATCHES.shirt[look.shirt || 0]));
+  else if (look.bottom === 2) Object.assign(out, cloth(SWATCHES.trousers[look.trousers || 0]));
+  if (look.top === 3) out.stripe = tone(SWATCHES.shirt[look.shirt || 0], 0.72);
   if (look.hair) {
     const h = SWATCHES.hair[look.hair];
     Object.assign(out, { hair: h, hairLo: tone(h, -0.3), hairHi: tone(h, 0.22), hairShine: tone(h, 0.4) });
@@ -69,16 +87,34 @@ export function heroGear(look, worn) {
     const a = s && TOOLS[s.id] && TOOLS[s.id].armour;
     return (a && (a.look || a.metal)) || null;
   });
-  const key = [l.hair, l.shirt, l.trousers, l.boots, l.hat, l.hatColour, ...metal].join();
+  const key = [l.hair, l.shirt, l.trousers, l.boots, l.hat, l.hatColour, ...metal,
+    l.skin, l.eyes, l.style, l.top, l.bottom, l.face, l.extra, l.accent].join();
   let gear = MEMO.get(key);
   if (!gear) {
     const [helmet, chest, legs, boots] = metal;
     const hat = !helmet && l.hat ? HATS[l.hat] : null;
-    const plain = !l.hair && !l.shirt && !l.trousers && !l.boots && !hat && metal.every(m => !m);
+    const style = l.style | 0, top = l.top | 0, extra = l.extra | 0;
+    const soft = !!l.face;
+    const plain = !l.hair && !l.shirt && !l.trousers && !l.boots && !hat && metal.every(m => !m)
+      && !l.skin && !l.eyes && !style && !top && !l.bottom && !soft && !extra;
+    // A hat or helmet presses the hair down; a crown sits round it.
+    const covered = !!helmet || (!!hat && hat !== 'crown');
+    const dress = top === DRESS;
     gear = plain ? null : {
       colours: colours(l, legs, boots),
-      // Only the hair is in the cached head pictures.
-      spriteKey: l.hair ? ':h' + l.hair : '',
+      // What is in the cached head pictures: hair, skin and the shape of the face.
+      spriteKey: (l.hair ? ':h' + l.hair : '') + (l.skin ? ':k' + l.skin : '')
+        + (style ? ':t' + style + (covered ? 'c' : '') : '') + (soft ? ':f' : ''),
+      style,
+      soft,
+      top,
+      extra,
+      covered,
+      skirt: dress ? 'dress' : l.bottom === 2 ? 'skirt' : null,
+      shorts: !dress && l.bottom === 1,
+      // Leg armour covers bare legs.
+      bare: !legs && (dress || !!l.bottom),
+      short: top === 1 || dress,
       helmet: helmet && METAL[helmet],
       chest: chest && METAL[chest],
       legs: legs && METAL[legs],

@@ -1015,12 +1015,13 @@ body.landscape .mode-row-4 {
   font-size: max(13px, calc(var(--u) * 13));
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
+.title-menu .who-btn { grid-column: 1 / -1; }
 /* The corner tag already shows the version here. */
 .title-screen .ver { display: none; }
 .title-screen .how {
   position: absolute;
   z-index: 3;
-  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 206);
+  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 266);
   margin: 0;
   overflow-y: auto;
   touch-action: pan-y;
@@ -1111,3 +1112,135 @@ button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
 .block-search.hidden {
   display: none;
 }
+
+/* ——— Characters ———
+   Who is playing, saved looks and the dressing room (js/ui/charactersScreen.js). */
+.who-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 3px 10px;
+}
+.title-menu button.who-btn { padding: 3px 10px; }
+.who-btn canvas { width: 44px; height: 44px; flex: none; }
+.who-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
+.who-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-text b ~ .who-name, .who-text small { font-size: 0.8em; font-weight: 600; opacity: 0.9; }
+.mc-worlds-header .who-btn { margin: 8px auto 0; min-height: 48px; width: auto; max-width: 100%; }
+
+/* Over the play buttons too, when it is opened from the Backpack. */
+.ward-screen { z-index: 215; padding: 8px; }
+.ward-screen.in-play { background: rgba(6, 18, 12, 0.82); }
+.ward-card {
+  width: min(760px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.ward-card > * { flex-shrink: 0; }
+.ward-card .menu-title { margin: 0; overflow-wrap: anywhere; }
+.ward-card button, .ward-ask button { margin: 0; }
+.ward-foot { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.ward-foot button { width: auto; min-width: 100px; flex: 1 1 0; }
+.ward-foot .ward-input { flex: 2 1 0; min-width: 0; min-height: 44px; font-size: 16px; }
+
+.ward-edit { display: flex; gap: 10px; min-height: 0; flex: 1 1 auto !important; }
+.ward-left { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.ward-right { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; flex: 1; }
+.ward-preview {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #7fbfe6 0%, #bfe3f2 78%, #6fbf45 78%, #5aa336 100%);
+}
+.ward-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ward-quick button { padding: 6px; }
+.ward-quick .ward-surprise { grid-column: 1 / -1; }
+button.chosen, .ward-slot.chosen, .ward-player.chosen { outline: 3px solid #ffe28a; outline-offset: -1px; }
+.ward-name { font-weight: 800; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+
+.ward-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+button.ward-chip, button.ward-tab, button.ward-option, button.ward-slot, button.ward-pick, button.ward-new {
+  border: 2px solid #3f7a54;
+  border-radius: 12px;
+  background: #0e2418;
+  color: var(--text);
+}
+button.ward-chip { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 2px 4px; font-size: 0.82rem; }
+.ward-chip .ward-thumb { width: 40px; height: 40px; flex: none; }
+.ward-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ward-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+button.ward-tab { min-height: 44px; padding: 4px 2px; font-size: 0.9rem; }
+button.ward-tab.chosen { background: #2e6b3f; }
+.ward-options {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 3px;
+}
+.ward-label { margin: 8px 0 4px; font-size: 0.8rem; font-weight: 700; color: var(--muted); text-align: left; }
+.ward-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+button.ward-option { padding: 2px 2px 4px; font-size: 0.74rem; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+button.ward-option.chosen { background: #2e6b3f; }
+.ward-option .ward-thumb { width: 66px; height: 66px; }
+.ward-colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; padding: 2px; }
+button.ward-colour { min-height: 46px; border: 3px solid #030b07; border-radius: 10px; padding: 0; }
+button.ward-colour.chosen { outline: 3px solid #fff; outline-offset: 1px; }
+
+body.landscape .view-editor { height: 100%; }
+body.landscape .ward-left { width: 34%; flex: none; }
+body.landscape .view-editor .ward-preview { flex: 1 1 0; min-height: 90px; }
+body.portrait .view-editor { height: 100%; }
+body.portrait .ward-edit { flex-direction: column; }
+body.portrait .ward-left { flex-direction: row; flex-wrap: wrap; }
+body.portrait .view-editor .ward-preview { width: 46%; height: 190px; }
+body.portrait .view-editor .ward-quick { flex: 1; grid-template-columns: 1fr; align-content: center; }
+body.portrait .ward-armour { width: 100%; }
+
+/* Saved looks: the big one, then the three to tap. */
+.ward-right > .ward-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.ward-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 2px; min-height: 140px; }
+button.ward-slot.chosen { background: #2e6b3f; }
+.ward-slot .ward-thumb { width: 100%; height: 110px; }
+.ward-slot.empty, .ward-new { border-style: dashed !important; }
+.ward-slot .ward-name { font-size: 0.85rem; }
+.ward-acts { display: flex; gap: 8px; }
+.ward-acts button { flex: 1; min-width: 0; min-height: 44px; padding: 6px; }
+body.landscape .view-slots .ward-preview { height: 220px; }
+body.landscape .view-slots .ward-right { justify-content: center; }
+body.portrait .view-slots .ward-edit { flex-direction: column; }
+body.portrait .view-slots .ward-left { flex-direction: column; align-items: center; flex-wrap: nowrap; }
+body.portrait .view-slots .ward-preview { width: 60%; height: 190px; }
+
+.ward-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 3px; }
+.ward-player { display: flex; flex-direction: column; gap: 6px; border-radius: 12px; }
+button.ward-pick { display: flex; flex-direction: column; align-items: center; padding: 6px; flex: 1; }
+.ward-player.chosen button.ward-pick { background: #2e6b3f; }
+.ward-pick .ward-pic { width: 100%; height: 120px; }
+.ward-player .ward-acts { gap: 4px; }
+.ward-player .ward-acts button { font-size: 0.8rem; padding: 4px 2px; }
+button.ward-new { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 140px; height: 100%; }
+.ward-list { display: flex; flex-direction: column; gap: 8px; }
+.ward-row { display: flex; align-items: center; gap: 10px; }
+.ward-row .ward-thumb { width: 52px; height: 52px; flex: none; }
+.ward-row .ward-name { flex: 1; min-width: 0; text-align: left; }
+.ward-row button { width: auto; }
+
+.ward-dialog {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
+  padding: 8% 14px 0;
+  background: rgba(3, 10, 6, 0.72);
+}
+.ward-ask { display: flex; flex-direction: column; gap: 10px; }
+.ward-ask .field-input { font-size: 16px; min-height: 44px; }
+.ward-slot .create-plus, .ward-new .create-plus { font-size: 2.2rem; line-height: 1; }

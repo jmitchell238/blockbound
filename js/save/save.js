@@ -15,6 +15,8 @@ import { serializeEntities } from '../entities/state.js';
 import { parseSeed, formatSeedDisplay, randomSeed } from '../core/seed.js';
 import { getDifficulty } from '../core/difficulty.js';
 import { keyMap, changedKeys } from '../input/keys.js';
+import { cleanLook } from '../interact/look.js';
+import { ensurePlayers, takeSeat } from './characters.js';
 
 function defaultLibrary() {
   return {
@@ -77,6 +79,25 @@ function emptyPayload() {
 export let library = defaultLibrary();
 /** Active world id while playing / loaded for continue */
 export let activeWorldId = null;
+/** Who holds which record in the loaded world; see takeSeat. */
+let seats = { worldId: null, who: null, others: {} };
+
+const knownPlayers = () => (library.players || []).map(p => p.id);
+
+export function saveLibrary() {
+  writeLibrary();
+}
+
+/** The hero's clothes from the most recently played world that has some. */
+function lookFromWorlds() {
+  for (const w of listWorlds()) {
+    const { payload } = readWorldPayload(w.id);
+    const look = payload && payload.player && cleanLook(payload.player.look);
+    if (look) return look;
+  }
+  return null;
+}
+
 /** Façade used by session code (mirrors active world + prefs) */
 export let save = {
   muted: false,
@@ -270,8 +291,10 @@ export function loadSave() {
       library = defaultLibrary();
       migrateLegacy();
     }
+    if (ensurePlayers(library, lookFromWorlds)) writeLibrary();
   } catch (_) {
     library = defaultLibrary();
+    ensurePlayers(library);
   }
   activeWorldId = library.selectedWorldId || (library.worlds[0] && library.worlds[0].id) || null;
   save = buildSaveFacade(emptyPayload());
@@ -484,11 +507,15 @@ export function loadWorldData(id) {
   library.selectedWorldId = id;
   const read = readWorldPayload(id);
   const payload = read.payload || emptyPayload();
+  ensurePlayers(library);
+  const seat = takeSeat(payload, library.playerId, knownPlayers());
+  const mine = seat.mine || { player: null, inv: null };
+  seats = { worldId: id, who: library.playerId, others: seat.others };
   save = buildSaveFacade();
   save._payload = {
     world: payload.world || null,
-    player: payload.player || null,
-    inv: payload.inv || null,
+    player: mine.player || null,
+    inv: mine.inv || null,
     ents: payload.ents || null,
     timeOfDay: payload.timeOfDay != null ? payload.timeOfDay : 0.3,
   };
@@ -498,6 +525,10 @@ export function loadWorldData(id) {
   save.ents = save._payload.ents;
   save.timeOfDay = save._payload.timeOfDay;
   save.hasWorld = !!save.world;
+  // Someone who has not been here starts at the world's start with the kit.
+  save.newHere = !seat.mine;
+  // A donkey left with a rider belongs to whoever was on it.
+  save.otherRider = seat.switched;
   save.seed = meta.seed;
   save.seedString = meta.seedString;
   save.difficultyId = meta.difficultyId;
@@ -555,6 +586,8 @@ export function createWorldEntry(opts) {
   library.defaults.worldSizeId = meta.worldSizeId;
   activeWorldId = id;
   writeLibrary();
+  ensurePlayers(library);
+  seats = { worldId: id, who: library.playerId, others: {} };
 
   save = buildSaveFacade();
   save._payload = emptyPayload();
@@ -651,6 +684,13 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
   const meta = getWorldMeta(activeWorldId);
   if (!meta) return;
 
+  if (seats.worldId !== activeWorldId) {
+    ensurePlayers(library);
+    const read = readWorldPayload(activeWorldId);
+    const seat = takeSeat(read.payload, library.playerId, knownPlayers());
+    seats = { worldId: activeWorldId, who: library.playerId, others: seat.others };
+  }
+  // `player` and `inv` are whoever played last; everyone else is under `others`.
   const payload = {
     world: serializeWorld(world),
     player: {
@@ -668,6 +708,8 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
     inv: serializeInv(inv),
     ents: ents ? serializeEntities(ents) : null,
     timeOfDay,
+    who: seats.who,
+    ...(Object.keys(seats.others).length ? { others: seats.others } : {}),
   };
 
   const ok = writeWorldPayload(activeWorldId, payload);
@@ -675,6 +717,7 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
   // clearing hasData would make the library forget the world has any data.
   if (ok) meta.hasData = true;
   meta.saveFailed = !ok;
+  if (ok) meta.lastBy = seats.who;
   meta.lastPlayed = Date.now();
   meta.seed = world.seed;
   if (!meta.seedString) meta.seedString = String(world.seed >>> 0);
