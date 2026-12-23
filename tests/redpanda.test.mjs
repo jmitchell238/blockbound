@@ -169,4 +169,115 @@ console.log('\npictures');
   ok(itemInfo({ id: BLOCK.BAMBOO }).includes('panda'), 'bamboo says who likes it');
 }
 
+console.log('\nthe painted sheet');
+{
+  const fs = await import('fs');
+  const Art = await load('js/entities/redpandaArt.js');
+  const R = await load('js/entities/redpandaDraw.js');
+  const [W0, H0] = Art.SHEET;
+  const file = fs.readFileSync(path.join(root, 'art/redpanda.webp'));
+  const at = file.indexOf('VP8X');
+  ok(at > 0 && file.readUIntLE(at + 12, 3) + 1 === W0 && file.readUIntLE(at + 15, 3) + 1 === H0 && file.length < 350 * 1024,
+    `the sheet is ${W0}x${H0} and ${Math.round(file.length / 1024)} KB`);
+  const boxes = Object.entries(Art.BOXES);
+  ok(boxes.every(([, [x, y, w, h]]) => x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= W0 && y + h <= H0),
+    'every box is inside the picture and not empty');
+  ok(Object.keys(R.POSES).every(n => Art.BOXES[n]), 'every pose has its box');
+  ok([0.05, 0.2, 0.33, 0.7, 1.4].every(r => Art.copyScale(r) >= Math.min(1, r) && Art.copyScale(r) <= Math.min(1, r * 1.13)),
+    'shrunk copies are never smaller than the screen needs, nor much bigger');
+
+  const base = (o) => ({ moving: false, state: 'idle', loveT: 0, tame: false, ...o });
+  const table = [
+    [base({ moving: true }), 5, false, 'walk'], [base({ state: 'eat', loveT: 1 }), 5, false, 'munch'],
+    [base({ state: 'sit', loveT: 1 }), 5, false, 'petted'], [base({ state: 'sit' }), 5, false, 'sit'],
+    [base({ state: 'munch' }), 5, false, 'munch'], [base({ state: 'nap' }), 5, false, 'nap'],
+    [base({}), 5, false, 'stand'], [base({}), 11, false, 'back'], [base({ tame: true }), 1, false, 'wave'],
+    [base({}), 1, false, 'stand'], [base({ moving: true }), 5, true, 'leap'],
+  ];
+  ok(table.every(([m, t, air, want]) => R.pickPose(m, t, air) === want), 'every state picks its picture');
+
+  // A canvas that only keeps the sums, to see where the sheet lands.
+  const fake = { complete: true, naturalWidth: W0 };
+  let drawn = [];
+  const stack = [];
+  let M0 = [1, 0, 0, 1, 0, 0];
+  const mul = (a, b, c, d, e, f) => {
+    const [A0, B, C, D, E0, F] = M0;
+    M0 = [A0 * a + C * b, B * a + D * b, A0 * c + C * d, B * c + D * d, A0 * e + C * f + E0, B * e + D * f + F];
+  };
+  const pt = (x, y) => [M0[0] * x + M0[2] * y + M0[4], M0[1] * x + M0[3] * y + M0[5]];
+  const own = {
+    save: () => stack.push(M0), restore: () => { M0 = stack.pop(); },
+    translate: (x, y) => mul(1, 0, 0, 1, x, y), scale: (x, y) => mul(x, 0, 0, y, 0, 0),
+    rotate: (a) => mul(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0), transform: mul,
+    getTransform: () => ({ a: M0[0], b: M0[1], c: M0[2], d: M0[3], e: M0[4], f: M0[5] }),
+    drawImage: (img, ...r) => {
+      if (img !== fake) return;
+      const [sx, sy, , sh, x, y, w, h] = r;
+      const name = boxes.find(([, b]) => b[0] === sx && sy >= b[1] && sy < b[1] + b[3])[0];
+      drawn.push({ name, rows: sh, origin: pt(0, 0), pts: [pt(x, y), pt(x + w, y), pt(x, y + h), pt(x + w, y + h)] });
+    },
+  };
+  const ctx = new Proxy(own, {
+    get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  let clock = 5000;
+  const realNow = performance.now.bind(performance);
+  const realRandom = Math.random;
+  performance.now = () => clock;
+  Math.random = () => 0;
+  Art.useSheet(fake);
+  const TS = 100;
+  const shot = (m) => { drawn = []; M0 = [1, 0, 0, 1, 0, 0]; R.drawRedPanda(ctx, m, TS); return drawn; };
+
+  let footed = true, sized = true, clean = true;
+  const heights = [];
+  for (const o of [{}, { moving: true, state: 'walk' }, { state: 'sit' }, { state: 'munch' }, { state: 'eat' },
+    { state: 'nap' }, { loveT: 1 }, { hopT: 1e-6 }]) {
+    for (const tame of [true, false]) {
+      clock = 5000;
+      const m = Object.assign(A.makeAnimal('redpanda', 10, 20), { state: 'idle', tame }, o);
+      const before = JSON.stringify(m);
+      const pts = shot(m).flatMap(d => (d.name.includes('leg') ? [d.origin] : d.pts));
+      const unit = m.h * TS / 100;
+      const low = Math.max(...pts.map(p => p[1])) / unit;
+      const tall = -Math.min(...pts.map(p => p[1])) / unit;
+      if (Math.abs(low) > 4) { footed = false; console.log('    feet', JSON.stringify(o), low); }
+      if (tall < 90 || tall > 135) { sized = false; console.log('    tall', JSON.stringify(o), tall); }
+      heights.push(Math.round(tall));
+      if (JSON.stringify(m) !== before) clean = false;
+    }
+  }
+  ok(footed, 'all poses stand on the same foot line');
+  ok(sized, `one size for all (${Math.min(...heights)} to ${Math.max(...heights)} units tall)`);
+  ok(clean, 'drawing writes nothing to the animal, so no timing is saved');
+
+  for (const speed of [0.9, 1.53]) {
+    clock = 20000;
+    const m = Object.assign(A.makeAnimal('redpanda', 10, 20), { state: 'walk', moving: true, facing: 1 });
+    const unit = m.h * TS / 100;
+    let slid = 0, lifted = 0, last = null;
+    for (let i = 0; i < 200; i++) {
+      const hind = shot(m).filter(d => d.name === 'hindleg')[1].origin;   // the near one
+      const dist = R.toSheet(speed * i / 60, m.h);
+      const down = ((dist / R.CYCLE) % 1) < R.DUTY;
+      if (-hind[1] / unit > 3) lifted++;
+      const world = m.x * TS + hind[0];
+      if (down && last != null) slid = Math.max(slid, Math.abs(world - last));
+      last = down ? world : null;
+      m.x += speed / 60;
+      clock += 1000 / 60;
+    }
+    ok(slid < 0.05 * TS * speed / 60 && lifted > 30, `at ${speed} tiles a second a planted paw stays put (${slid.toFixed(3)} px) and lifts to step`);
+  }
+  const order = R.LEGS.map(l => l.off).sort();
+  ok(order.join() === '0,0.25,0.5,0.75', 'four beats, a leg at a time');
+
+  Art.useSheet(null);
+  ok(!Art.pandaArtReady() && shot(A.makeAnimal('redpanda', 0, 0)).length === 0, 'without the picture it is drawn in code');
+  performance.now = realNow;
+  Math.random = realRandom;
+}
+
 process.exit(failed ? 1 : 0);

@@ -100,7 +100,7 @@ export function blit(ctx, name, x, y, res, variant = '', from = 0, to = 0) {
   if (c) {
     const k = c.height / h;
     ctx.drawImage(c, 0, from * k, c.width, (end - from) * k, x, y + from, w, end - from);
-  } else if (!variant) {
+  } else if (variant !== 'hurt') {
     ctx.drawImage(img, bx, by + from, w, end - from, x, y + from, w, end - from);
   }
 }
