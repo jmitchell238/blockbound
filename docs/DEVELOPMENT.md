@@ -22,6 +22,8 @@ node tests/fixes.test.mjs   # one file
 
 `tests/all.mjs` runs every `tests/*.mjs` file, four at a time, and prints the output of any that fail.
 
+`node scripts/coverage.mjs` runs the tests and reports which lines and functions of `js/` none of them ran, into the system temp folder (`--out=DIR`, `--jobs=2`, or name a few test files).
+
 `tests/browser.test.mjs` plays the real game in the installed Google Chrome (it does not download a browser). It serves the folder itself on a free port, so nothing needs to be running first.
 
 GitHub Actions runs `npm test` on every push and pull request.
