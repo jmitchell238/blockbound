@@ -781,6 +781,8 @@ label.backup-world { cursor: pointer; }
 .play-chrome-layer.in-shrine .chrome-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom):not(#btnDebugMenu),
 .play-chrome-layer.in-shrine .touch-act-btn { display: none !important; }
 
+.play-chrome-layer.paused .icon-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom),
+.play-chrome-layer.paused .touch-act-btn,
 .play-chrome-layer.panel-open .icon-btn,
 .play-chrome-layer.panel-open .touch-act-btn {
   /* A canvas panel owns the screen — don't float buttons over it. */

@@ -1135,6 +1135,8 @@ function syncChromeForPanels(session) {
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
+    // The pause window is drawn on the canvas, under these buttons.
+    layer.classList.toggle('paused', !!(session && session.paused));
     const inside = !!(session && session.shrine);
     if (layer.classList.contains('in-shrine') !== inside) {
       layer.classList.toggle('in-shrine', inside);
