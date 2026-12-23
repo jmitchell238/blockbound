@@ -117,10 +117,18 @@ console.log('\nfollowing, moods and saving');
   ok(Math.abs(a.x - 108.5) < 2, `follows him when he holds bamboo (${a.x.toFixed(1)})`);
   const seen = new Set();
   for (let i = 0; i < 100; i++) { A.pandaMood(a, true, i / 100); seen.add(a.state); }
-  ok(['walk', 'sit', 'munch', 'nap', 'idle'].every(s => seen.has(s)), 'by day it walks, sits, munches, naps and looks about');
+  ok(['walk', 'sit', 'munch', 'nap', 'rear', 'idle'].every(s => seen.has(s)), 'by day it walks, sits, munches, naps, stands tall and looks about');
   const night = new Set();
   for (let i = 0; i < 100; i++) { A.pandaMood(a, false, i / 100); night.add(a.state); }
   ok(!night.has('nap'), 'naps are a daytime thing');
+  for (const day of [true, false]) {
+    let up = 0, secs = true;
+    for (let i = 0; i < 100; i++) {
+      A.pandaMood(a, day, i / 100);
+      if (a.state === 'rear') { up++; secs = secs && a.timer >= 2 && a.timer <= 3; }
+    }
+    ok(up >= 8 && up <= 12 && secs, `${day ? 'by day' : 'at night'} about one mood in ten is standing tall, for a few seconds (${up}%)`);
+  }
   const calm = bag();
   for (let i = 0; i < 6000; i++) A.updateAnimals(ents, world, player(108.5, FLOOR), calm, 0.05, NOON);
   ok(Math.abs(W.wrapDeltaX(a.homeX, a.x)) < 8 && a.y === FLOOR, 'left alone it stays about home, on the ground');
@@ -130,6 +138,76 @@ console.log('\nfollowing, moods and saving');
   const wild = still();
   wild.animals.push(A.makeAnimal('redpanda', 100.5, FLOOR));
   ok(!A.saveAnimals(wild).length, 'wild ones are not saved');
+}
+
+console.log('\nstanding up on its hind legs');
+{
+  const world = flat();
+  const calm = bag();
+  const realRandom = Math.random;
+  Math.random = () => 0.99;   // moods stay at looking about, so only he sets it off
+  const setup = (o = {}) => {
+    const ents = still();
+    const a = Object.assign(A.makeAnimal('redpanda', 100.5, FLOOR), { timer: 1e9 }, o);
+    ents.animals.push(a);
+    return { ents, a };
+  };
+  const run = (ents, at, secs, inv = calm) => {
+    let up = 0;
+    for (let i = 0; i < secs * 20; i++) {
+      A.updateAnimals(ents, world, player(at, FLOOR), inv, 0.05, NOON);
+      if (ents.animals[0].state === 'rear') up += 0.05;
+    }
+    return up;
+  };
+
+  let { ents, a } = setup({ state: 'walk' });
+  run(ents, 112, 0.2);
+  a.state = 'walk';
+  run(ents, 104, 0.05);
+  const x = a.x;
+  ok(a.state === 'rear' && a.facing === 1 && !a.moving, 'coming near surprises it: it stops, faces him and stands');
+  const up = run(ents, 104, 6);
+  ok(Math.abs(up - 2.5) < 0.3 && a.x === x, `for a moment, without a step (${up.toFixed(1)} s)`);
+  a.timer = 1e9; a.state = 'idle';
+  run(ents, 112, 1);
+  ok(run(ents, 104, 1) === 0, 'not again so soon');
+  run(ents, 112, 20);
+  a.timer = 1e9; a.state = 'idle';
+  ok(run(ents, 104, 1) > 0, 'but again after a while');
+
+  ({ ents, a } = setup());
+  ok(run(ents, 103, 2) === 0, 'no surprise at someone who was there all along');
+  for (const state of ['nap', 'munch']) {
+    ({ ents, a } = setup({ state }));
+    run(ents, 112, 0.2);
+    ok(run(ents, 104, 1) === 0, `no surprise during a ${state}`);
+  }
+  ({ ents, a } = setup({ tame: true }));
+  run(ents, 112, 0.2);
+  ok(run(ents, 104, 1, bag([BLOCK.BAMBOO, 3])) === 0, 'nor while he leads it with bamboo');
+
+  W.setTile(world, 100, FLOOR - 2, BLOCK.STONE);
+  ({ ents, a } = setup());
+  run(ents, 112, 0.2);
+  ok(run(ents, 104, 1) === 0, 'never under a low ceiling');
+  a.state = 'rear';
+  run(ents, 112, 0.05);
+  ok(a.state !== 'rear', 'and built over, it comes down');
+  W.setTile(world, 100, FLOOR - 2, BLOCK.AIR);
+
+  ({ ents, a } = setup({ tame: true, name: 'Momo' }));
+  const p = player(101.5, FLOOR);
+  run(ents, 101.5, 0.2);
+  A.useAnimal(ents, world, a, calm, p);
+  ok(run(ents, 101.5, 1.3) === 0 && a.loveT > 0, 'a pat shows first as a pat');
+  run(ents, 101.5, 0.3);
+  ok(a.state === 'rear' && a.loveT === 0, 'then it stands up happily');
+  const saved = JSON.stringify(A.saveAnimals(ents));
+  ok(Object.keys(JSON.parse(saved)[0]).sort().join() === 'home,k,n,ready,x,y', 'nothing about it is saved');
+  A.useAnimal(ents, world, a, calm, p);
+  ok(a.state !== 'rear', 'petted while up, it comes down at once');
+  Math.random = realRandom;
 }
 
 console.log('\nharm rules are those of the other animals');
@@ -159,7 +237,7 @@ console.log('\npictures');
     get: (t, k) => (k in t ? t[k] : (...args) => { calls.push(k); return { addColorStop() {} }; }),
     set: (t, k, v) => { t[k] = v; return true; },
   });
-  for (const state of ['idle', 'walk', 'sit', 'munch', 'eat', 'nap']) {
+  for (const state of ['idle', 'walk', 'sit', 'munch', 'eat', 'nap', 'rear']) {
     const a = Object.assign(A.makeAnimal('redpanda', 0, 0), { state, moving: state === 'walk', tame: true, loveT: 1 });
     calls.length = 0;
     let err = null;
@@ -177,7 +255,7 @@ console.log('\nthe painted sheet');
   const [W0, H0] = Art.SHEET;
   const file = fs.readFileSync(path.join(root, 'art/redpanda.webp'));
   const at = file.indexOf('VP8X');
-  ok(at > 0 && file.readUIntLE(at + 12, 3) + 1 === W0 && file.readUIntLE(at + 15, 3) + 1 === H0 && file.length < 350 * 1024,
+  ok(at > 0 && file.readUIntLE(at + 12, 3) + 1 === W0 && file.readUIntLE(at + 15, 3) + 1 === H0 && file.length < 420 * 1024,
     `the sheet is ${W0}x${H0} and ${Math.round(file.length / 1024)} KB`);
   const boxes = Object.entries(Art.BOXES);
   ok(boxes.every(([, [x, y, w, h]]) => x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= W0 && y + h <= H0),
@@ -191,7 +269,8 @@ console.log('\nthe painted sheet');
     [base({ moving: true }), 5, false, 'walk'], [base({ state: 'eat', loveT: 1 }), 5, false, 'munch'],
     [base({ state: 'sit', loveT: 1 }), 5, false, 'petted'], [base({ state: 'sit' }), 5, false, 'sit'],
     [base({ state: 'munch' }), 5, false, 'munch'], [base({ state: 'nap' }), 5, false, 'nap'],
-    [base({}), 5, false, 'stand'], [base({}), 11, false, 'back'], [base({ tame: true }), 1, false, 'wave'],
+    [base({}), 5, false, 'stand'], [base({}), 11, false, 'back'], [base({ state: 'rear' }), 5, false, 'rear'],
+    [base({ state: 'rear', loveT: 1 }), 5, false, 'petted'], [base({ tame: true }), 1, false, 'stand'],
     [base({}), 1, false, 'stand'], [base({ moving: true }), 5, true, 'leap'],
   ];
   ok(table.every(([m, t, air, want]) => R.pickPose(m, t, air) === want), 'every state picks its picture');
@@ -252,6 +331,32 @@ console.log('\nthe painted sheet');
   ok(footed, 'all poses stand on the same foot line');
   ok(sized, `one size for all (${Math.min(...heights)} to ${Math.max(...heights)} units tall)`);
   ok(clean, 'drawing writes nothing to the animal, so no timing is saved');
+
+  // Seen twice, a moment apart, so it is past the halfway picture.
+  const settled = (o) => {
+    const m = Object.assign(A.makeAnimal('redpanda', 10, 20), { state: 'idle' }, o);
+    clock = 5000; shot(m); clock = 6000;
+    return { m, d: shot(m)[0] };
+  };
+  const height = (d) => -Math.min(...d.pts.map(p => p[1]));
+  const foot = (d) => Math.max(...d.pts.map(p => p[1]));
+  const sit = settled({ state: 'sit' }).d;
+  const tall = settled({ state: 'rear' }).d;
+  ok(tall.name === 'rear' && height(tall) > 1.25 * height(sit) && Math.abs(foot(tall) - foot(sit)) < 4,
+    `standing is taller than sitting (${(height(tall) / TS).toFixed(2)} tiles), feet on the same line`);
+  ok(settled({ state: 'rear', tame: true }).d.name === 'rearHappy', 'a friend stands up happily');
+  const three = ['rear', 'rearShut', 'rearHappy'];
+  ok(new Set(three.map(n => Art.BOXES[n].slice(2) + ' ' + R.POSES[n].ax)).size === 1, 'the three tall pictures share a size and a foot place');
+  const way = (() => {
+    const m = Object.assign(A.makeAnimal('redpanda', 10, 20), { state: 'sit' });
+    const seq = [];
+    clock = 5000; shot(m);
+    for (const [state, wait] of [['rear', 10], ['rear', 100], ['rear', 100], ['sit', 10], ['sit', 200]]) {
+      m.state = state; clock += wait; seq.push(shot(m)[0].name);
+    }
+    return seq.join();
+  })();
+  ok(way === 'rise,rise,rear,rise,sit', 'it goes up and comes down by way of halfway (' + way + ')');
 
   for (const speed of [0.9, 1.53]) {
     clock = 20000;

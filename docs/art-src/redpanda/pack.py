@@ -16,7 +16,8 @@ def smooth(a, b, x):
 
 # Added to the russet pixels only: white, cream and dark fur stay as they are.
 ADD = {'head': (1, 0, 13), 'headShut': (1, 0, 13), 'headOpen': (1, 0, 13),
-       'body': (9, 6, 17), 'tail': (13, 9, 19), 'tailLevel': (13, 9, 19)}
+       'body': (9, 6, 17), 'tail': (13, 9, 19), 'tailLevel': (13, 9, 19),
+       'rise': (18, 17, 9), 'rear': (18, 17, 9), 'rearShut': (18, 17, 9), 'rearHappy': (18, 17, 9)}
 for n, d in ADD.items():
     x, y, w, h = J[n]
     t = A[y:y + h, x:x + w]

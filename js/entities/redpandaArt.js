@@ -2,15 +2,16 @@
  * The painted red panda sheet (art/redpanda.webp, packed by
  * docs/art-src/redpanda) and smooth pre-shrunk copies of its pictures.
  */
-export const SHEET = [1024, 1216];
+export const SHEET = [1024, 1539];
 /** name -> [x, y, w, h] on the sheet. Everything faces +x. */
 export const BOXES = {
-  tail: [2, 2, 286, 304], hindleg: [292, 2, 180, 272], headShut: [476, 2, 301, 270],
-  head: [2, 310, 301, 269], headOpen: [307, 310, 301, 269], foreleg: [612, 310, 150, 269],
-  forelegBent: [766, 310, 174, 229], wave: [2, 583, 205, 226], sitShut: [211, 583, 170, 222],
-  sit: [385, 583, 172, 221], petted: [561, 583, 158, 221], munch: [723, 583, 192, 219],
-  munchShut: [2, 813, 187, 219], body: [193, 813, 310, 217], back: [507, 813, 216, 216],
-  leap: [727, 813, 247, 179], nap: [2, 1036, 230, 178], tailLevel: [236, 1036, 311, 160],
+  rear: [2, 2, 248, 316], rearShut: [254, 2, 248, 316], rearHappy: [506, 2, 248, 316],
+  tail: [2, 322, 286, 304], hindleg: [292, 322, 180, 272], headShut: [476, 322, 301, 270],
+  head: [2, 630, 301, 269], headOpen: [307, 630, 301, 269], foreleg: [612, 630, 150, 269],
+  rise: [766, 630, 253, 248], forelegBent: [2, 903, 174, 229], sitShut: [180, 903, 170, 222],
+  sit: [354, 903, 172, 221], petted: [530, 903, 158, 221], munch: [692, 903, 192, 219],
+  munchShut: [2, 1136, 187, 219], body: [193, 1136, 310, 217], back: [507, 1136, 216, 216],
+  leap: [727, 1136, 247, 179], nap: [2, 1359, 230, 178], tailLevel: [236, 1359, 311, 160],
 };
 
 let art = null;

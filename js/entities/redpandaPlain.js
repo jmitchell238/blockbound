@@ -16,14 +16,16 @@ export function drawPlainPanda(ctx, m, ts) {
   const nap = s === 'nap' && !p.walking;
   const munch = (s === 'munch' || s === 'eat') && !p.walking;
   const sit = (s === 'sit' || munch) && !p.walking;
+  const rear = s === 'rear' && !p.walking;
   ctx.save();
   creatureSpace(ctx, m, ts, 100);
   drawMobShadow(ctx, nap ? 104 : sit ? 90 : 100);
   ctx.translate(0, -p.hop);
   if (nap) napping(ctx, m, p);
   else if (sit) sitting(ctx, m, p, munch);
+  else if (rear) rearing(ctx, m, p);
   else standing(ctx, m, p);
-  hearts(ctx, m, 112);
+  hearts(ctx, m, rear ? 170 : 112);
   ctx.restore();
 }
 
@@ -92,6 +94,27 @@ function sitting(ctx, m, p, munch) {
   ctx.restore();
 }
 
+/** Up on its hind legs, both arms straight up. */
+function rearing(ctx, m, p) {
+  ctx.rotate(Math.sin(p.t * 2.3) * 0.03);
+  chunk(ctx, m, 'pandaRearTail', -84, -52, 92, 60, rearTail);
+  for (const x of [-13, 15]) {
+    limb(ctx, [[x, -44], [x, -10]], 17, DARK);
+    part(ctx, (c) => oval(c, x + 3, -7, 12, 8), DARK, DARKER);
+  }
+  for (const d of [-1, 1]) {
+    limb(ctx, [[d * 14, -82], [d * 34, -102], [d * 36, -138]], 13, DARK);
+    part(ctx, (c) => oval(c, d * 36, -141, 9, 9), DARK, DARKER);
+    fillPath(ctx, (c) => oval(c, d * 36, -139, 4.5, 4), '#8a5a4c');
+  }
+  part(ctx, (c) => oval(c, 0, -64, 25, 38), COAT, SHADE, (c) => fillPath(c, (k) => oval(k, 4, -58, 18, 38), DARK));
+  if (m.tame) collar(ctx, m, 3, -95, 18, 8, 0);
+  ctx.save();
+  ctx.translate(2, -117);
+  head(ctx, m, p.blink, false);
+  ctx.restore();
+}
+
 function napping(ctx, m, p) {
   const breath = p.breath * 1.3;
   ctx.save();
@@ -153,6 +176,10 @@ function tail(ctx, a, b, c, fat) {
 
 function standTail(ctx) {
   tail(ctx, [0, 2], [-44, 14], [-58, -30], 15);
+}
+
+function rearTail(ctx) {
+  tail(ctx, [-12, -30], [-52, 4], [-70, -30], 12);
 }
 
 function standBody(ctx) {

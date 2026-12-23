@@ -22,7 +22,11 @@ export const POSES = {
   munchShut: { ax: 86, shadow: 92, bow: [57, 37, -0.5] },
   petted: { ax: 80, shadow: 92, collar: [80, 134, 26, 9, -0.22] },
   nap: { ax: 115, shadow: 110, bow: [112, 47, -0.45] },
-  wave: { ax: 122, shadow: 74, bow: [88, 44, -0.5] },
+  // Standing up: halfway, then tall. The three tall ones share a size and a foot place.
+  rise: { ax: 135, shadow: 84, collar: [163, 122, 22, 8, 0.3], heart: 150 },
+  rear: { ax: 145, shadow: 82, collar: [156, 123, 27, 8, -0.08], heart: 180 },
+  rearShut: { ax: 145, shadow: 82, collar: [156, 123, 27, 8, -0.08], heart: 180 },
+  rearHappy: { ax: 145, shadow: 82, collar: [156, 123, 27, 8, -0.08], heart: 180 },
   back: { ax: 112, shadow: 84, collar: [146, 122, 25, 9, -0.15] },
   leap: { ax: 124, shadow: 80, collar: [184, 122, 20, 9, -0.3] },
 };
@@ -58,8 +62,7 @@ export function pickPose(m, t, air) {
   if (m.moving) return 'walk';
   if (m.state === 'eat') return 'munch';
   if (m.loveT > 0) return 'petted';
-  if (m.state === 'nap' || m.state === 'munch' || m.state === 'sit') return m.state;
-  if (m.tame && t % 19 < 1.8) return 'wave';
+  if (m.state === 'nap' || m.state === 'munch' || m.state === 'sit' || m.state === 'rear') return m.state;
   return t % 13 > 10.6 ? 'back' : 'stand';
 }
 
@@ -69,7 +72,7 @@ const SEEN = new WeakMap();
 function track(m, now) {
   let s = SEEN.get(m);
   if (!s) {
-    s = { x: m.x, y: m.y, now, dist: 0, amp: m.moving ? 1 : 0, fall: 0, pose: '', since: -1e9 };
+    s = { x: m.x, y: m.y, now, dist: 0, amp: m.moving ? 1 : 0, fall: 0, pose: '', since: -1e9, up: false, turned: -1e9 };
     SEEN.set(m, s);
   }
   const dt = Math.min(0.1, (now - s.now) / 1000);
@@ -94,6 +97,9 @@ export function drawRedPanda(ctx, m, ts) {
   const s = track(m, now);
   let name = pickPose(m, v.t, m.hopT > 0 || s.fall > 0);
   if (name === 'stand' && s.amp > 0) name = 'walk';
+  // halfway for a moment on the way up and down
+  if ((name === 'rear') !== s.up) { s.up = !s.up; s.turned = now; }
+  if (now - s.turned < 160 && name !== 'walk' && name !== 'leap') name = 'rise';
   // eyes and chewing are the same pose, so they do not squash
   if (s.pose && s.pose !== name && !(isPuppet(name) && isPuppet(s.pose))) s.since = now;
   s.pose = name;
@@ -114,7 +120,7 @@ export function drawRedPanda(ctx, m, ts) {
   if (isPuppet(name)) puppet(ctx, m, v, s, res, flash);
   else picture(ctx, m, v, name, res, flash);
   ctx.restore();
-  hearts(ctx, m, 122);
+  hearts(ctx, m, (POSES[name] && POSES[name].heart) || 122);
   ctx.restore();
 }
 
@@ -205,12 +211,13 @@ function picture(ctx, m, v, pose, res, flash) {
   let name = pose;
   const munch = pose === 'munch';
   if (pose === 'sit' && v.blink) name = 'sitShut';
+  if (pose === 'rear') name = v.blink ? 'rearShut' : m.tame ? 'rearHappy' : 'rear';
   if (munch && (v.blink || Math.sin(v.t * 0.9) > 0.55)) name = 'munchShut';
   const P = POSES[name];
   const h = BOXES[name][3];
   // breathing: a small stretch from the feet
-  const swell = pose === 'leap' || pose === 'wave' ? 0 : v.breath * (pose === 'nap' ? 0.022 : 0.012);
-  const sway = pose === 'petted' ? Math.sin(v.t * 5) * 0.035 : pose === 'wave' ? Math.sin(v.t * 7) * 0.045 : 0;
+  const swell = pose === 'leap' || pose === 'rise' ? 0 : v.breath * (pose === 'nap' ? 0.022 : 0.012);
+  const sway = pose === 'petted' ? Math.sin(v.t * 5) * 0.035 : pose === 'rear' ? Math.sin(v.t * 2.3) * 0.03 : 0;
   ctx.save();
   ctx.scale(K, K);
   if (sway) ctx.rotate(sway);

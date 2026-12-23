@@ -184,6 +184,8 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
   const held = selectedSlot(inv);
   const clock = (world.meta && world.meta.clock) || 0;
   for (const a of ents.animals) {
+    // Seen farther off first, so coming near can surprise a red panda.
+    const came = a.kind === 'redpanda' && pandaNear(a, player, dt);
     if (a.ridden) continue;   // riding.js moves it
     const toPlayer = wrapDeltaX(a.x, player.x);
     if (Math.abs(toPlayer) > SIM) continue;
@@ -195,10 +197,12 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
     const follow = !!(a.tame && held && likes(a.kind, held.id)
       && Math.abs(toPlayer) < 12 && Math.abs(player.y - a.y) < 6);
     if (a.follow && !follow) a.homeX = a.x;   // stays where he leads it
+    if (follow) a.cheer = false;
     a.follow = follow;
 
     let moving = 0;
     const wasY = a.y;
+    if (a.kind === 'redpanda' && a.eatT <= 0 && !follow) pandaStartle(a, world, toPlayer, came);
     if (a.eatT > 0) {
       a.eatT = Math.max(0, a.eatT - dt);
       a.state = 'eat';
@@ -231,24 +235,53 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
         }
       }
     }
+    // Down at once when busy, falling, or built over.
+    if (a.state === 'rear' && (a.hopT > 0 || a.fell || !canRear(world, a))) a.state = 'idle';
     a.anim += dt * (2 + moving * 5);
     a.moving = moving > 0;
     settle(a, world, dt);
+    a.fell = a.y > wasY + 1e-6;
     if (a.lift || a.y !== wasY) { if (onShapes(world, a, a.x)) easeStep(a, wasY, dt); else delete a.lift; }
   }
 }
 
-/** What a red panda does next: it sits, munches, looks about and naps in the day. */
+/** Room over it for a raised head and arms: it is about 1.4 tiles tall on its hind legs. */
+export const canRear = (world, a) => bodyFits(world, a.x, a.y, 0.8, 1.4);
+
+/** True the moment he comes near, having been farther off. */
+function pandaNear(a, player, dt) {
+  a.startled = Math.max(0, (a.startled || 0) - dt);
+  const near = Math.abs(wrapDeltaX(a.x, player.x)) <= 5 && Math.abs(player.y - a.y) <= 3;
+  const came = near && a.away === true;
+  a.away = !near;
+  return came;
+}
+
+/** Up on its hind legs: happily after a pat, or surprised by him. */
+function pandaStartle(a, world, toPlayer, came) {
+  const cheer = a.cheer && a.loveT <= 0;
+  if (cheer) a.cheer = false;
+  else if (!came || a.startled || a.loveT > 0 || ['nap', 'munch', 'eat'].includes(a.state)) return;
+  if (a.hopT > 0 || a.fell || !canRear(world, a)) return;
+  a.state = 'rear';
+  a.timer = cheer ? 2 : 2.5;
+  if (!cheer) {
+    a.facing = toPlayer < 0 ? -1 : 1;
+    a.startled = 20;
+  }
+}
+
+/** What a red panda does next: it sits, munches, looks about, stands tall and naps in the day. */
 export function pandaMood(a, day, r = Math.random()) {
   const s = day
-    ? (r < 0.36 ? 'walk' : r < 0.52 ? 'sit' : r < 0.72 ? 'munch' : r < 0.84 ? 'nap' : 'idle')
-    : (r < 0.2 ? 'walk' : r < 0.5 ? 'sit' : r < 0.65 ? 'munch' : 'idle');
+    ? (r < 0.32 ? 'walk' : r < 0.46 ? 'sit' : r < 0.64 ? 'munch' : r < 0.76 ? 'nap' : r < 0.86 ? 'rear' : 'idle')
+    : (r < 0.18 ? 'walk' : r < 0.46 ? 'sit' : r < 0.6 ? 'munch' : r < 0.7 ? 'rear' : 'idle');
   a.state = s;
   if (s === 'walk') {
     const home = a.tame || a.egg ? wrapDeltaX(a.x, a.homeX) : 0;
     a.facing = Math.abs(home) > 3 ? Math.sign(home) : (Math.random() < 0.5 ? -1 : 1);
   }
-  a.timer = s === 'nap' ? 7 + Math.random() * 7 : s === 'walk' ? 1.5 + Math.random() * 2.5 : 3 + Math.random() * 4;
+  a.timer = s === 'nap' ? 7 + Math.random() * 7 : s === 'walk' ? 1.5 + Math.random() * 2.5 : s === 'rear' ? 2 + Math.random() : 3 + Math.random() * 4;
 }
 
 /**
@@ -309,7 +342,7 @@ export function useAnimal(ents, world, a, inv, player) {
   if (a.kind === 'donkey' && a.tame) return { ok: false, ride: true, msg: null };
   const called = a.name || def.name;
   // A nap or a meal is put down for him.
-  if (a.kind === 'redpanda' && (a.tame || (held && likes(a.kind, held.id)))) { a.state = 'sit'; a.timer = 3; }
+  if (a.kind === 'redpanda' && (a.tame || (held && likes(a.kind, held.id)))) { a.state = 'sit'; a.timer = 3; a.cheer = false; }
   if (held && likes(a.kind, held.id)) {
     if (a.tame) {
       a.loveT = 1.4;
@@ -340,6 +373,7 @@ export function useAnimal(ents, world, a, inv, player) {
   if (!a.tame) return null;
   if (a.kind === 'redpanda') {
     a.loveT = 1.4;
+    a.cheer = true;   // up it stands when the hearts are gone
     return { ok: true, pet: true, msg: called + ' loves a gentle pat' };
   }
   if (clock < a.ready) {
