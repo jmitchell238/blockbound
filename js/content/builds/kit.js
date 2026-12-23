@@ -221,6 +221,16 @@ export class Build {
     });
   }
 
+  /** A picture that is the same both sides: each string is its left half and the middle column. */
+  mirrored(x, y, rows, key) {
+    this.stamp(x, y, rows.map(r => r + [...r.slice(0, -1)].reverse().join('')), key);
+  }
+
+  /** Every cell of a box that `inside(x, y)` says is part of the shape. */
+  shape(x0, x1, y0, y1, inside, id) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inside(x, y)) this.set(x, y, typeof id === 'function' ? id(x, y) : id);
+  }
+
   /** A steep pointed cap for a tower: two rows for every column it closes in. */
   spire(x0, x1, y, style) {
     const [up, down, mid, half] = ROOFS[style];

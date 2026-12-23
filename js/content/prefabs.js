@@ -12,7 +12,13 @@ import { FUN } from './builds/fun.js';
 import { BRIDGES } from './builds/bridges.js';
 import { SECRET } from './builds/secret.js';
 
-export const PREFABS = [...TREEHOUSES, ...HOUSES, ...CASTLES, ...FARM, ...TOWN, ...FUN, ...BRIDGES, ...SECRET];
+import { FANTASY } from './builds/fantasy.js';
+import { STATUES } from './builds/statues.js';
+import { SNOW } from './builds/snow.js';
+import { BAMBOO } from './builds/bamboo.js';
+
+export const PREFABS = [...TREEHOUSES, ...HOUSES, ...CASTLES, ...FARM, ...TOWN, ...FUN, ...BRIDGES, ...SECRET,
+  ...FANTASY, ...STATUES, ...SNOW, ...BAMBOO];
 
 export function getPrefab(id) {
   return PREFABS.find(p => p.id === id) || null;

@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 /** How many test files share the builds; each takes every PARTS-th one. */
-export const PARTS = 3;
+export const PARTS = 4;
 let failed = 0;
 const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
 /** One line for a rule, with the builds that break it. */
@@ -41,6 +41,7 @@ const L = await load('js/world/liquid.js');
 const Fell = await load('js/world/felling.js');
 const Trees = await load('js/world/trees.js');
 const Player = await load('js/player/index.js');
+const Shelter = await load('js/world/shelter.js');
 const A = await load('js/entities/animals.js');
 const { tileKey } = await load('js/content/items.js');
 
@@ -674,6 +675,118 @@ await section('Pens hold real animals when the gates are shut', () => {
     }
   }
   rule(out, `${tries} animals stay where they were put`);
+});
+
+// ── Make-believe, statues and holidays ──────────────────────────────────────
+const SHOWN = ['Fantasy', 'Big Statues', 'Snow & Holidays', 'Bamboo Village'];
+
+/** Open spots with no back wall that would be painted as a cave: a dark box. */
+function darkSpots(world, b) {
+  const out = [];
+  for (let y = b.y0; y < Math.min(GROUND, b.y0 + b.h); y++) {
+    for (let x = b.x0; x < b.x0 + b.w; x++) {
+      if (W.getTile(world, x, y) === BLOCK.AIR && !W.getWall(world, x, y) && Shelter.isShelteredAir(world, x, y)) out.push(`${x - b.x0},${y - b.y0}`);
+    }
+  }
+  return out;
+}
+
+/** Blocks of the drawing that do not reach the ground through other blocks: back walls hold nothing here. */
+function loose(world, pf, b) {
+  const x0 = b.x0 - 1, x1 = b.x0 + b.w, deep = Math.max(GROUND, b.y0 + b.h);
+  const seen = new Set();
+  const queue = [];
+  for (let x = x0; x <= x1; x++) { seen.add(x + ',' + deep); queue.push([x, deep]); }
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, c = y + dy;
+      if (a < x0 || a > x1 || c < 0 || c > deep || seen.has(a + ',' + c) || W.getTile(world, a, c) === BLOCK.AIR) continue;
+      seen.add(a + ',' + c);
+      queue.push([a, c]);
+    }
+  }
+  return cellsOf(pf, b).filter(c => W.getTile(world, c.x, c.y) !== BLOCK.AIR && !B.isThin(W.getTile(world, c.x, c.y)) && !seen.has(c.x + ',' + c.y)).map(c => `${c.x - b.x0},${c.y - b.y0}`);
+}
+
+await section('Pictures in blocks: no dark boxes, no loose blocks', () => {
+  const dark = [], off = [];
+  for (const pf of MINE.filter(p => SHOWN.includes(p.group))) {
+    const { world, b } = built.get(pf.id);
+    const d = darkSpots(world, b);
+    if (d.length) dark.push(`${pf.id} ${d.length} from ${d[0]}`);
+    if (pf.group !== 'Big Statues') continue;
+    const l = loose(world, pf, b);
+    if (l.length) off.push(`${pf.id} ${l.length} from ${l[0]}`);
+  }
+  rule(dark, 'nothing open is painted as a cave');
+  rule(off, 'every block of a statue rests on blocks down to the ground');
+});
+
+if (part === 0) await section('(those rules can fail)', () => {
+  const world = flat();
+  for (let x = 500; x < 540; x++) W.setTile(world, x, GROUND - 4, BLOCK.PLANKS);
+  W.setTile(world, 500, GROUND - 1, BLOCK.STONE);
+  const b = { x0: 500, y0: GROUND - 6, w: 40, h: 6 };
+  ok(darkSpots(world, b).length > 0, 'the middle of a long low roof is reported as dark');
+  W.setTile(world, 520, GROUND - 6, BLOCK.RED_WOOL);
+  const pf = { grid: { cells: [{ c: 20, r: 0, id: BLOCK.RED_WOOL }] } };
+  ok(loose(world, pf, b).join() === '20,0', 'a block hanging in the air is reported as loose');
+});
+
+await section('No spot in a room of theirs is a trap or cut off', () => {
+  const bad = [];
+  for (const pf of MINE.filter(p => SHOWN.includes(p.group))) {
+    const { world, b } = built.get(pf.id);
+    const walk = walker(world);
+    const ex = explore(world, b);
+    for (const q of pf.grid.rooms) {
+      for (let y = b.y0 + q.y0; y <= b.y0 + q.y1; y++) {
+        for (let x = b.x0 + q.x0; x <= b.x0 + q.x1; x++) {
+          if (walk.fits(x, y) && walk.held(x, y) && !ex.both(W.wrapX(x), y)) bad.push(`${pf.id} ${x - b.x0},${y - b.y0}`);
+        }
+      }
+    }
+    // Bamboo Village is homes: a villager could live in every one.
+    if (pf.group === 'Bamboo Village') {
+      for (const q of pf.grid.rooms) {
+        const r = H.checkHouse(world, b.x0 + q.x0, b.y0 + q.y0);
+        if (!r.ok) bad.push(`${pf.id} home ${q.x0},${q.y1}: ${H.firstNeed(r)}`);
+      }
+    }
+  }
+  rule(bad, 'every place to stand indoors is got to and left, and every bamboo home passes the house check');
+});
+
+/** Walk one way, hopping when stopped, until `there`. Returns the player. */
+function hike(world, p, way, there) {
+  let last = p.x, still = 0;
+  for (let i = 0; i < 2400 && !there(p); i++) {
+    still = Math.abs(p.x - last) < 0.01 ? still + 1 : 0;
+    last = p.x;
+    step(p, world, { [way]: true, jump: still > 2 && p.onGround });
+  }
+  return p;
+}
+
+if (mine('rainbow')) await section('Over the rainbow', () => {
+  const pf = getPrefab('rainbow');
+  const { world, b } = onFlat(pf);
+  for (const [from, way, there] of [[b.x0 - 2, 'right', (p) => p.x > b.x0 + b.w + 1], [b.x0 + b.w + 1, 'left', (p) => p.x < b.x0 - 1]]) {
+    let top = GROUND;
+    const p = stand(from, GROUND);
+    hike(world, p, way, (q) => { if (q.onGround) top = Math.min(top, q.y); return there(q); });
+    ok(there(p) && GROUND - top >= 14 && p.hp === p.maxHp, `going ${way} he walks right over it, ${(GROUND - top).toFixed(0)} up`);
+  }
+});
+
+if (mine('dragon')) await section('Up the dragon’s back', () => {
+  const pf = getPrefab('dragon');
+  const { world, b } = onFlat(pf);
+  const p = stand(b.x0 - 2, GROUND);
+  // Column 40 of the drawing is the top of his head, between the horns.
+  hike(world, p, 'right', (q) => q.x >= b.x0 + 36 && q.onGround);
+  ok(p.y <= GROUND - 16.9, `from the tail to the top of his head (${(GROUND - p.y).toFixed(1)} up)`);
 });
 
 // ── Real land ────────────────────────────────────────────────────────────────

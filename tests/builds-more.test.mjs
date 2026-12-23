@@ -1,4 +1,4 @@
-/** Instant builds, part 2 of 3: the rules are in lib/builds.mjs. */
+/** Instant builds, part 2 of 4: the rules are in lib/builds.mjs. */
 import { runBuilds } from './lib/builds.mjs';
 
 await runBuilds(1);

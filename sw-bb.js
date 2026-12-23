@@ -1,6 +1,6 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.160';
+const CACHE = 'blockbound-1.9.161';
 
 const ASSETS = [
   './',
@@ -103,6 +103,10 @@ const ASSETS = [
   './js/content/builds/secret.js',
   './js/content/builds/farm.js',
   './js/content/builds/town.js',
+  './js/content/builds/fantasy.js',
+  './js/content/builds/statues.js',
+  './js/content/builds/snow.js',
+  './js/content/builds/bamboo.js',
   './js/render/buildPicture.js',
   './js/ui/buildMenu.js',
   './js/world/index.js',
