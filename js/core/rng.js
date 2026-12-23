@@ -46,3 +46,38 @@ export function valueNoise2D(x, y, seed, scale) {
   const nx1 = n01 * (1 - ux) + n11 * ux;
   return nx0 * (1 - uy) + nx1 * uy;
 }
+
+/**
+ * valueNoise2D over the columns 0..w-1 and rows 0..h-1 of one seed and scale,
+ * with the same answers. Each lattice value is worked out once, not once a tile.
+ */
+export function noiseField2D(seed, scale, w, h) {
+  const cols = Math.floor((w - 1) / scale) + 2;
+  const rows = Math.floor((h - 1) / scale) + 2;
+  const lattice = new Float64Array(cols * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) lattice[i + j * cols] = hash2(i, j, seed);
+  }
+  // Which lattice cell a column or row is in, and how far across it.
+  const axis = (n) => {
+    const cell = new Int32Array(n);
+    const ease = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      const s = k / scale;
+      cell[k] = Math.floor(s);
+      const f = s - cell[k];
+      ease[k] = f * f * (3 - 2 * f);
+    }
+    return { cell, ease };
+  };
+  const across = axis(w);
+  const down = axis(h);
+  return (x, y) => {
+    const ux = across.ease[x];
+    const uy = down.ease[y];
+    const i = across.cell[x] + down.cell[y] * cols;
+    const nx0 = lattice[i] * (1 - ux) + lattice[i + 1] * ux;
+    const nx1 = lattice[i + cols] * (1 - ux) + lattice[i + cols + 1] * ux;
+    return nx0 * (1 - uy) + nx1 * uy;
+  };
+}

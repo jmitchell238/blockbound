@@ -84,6 +84,11 @@ let last = performance.now();
 /** title | worlds | create | options | play */
 let screenName = 'title';
 
+/** While a world is being made or read the menu picture holds still, so the work gets the time. */
+let openingWorld = false;
+/** Resizing empties the canvas, so the held picture has to be painted again. */
+let canvasEmpty = true;
+
 /** Selected world card id (not necessarily loaded). */
 let selectedListId = null;
 /** World currently open in the Edit screen */
@@ -192,6 +197,7 @@ function resizeCanvas() {
   backingDpr = back.dpr;
   cv.width = back.width;
   cv.height = back.height;
+  canvasEmpty = true;
   const sx = back.width / W;
   const sy = back.height / H;
   setRenderScale(sx, sy);
@@ -1133,6 +1139,7 @@ async function startNewWorldFromCreate() {
   if (cancelBtn) cancelBtn.disabled = true;
 
   try {
+    openingWorld = true;
     await enterPlay(false, {
       worldSizeId: meta.worldSizeId,
       difficultyId: meta.difficultyId,
@@ -1151,6 +1158,7 @@ async function startNewWorldFromCreate() {
     deleteWorld(meta.id);
     showCreate();
   } finally {
+    openingWorld = false;
     if (createBtn) createBtn.disabled = false;
     if (cancelBtn) cancelBtn.disabled = false;
   }
@@ -1169,6 +1177,7 @@ async function playSelectedWorld() {
   if (playBtn) playBtn.disabled = true;
 
   try {
+    openingWorld = true;
     if (meta.hasData) {
       const ok = loadWorldData(selectedListId);
       if (!ok) {
@@ -1225,6 +1234,7 @@ async function playSelectedWorld() {
     setGenProgress(null);
     alert('Could not load world: ' + (err && err.message ? err.message : err));
   } finally {
+    openingWorld = false;
     if (playBtn) playBtn.disabled = false;
     updateWorldActionButtons();
   }
@@ -1312,7 +1322,8 @@ function frameBody(now) {
       }
     }
   } else if (ctx) {
-    drawMenuBackdrop(ctx, now);
+    if (!openingWorld || canvasEmpty) drawMenuBackdrop(ctx, now);
+    canvasEmpty = false;
     syncTouchActButton(null);
     syncUndoBuildButton(null);
   }
@@ -1325,12 +1336,16 @@ function drawMenuBackdrop(ctx, now) {
     // Never let the picture take the menu down with it.
     if (!drawMenuBackdrop.failed) console.warn('[blockbound] title scene', err);
     drawMenuBackdrop.failed = true;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#4d6fb0');
-    g.addColorStop(1, '#f0b48a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    paintMenuSky(ctx);
   }
+}
+
+function paintMenuSky(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#4d6fb0');
+  g.addColorStop(1, '#f0b48a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 /** Repaint the logo at real pixel size. `scale` is screen pixels per stage unit. */
@@ -1831,5 +1846,12 @@ saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null
 registerSW();
 checkRemoteVersion();
 
-loadTextures().catch(err => console.warn('texture load', err));
-requestAnimationFrame(frame);
+// The picture behind the menu takes a while to paint the first time. Put a sky
+// behind the logo and buttons first, so they are on screen while it does.
+requestAnimationFrame(() => {
+  if (ctx) paintMenuSky(ctx);
+  setTimeout(() => {
+    loadTextures().catch(err => console.warn('texture load', err));
+    requestAnimationFrame(frame);
+  });
+});

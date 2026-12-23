@@ -96,13 +96,13 @@ function survey(world) {
 /** How good a site starting at x0 is: the ground row and its unevenness, or null. */
 function judge(sv, w, x0, built, limit) {
   const wrap = (x) => ((x % w) + w) % w;
-  const hs = [];
+  const hs = new Int16Array(built);
   for (let i = 0; i < built; i++) {
     const x = wrap(x0 + i);
     if (sv.bad[x]) return null;
-    hs.push(sv.top[x]);
+    hs[i] = sv.top[x];
   }
-  const sorted = hs.slice().sort((a, b) => a - b);
+  const sorted = hs.slice().sort(); // a typed array sorts by number
   const g = sorted[sorted.length >> 1];
   const dev = Math.max(g - sorted[0], sorted[sorted.length - 1] - g);
   if (dev > limit || g > SURFACE_Y + 7) return null;

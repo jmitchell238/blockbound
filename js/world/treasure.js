@@ -24,8 +24,9 @@ export function placeTreasure(world) {
   const at = (x, y) => tiles[wrap(x) + y * w];
   const spawn = Math.floor(w / 2);
   const placed = [];
-  const wet = (x, y) => [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y)]
-    .some(t => t === BLOCK.WATER || t === BLOCK.LAVA);
+  const liquid = (t) => t === BLOCK.WATER || t === BLOCK.LAVA;
+  // No lists built here: it is asked of every cave floor in the world.
+  const wet = (x, y) => liquid(at(x - 1, y)) || liquid(at(x + 1, y)) || liquid(at(x, y - 1)) || liquid(at(x, y));
 
   // A floor cell of a cave two or more tiles high.
   const fits = (x, y, near) => {
@@ -39,6 +40,8 @@ export function placeTreasure(world) {
       && Math.min(wrap(p.x - x), wrap(x - p.x)) < SPACING);
   };
 
+  const deepest = Math.min(MAGMA_Y - 1, WORLD_H - 2);
+
   // One per equal stretch of the world, so they are spread all the way round.
   const scatter = (count, put) => {
     for (let n = 0; n < count; n++) {
@@ -48,8 +51,10 @@ export function placeTreasure(world) {
       const near = placed.filter(p => wrap(p.x - x0 + SPACING) < x1 - x0 + SPACING * 2);
       for (let x = x0; x < x1; x++) {
         if (Math.abs(x - spawn) <= SPAWN_CLEAR) continue;
-        for (let y = surface[x] + MIN_DEPTH; y < Math.min(MAGMA_Y - 1, WORLD_H - 2); y++) {
-          if (fits(x, y, near)) spots.push(x, y);
+        const top = surface[x] + MIN_DEPTH;
+        for (let y = top, i = x + top * w; y < deepest; y++, i += w) {
+          // Most cells are rock; skip those before the longer look.
+          if (tiles[i] === BLOCK.AIR && fits(x, y, near)) spots.push(x, y);
         }
       }
       if (!spots.length) continue;

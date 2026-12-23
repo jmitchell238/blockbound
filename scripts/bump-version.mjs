@@ -6,6 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { writePreloads } from './preload-modules.mjs';
 
 // Each pattern captures the text around the version so only the number changes.
 export const PLACES = [
@@ -36,6 +37,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   try {
     const files = bumpVersion(root, process.argv[2]);
+    writePreloads(root);
     console.log(`Set ${process.argv[2]} in ${files.join(', ')}`);
   } catch (e) {
     console.error(e.message);
