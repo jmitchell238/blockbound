@@ -1015,14 +1015,14 @@ export function getFringe(id, variant, ends) {
 
 /** A deep soft cushion hanging over the edge, lit in round tufts. */
 function mossFringe(c, rng, x0, x1) {
-  for (const [color, top, low, high] of [['#2f6a34', -0.01, 0.22, 0.3], ['#4f8c3c', -0.04, 0.12, 0.2]]) {
+  for (const [color, top, low, high] of [['#24542c', -0.01, 0.32, 0.42], ['#3f7a34', -0.04, 0.2, 0.3]]) {
     c.fillStyle = color;
     c.fillRect(x0, P * top, x1 - x0, P * (low - 0.04));
     for (let i = 0; i < 6; i++) circle(c, x0 + (x1 - x0) * (i + 0.5) / 6, P * (low - 0.06 + rng() * (high - low)), P * 0.09);
   }
   for (let i = 0; i < 7; i++) {
     const x = P * (0.07 + i * 0.143);
-    c.fillStyle = i % 2 ? '#63a64a' : '#7cbc56';
+    c.fillStyle = i % 2 ? '#5c9a3a' : '#8ab84a';
     circle(c, x, -P * (0.01 + rng() * 0.035), P * (0.075 + rng() * 0.02));
     c.fillStyle = '#a8d476';
     circle(c, x - P * 0.02, -P * (0.045 + rng() * 0.02), P * 0.022);

@@ -338,14 +338,13 @@ function cactus(g, v) {
   };
   for (const [bit, side] of [[2, -1], [4, 1]]) {
     if (!(v & bit) && !(v === 0 && side > 0)) continue;
-    const out = side < 0 ? 0.02 : 0.78;
-    box(g, side < 0 ? 0.08 : 0.6, 0.56, 0.32, 0.18, 0.08, '#3f9a48', 0.04);
-    limb(out, 0.18, 0.2, 0.56, 0.1);
+    box(g, side < 0 ? 0.08 : 0.62, 0.56, 0.3, 0.2, 0.08, '#3f9a48', 0.04);
+    limb(side < 0 ? 0.0 : 0.77, 0.04, 0.23, 0.72, 0.11);
   }
-  limb(0.29, head ? 0.14 : -0.02, 0.42, head ? 0.88 : 1.04, head ? 0.2 : 0.02);
+  limb(0.24, head ? 0.14 : -0.02, 0.52, head ? 0.88 : 1.04, head ? 0.25 : 0.02);
   g.beginPath();
   for (let y = head ? 0.36 : 0.16; y < 0.96; y += 0.24) {
-    for (const [x, dx] of [[0.29, -0.08], [0.71, 0.08], [0.5, 0.05]]) {
+    for (const [x, dx] of [[0.24, -0.08], [0.76, 0.08], [0.5, 0.05]]) {
       g.moveTo(x, y);
       g.lineTo(x + dx, y - 0.05);
     }

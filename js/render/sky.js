@@ -347,7 +347,7 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
     return;
   }
 
-  if (kind === 'karst') mist(ctx, baseY, d.amp, width);
+  if (kind === 'karst') mist(ctx, baseY, d.amp, width, 1 - dark * 0.7);
 
   // Objects standing on the ridge, on a fixed world grid so they never swim.
   const gap = { trees: 34, pines: 30, cactus: 190, bush: 74, bamboo: 46 }[kind];
@@ -423,10 +423,10 @@ function paintScenery(ctx, layer, depth, off, period, baseY, width, bottom, colo
 }
 
 /** A pale band lying in the hollows; clear again before the strip ends. */
-function mist(ctx, baseY, amp, width) {
+function mist(ctx, baseY, amp, width, light) {
   const g = ctx.createLinearGradient(0, baseY - amp * 0.7, 0, baseY + 26);
   g.addColorStop(0, 'rgba(232,242,246,0)');
-  g.addColorStop(0.65, 'rgba(232,242,246,0.42)');
+  g.addColorStop(0.65, `rgba(232,242,246,${0.42 * light})`);
   g.addColorStop(1, 'rgba(232,242,246,0)');
   ctx.fillStyle = g;
   ctx.fillRect(-10, baseY - amp * 0.7, width + 20, amp * 0.7 + 26);
