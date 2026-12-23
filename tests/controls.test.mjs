@@ -326,8 +326,8 @@ await section('Keys in the game', async () => {
   ok((await state()).drops.length === 0, 'Q does nothing while a window is open');
   await key('e');
   const map = () => page.evaluate(() => window.__s().ui.showMinimap);
-  await key('m'); ok(await map() === false, 'M hides the map');
-  await key('m'); ok(await map() === true, 'M brings it back');
+  await key('n'); ok(await map() === false, 'N hides the small map');
+  await key('n'); ok(await map() === true, 'N brings it back');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/keys-1280x800.png` });
   await key('F1');
   ok(await page.evaluate(() => window.__s().ui.hideHud) && !await page.isVisible('#btnBag'), 'F1 hides everything');

@@ -1,6 +1,7 @@
 import { packVillagers } from './villagers.js';
 import { packVillages, unpackVillages } from '../world/villages.js';
 import { tileKey } from '../content/items.js';
+import { packExplored } from './explored.js';
 
 export function makeWorldMeta() {
   return {
@@ -149,6 +150,8 @@ export function serializeMeta(meta) {
     known: meta.known ? Object.assign({}, meta.known) : undefined,
     villagers: packVillagers(meta.villagers),
     villages: packVillages(meta.villages),
+    // Where he has been, for the big map. Older saves have none.
+    explored: packExplored(meta.explored),
     fresh: Object.assign({}, meta.fresh || {}),
   };
 }
@@ -175,6 +178,8 @@ export function deserializeMeta(data) {
   if (villagers) meta.villagers = villagers;
   const villages = unpackVillages(data.villages);
   if (villages) meta.villages = villages;
+  // Unpacked by exploredOf(), which knows how wide the world is.
+  if (typeof data.explored === 'string') meta.explored = data.explored;
   if (data.known) meta.known = Object.assign(Object.create(null), data.known);
   if (data.fresh) meta.fresh = Object.assign(Object.create(null), data.fresh);
   return meta;

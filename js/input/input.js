@@ -63,6 +63,7 @@ export function makeInput() {
     dropStack: false,
     sortPressed: false,
     minimapToggle: false,
+    mapToggle: false,
     hudToggle: false,
     /** Mirror of ui.hideHud: hidden hotbar slots must not take clicks. */
     _hudHidden: false,
@@ -154,7 +155,7 @@ export function held(input, action) {
 const PRESS = {
   craft: 'craftToggle', use: 'usePressed', pause: 'pauseToggle', backpack: 'bagToggle',
   creative: 'creativeToggle', fly: 'flyToggle', jump: 'jumpPressed', eat: 'eatPressed',
-  sort: 'sortPressed', minimap: 'minimapToggle', hud: 'hudToggle',
+  sort: 'sortPressed', map: 'mapToggle', minimap: 'minimapToggle', hud: 'hudToggle',
 };
 
 function typing(el) {

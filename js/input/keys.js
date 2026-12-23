@@ -19,7 +19,8 @@ export const ACTIONS = [
   { id: 'backpack', name: 'Backpack', key: 'e', alt: ['i', 'tab', 'b'] },
   { id: 'craft', name: 'Craft', key: 'c' },
   { id: 'sort', name: 'Sort the backpack', key: 'r' },
-  { id: 'minimap', name: 'Show or hide the map', key: 'm' },
+  { id: 'map', name: 'Big map', key: 'm' },
+  { id: 'minimap', name: 'Show or hide the small map', key: 'n' },
   { id: 'hud', name: 'Hide everything on screen', key: 'f1' },
   { id: 'pause', name: 'Pause, or close a window', key: 'p', alt: ['escape'] },
   { id: 'creative', name: 'Creative blocks', key: 'g', alt: ['v'] },
@@ -33,6 +34,10 @@ export const ACTIONS = [
 const RESERVED = ['escape', 'control', 'meta', 'alt', 'altgraph', 'capslock', 'contextmenu',
   'f5', 'f11', 'f12', 'numlock', 'scrolllock', 'dead', 'unidentified', 'os'];
 
+/** Actions newer than the first saved key changes, and keys they may fall back on. */
+const NEWER = ['map', 'minimap'];
+const SPARE = ['m', 'n', 'k', 'l', 'o', 'u', 'y', 't'];
+
 export function defaultKeys() {
   const map = {};
   for (const a of ACTIONS) map[a.id] = a.key;
@@ -43,9 +48,22 @@ export function defaultKeys() {
 export function keyMap(saved) {
   const map = defaultKeys();
   if (saved && typeof saved === 'object') {
+    const chosen = new Set();
     for (const a of ACTIONS) {
       const k = saved[a.id];
-      if (typeof k === 'string' && k && !RESERVED.includes(k)) map[a.id] = k;
+      if (typeof k === 'string' && k && !RESERVED.includes(k)) {
+        map[a.id] = k;
+        chosen.add(a.id);
+      }
+    }
+    // An action added since the keys were saved gives way to the chosen ones.
+    for (const id of NEWER) {
+      const taken = () => ACTIONS.some(a => a.id !== id && map[a.id] === map[id]);
+      if (chosen.has(id) || !taken()) continue;
+      for (const k of SPARE) {
+        map[id] = k;
+        if (!taken()) break;
+      }
     }
   }
   return new Set(Object.values(map)).size === ACTIONS.length ? map : defaultKeys();
