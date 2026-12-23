@@ -89,9 +89,10 @@ W.setTile(world, x0 + 2, y, BLOCK.CHAIR);
 ok(!T.isFacingLeft(world, x0 + 2, y), 'digging or replacing it forgets the direction');
 
 console.log('In the game');
-const save = (await load('js/save/save.js')).save;
+const Save = await load('js/save/save.js');
 for (const mode of ['classic', 'kids']) {
-  save.controlMode = mode;
+  Save.setControlMode(mode);
+  frame();
   clear(); stand(); hold(null); frame(2);
   W.setTile(world, x0 + 2, y, BLOCK.CHAIR);
   frame();
@@ -127,6 +128,111 @@ tap(x0 + 2, y);
 frame(90);
 ok(W.getTile(world, x0 + 2, y) === BLOCK.SLOPE_STONE_L || W.getTile(world, x0 + 2, y) === BLOCK.SLOPE_STONE,
   'a slope goes down as a slope');
+
+console.log('A tap never digs what can be turned');
+for (const mode of ['classic', 'kids']) {
+  Save.setControlMode(mode);
+  frame();
+  for (const [id, dx, up] of [[BLOCK.SLOPE_BRICK, 2, 0], [BLOCK.JADE_ROOF, 2, 0], [BLOCK.CHAIR, 2, 0], [BLOCK.SLOPE_WOOD, 5, 6]]) {
+    const name = `${mode}, ${BLOCK_META[id].name}${up ? ' up on a roof' : ''}`;
+    const at = () => W.getTile(world, x0 + dx, y - up);
+    const same = () => oakOf(at()) === oakOf(id) || T.isTurnable(at());
+    clear(); stand(); hold(null); ui.turnTarget = null; frame(2);
+    W.setTile(world, x0 + dx, y - up, id);
+    tap(x0 + dx, y - up);
+    const shown = ui.turnShow;
+    frame(150);
+    ok(shown && same() && !input.kidsQueue.length, `${name}: one tap and a long wait digs nothing`);
+    press(); frame(150);
+    ok(T.isFacingLeft(world, x0 + dx, y - up) && same(), `${name}: it turns, and stays`);
+    press(); frame(150);
+    ok(!T.isFacingLeft(world, x0 + dx, y - up) && same(), `${name}: and turns back`);
+    frame(330);
+    ok(!ui.turnTarget && same(), `${name}: left alone, it is let go of, not dug`);
+    tap(x0 + dx, y - up);
+    frame(60);
+    ok(same(), `${name}: a tap much later still digs nothing`);
+  }
+}
+console.log('Tap to pick, tap again to let go, hold to dig');
+// A finger resting on a tile for `ms`, then lifted.
+const press4 = (tx, ty, ms, frames) => {
+  input.lastPointerType = 'touch';
+  Object.assign(input, { pointerDown: true, holdMining: false, placeTx: tx, placeTy: ty, pressStart: performance.now(), _worldId: 7 });
+  frame();
+  input.pressStart -= ms;
+  frame(frames);
+  In.handlePointer(input, { x: 0, y: 0, id: 7 }, 'up', () => s.cam);
+  frame(3);
+};
+for (const mode of ['classic', 'kids']) {
+  Save.setControlMode(mode);
+  frame();
+  const fresh = (dx = 2, up = 0) => {
+    clear(); stand(); hold(null); ui.turnTarget = null; frame(2);
+    W.setTile(world, x0 + dx, y - up, BLOCK.SLOPE_WOOD);
+  };
+  const at = (dx = 2, up = 0) => W.getTile(world, x0 + dx, y - up);
+  fresh();
+  ok(ui.controlMode === mode, `${mode} controls are on`);
+  tap(x0 + 2, y);
+  const on = !!ui.turnMark;
+  tap(x0 + 2, y);
+  const off = !ui.turnMark && !ui.turnShow;
+  frame(150);
+  ok(on && off && at() !== BLOCK.AIR, `${mode}: tapped again, it is let go of and not dug`);
+  tap(x0 + 2, y);
+  tap(x0 - 2, y - 3);
+  ok(!ui.turnMark && at() !== BLOCK.AIR, `${mode}: a tap anywhere else lets go`);
+  fresh();
+  press4(x0 + 2, y, 450, 2);
+  ok(ui.turnMark && at() !== BLOCK.AIR, `${mode}: a slow tap still only picks`);
+  fresh();
+  press4(x0 + 2, y, 900, 150);
+  ok(at() === BLOCK.AIR && !ui.turnMark, `${mode}: held, it is dug`);
+}
+clear(); stand(); hold(null); frame(2);
+W.setTile(world, x0 + 7, y, BLOCK.SLOPE_WOOD);
+press4(x0 + 7, y, 900, 4);
+frame(300);
+ok(W.getTile(world, x0 + 7, y) === BLOCK.AIR, 'kids: held from afar, he walks over and digs it');
+
+console.log('Nothing built comes down by a tap');
+{
+  const things = ['PLANKS', 'BRICK', 'GLASS', 'LANTERN', 'TORCH', 'FENCE', 'SHELF', 'TABLE', 'WHITE_WOOL', 'PLATFORM', 'LADDER', 'HALF_STONE'];
+  for (const mode of ['classic', 'kids']) {
+    Save.setControlMode(mode);
+    const lost = [], kept = [];
+    for (const name of things) {
+      clear(); stand(); hold(null); frame(2);
+      W.setTile(world, x0 + 2, y, BLOCK[name]);
+      tap(x0 + 2, y); tap(x0 + 2, y);
+      press4(x0 + 2, y, 450, 2);
+      frame(150);
+      if (W.getTile(world, x0 + 2, y) !== BLOCK[name]) lost.push(name);
+      press4(x0 + 2, y, 900, 200);
+      if (W.getTile(world, x0 + 2, y) === BLOCK[name]) kept.push(name);
+    }
+    ok(!lost.length, `${mode}: taps, even slow ones, leave it standing (${lost.join(', ') || 'all'})`);
+    ok(!kept.length, `${mode}: a hold takes it (${kept.join(', ') || 'all'})`);
+  }
+  clear(); stand(); hold(null); frame(2);
+  W.setTile(world, x0 + 2, y, BLOCK.DIRT);
+  tap(x0 + 2, y);
+  frame(200);
+  ok(W.getTile(world, x0 + 2, y) === BLOCK.AIR, 'kids: a tap still digs the ground');
+  // A back wall, with the same wall in hand.
+  const { WALL } = await load('js/content/walls.js');
+  const { WALL_TYPES } = await load('js/content/walls.js');
+  clear(); stand();
+  hold(WALL_TYPES[WALL.WOOD].item);
+  W.setWall(world, x0 + 2, y, WALL.WOOD);
+  frame();
+  tap(x0 + 2, y); tap(x0 + 2, y);
+  ok(W.getWall(world, x0 + 2, y) === WALL.WOOD, 'a tap leaves a back wall up');
+  press4(x0 + 2, y, 900, 10);
+  ok(!W.getWall(world, x0 + 2, y), 'a hold takes a back wall down');
+}
 
 console.log('No trapping');
 clear();

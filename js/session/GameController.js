@@ -96,7 +96,7 @@ import {
   applyKidsNav, setMoveTarget, clearMoveTarget, clearKidsQueue,
   queueMine, queuePlace, queueUse, kidsQueueMarkers,
 } from '../systems/nav.js';
-import { placePrefab, undoPrefab, liftClear } from '../world/prefab.js';
+import { placePrefab, undoPrefab, liftClear, isBuilt } from '../world/prefab.js';
 import { fellTree } from '../world/felling.js';
 import {
   isPortal, portalBase, listPortals, registerPortal, setPortalName, breakPortal,
@@ -591,7 +591,7 @@ export function gameUpdate(dt) {
   menuNumberKey(s);
   updateHotbar(s);
   keyActions(s);
-  turnStep(s);
+  turnStep(s, dt);
 
   // Use / interact (F)
   if (input.usePressed) {
@@ -992,7 +992,10 @@ export function gameUpdate(dt) {
     const slot = selectedSlot(inv);
     const tid = getTile(world, ptx, pty);
     // A tapped chair, bed or slope is what Turn works on next.
-    ui.turnTarget = isTurnable(tid) ? { x: wrapX(ptx), y: pty } : null;
+    const had = ui.turnTarget;
+    ui.turnTarget = isTurnable(tid) ? { x: wrapX(ptx), y: pty, left: TURN_PICKED } : null;
+    // Tapped again, it is let go of.
+    if (had && ui.turnTarget && had.x === ui.turnTarget.x && had.y === pty) ui.turnTarget = null;
     // Prefer combat when the tap is on/near a mob (click enemy to hit — no Attack button required)
     const mobAtTap = findMobAtTile(ents, player, ptx, pty);
     const tileMeta = BLOCK_META[tid];
@@ -1074,9 +1077,14 @@ export function gameUpdate(dt) {
         }
       } else if (!(slot && slot.id === ROD) && tid !== BLOCK.AIR && tid !== BLOCK.WATER && BLOCK_META[tid]
           && BLOCK_META[tid].mine > 0 && BLOCK_META[tid].mine < 50) {
-        // Stage dig on solid blocks (tap again to cancel)
-        const r = queueMine(input, world, ptx, pty);
-        if (r === 'set') {
+        // Stage dig on solid blocks (tap again to cancel). A tap never digs what
+        // somebody built: that takes a hold.
+        const r = isBuilt(world, ptx, pty) && !mineQueued(input, ptx, pty)
+          ? 'built' : queueMine(input, world, ptx, pty);
+        if (r === 'built') {
+          if (ui.turnTarget) toast(ui, 'Press Turn · hold it to dig it up');
+          else if (!isTurnable(tid)) toast(ui, 'Hold it to dig it up');
+        } else if (r === 'set') {
           if (!ui._kidsMineToast) {
             ui._kidsMineToast = true;
             toast(ui, 'Will dig that — tap more to queue');
@@ -1904,6 +1912,13 @@ function keyActions(s) {
   input.sortPressed = input.minimapToggle = input.hudToggle = false;
 }
 
+/** Seconds a tapped thing stays picked for Turn, and tiles he may be from it. */
+const TURN_PICKED = 10;
+const TURN_FAR = 12;
+
+const mineQueued = (input, x, y) => (input.kidsQueue || [])
+  .some((a) => a.kind === 'mine' && wrapX(a.tx) === wrapX(x) && a.ty === y);
+
 /** The way chosen with Turn for this kind of thing, if it was. */
 const chosenTurn = (ui, id) => (ui.turnChoice && ui.turnChoice.id === id ? ui.turnChoice.left : undefined);
 
@@ -1921,22 +1936,41 @@ function turnBodies(s) {
  * The Turn key and button. They flip the placed thing he points at with a mouse
  * or last tapped, and otherwise the way the thing in his hand will go down.
  */
-export function turnStep(s) {
+export function turnStep(s, dt = 0) {
   const { world, player, inv, input, ui, cam } = s;
   const slot = selectedSlot(inv);
   const held = slot && isTurnable(slot.id) ? slot.id : null;
   if (ui.turnChoice && ui.turnChoice.id !== held) ui.turnChoice = null;
   const menu = !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen || ui.portalOpen
     || ui.folkOpen || ui.awardsOpen || ui.mapOpen);
-  const inReach = (t) => Math.hypot(wrapDeltaX(player.x, t.x + 0.5),
-    player.y - player.h * 0.5 - (t.y + 0.5)) <= (player.reach || REACH);
+  const away = (t) => Math.hypot(wrapDeltaX(player.x, t.x + 0.5), player.y - player.h * 0.5 - (t.y + 0.5));
+  const inReach = (t) => away(t) <= (player.reach || REACH);
   let hover = null;
   if (input.lastPointerType === 'mouse' && input.mouse) {
     const at = tileAt(input.mouse, cam);
     hover = { x: wrapX(at.tx), y: at.ty };
   }
-  const aim = hover || ui.turnTarget;
-  const target = !menu && aim && isTurnable(getTile(world, aim.x, aim.y)) && inReach(aim) ? aim : null;
+  // A finger resting on something built: a little longer than usual before it digs.
+  const at = input.pointerDown && input.placeTx != null ? { x: wrapX(input.placeTx), y: input.placeTy } : null;
+  const wall = !!at && !!slot && isWallItem(slot.id) && (planWallTap(world, at.x, at.y, slot.id) || {}).action === 'take';
+  const built = !!at && isBuilt(world, at.x, at.y);
+  input.holdSlow = (built || wall) && input.lastPointerType !== 'mouse';
+  if ((built || wall) && input.holdMining && !menu) {
+    ui.turnTarget = null;
+    if (wall) {
+      if (inReach(at)) putWall(s, at.x, at.y, slot.id);
+    } else if (ui.controlMode === 'kids' && !inReach(at) && !mineQueued(input, at.x, at.y)) {
+      // Held but out of reach, with the tap controls he walks over and digs it.
+      if (queueMine(input, world, at.x, at.y) === 'set') toast(ui, 'Will dig that');
+    }
+  }
+  const picked = ui.turnTarget;
+  if (picked && ((picked.left -= dt) <= 0 || away(picked) > TURN_FAR || !isTurnable(getTile(world, picked.x, picked.y)))) {
+    ui.turnTarget = null;
+  }
+  // Under the mouse, or what he tapped, near or a little way off (a roof is seldom in reach).
+  const pointed = hover && isTurnable(getTile(world, hover.x, hover.y)) && inReach(hover) ? hover : null;
+  const target = menu ? null : pointed || ui.turnTarget;
   // The way it would go down at a cell, or with no cell in mind.
   const way = (id, at, facing = player.facing) => chosenTurn(ui, id)
     ?? autoLeft(world, id, at ? at.x : null, at ? at.y : null, facing);
@@ -1947,9 +1981,10 @@ export function turnStep(s) {
       if (r === 'blocked') toast(ui, 'Someone is in the way');
       else if (r) {
         sfxPlace();
+        if (ui.turnTarget) ui.turnTarget.left = TURN_PICKED;
         // Turning it is not digging it.
         const q = input.kidsQueue || [];
-        const i = q.findIndex((a) => a.kind === 'mine' && a.tx === target.x && a.ty === target.y);
+        const i = q.findIndex((a) => a.kind === 'mine' && wrapX(a.tx) === target.x && a.ty === target.y);
         if (i >= 0) {
           q.splice(i, 1);
           input.moveTarget = null;
@@ -1983,6 +2018,7 @@ export function turnStep(s) {
       isSlopeKind(a.blockId) ? toward : player.facing));
   }
   ui.turnGhosts = ghosts;
+  ui.turnMark = target;
 }
 
 /** Use a Heart Crystal from any slot, saying what happened. */
@@ -2067,6 +2103,10 @@ function wallTap(s, tx, ty, slot) {
   const { world, player, input, ui } = s;
   const plan = planWallTap(world, tx, ty, slot.id);
   if (!plan) return false;
+  if (plan.action === 'take' && !(input.kidsQueue || []).some(a => a.kind === 'place' && a.tx === Math.floor(tx) && a.ty === Math.floor(ty))) {
+    toast(ui, 'Hold it to take it down');
+    return true;
+  }
   if (ui.controlMode === 'kids') {
     // Queued jobs may be about to build the neighbour this one needs.
     const waiting = !!(input.kidsQueue && input.kidsQueue.length);

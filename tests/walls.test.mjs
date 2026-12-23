@@ -222,7 +222,11 @@ await section('Taps in a session', async () => {
   GC.gameUpdate(1 / 60);
   ok(/wall/.test(ui.prompt), `the prompt explains (${ui.prompt})`);
   tap(px + 1, feet);
-  ok(!Wld.getWall(world, px + 1, feet) && v.hotbar[0].count === 6, 'a second tap takes it back');
+  ok(Wld.getWall(world, px + 1, feet) === WALL.WOOD && v.hotbar[0].count === 5, 'a second tap leaves it up');
+  Object.assign(input, { pointerDown: true, holdMining: true, placeTx: px + 1, placeTy: feet });
+  GC.gameUpdate(1 / 60);
+  Object.assign(input, { pointerDown: false, holdMining: false, placeTx: null, placeTy: null, mineTx: null, mineTy: null });
+  ok(!Wld.getWall(world, px + 1, feet) && v.hotbar[0].count === 6, 'holding it takes it back');
   tap(px + 1, feet);
   input.tapPlace = null;
   input.mineTx = px + 1; input.mineTy = feet; input.holdMining = true; input.pointerDown = true;
@@ -243,7 +247,8 @@ await section('Taps in a session', async () => {
   player.x = px + 0.5;
   const far = { tx: px - 7, ty: feet };
   tap(far.tx, far.ty);
-  player.x = px - 3.5;
+  // Nearer, but not yet close enough to build it.
+  player.x = px - 1.5;
   tap(far.tx, far.ty);
   ok(!input.kidsQueue.length && !Wld.getWall(world, far.tx, far.ty), 'a second tap cancels a queued wall');
   save.controlMode = 'classic';

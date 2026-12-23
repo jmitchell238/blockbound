@@ -44,6 +44,12 @@ function isNatural(world, x, y, id) {
   return isLog(id) && isTreeTrunk(world, x, y);
 }
 
+/** Somebody built this: not ground, ore, water or a growing thing. */
+export function isBuilt(world, x, y) {
+  const id = getTile(world, x, y);
+  return id !== BLOCK.AIR && id !== BLOCK.HEART_CRYSTAL && id !== BLOCK.MAGMA && !isNatural(world, x, y, id);
+}
+
 /** Something to stand a house on: solid, and not a tree trunk or a stick of furniture. */
 function isGround(world, x, y) {
   const id = getTile(world, x, y);
