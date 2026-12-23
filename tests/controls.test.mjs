@@ -94,8 +94,18 @@ await section('Keys in the game', async () => {
   ok(await page.locator('#btnBag .key').isVisible() && await page.textContent('#btnBag .key') === 'E'
     && await page.textContent('#btnMenu .key') === 'Esc', 'key letters show on the buttons');
 
+  // Count swings as they start: one lasts a third of a second, so looking for it afterwards can be too late.
+  await page.evaluate(() => {
+    const p = window.__s().player;
+    let left = p.attackCd;
+    window.__swings = 0;
+    Object.defineProperty(p, 'attackCd', {
+      enumerable: true, configurable: true, get: () => left, set: (v) => { if (v > left) window.__swings++; left = v; },
+    });
+  });
   const set = () => page.evaluate(() => {
     const s = window.__s();
+    window.__swings = 0;
     s.inv.hotbar.fill(null);
     s.inv.bag.fill(null);
     s.inv.hotbar[0] = { id: 2, count: 5 };
@@ -112,7 +122,7 @@ await section('Keys in the game', async () => {
       held: s.inv.hotbar[s.inv.selected]?.count || 0, sel: s.inv.selected,
       drops: s.ents.drops.map(d => ({ n: d.count, dx: (d.x - s.player.x) * (s.player.facing < 0 ? -1 : 1) })),
       food: s.inv.bag.filter(x => x && typeof x.id === 'string').map(x => x.id), hunger: s.player.hunger,
-      attack: s.player.attackCd > 0, bag: s.inv.bag.map(x => x && x.id),
+      attack: window.__swings > 0, bag: s.inv.bag.map(x => x && x.id),
     };
   });
   await set();

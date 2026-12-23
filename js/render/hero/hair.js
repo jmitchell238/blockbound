@@ -180,7 +180,12 @@ export function paintStyleFront(ctx, C, G, lx) {
         M(0.14, -0.86); Q(0.1, -1.1, -0.2, -1.24);
       }
     });
-    if (style !== NEAT && style !== LONG) {
+    if (style === BRAIDS) {
+      // Drawn back from the crown to where each plait is gathered.
+      headLine(ctx, dark(C.hair) ? C.hairHi : C.hairLo, 0.012, (M, Q) => {
+        M(-0.24, -1.14); Q(-0.98, -0.86, -0.94, 0.3);
+      });
+    } else if (style !== NEAT && style !== LONG) {
       headLine(ctx, C.hairLo, 0.012, (M, Q) => { M(-0.9, -0.1); Q(-0.86, -0.7, -0.3, -1.1); });
     }
   }
@@ -204,28 +209,144 @@ function lock(sway, build) {
   return p;
 }
 
-/** A plait of overlapping beads ending in a tuft, hung from (x, y). */
-function braid(ctx, C, sway, x, y, len, n) {
-  const p = new Path2D();
-  const where = (t) => {
-    const k = t * t;
-    return [(x - 0.12 * Math.sin(t * 2.6)) * R + sway.x * k, (y + len * t) * R + sway.y * k];
+/** Hair so dark that the outline colour would not show as a line on it. */
+function dark(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) < 70;
+}
+
+/**
+ * A plait, in head units, along a curve from `a` through `b` to `c` where the
+ * band is tied. Plump strands come in from each side in turn, and each one
+ * tucks under the next, so the middle reads as a stack of Vs. It is drawn once
+ * into a cached picture, which is leaned over to swing it.
+ */
+function braid(ctx, C, lx, { a, b, c, wide, thin, n = 5, first = -1 }) {
+  const CROSS = n + 0.45;           // the curve's length, in strand spacings
+  const spine = (t) => {
+    const u = 1 - t;
+    const x = u * u * a[0] + 2 * u * t * b[0] + t * t * c[0];
+    const y = u * u * a[1] + 2 * u * t * b[1] + t * t * c[1];
+    const dx = u * (b[0] - a[0]) + t * (c[0] - b[0]), dy = u * (b[1] - a[1]) + t * (c[1] - b[1]);
+    const d = Math.hypot(dx, dy) || 1;
+    return { x, y, tx: dx / d, ty: dy / d };
   };
+  const half = (t) => wide + (thin - wide) * t;
+  /** `u` across in half widths, `v` down in strand spacings, to canvas units. */
+  const on = (u, v) => {
+    const t = v / CROSS, q = spine(t), w = half(Math.min(1, t)) * u;
+    return [(q.x + q.ty * w) * R, (q.y - q.tx * w) * R];
+  };
+  const curve = (p, i, s, pts) => {
+    const at3 = (k) => on(pts[k][0] * s, i + pts[k][1]);
+    p.bezierCurveTo(...at3(0), ...at3(1), ...at3(2));
+  };
+  const strands = [];
+  const all = new Path2D();
   for (let i = 0; i < n; i++) {
-    const [bx, by] = where(i / n);
-    ell(p, bx, by, (0.26 - i * 0.012) * R, (0.19) * R, i % 2 ? 0.6 : -0.6);
+    const s = i % 2 ? -first : first;
+    const p = new Path2D();
+    p.moveTo(...on(-0.1 * s, i + 0.36));
+    curve(p, i, s, [[0.2, -0.06], [0.8, -0.2], [1.06, 0.3]]);
+    curve(p, i, s, [[1.3, 0.92], [0.66, 1.46], [-0.3, 1.9]]);
+    curve(p, i, s, [[-0.46, 1.24], [-0.4, 0.74], [-0.1, 0.36]]);
+    p.closePath();
+    strands.push([p, s]);
+    all.addPath(p);
   }
-  paint(ctx, p, C.hair, LINE * 0.85);
-  const [tx, ty] = where(1);
+  // The core keeps any chink between two strands from showing the sky.
+  const core = new Path2D();
+  core.moveTo(...on(-0.3, 0.55));
+  for (const [u, v] of [[0.3, 0.55], [0.55, 1.1], [0.74, n * 0.5], [0.6, n + 0.3], [-0.6, n + 0.3], [-0.74, n * 0.5]]) core.lineTo(...on(u, v));
+  core.closePath();
+  all.addPath(core);
+
+  // The tuft below the band: a brush that ends in a soft point.
+  const end = spine(1), w = thin;
+  const off = (u, v) => [(end.x + end.ty * u * w + end.tx * v) * R, (end.y - end.tx * u * w + end.ty * v) * R];
   const tuft = new Path2D();
-  tuft.moveTo(tx - 0.13 * R, ty - 0.08 * R);
-  tuft.quadraticCurveTo(tx - 0.3 * R, ty + 0.38 * R, tx - 0.04 * R, ty + 0.5 * R);
-  tuft.quadraticCurveTo(tx + 0.26 * R, ty + 0.3 * R, tx + 0.13 * R, ty - 0.08 * R);
+  tuft.moveTo(...off(-0.66, -0.02));
+  tuft.bezierCurveTo(...off(-1.55, 0.2), ...off(-1.05, 0.36), ...off(-0.2, 0.54));
+  tuft.quadraticCurveTo(...off(0.12, 0.6), ...off(0.34, 0.5));
+  tuft.bezierCurveTo(...off(1.4, 0.3), ...off(1.3, 0.14), ...off(0.66, -0.02));
   tuft.closePath();
   paint(ctx, tuft, C.hair, LINE * 0.75);
-  const tie = new Path2D();
-  ell(tie, tx, ty - 0.08 * R, 0.17 * R, 0.1 * R);
-  paint(ctx, tie, C.accent, LINE * 0.6);
+  const night = dark(C.hair);
+  const inner = night ? C.hairHi : OUT;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = night ? C.hairHi : C.hairLo;
+  ctx.lineWidth = 0.009;
+  ctx.beginPath();
+  for (const u of [-0.42, 0.34]) {
+    ctx.moveTo(...off(u * 0.6, 0.08));
+    ctx.quadraticCurveTo(...off(u * 1.9, 0.24), ...off(u * 0.6, 0.42));
+  }
+  ctx.stroke();
+
+  // Filled one at a time: the two sides wind opposite ways and would cancel.
+  paint(ctx, all, 'rgba(0,0,0,0)', LINE * 0.75);
+  ctx.fillStyle = C.hair;
+  ctx.fill(core);
+  for (let i = 0; i < n; i++) {
+    const [p, s] = strands[i];
+    ctx.fillStyle = C.hair;
+    ctx.fill(p);
+    // Shade where this one runs in under the next: the next one's own shape,
+    // a little higher, kept inside this one.
+    if (i < n - 1) {
+      ctx.save();
+      ctx.clip(p);
+      ctx.translate(0, -0.028);
+      ctx.globalAlpha = night ? 0.85 : 0.7;
+      ctx.fillStyle = night ? OUT : C.hairLo;
+      ctx.fill(strands[i + 1][0]);
+      ctx.restore();
+    }
+    ctx.strokeStyle = inner;
+    ctx.lineWidth = night ? 0.0065 : 0.0075;
+    ctx.stroke(p);
+    // A shine on the plump of it, toward the light.
+    ctx.strokeStyle = C.hairHi;
+    ctx.lineWidth = 0.013;
+    ctx.beginPath();
+    ctx.moveTo(...on(0.3 * s - 0.1 * lx, i + 0.2));
+    ctx.quadraticCurveTo(...on(0.72 * s - 0.1 * lx, i + 0.08), ...on(0.82 * s - 0.1 * lx, i + 0.54));
+    ctx.stroke();
+  }
+
+  // The band, over the ends of the last strands.
+  const band = new Path2D();
+  ell(band, end.x * R, end.y * R, w * 0.92 * R, 0.078 * R, Math.atan2(-end.tx, end.ty));
+  paint(ctx, band, C.accent, LINE * 0.65);
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 0.009;
+  ctx.beginPath();
+  ctx.moveTo(...off(-0.6 * lx, -0.02));
+  ctx.lineTo(...off(-0.2 * lx, -0.026));
+  ctx.stroke();
+}
+
+/** The near plait, behind the ear and down over the shoulder. */
+const NEAR_PLAIT = { a: [-0.88, 0.36], b: [-1.05, 1.1], c: [-0.74, 1.72], wide: 0.34, thin: 0.23 };
+/** Its match on the other side, mostly hidden: it shows past the chin. */
+const FAR_PLAIT = { a: [0.62, 0.4], b: [1.08, 1.0], c: [0.98, 1.7], wide: 0.28, thin: 0.19, first: 1 };
+
+/** The hair drawn back into the top of the near plait, so it grows from the head. */
+function gather(ctx, C) {
+  const p = new Path2D();
+  p.moveTo(-0.98 * R, -0.36 * R);
+  p.bezierCurveTo(-1.12 * R, -0.2 * R, -1.11 * R, -0.08 * R, -1.11 * R, 0.02 * R);
+  p.quadraticCurveTo(-1.12 * R, 0.3 * R, -1.0 * R, 0.52 * R);
+  p.lineTo(-0.68 * R, 0.5 * R);
+  p.bezierCurveTo(-0.7 * R, 0.24 * R, -0.62 * R, 0.04 * R, -0.6 * R, -0.18 * R);
+  p.closePath();
+  ctx.fillStyle = C.hair;
+  ctx.fill(p);
+  headLine(ctx, OUT, LINE * 0.8, (M, Q) => { M(-1.152, 0.06); Q(-1.14, 0.32, -1.02, 0.52); });
+  // Drawn down together, into the top of the plait.
+  headLine(ctx, dark(C.hair) ? C.hairHi : C.hairLo, 0.011, (M, Q) => {
+    M(-0.66, -0.1); Q(-0.7, 0.22, -0.84, 0.42);
+  });
 }
 
 function shineLine(ctx, C, sway, x, y, cx, cy, ex, ey) {
@@ -244,7 +365,7 @@ const CURL_HANG = [[-0.98, 0.3, 0.42], [-1.14, 0.78, 0.4], [-0.66, 0.72, 0.44], 
 /**
  * What hangs behind his back, in head space. `sway` moves the free ends.
  */
-export function drawHairBehind(ctx, C, G, sway) {
+export function drawHairBehind(ctx, C, G, sway, lx = 1) {
   const { style } = G;
   if (style === LONG) {
     paint(ctx, lock(sway, (M, Q) => {
@@ -296,12 +417,12 @@ export function drawHairBehind(ctx, C, G, sway) {
     }), C.hair);
     shineLine(ctx, C, sway, -1.4, y - 0.14, -1.86, y + 0.4, -1.7, y + 1.5);
   } else if (style === BRAIDS) {
-    braid(ctx, C, sway, -1.06, 0.35, 1.45, 6);
+    braid(ctx, C, lx, FAR_PLAIT);
   }
 }
 
 /** What hangs in front of the shoulder, and ties, over the finished head. */
-export function drawHairFront(ctx, C, G, sway) {
+export function drawHairFront(ctx, C, G, sway, lx = 1) {
   const { style } = G;
   if (style === LONG) {
     paint(ctx, lock(sway, (M, Q) => {
@@ -320,7 +441,7 @@ export function drawHairFront(ctx, C, G, sway) {
     ell(tie, x * R, y * R, 0.14 * R, 0.27 * R, 0.5);
     paint(ctx, tie, C.accent, LINE * 0.7);
   } else if (style === BRAIDS) {
-    braid(ctx, C, sway, -0.68, 0.52, 1.28, 5);
-    ctx.strokeStyle = OUT;
+    gather(ctx, C);
+    braid(ctx, C, lx, NEAR_PLAIT);
   }
 }

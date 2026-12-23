@@ -6,7 +6,7 @@ import { animate } from './animator.js';
 import { armCoversEyes, clamp, coversEyes } from './pose.js';
 import { tone } from './gear.js';
 import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
-import { drawHairBehind, drawHairFront, paintHairShadow, paintStyleBack, paintStyleFront } from './hair.js';
+import { BRAIDS, drawHairBehind, drawHairFront, paintHairShadow, paintStyleBack, paintStyleFront } from './hair.js';
 import { drawExtra, drawHood, drawSkirt, drawTopDetail } from './outfit.js';
 
 const BASE = {
@@ -400,12 +400,22 @@ function drawItem(ctx, J, item, h) {
   ctx.restore();
 }
 
-function drawNearArm(ctx, J, lx, item, h) {
+function drawNearArm(ctx, J, lx, item, h, over = null) {
   drawSleeve(ctx, J.near, false, lx);
   drawPalm(ctx, J.near, false);
+  if (over) over();
   if (!item) return;
   drawItem(ctx, J, item, h);
   drawFingers(ctx, J.near);
+}
+
+/**
+ * A plait lies on top of a hanging arm, but a raised or swinging arm passes in
+ * front of it.
+ */
+function plaitOverArm(J) {
+  const { shoulder, elbow, hand } = J.near;
+  return !J.actionW && hand.y >= shoulder.y + 0.03 && elbow.y >= shoulder.y;
 }
 
 // ---------------------------------------------------------------------- head
@@ -760,6 +770,8 @@ const MAX_SPRITES = 48;
 const BOX = { x: -1.8 * R, y: -1.9 * R, w: 3.3 * R, h: 3.1 * R };
 // Long hair, tails and plaits reach further down and back.
 const HANG = { x: -2.3 * R, y: -1.1 * R, w: 2.9 * R, h: 3.8 * R };
+// Plaits hang on both sides, so theirs reaches forward too.
+const PLAITS = { x: -1.8 * R, y: -0.6 * R, w: 3.5 * R, h: 3.3 * R };
 
 function makeCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -824,8 +836,8 @@ function swing(J, a, k) {
 }
 
 const STILL = { x: 0, y: 0 };
-const paintBehind = (g) => drawHairBehind(g, C, GEAR, STILL);
-const paintFront = (g) => drawHairFront(g, C, GEAR, STILL);
+const paintBehind = (g, P, lx) => drawHairBehind(g, C, GEAR, STILL, lx);
+const paintFront = (g, P, lx) => drawHairFront(g, C, GEAR, STILL, lx);
 const paintSpecs = (g) => drawExtra(g, C, 2, false);
 const paintExtra = (g) => drawExtra(g, C, GEAR.extra, GEAR.covered);
 
@@ -836,7 +848,7 @@ const paintExtra = (g) => drawExtra(g, C, GEAR.extra, GEAR.covered);
 function swinging(ctx, name, painter, lx, ppu, sway) {
   ctx.save();
   ctx.transform(1, 0, sway.x / (2 * R), 1 + sway.y / (2 * R), 0, 0);
-  layer(ctx, name, painter, null, lx, ppu, 0, 0, HANG);
+  layer(ctx, name, painter, null, lx, ppu, 0, 0, GEAR.style === BRAIDS ? PLAITS : HANG);
   ctx.restore();
 }
 
@@ -851,7 +863,7 @@ function drawHanging(ctx, J, lx, cache) {
   ctx.restore();
 }
 
-function drawHead(ctx, J, lx, cache) {
+function drawHead(ctx, J, lx, cache, later = false) {
   const P = headPaths();
   const { head, face, hair } = J;
   const ppu = cache ? spriteScale(ctx) : 0;
@@ -905,12 +917,20 @@ function drawHead(ctx, J, lx, cache) {
   const extra = GEAR ? GEAR.extra | 0 : 0;
   if (extra === 2) layer(ctx, 'specs', paintSpecs, null, lx, ppu, 0, 0);
   layer(ctx, 'bangs', paintBangs, P, lx, ppu, hx * 0.5, hy * 0.5);
+  if (!later) drawHeadTop(ctx, J, lx, ppu);
+  ctx.restore();
+}
+
+/** What goes over the finished head: hair that hangs in front, then what he wears on it. */
+function drawHeadTop(ctx, J, lx, ppu) {
+  const { head } = J;
+  const style = GEAR ? GEAR.style | 0 : 0;
+  const extra = GEAR ? GEAR.extra | 0 : 0;
   if (style) swinging(ctx, 'front', paintFront, lx, ppu, swing(J, head.a, 1.3));
   if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
   if (GEAR && GEAR.lamp) drawLamp(ctx);
   else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
   if (extra && extra !== 2) layer(ctx, 'extra', paintExtra, null, lx, ppu, 0, 0);
-  ctx.restore();
 }
 
 // ------------------------------------------------------------- armour, hats
@@ -1176,6 +1196,15 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   if (boat) drawOar(ctx, J.far.hand, 0.14, -0.27, true);
+  // A plait over the near arm is drawn after it, with whatever is worn on top.
+  const plait = !!gear && gear.style === BRAIDS && (boat || armLayer(J) === 'front') && plaitOverArm(J);
+  const top = plait ? () => {
+    ctx.save();
+    ctx.translate(J.head.x, J.head.y);
+    ctx.rotate(J.head.a);
+    drawHeadTop(ctx, J, lx, cache ? spriteScale(ctx) : 0);
+    ctx.restore();
+  } : null;
   drawSleeve(ctx, J.far, true, lx);
   drawPalm(ctx, J.far, true);
   if (gear && gear.style) drawHanging(ctx, J, lx, cache);
@@ -1191,17 +1220,17 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   if (gear && gear.skirt) drawSkirt(ctx, C, J, gear.skirt === 'dress', swing(J, 0, 0.55), lx);
   drawTorso(ctx, J, lx);
   if (boat) {
-    drawHead(ctx, J, lx, cache);
+    drawHead(ctx, J, lx, cache, plait);
     drawHull(ctx, lx);
-    drawNearArm(ctx, J, lx, null, h);
+    drawNearArm(ctx, J, lx, null, h, top);
     drawOar(ctx, J.near.hand, 0.04, -0.23, false);
     drawFingers(ctx, J.near);
   } else if (armLayer(J) === 'back') {
     drawNearArm(ctx, J, lx, item, h);
     drawHead(ctx, J, lx, cache);
   } else {
-    drawHead(ctx, J, lx, cache);
-    drawNearArm(ctx, J, lx, item, h);
+    drawHead(ctx, J, lx, cache, plait);
+    drawNearArm(ctx, J, lx, item, h, top);
   }
 }
 
