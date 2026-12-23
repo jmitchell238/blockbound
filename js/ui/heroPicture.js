@@ -22,23 +22,31 @@ function fit(canvas) {
   return { g, w, h };
 }
 
-/**
- * @param {'body'|'head'|'hair'} crop how much of them to show
- */
+/** How close to look: [height per canvas side, shift right, where the feet go]. */
+const CROPS = {
+  hair: [1.35, 0.035, 0.44, 0.775],
+  head: [1.85, 0.01, 0.54, 0.775],
+  torso: [1.75, 0, 0.5, 0.5],
+  chest: [2.2, -0.01, 0.52, 0.53],
+  legs: [1.75, -0.01, 0.5, 0.27],
+  feet: [3.1, -0.02, 0.56, 0.07],
+};
+
+/** @param {string} [crop] 'body', or one of CROPS */
 export function paintLook(canvas, look, crop = 'body', model = makeModel(), dt = 0) {
   const c = fit(canvas);
   if (!c) return;
   const { g, w, h } = c;
-  const s = Math.min(w, h);
   let tall, x = w / 2, y;
-  if (crop === 'body') {
+  if (!CROPS[crop]) {
     tall = Math.min(h / 1.2, w / 0.8);
     y = h / 2 + tall * 0.55;
   } else {
-    tall = s * (crop === 'head' ? 1.85 : 1.35);
-    x += tall * (crop === 'head' ? 0.01 : 0.035);
-    // His head is this far above his feet.
-    y = h * (crop === 'head' ? 0.54 : 0.44) + tall * 0.775;
+    const [k, dx, mid, up] = CROPS[crop];
+    tall = Math.min(w, h) * k;
+    x += tall * dx;
+    // The part wanted is this far above his feet.
+    y = h * mid + tall * up;
   }
   drawHero(g, model, { x, y, h: tall, dt, gear: heroGear(look, null) });
 }
