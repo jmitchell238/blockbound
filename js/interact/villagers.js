@@ -5,7 +5,7 @@ import { VILLAGERS, BUILDER_BLOCKS, villagerOf } from '../content/villagers.js';
 import { DAY_LEN, WORLD_H } from '../core/constants.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
 import { checkHouse, firstNeed, canStand, canOccupy } from '../world/house.js';
-import { addItem } from '../inventory/inventory.js';
+import { addItem, takes } from '../inventory/inventory.js';
 import { tileKey } from '../content/items.js';
 
 /** Seconds of world time a villager waits for the house to be put right. */
@@ -108,7 +108,7 @@ export function checkResident(world, resident) {
 /** How many can be traded: starred things stay where they are. */
 export function spareCount(inv, id) {
   let n = 0;
-  for (const s of inv.hotbar.concat(inv.bag)) if (s && s.id === id && !s.fav) n += s.count;
+  for (const s of inv.hotbar.concat(inv.bag)) if (s && takes(id, s.id) && !s.fav) n += s.count;
   return n;
 }
 
@@ -124,7 +124,7 @@ export function doTrade(inv, trade, nameOf) {
   for (const arr of [trial.bag, trial.hotbar]) {
     for (let i = arr.length - 1; i >= 0 && left > 0; i--) {
       const s = arr[i];
-      if (!s || s.id !== giveId || s.fav) continue;
+      if (!s || !takes(giveId, s.id) || s.fav) continue;
       const take = Math.min(s.count, left);
       s.count -= take;
       left -= take;

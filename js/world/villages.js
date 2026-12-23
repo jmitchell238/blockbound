@@ -3,7 +3,7 @@
  * an animal pen on gently leveled ground, with folk who live there.
  * It draws from its own random stream, so the same seed gives the same world.
  */
-import { BLOCK, BLOCK_META, isLeaf, isFlora, BAMBOO_BIOME } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaves, isFlora, BAMBOO_BIOME, isLog } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
 import { CROPS } from '../content/crops.js';
 import { VILLAGERS } from '../content/villagers.js';
@@ -167,7 +167,7 @@ function clearTrees(world, p, sv, gx0, gw) {
   const hi = gw - 3;
   const trunk = (i) => {
     const x = wrap(gx0 + i);
-    for (let y = SKY_LIMIT; y < sv.top[x]; y++) if (at(x, y) === BLOCK.WOOD) return true;
+    for (let y = SKY_LIMIT; y < sv.top[x]; y++) if (isLog(at(x, y))) return true;
     return false;
   };
   const kept = [];
@@ -178,7 +178,7 @@ function clearTrees(world, p, sv, gx0, gw) {
     const held = kept.some(k => Math.abs(k - i) <= 2);
     for (let y = SKY_LIMIT; y < sv.top[x]; y++) {
       const t = at(x, y);
-      if ((t === BLOCK.WOOD && inside) || (isLeaf(t) && !held) || isFlora(t) || t === BLOCK.BAMBOO) set(x, y, BLOCK.AIR);
+      if ((isLog(t) && inside) || (isLeaves(t) && !held) || isFlora(t) || t === BLOCK.BAMBOO || t === BLOCK.CACTUS) set(x, y, BLOCK.AIR);
     }
   }
 }
@@ -204,10 +204,10 @@ function dropLooseLeaves(p, gx0, gw, top, bottom) {
   const x1 = gx0 + gw + 3;
   for (let x = x0; x <= x1; x++) {
     for (let y = top; y <= bottom; y++) {
-      if (!isLeaf(at(x, y))) continue;
+      if (!isLeaves(at(x, y))) continue;
       const below = at(x, y + 1);
-      const rooted = [at(x - 1, y), at(x + 1, y), at(x, y - 1), below].includes(BLOCK.WOOD)
-        || (!isLeaf(below) && BLOCK_META[below].solid);
+      const rooted = [at(x - 1, y), at(x + 1, y), at(x, y - 1), below].some(isLog)
+        || (!isLeaves(below) && BLOCK_META[below].solid);
       if (rooted) { held.add(wrap(x) + ',' + y); queue.push([x, y]); }
     }
   }
@@ -215,12 +215,12 @@ function dropLooseLeaves(p, gx0, gw, top, bottom) {
     const [x, y] = queue[i];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const k = wrap(x + dx) + ',' + (y + dy);
-      if (!held.has(k) && isLeaf(at(x + dx, y + dy))) { held.add(k); queue.push([x + dx, y + dy]); }
+      if (!held.has(k) && isLeaves(at(x + dx, y + dy))) { held.add(k); queue.push([x + dx, y + dy]); }
     }
   }
   for (let x = gx0; x < gx0 + gw; x++) {
     for (let y = top; y <= bottom; y++) {
-      if (isLeaf(at(x, y)) && !held.has(wrap(x) + ',' + y)) set(x, y, BLOCK.AIR);
+      if (isLeaves(at(x, y)) && !held.has(wrap(x) + ',' + y)) set(x, y, BLOCK.AIR);
     }
   }
 }

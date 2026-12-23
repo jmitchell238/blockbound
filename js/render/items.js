@@ -477,6 +477,15 @@ PAINT.pumpkin = paintPumpkin;
 PAINT.soup = paintSoup;
 PAINT.pie = paintPie;
 PAINT.sapling = paintSapling;
+for (const [id, needles, lit, bark] of [['pine', '#6a9030', '#96bc48', '#b4582a'], ['spruce', '#1f5652', '#33786e', '#48301f']]) {
+  PAINT['sapling_' + id] = (g) => {
+    shape(g, (c) => { c.moveTo(0.18, 0.93); c.quadraticCurveTo(0.24, 0.72, 0.5, 0.72); c.quadraticCurveTo(0.76, 0.72, 0.82, 0.93); c.closePath(); }, '#8b5a2b');
+    capsule(g, 0.5, 0.76, 0.5, 0.56, 0.07, bark);
+    for (const [y, half, color] of [[0.64, 0.34, needles], [0.48, 0.28, lit], [0.32, 0.2, needles]]) {
+      shape(g, (c) => { c.moveTo(0.5, y - 0.28); c.lineTo(0.5 + half, y); c.lineTo(0.5 - half, y); c.closePath(); }, color);
+    }
+  };
+}
 for (const [id, picture] of [['carrot', paintCarrot], ['wheat', paintWheat], ['berry', paintBerries], ['pumpkin', paintPumpkin]]) {
   PAINT['seed_' + id] = (g) => paintPacket(g, picture);
 }

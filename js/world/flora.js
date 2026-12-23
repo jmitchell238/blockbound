@@ -1,5 +1,5 @@
 /** What grows on new land: a kind of tree for each country, cacti and flowers. */
-import { BLOCK, isLeaf, isGrassy, BAMBOO_BIOME } from '../content/blocks.js';
+import { BLOCK, isLeaves, isGrassy, BAMBOO_BIOME, isLog } from '../content/blocks.js';
 import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { loopNoise, ROCK_LINE } from './land.js';
@@ -12,7 +12,11 @@ export const TREES = {
   oak: { leaf: BLOCK.LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
   bushy: { leaf: BLOCK.LEAVES, trunk: [3, 4], rows: [[-2, 1], [-1, 3], [0, 3], [1, 2]] },
   birch: { leaf: BLOCK.BIRCH_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 1], [-1, 1], [0, 1], [1, 1]] },
-  pine: { leaf: BLOCK.PINE_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 1], [-1, 1], [0, 2], [1, 1], [2, 2]] },
+  // Tall and bare below, its needles in tufts at the top.
+  pine: { log: BLOCK.PINE_WOOD, leaf: BLOCK.PINE_LEAVES, trunk: [5, 6], rows: [[-2, 1], [-1, 2], [0, 0], [2, 2, 1]] },
+  // A full narrow cone from low down, with or without snow on it.
+  spruce: { log: BLOCK.SPRUCE_WOOD, leaf: BLOCK.SPRUCE_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 0], [-1, 1], [0, 1], [1, 1], [2, 2], [3, 2]] },
+  snowspruce: { log: BLOCK.SPRUCE_WOOD, leaf: BLOCK.SNOWY_SPRUCE_LEAVES, trunk: [4, 5], rows: [[-3, 0], [-2, 0], [-1, 1], [0, 1], [1, 1], [2, 2], [3, 2]] },
   // Two tufts on top, fronds reaching out and their tips hanging.
   palm: { leaf: BLOCK.PALM_LEAVES, trunk: [4, 5], rows: [[-2, 2, 1], [-1, 3], [0, 0], [0, 3, 3]] },
   maple: { leaf: BLOCK.AUTUMN_LEAVES, trunk: [3, 5], rows: [[-2, 1], [-1, 2], [0, 2], [1, 2]] },
@@ -36,7 +40,6 @@ export function saplingKind(world, x, roll) {
   const b = world.biome[x];
   if (b === 1) return 'palm';
   if (b === BAMBOO_BIOME) return roll % 2 ? 'blossom' : 'redmaple';
-  if (b === 2 || world.surface[x] <= ROCK_LINE) return 'pine';
   if (b === 5) return 'maple';
   return roll % 4 === 0 ? 'birch' : 'oak';
 }
@@ -48,9 +51,9 @@ function plant(world, x, base, kind, high) {
   if (top + TREES[kind].rows[0][0] <= SKY_LIMIT) return false;
   for (let y = base; y > top; y--) {
     const i = x + y * w;
-    if (tiles[i] !== BLOCK.AIR && !isLeaf(tiles[i])) return false;
+    if (tiles[i] !== BLOCK.AIR && !isLeaves(tiles[i])) return false;
   }
-  for (let y = base; y > top; y--) tiles[x + y * w] = BLOCK.WOOD;
+  for (let y = base; y > top; y--) tiles[x + y * w] = TREES[kind].log || BLOCK.WOOD;
   for (const [dx, dy] of canopy(kind)) {
     const i = ((x + dx + w) % w) + (top + dy) * w;
     if (top + dy < WORLD_H && tiles[i] === BLOCK.AIR) tiles[i] = TREES[kind].leaf;
@@ -74,7 +77,7 @@ function room(world, x, base) {
   if (tiles[x + base * w] !== BLOCK.AIR) return false;
   for (let dx = -2; dx <= 2; dx++) {
     const col = (x + dx + w) % w;
-    for (let y = base - 6; y <= base + 2; y++) if (tiles[col + y * w] === BLOCK.WOOD) return false;
+    for (let y = base - 7; y <= base + 2; y++) if (isLog(tiles[col + y * w])) return false;
   }
   return true;
 }
@@ -99,6 +102,7 @@ export function plantTrees(world) {
     for (let d = -5; d <= 5; d++) if (land.water[(x + d + w) % w]) return true;
     return false;
   };
+  const edge = (x) => biome[(x + 14) % w] !== biome[x] || biome[(x - 14 + w) % w] !== biome[x];
   for (let x = 0; x < w; x++) {
     if (land.water[x] || mouth[x]) continue;
     const s = surface[x];
@@ -114,8 +118,14 @@ export function plantTrees(world) {
       } else if (r < 0.16) kind = pick < 0.55 ? 'blossom' : 'redmaple';
     } else if (b === 1) {
       if (r < 0.3 && beach(x)) kind = 'palm';
-    } else if (s <= ROCK_LINE || b === 2) {
-      if (r < (b === 2 ? 0.02 : 0.05) + thick * 0.14) kind = 'pine';
+    } else if (b === 2) {
+      // Snow land is spruce country.
+      if (r < 0.04 + thick * 0.2) kind = pick < 0.5 ? 'snowspruce' : 'spruce';
+    } else if (s <= ROCK_LINE) {
+      if (r < 0.06 + thick * 0.16) kind = 'pine';
+    } else if ((s <= ROCK_LINE + 5 && pick < 0.6) || (b === 0 && edge(x))) {
+      // Pines on the hills and along the edges of the forest.
+      if (r < 0.05 + thick * 0.14) kind = 'pine';
     } else if (b === 0) {
       if (r < 0.05 + thick * 0.24) kind = thick > 0.62 && pick < 0.7 ? 'birch' : pick < 0.45 ? 'bushy' : pick < 0.85 ? 'oak' : 'birch';
     } else if (b === 3) {
@@ -131,16 +141,17 @@ export function plantTrees(world) {
     plant(world, x, s, kind, lo + Math.floor(high * (hi - lo + 1)));
   }
 
-  // Cacti, as ever.
+  // Cacti: well apart, two to five tall.
+  const start = w >> 1;
+  let last = -9;
   for (let x = 0; x < w; x++) {
-    if (biome[x] !== 1 || rng() > 0.035 || land.water[x] || mouth[x]) continue;
+    if (biome[x] !== 1 || rng() > 0.14) continue;
+    const high = 2 + Math.floor(rng() * 4);
+    if (x - last < 4 || land.water[x] || mouth[x] || Math.abs(x - start) <= 40) continue;
     const s = surface[x];
     if (world.tiles[x + (s + 1) * w] !== BLOCK.SAND || world.tiles[x + s * w] !== BLOCK.AIR) continue;
-    const high = 2 + Math.floor(rng() * 2);
-    for (let i = 0; i < high; i++) {
-      const y = s - i;
-      if (y > SKY_LIMIT && world.tiles[x + y * w] === BLOCK.AIR) world.tiles[x + y * w] = BLOCK.LEAVES;
-    }
+    last = x;
+    for (let y = s; y > s - high && y > SKY_LIMIT && world.tiles[x + y * w] === BLOCK.AIR; y--) world.tiles[x + y * w] = BLOCK.CACTUS;
   }
   plantFlowers(world, mouth);
 }
@@ -170,7 +181,7 @@ function plantFlowers(world, mouth) {
 export function plantByStart(world) {
   const { w, surface } = world;
   const start = w >> 1;
-  const trunk = (x) => world.tiles[x + surface[x] * w] === BLOCK.WOOD;
+  const trunk = (x) => isLog(world.tiles[x + surface[x] * w]);
   let have = 0;
   for (let d = -18; d <= 18; d++) if (trunk(start + d)) have++;
   for (const d of [7, -8, 13, -14, 18, -18, 10, -11, 5, -5]) {

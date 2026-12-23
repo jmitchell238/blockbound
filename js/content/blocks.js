@@ -97,6 +97,9 @@ export const BLOCK = {
   DAISY: 129, POPPY: 130, BLUEBELL: 131, MUSHROOM: 132,
   // The Bamboo Forest: its bamboo, two more trees' leaves and its mossy turf.
   BAMBOO: 133, BLOSSOM_LEAVES: 134, MAPLE_LEAVES: 135, MOSS: 136,
+  // The two conifers, each with its own wood (PINE_LEAVES is 125 above).
+  PINE_WOOD: 137, SPRUCE_WOOD: 138, SPRUCE_LEAVES: 139, SNOWY_SPRUCE_LEAVES: 140,
+  CACTUS: 141, PINE_SAPLING: 142, SPRUCE_SAPLING: 143,
 };
 
 /** What the shapes are made of: name, full block, color, digging time. */
@@ -221,7 +224,9 @@ export const isBench = (id) => benchLevel(id) > 0;
 export const isGlass = (id) => id === BLOCK.GLASS || (id >= BLOCK.RED_GLASS && id <= BLOCK.BLUE_GLASS);
 
 for (const [id, name, color, top] of [
-  [BLOCK.PINE_LEAVES, 'Pine Needles', '#2c6a4c', '#3b8260'],
+  [BLOCK.PINE_LEAVES, 'Pine Leaves', '#678c30', '#80a840'],
+  [BLOCK.SPRUCE_LEAVES, 'Spruce Leaves', '#215a56', '#2e706a'],
+  [BLOCK.SNOWY_SPRUCE_LEAVES, 'Snowy Spruce Leaves', '#8fb8bc', '#e8f4f8'],
   [BLOCK.PALM_LEAVES, 'Palm Leaves', '#5aa83c', '#7cc44e'],
   [BLOCK.BIRCH_LEAVES, 'Birch Leaves', '#8cbc3e', '#aad455'],
   [BLOCK.AUTUMN_LEAVES, 'Autumn Leaves', '#d0762c', '#e89a38'],
@@ -230,8 +235,16 @@ for (const [id, name, color, top] of [
 ]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.LEAVES], name, color, top };
 /** Any tree's leaves (cacti are made of the plain ones). */
 const LEAF_IDS = new Set([BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES,
-  BLOCK.AUTUMN_LEAVES, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES]);
-export const isLeaf = (id) => LEAF_IDS.has(id);
+  BLOCK.AUTUMN_LEAVES, BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES]);
+export const isLeaves = (id) => LEAF_IDS.has(id);
+for (const [id, name, color, top] of [
+  [BLOCK.PINE_WOOD, 'Pine Wood', '#b4582a', '#d0743c'],
+  [BLOCK.SPRUCE_WOOD, 'Spruce Wood', '#4a2e1c', '#5e3d26'],
+]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.WOOD], name, color, top, face: color, drops: id };
+/** A trunk or log of any tree. */
+export const isLog = (id) => id === BLOCK.WOOD || id === BLOCK.PINE_WOOD || id === BLOCK.SPRUCE_WOOD;
+// Walked through, with a prick; digging its foot brings the whole thing down.
+decor(BLOCK.CACTUS, 'Cactus', '#3f9a48', 0.4);
 // Walked through; digging its foot brings the whole stalk down.
 decor(BLOCK.BAMBOO, 'Bamboo', '#8cbc48', 0.4);
 BLOCK_META[BLOCK.MOSS] = { name: 'Moss', solid: true, mine: 0.35, drops: BLOCK.DIRT, color: '#4f8c3c', top: '#63a64a' };
@@ -274,13 +287,18 @@ export const isCube = (id) => !!(BLOCK_META[id] && BLOCK_META[id].cube);
 const CROP_NAMES = {
   [BLOCK.CARROT_CROP]: 'Carrots', [BLOCK.WHEAT_CROP]: 'Wheat', [BLOCK.BERRY_CROP]: 'Berry Bush',
   [BLOCK.PUMPKIN_CROP]: 'Pumpkin', [BLOCK.SAPLING]: 'Sapling',
+  [BLOCK.PINE_SAPLING]: 'Pine Sapling', [BLOCK.SPRUCE_SAPLING]: 'Spruce Sapling',
 };
 for (const id in CROP_NAMES) {
   BLOCK_META[id] = { name: CROP_NAMES[id], solid: false, mine: 0.25, drops: null, color: '#5cae3c' };
 }
 
 export function isCrop(id) {
-  return id >= BLOCK.CARROT_CROP && id <= BLOCK.SAPLING;
+  return (id >= BLOCK.CARROT_CROP && id <= BLOCK.SAPLING) || id === BLOCK.PINE_SAPLING || id === BLOCK.SPRUCE_SAPLING;
+}
+
+export function isSapling(id) {
+  return id === BLOCK.SAPLING || id === BLOCK.PINE_SAPLING || id === BLOCK.SPRUCE_SAPLING;
 }
 
 /**

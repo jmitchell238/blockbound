@@ -12,11 +12,16 @@ const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
 const C = await load('js/core/constants.js');
 const B = await load('js/content/blocks.js');
-const { BLOCK, BLOCK_META, BIOME_NAMES, BAMBOO_BIOME, isLeaf, isFlora, isGrassy } = B;
+const { BLOCK, BLOCK_META, BIOME_NAMES, BAMBOO_BIOME, isLeaves, isLog, isFlora, isGrassy } = B;
+const I = await load('js/inventory/inventory.js');
+const { RECIPES } = await load('js/content/recipes.js');
+
+const { updateSurvival } = await load('js/systems/survival.js');
 const F = await load('js/world/flora.js');
 const T = await load('js/world/trees.js');
 const { fellTree } = await load('js/world/felling.js');
 const Farm = await load('js/interact/farming.js');
+const { seedDrops } = Farm;
 const { isBambooForest } = await load('js/world/land.js');
 const { dropUnsupported } = await load('js/interact/decor.js');
 const { biomeWeights } = await load('js/render/sky.js');
@@ -48,7 +53,7 @@ for (const e of worlds) {
   for (let d = -40; d <= 40; d++) {
     const x = start + d;
     for (let y = 0; y <= surface[x] + 3; y++) if (world.tiles[x + y * w] === BLOCK.WATER) wet++;
-    if (Math.abs(d) <= 20 && world.tiles[x + surface[x] * w] === BLOCK.WOOD) trunks++;
+    if (Math.abs(d) <= 20 && isLog(world.tiles[x + surface[x] * w])) trunks++;
     if (d > -40 && Math.abs(surface[x] - surface[x - 1]) > 1) steep++;
   }
   const hs = surface.slice(start - 40, start + 41);
@@ -92,7 +97,9 @@ for (const e of worlds) {
         if (!isGrassy(below)) loose++;
       } else if (t === BLOCK.BAMBOO) {
         if (below !== BLOCK.BAMBOO && !BLOCK_META[below].solid) loose++;
-      } else if (y <= surface[x] && t === BLOCK.WOOD) {
+      } else if (t === BLOCK.CACTUS) {
+        if (below !== BLOCK.CACTUS && below !== BLOCK.SAND) loose++;
+      } else if (y <= surface[x] && isLog(t)) {
         if (!BLOCK_META[below].solid) loose++;
       }
     }
@@ -104,7 +111,7 @@ for (const e of worlds) {
   const queue = [];
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
-    if (BLOCK_META[t].solid && !isLeaf(t) && t !== BLOCK.WOOD && Math.floor(i / w) > surface[i % w]) { seen[i] = 1; queue.push(i); }
+    if (BLOCK_META[t].solid && !isLeaves(t) && !isLog(t) && Math.floor(i / w) > surface[i % w]) { seen[i] = 1; queue.push(i); }
   }
   for (let k = 0; k < queue.length; k++) {
     const i = queue[k];
@@ -114,12 +121,12 @@ for (const e of worlds) {
       const ny = y + dy;
       if (ny < 0 || ny > surface[x] + 1) continue;
       const n = (x + dx + w) % w + ny * w;
-      if (!seen[n] && (isLeaf(tiles[n]) || tiles[n] === BLOCK.WOOD)) { seen[n] = 1; queue.push(n); }
+      if (!seen[n] && (isLeaves(tiles[n]) || isLog(tiles[n]))) { seen[n] = 1; queue.push(n); }
     }
   }
   const skip = villageColumns(world);
   for (let i = 0; i < tiles.length; i++) {
-    if ((isLeaf(tiles[i]) || tiles[i] === BLOCK.WOOD) && !seen[i] && !skip[i % w] && Math.floor(i / w) <= surface[i % w]) loose++;
+    if ((isLeaves(tiles[i]) || isLog(tiles[i])) && !seen[i] && !skip[i % w] && Math.floor(i / w) <= surface[i % w]) loose++;
   }
   ok(!loose, tag + `no floating trees or plants (${loose})`);
 }
@@ -213,7 +220,7 @@ for (const e of worlds) {
   const got = [BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD].map(per);
   const range = [[1700, 2600], [400, 640], [100, 190], [20, 45]];
   ok(got.every((v, i) => v >= range[i][0] && v <= range[i][1]), `${e.w}/${e.seed}: ore per 1000 columns ${got.map(Math.round).join(', ')}`);
-  ok(isLeaf(BLOCK.PINE_LEAVES) && [BLOCK.LEAVES, BLOCK.PINE_LEAVES].every(id => n[id]), `${e.w}/${e.seed}: more than one kind of tree`);
+  ok(isLeaves(BLOCK.PINE_LEAVES) && [BLOCK.LEAVES, BLOCK.PINE_LEAVES].every(id => n[id]), `${e.w}/${e.seed}: more than one kind of tree`);
 }
 
 console.log('every kind of land');
@@ -232,10 +239,11 @@ console.log('every kind of land');
   const have = new Set(creativeCatalog());
   const added = [BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
     BLOCK.DAISY, BLOCK.POPPY, BLOCK.BLUEBELL, BLOCK.MUSHROOM,
-    BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.BAMBOO, BLOCK.MOSS];
+    BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES, BLOCK.BAMBOO, BLOCK.MOSS,
+    BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES, BLOCK.CACTUS];
   ok(added.every(id => have.has(id) && BLOCK_META[id].name && BLOCK_META[id].color && BLOCK_META[id].drops != null),
     'new blocks have a name, color, drop and a place in creative');
-  ok(added.filter(isLeaf).every(id => BLOCK_META[id].drops === BLOCK.LEAVES), 'every tree gives ordinary leaves');
+  ok(added.filter(isLeaves).every(id => BLOCK_META[id].drops === BLOCK.LEAVES), 'every tree gives ordinary leaves');
 }
 
 console.log('a Bamboo Forest in every world, with a village in it');
@@ -281,29 +289,77 @@ console.log('each tree stands, is walked past, felled and grown again');
     const g = 40;
     world.surface.fill(g - 1);
     for (let i = 0; i < world.tiles.length; i++) if (i >= g * world.w) world.tiles[i] = BLOCK.GRASS;
-    const { trunk: [, high], leaf } = F.TREES[kind];
-    for (let y = g - 1; y >= g - high; y--) world.tiles[x + y * world.w] = BLOCK.WOOD;
+    const { trunk: [, high], leaf, log = BLOCK.WOOD } = F.TREES[kind];
+    for (let y = g - 1; y >= g - high; y--) world.tiles[x + y * world.w] = log;
     for (const [dx, dy] of F.canopy(kind)) if (!world.tiles[x + dx + (g - 1 - high + dy) * world.w]) world.tiles[x + dx + (g - 1 - high + dy) * world.w] = leaf;
     const trunk = T.isTreeTrunk(world, x, g - 1);
     W.setTile(world, x, g - 1, BLOCK.AIR);
     fellTree(world, x, g - 1);
-    ok(trunk && !world.tiles.some(t => t === BLOCK.WOOD || isLeaf(t)), `${kind}: walked past, and comes down whole`);
+    ok(trunk && !world.tiles.some(t => isLog(t) || isLeaves(t)), `${kind}: walked past, and comes down whole`);
   }
-  const grows = (biome, land) => {
+  const grows = (biome, land, sapling = BLOCK.SAPLING) => {
     const world = W.makeWorld(3);
     world.surface.fill(39);
     world.biome.fill(biome);
     world.tiles.fill(BLOCK.DIRT, 40 * world.w);
     world.meta.land = land;
-    W.setTile(world, 100, 39, BLOCK.SAPLING);
+    W.setTile(world, 100, 39, sapling);
     world.meta.crops['100,39'] = [1e9, 0, 0];
     Farm.tendCrops(world, 100);
-    return [...new Set(world.tiles)].filter(isLeaf)[0];
+    return [...new Set(world.tiles)].filter(isLeaves)[0];
   };
-  ok(grows(2, 2) === BLOCK.PINE_LEAVES && grows(1, 2) === BLOCK.PALM_LEAVES && grows(5, 2) === BLOCK.AUTUMN_LEAVES,
+  ok(grows(0, 2, BLOCK.PINE_SAPLING) === BLOCK.PINE_LEAVES && grows(1, undefined, BLOCK.SPRUCE_SAPLING) === BLOCK.SPRUCE_LEAVES,
+    'pine and spruce saplings grow their own tree anywhere');
+  ok(grows(1, 2) === BLOCK.PALM_LEAVES && grows(5, 2) === BLOCK.AUTUMN_LEAVES,
     'a sapling grows the tree of its land');
   ok([BLOCK.BLOSSOM_LEAVES, BLOCK.MAPLE_LEAVES].includes(grows(BAMBOO_BIOME, 2)), 'blossom or red maple in the Bamboo Forest');
   ok(grows(2, undefined) === BLOCK.LEAVES && grows(1, undefined) === BLOCK.LEAVES, 'on older land, the tree it always did');
+}
+
+console.log('pine and spruce wood');
+{
+  const from = (id) => new Set(Array.from({ length: 200 }, (_, i) => seedDrops(id, false, () => (i % 20) / 20)[0]));
+  ok(from(BLOCK.PINE_LEAVES).has('sapling_pine') && from(BLOCK.SPRUCE_LEAVES).has('sapling_spruce')
+    && from(BLOCK.SNOWY_SPRUCE_LEAVES).has('sapling_spruce') && !from(BLOCK.PINE_LEAVES).has('sapling'), 'their leaves drop their own saplings');
+  ok([BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD].every(id => BLOCK_META[id].drops === id && isLog(id)), 'each log drops itself');
+  const planks = RECIPES.find(r => r.id === 'planks');
+  for (const id of [BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD]) {
+    const inv = I.makeInventory();
+    I.addItem(inv, id, 1);
+    ok(I.craft(inv, planks) && I.countItem(inv, BLOCK.PLANKS) === 4 && !I.countItem(inv, id), BLOCK_META[id].name + ' makes 4 Planks');
+  }
+  const world = use(worlds[4]);
+  const n = {};
+  for (const t of world.tiles) n[t] = (n[t] || 0) + 1;
+  ok([BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.PINE_LEAVES, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES].every(id => n[id] > 100),
+    'both grow in a new world');
+}
+
+console.log('cactus');
+{
+  S.applyWorldSize(1024);
+  const world = W.makeWorld(3);
+  world.tiles.fill(BLOCK.SAND, 40 * world.w);
+  for (let y = 36; y < 40; y++) world.tiles[100 + y * world.w] = BLOCK.CACTUS;
+  const s = (controlMode, difficultyId, hp) => ({
+    world, difficultyId, hungerTimer: 0, ui: { controlMode },
+    player: { x: 100.5, y: 40, w: 0.6, h: 1.55, vx: 0, vy: 0, hp, maxHp: 100, hunger: 40, maxHunger: 100, energy: 50, maxEnergy: 100, invuln: 0 },
+  });
+  const after = (mode, diff, hp = 100) => { const g = s(mode, diff, hp); for (let i = 0; i < 60; i++) updateSurvival(g, 1 / 60); return g.player.hp; };
+  ok(after('classic', 'normal') === 96, 'one prick a second at the very most');
+  ok(after('kids', 'normal') === 100 && after('classic', 'creative') === 100, 'none in kids controls or Creative');
+  ok(after('classic', 'normal', 1) === 1, 'it never kills');
+  W.setTile(world, 100, 39, BLOCK.AIR);
+  ok(dropUnsupported(world, [{ x: 100, y: 39 }]).length === 3 && !world.tiles.includes(BLOCK.CACTUS), 'cut at the foot, it all comes down');
+  const made = use(worlds[4]);
+  const tall = new Set();
+  let by = 0;
+  for (let x = 0; x < made.w; x++) {
+    let h = 0;
+    while (made.tiles[x + (made.surface[x] - h) * made.w] === BLOCK.CACTUS) h++;
+    if (h) { tall.add(h); if (gap(made.w, x, made.w >> 1) <= 40) by++; }
+  }
+  ok([2, 3, 4, 5].every(h => tall.has(h)) && !by, 'two to five tall, none by the start');
 }
 
 console.log('same seed, same world; saved worlds come back');

@@ -3,7 +3,7 @@
  * Used by the renderer and by tests.
  */
 import { isShaped } from './shapes.js';
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaf } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 
@@ -13,7 +13,7 @@ import { getTile, getWall, wrapX } from './index.js';
  */
 export function isRoofSolidId(id) {
   if (id == null || id === BLOCK.AIR) return false;
-  if (isLeaf(id) || id === BLOCK.WOOD || id === BLOCK.LADDER) return false;
+  if (isLeaves(id) || isLog(id) || id === BLOCK.LADDER) return false;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.WATER) return false;
   if (isGlass(id) || id === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE) return false;
   const m = BLOCK_META[id];
@@ -26,7 +26,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || id === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || isGlass(id) || isLeaf(id) || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
+    || isGlass(id) || isLeaves(id) || id === BLOCK.PLATFORM || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
 }
 
 /**
@@ -104,7 +104,7 @@ export function normalizeWallId(id) {
   if (id === BLOCK.GRASS || id === BLOCK.MOSS) return BLOCK.DIRT;
   if (id === BLOCK.SNOW) return BLOCK.DIRT; // snow surface walls still earthy
   if (id === BLOCK.LAVA || id === BLOCK.MAGMA || id === BLOCK.BEDROCK) return BLOCK.STONE;
-  if (id === BLOCK.WATER || isLeaf(id) || id === BLOCK.WOOD) return null;
+  if (id === BLOCK.WATER || isLeaves(id) || isLog(id)) return null;
   if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.LADDER) return null;
   if (id === BLOCK.CAMPFIRE || isGlass(id) || id === BLOCK.PLATFORM) return null;
   if (id === BLOCK.DOOR || isBed(id) || id === BLOCK.CHEST) return null;

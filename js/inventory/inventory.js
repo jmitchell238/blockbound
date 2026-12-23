@@ -1,5 +1,5 @@
 import { TOOLS } from '../content/tools.js';
-import { BLOCK, isLeaf } from '../content/blocks.js';
+import { BLOCK, isLeaves, isLog } from '../content/blocks.js';
 import { isTool } from '../content/tools.js';
 
 export const HOTBAR_SIZE = 8;
@@ -101,6 +101,32 @@ export function countItem(inv, id) {
   return n;
 }
 
+/** A recipe or a trade that asks for Wood takes a log of any tree. */
+export const takes = (want, have) => have === want || (want === BLOCK.WOOD && isLog(have));
+
+export function countFor(inv, want) {
+  let n = 0;
+  for (const s of inv.hotbar) if (s && takes(want, s.id)) n += s.count;
+  for (const s of inv.bag) if (s && takes(want, s.id)) n += s.count;
+  return n;
+}
+
+/** removeItem for a recipe: ordinary Wood goes first, then the other logs. */
+export function removeFor(inv, want, count) {
+  const own = Math.min(count, countItem(inv, want));
+  if (own) removeItem(inv, want, own);
+  let rest = count - own;
+  for (const arr of [inv.hotbar, inv.bag]) {
+    for (const s of arr) {
+      if (rest <= 0 || !s || !takes(want, s.id)) continue;
+      const n = Math.min(s.count, rest);
+      removeItem(inv, s.id, n);
+      rest -= n;
+    }
+  }
+  return rest <= 0;
+}
+
 export function selectedSlot(inv) {
   return inv.hotbar[inv.selected] || null;
 }
@@ -136,7 +162,7 @@ export function toolPowerFor(toolId, blockId) {
   let power = t.power || 1;
   if (t.mineBonus && t.mineBonus.indexOf(blockId) >= 0) power *= 1.35;
   if ((toolId === 'wood_axe' || toolId === 'stone_axe') &&
-      (blockId === BLOCK.WOOD || isLeaf(blockId) || blockId === BLOCK.PLANKS)) {
+      (isLog(blockId) || isLeaves(blockId) || blockId === BLOCK.PLANKS)) {
     power *= 1.2;
   }
   return power;
@@ -144,7 +170,7 @@ export function toolPowerFor(toolId, blockId) {
 
 export function canCraft(inv, recipe) {
   for (const [id, n] of recipe.in) {
-    if (countItem(inv, id) < n) return false;
+    if (countFor(inv, id) < n) return false;
   }
   return true;
 }
@@ -155,7 +181,7 @@ export function craft(inv, recipe) {
   // All-or-nothing, as in swapItem: a full bag must not eat the ingredients.
   const copy = (arr) => arr.map(s => (s ? { ...s } : null));
   const trial = { hotbar: copy(inv.hotbar), bag: copy(inv.bag) };
-  for (const [id, n] of recipe.in) removeItem(trial, id, n);
+  for (const [id, n] of recipe.in) removeFor(trial, id, n);
   if (addItem(trial, outId, isTool(outId) ? 1 : outN) > 0) return false;
   inv.hotbar.splice(0, inv.hotbar.length, ...trial.hotbar);
   inv.bag.splice(0, inv.bag.length, ...trial.bag);

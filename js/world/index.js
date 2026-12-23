@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaf, BAMBOO_BIOME } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog } from '../content/blocks.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
 import { makeWorldMeta, serializeMeta, deserializeMeta } from '../interact/meta.js';
@@ -462,7 +462,7 @@ export function ensureSpawn(world, sx) {
 function clearSpawnTrees(world, sx) {
   const trunkIn = (x) => {
     const base = world.surface[wrapX(x)] + 2;
-    for (let y = 0; y < base; y++) if (getTile(world, x, y) === BLOCK.WOOD) return true;
+    for (let y = 0; y < base; y++) if (isLog(getTile(world, x, y))) return true;
     return false;
   };
   const doomed = [];
@@ -477,7 +477,7 @@ function clearSpawnTrees(world, sx) {
       const base = world.surface[wrapX(sx + dx)] + 2;
       for (let y = 0; y < base; y++) {
         const id = getTile(world, sx + dx, y);
-        if ((id === BLOCK.WOOD && dx === t) || (isLeaf(id) && mine)) {
+        if ((isLog(id) && dx === t) || (isLeaves(id) && mine)) {
           world.tiles[idx(sx + dx, y)] = BLOCK.AIR;
         }
       }
@@ -487,7 +487,7 @@ function clearSpawnTrees(world, sx) {
 
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
-    || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaf(t) || isGlass(t)
+    || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t) || isGlass(t)
     || t === BLOCK.HEART_CRYSTAL || isThin(t)
     || isPortal(t) || isCrop(t);
 }
@@ -510,7 +510,7 @@ export function recomputeSkyLight(world) {
   const emit = new Uint8Array(256);
   for (let t = 0; t < 256; t++) {
     clear[t] = isLightTransparent(t) ? 1 : 0;
-    dim[t] = isLeaf(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
+    dim[t] = isLeaves(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
     emit[t] = emitLight(t);
   }
   const sky = new Uint8Array(w).fill(15);
@@ -531,7 +531,7 @@ export function fillSkyColumn(world, x) {
     const t = world.tiles[idx(x, y)];
     const emit = emitLight(t);
     if (isLightTransparent(t)) {
-      if (isLeaf(t)) sky = Math.max(0, sky - 2);
+      if (isLeaves(t)) sky = Math.max(0, sky - 2);
       else if (t === BLOCK.WATER) sky = Math.max(0, sky - 1);
       else if (isGlass(t)) sky = Math.max(0, sky - 0);
       L[idx(x, y)] = Math.max(sky, emit);
@@ -548,7 +548,7 @@ export function fillSkyColumn(world, x) {
  */
 export function lightBlocksPropagation(t) {
   if (t === BLOCK.AIR || t === BLOCK.WATER || t === BLOCK.LADDER
-      || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaf(t)
+      || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t)
       || t === BLOCK.CAMPFIRE || isCrop(t)) {
     return false;
   }

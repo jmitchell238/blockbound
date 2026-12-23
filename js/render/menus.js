@@ -12,7 +12,7 @@ import { itemName } from '../content/items.js';
 import { CREATIVE_TABS, filterCatalog } from '../content/catalog.js';
 import { rarityOf } from '../content/rarity.js';
 import { creativeCatalog } from '../core/difficulty.js';
-import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem } from '../inventory/inventory.js';
+import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem, countFor } from '../inventory/inventory.js';
 import { craftView, recipeFor, chestCount, materialBatches, canFit, missingFor } from '../interact/crafting.js';
 import { STATION_NAMES } from '../interact/stations.js';
 import { nextStep, shortName } from '../interact/unlocks.js';
@@ -487,7 +487,7 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
     const x = d.x + 8 + i * slotW;
     const y = L.ingredientsY;
     const need = n * count;
-    const own = countItem(inv, id);
+    const own = countFor(inv, id);
     const boxed = chestCount(chests, id);
     if (own < need && boxed > 0) usesChest = true;
     const short = own + boxed < need;
@@ -521,10 +521,10 @@ function recipeDetail(ctx, inv, ui, L, view, known) {
   words(ctx, '×' + count, L.count.x + L.count.w / 2, L.count.y + 23, L.count.w, 16, INK, 'center', 800);
   hits.push({ kind: 'minus', ...L.minus }, { kind: 'plus', ...L.plus }, { kind: 'max', ...L.max });
 
-  const short = recipe.in.find(([id, n]) => countItem(inv, id) + chestCount(chests, id) < n * count);
+  const short = recipe.in.find(([id, n]) => countFor(inv, id) + chestCount(chests, id) < n * count);
   let why = '';
   if (!stationOk) why = 'Needs a ' + need + ' close by';
-  else if (short) why = 'Need ' + (short[1] * count - countItem(inv, short[0]) - chestCount(chests, short[0])) + ' more ' + itemName(short[0]);
+  else if (short) why = 'Need ' + (short[1] * count - countFor(inv, short[0]) - chestCount(chests, short[0])) + ' more ' + itemName(short[0]);
   else if (!canFit(inv, chests, recipe, count)) why = 'Your bag is full';
   const r = L.craft;
   if (why) {

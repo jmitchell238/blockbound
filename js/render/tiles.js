@@ -6,7 +6,7 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, BLOCK_META, isLeaf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaves, isLog } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
 
 export const TILE_PX = 128;
@@ -283,7 +283,13 @@ function paintClay(c) {
   });
 }
 
-function paintWood(c) {
+/** Bark: ground colour, dark groove, lit ridge, knot and its heart. */
+const BARK = ['#875530', 'rgba(75,44,20,0.62)', 'rgba(178,120,70,0.6)', '#a9713f', '#4b2c14'];
+const PINE_BARK = ['#b85c2c', 'rgba(110,44,16,0.68)', 'rgba(238,150,84,0.7)', '#d87c42', '#6e2e12'];
+const SPRUCE_BARK = ['#48301f', 'rgba(24,14,8,0.7)', 'rgba(120,88,64,0.55)', '#6a4a32', '#22140a'];
+
+function paintWood(c, bark = BARK) {
+  const [ground, groove, ridge, knot, heart] = bark;
   const rng = seededRng(47);
   c.lineCap = 'round';
   for (let col = 0; col < PATCH; col++) {
@@ -293,7 +299,7 @@ function paintWood(c) {
     c.beginPath();
     c.rect(x0, 0, w, SIZE);
     c.clip();
-    c.fillStyle = '#875530';
+    c.fillStyle = ground;
     c.fillRect(x0, 0, w, SIZE);
     // Vertical grain: whole sine periods over the patch height so it repeats.
     for (let g = 0; g < 6; g++) {
@@ -301,7 +307,7 @@ function paintWood(c) {
       const periods = 2 + ((rng() * 3) | 0);
       const ph = rng() * 6;
       const amp = 2 + rng() * 5;
-      for (const [off, lw, style] of [[0, 6, 'rgba(75,44,20,0.62)'], [5, 3, 'rgba(178,120,70,0.6)']]) {
+      for (const [off, lw, style] of [[0, 6, groove], [5, 3, ridge]]) {
         c.strokeStyle = style;
         c.lineWidth = lw;
         c.beginPath();
@@ -317,11 +323,11 @@ function paintWood(c) {
       const ky = rng() * SIZE;
       const kx = x0 + w * (0.25 + rng() * 0.45);
       wrapped(SIZE, SIZE, kx, ky, 26, (px, py) => {
-        c.fillStyle = '#a9713f';
+        c.fillStyle = knot;
         c.beginPath();
         c.ellipse(px, py, 12, 19, 0, 0, Math.PI * 2);
         c.fill();
-        c.fillStyle = '#4b2c14';
+        c.fillStyle = heart;
         c.beginPath();
         c.ellipse(px + 1, py + 1, 7, 12, 0, 0, Math.PI * 2);
         c.fill();
@@ -600,7 +606,9 @@ const PAINTERS = {
   [BLOCK.SAND]: paintSand,
   [BLOCK.SNOW]: paintSnow,
   [BLOCK.CLAY]: paintClay,
-  [BLOCK.WOOD]: paintWood,
+  [BLOCK.WOOD]: (c) => paintWood(c),
+  [BLOCK.PINE_WOOD]: (c) => paintWood(c, PINE_BARK),
+  [BLOCK.SPRUCE_WOOD]: (c) => paintWood(c, SPRUCE_BARK),
   [BLOCK.PLANKS]: paintPlanks,
   [BLOCK.BRICK]: paintBrick,
   [BLOCK.BEDROCK]: paintBedrock,
@@ -1030,7 +1038,9 @@ const leafCache = new Map();
 /** Backing, clump, its sunny side, two loose-leaf greens and the dark underside. */
 const LEAF_COLORS = {
   [BLOCK.LEAVES]: ['#2f7433', '#479a3a', 'rgba(108,192,74,0.75)', '#8bd65c', '#6cc04a', '#3b8a36'],
-  [BLOCK.PINE_LEAVES]: ['#1d4d3a', '#2a6649', 'rgba(62,136,96,0.75)', '#55a074', '#3d8660', '#23573f'],
+  [BLOCK.PINE_LEAVES]: ['#4c6a22', '#66882c', 'rgba(142,176,62,0.75)', '#b4d060', '#8cae40', '#567626'],
+  [BLOCK.SPRUCE_LEAVES]: ['#15403e', '#1f5652', 'rgba(48,112,104,0.75)', '#438c80', '#2e7068', '#184846'],
+  [BLOCK.SNOWY_SPRUCE_LEAVES]: ['#1c4c4a', '#3a7270', 'rgba(232,244,248,0.92)', '#ffffff', '#d4eaf0', '#2a5c5a'],
   [BLOCK.PALM_LEAVES]: ['#3f8a30', '#52a238', 'rgba(128,198,66,0.75)', '#a6da5a', '#7cc243', '#47942f'],
   [BLOCK.BIRCH_LEAVES]: ['#628c2e', '#86b23a', 'rgba(182,214,78,0.75)', '#d0e86a', '#a8cc4a', '#749c34'],
   [BLOCK.AUTUMN_LEAVES]: ['#9c4a22', '#c4662a', 'rgba(232,146,50,0.75)', '#f4bc48', '#e08a30', '#ac5024'],
@@ -1038,7 +1048,10 @@ const LEAF_COLORS = {
   [BLOCK.MAPLE_LEAVES]: ['#83221f', '#ac302a', 'rgba(218,70,50,0.75)', '#ee7450', '#d44434', '#8c2624'],
 };
 /** Long narrow leaves for pine and palm, round ones for the rest. */
-const LEAF_SHAPE = { [BLOCK.PINE_LEAVES]: [1.15, 0.45], [BLOCK.PALM_LEAVES]: [1.9, 0.42] };
+const LEAF_SHAPE = {
+  [BLOCK.PINE_LEAVES]: [1.5, 0.3], [BLOCK.SPRUCE_LEAVES]: [1.15, 0.45], [BLOCK.SNOWY_SPRUCE_LEAVES]: [1.15, 0.45],
+  [BLOCK.PALM_LEAVES]: [1.9, 0.42],
+};
 
 /**
  * @param {0|1} layer 0 dark backing silhouette, 1 lit clumps
@@ -1356,7 +1369,7 @@ export function paintFace(id) {
   else if (id === BLOCK.GLASS) {
     x.drawImage(getGlassPiece(N | E | S | WEST), 0, 0);
     drawGlint(x, 0, 0, P, P, 0);
-  } else if (isLeaf(id)) {
+  } else if (isLeaves(id)) {
     const s = P / (1 + LEAF_PAD * 2);
     for (const layer of [0, 1]) x.drawImage(getLeafPiece(layer, N | E | S | WEST, 0, id), 0, 0, s * (1 + LEAF_PAD * 2), s * (1 + LEAF_PAD * 2));
   } else if (id === BLOCK.WATER) {
@@ -1371,7 +1384,7 @@ export function paintFace(id) {
   } else {
     const patch = getPatch(id);
     if (!patch) throw new Error('no painter for block ' + id);
-    if (id === BLOCK.WOOD) x.drawImage(patch, P * 0.07, 0, P * 0.86, P, 0, 0, P, P);
+    if (isLog(id)) x.drawImage(patch, P * 0.07, 0, P * 0.86, P, 0, 0, P, P);
     else x.drawImage(patch, 0, 0, P, P, 0, 0, P, P);
     if (id === BLOCK.GRASS || id === BLOCK.SNOW || id === BLOCK.MOSS) {
       const pad = P * FRINGE_PAD;
