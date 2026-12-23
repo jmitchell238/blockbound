@@ -27,7 +27,9 @@ import { drawTitleScene } from './render/titleScene.js';
 import { makeWardrobe } from './ui/charactersScreen.js';
 import { paintLook } from './ui/heroPicture.js';
 import { chosenChar, chosenLook, currentPlayer, playerById } from './save/characters.js';
-import { saveSession } from './systems/autosave.js';
+import { saveSession, tickAutosave } from './systems/autosave.js';
+import { caught, safely } from './core/safety.js';
+import { toast } from './ui/toast.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
@@ -61,9 +63,10 @@ let ctx = null;
  */
 let _fatalCount = 0;
 let _noSessionReported = false;
+/** For what nothing else could handle. */
 function reportFatal(where, err) {
+  if (!caught(where, err)) return;
   _fatalCount++;
-  try { console.error('[blockbound]', where, err); } catch (_) {}
   try {
     let box = document.getElementById('bbFatal');
     if (!box) {
@@ -73,26 +76,62 @@ function reportFatal(where, err) {
       box.style.cssText = [
         'position:fixed', 'left:0', 'right:0', 'top:0', 'z-index:9999',
         'background:rgba(120,20,20,0.96)', 'color:#fff',
-        'font:600 12px/1.4 system-ui,-apple-system,sans-serif',
-        'padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px',
+        'font:600 14px/1.4 system-ui,-apple-system,sans-serif',
+        'padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px',
         'white-space:pre-wrap', 'word-break:break-word', 'max-height:45vh',
         'overflow:auto', '-webkit-user-select:text', 'user-select:text',
       ].join(';');
       box.addEventListener('click', () => { box.remove(); });
       document.body.appendChild(box);
     }
-    const msg = (err && (err.stack || err.message)) || String(err);
-    box.textContent = 'BlockBound ' + GAME_VERSION_LABEL + ' — error in ' + where
-      + (_fatalCount > 1 ? ' (+' + (_fatalCount - 1) + ' more)' : '')
-      + '\n' + msg + '\n\n(tap to dismiss)';
+    const msg = (err && err.message) || String(err);
+    box.textContent = 'Something went wrong. Tap here to keep playing.'
+      + '\nFor a grown-up: BlockBound ' + GAME_VERSION_LABEL + ', ' + where
+      + (_fatalCount > 1 ? ' (+' + (_fatalCount - 1) + ' more)' : '') + ': ' + msg;
   } catch (_) {}
 }
 
+/** Panels made of page elements, by element id, and how each is closed. */
+const PANELS = {
+  signPanel: () => closeSignPanel(null),
+  prefabsPanel: () => { closePrefabsPanel(); cancelPrefabPlacement(); },
+  cheatPanel: () => closeCheatPanel(),
+  debugPanel: () => debugMenu.closeDebugMenu(),
+  backupPanel: () => backups.close(),
+  screenChars: () => closeBrokenWardrobe(),
+};
+
+function closeBrokenWardrobe() {
+  const s = screenName === 'play' ? getSession() : null;
+  safely('closing the look panel', () => wardrobe.close());
+  if (!s) return showTitle();
+  document.getElementById('screenChars').classList.add('hidden');
+  s.ui.lookOpen = false;
+  saveSession(s);
+}
+
+/** Close whichever panel is up after it threw. False when none was. */
+function closeBrokenPanels(err) {
+  let any = false;
+  for (const id in PANELS) {
+    const panel = document.getElementById(id);
+    if (!panel || panel.classList.contains('hidden')) continue;
+    any = true;
+    const say = caught(id, err);
+    safely('closing ' + id, PANELS[id]);
+    if (id !== 'screenChars') panel.classList.add('hidden');
+    const s = getSession();
+    if (s && say) toast(s.ui, 'That window had a problem, so we closed it');
+  }
+  return any;
+}
+
 window.addEventListener('error', (e) => {
-  reportFatal('script', e.error || (e.message + ' @ ' + e.filename + ':' + e.lineno));
+  const err = e.error || (e.message + ' @ ' + e.filename + ':' + e.lineno);
+  if (!closeBrokenPanels(err)) reportFatal('script', err);
 });
 window.addEventListener('unhandledrejection', (e) => {
-  reportFatal('promise', e.reason);
+  if (!closeBrokenPanels(e.reason)) reportFatal('promise', e.reason);
 });
 let last = performance.now();
 /** title | worlds | create | options | play */
@@ -1367,6 +1406,13 @@ function frame(now) {
   }
 }
 
+/** A panel's own work, done from the frame loop. */
+function inPanel(id, fn) {
+  try { fn(); } catch (err) {
+    if (!closeBrokenPanels(err)) caught(id, err);
+  }
+}
+
 function frameBody(now) {
   const frameMs = now - last;
   const dt = Math.min(0.05, frameMs / 1000);
@@ -1381,26 +1427,29 @@ function frameBody(now) {
       _noSessionReported = true;
       reportFatal('session', new Error('play screen entered with no session'));
     }
-    if (s && s.ui.lookOpen && !wardrobe.isOpen) openWardrobeInPlay(s);
-    wardrobe.tick(now);
+    inPanel('screenChars', () => {
+      if (s && s.ui.lookOpen && !wardrobe.isOpen) openWardrobeInPlay(s);
+      wardrobe.tick(now);
+    });
     try {
       // The Cheats and Debug panels hold the game; Step still moves it one frame.
       const gdt = s ? debugDt(s, menuPanelOpen() ? 0 : dt) : 0;
       if (s && !wardrobe.isOpen && gdt > 0) gameUpdate(gdt);
     } catch (err) {
-      console.error('[blockbound] update error', err);
-      if (s && s.ui) {
-        s.ui.toast = 'Update glitch (see console)';
-        s.ui.toastT = 2;
-      }
+      if (caught('update', err) && s && s.ui) toast(s.ui, 'Something went wrong, but you can keep playing');
+      if (s && !s.shrine) tickAutosave(s, dt);
     }
-    watchFrameRate(frameMs, now, s);
-    syncTouchActButton(s);
-    syncTurnButton(s);
-    syncUndoBuildButton(s);
-    syncPauseBackup(s);
-    syncSignPanel();
-    syncChromeForPanels(s);
+    safely('frame rate', () => watchFrameRate(frameMs, now, s));
+    safely('use button', () => syncTouchActButton(s));
+    safely('turn button', () => syncTurnButton(s));
+    safely('undo button', () => syncUndoBuildButton(s));
+    safely('backup button', () => syncPauseBackup(s));
+    inPanel('signPanel', syncSignPanel);
+    try { syncChromeForPanels(s); } catch (err) {
+      // Never leave the buttons, and with them Menu, hidden.
+      caught('buttons', err);
+      document.getElementById('playChrome').classList.remove('panel-open');
+    }
     if (ctx) {
       // Always paint a base fill first — clearRect alone leaves body green through a failed frame
       try {
@@ -1413,26 +1462,21 @@ function frameBody(now) {
           if (s.dbg && s.dbg.draw) s.dbg.draw(ctx, s);
         } else drawMenuBackdrop(ctx, now);
       } catch (err) {
-        console.error('[blockbound] render error', err);
+        caught('render', err);
         try {
           ctx.fillStyle = '#1a2830';
           ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#7dffa0';
+          ctx.fillStyle = '#e8fff0';
           ctx.font = '700 18px system-ui';
           ctx.textAlign = 'center';
-          ctx.fillText('Drawing glitch', W / 2, H / 2 - 12);
+          ctx.fillText('Something went wrong drawing', W / 2, H / 2 - 12);
           ctx.font = '600 14px system-ui';
-          ctx.fillStyle = '#e8fff0';
-          ctx.fillText('Tap Menu (top left), then Fix/update', W / 2, H / 2 + 16);
-          if (s && s.ui) {
-            s.ui.toast = 'Render glitch — Menu → Fix / update game';
-            s.ui.toastT = 4;
-          }
+          ctx.fillText('Tap Menu (top left), then pick your world again', W / 2, H / 2 + 16);
         } catch (_) {}
       }
     }
   } else if (ctx) {
-    wardrobe.tick(now);
+    inPanel('screenChars', () => wardrobe.tick(now));
     if (!openingWorld || canvasEmpty) drawMenuBackdrop(ctx, now);
     canvasEmpty = false;
     syncTouchActButton(null);
@@ -1689,8 +1733,8 @@ function wireUI() {
       try {
         handler(e);
       } catch (err) {
-        console.error('[blockbound] chrome', id, err);
-        alert('Button error: ' + (err && err.message ? err.message : err));
+        const s = getSession();
+        if (caught('button ' + id, err) && s) toast(s.ui, 'That button had a problem');
       }
     };
     el.addEventListener('pointerup', fire, { passive: false });
@@ -1708,10 +1752,10 @@ function wireUI() {
   bindPlayChrome('btnMenu', () => {
     // Out of a shrine first, so the save is the real world's.
     const inside = getSession();
-    if (inside && inside.shrine) inside.shrine.leave();
+    safely('leaving the shrine', () => { if (inside && inside.shrine) inside.shrine.leave(); });
     // Saved and put away. Left open behind the list, it was written over
     // whichever world was picked there next.
-    enterMenu();
+    safely('leaving the world', enterMenu);
     showWorlds();
   });
   bindPlayChrome('btnResetRoom', () => {

@@ -5,6 +5,7 @@ import { dropUnsupported } from '../interact/decor.js';
 import { spawnDrop } from '../entities/state.js';
 import { toast } from '../ui/toast.js';
 import { updateParticles } from '../particles/particles.js';
+import { caught, safely } from '../core/safety.js';
 
 /** Decorations that lost their hold beside `changed` come off as items. */
 export function spillDecor(s, changed) {
@@ -16,24 +17,28 @@ export function spillDecor(s, changed) {
 export function updateWorldServices(s, dt) {
   const { world, player, inv, stats, ents } = s;
 
-  updateParticles(s.particles, dt);
+  safely('particles', () => updateParticles(s.particles, dt));
   s.timeOfDay = (s.timeOfDay + dt * (s.timeRate ?? 1) / DAY_LEN) % 1;
 
   // Only disturbed blocks fall, and only until they land. Nothing here depends
   // on where the player is standing.
-  s.gravTimer = (s.gravTimer || 0) + dt;
-  if (s.gravTimer > 0.25) {
-    s.gravTimer = 0;
-    const vacated = [];
-    tickGravity(world, vacated);
-    if (vacated.length) spillDecor(s, vacated);
-  }
+  safely('falling blocks', () => {
+    s.gravTimer = (s.gravTimer || 0) + dt;
+    if (s.gravTimer > 0.25) {
+      s.gravTimer = 0;
+      const vacated = [];
+      tickGravity(world, vacated);
+      if (vacated.length) spillDecor(s, vacated);
+    }
+  });
 
-  s.lightTimer += dt;
-  if (world.dirtyLight && s.lightTimer > 0.08) {
-    flushLight(world);
-    s.lightTimer = 0;
-  }
+  safely('lights', () => {
+    s.lightTimer += dt;
+    if (world.dirtyLight && s.lightTimer > 0.08) {
+      flushLight(world);
+      s.lightTimer = 0;
+    }
+  });
 
   tickAutosave(s, dt);
 }
@@ -56,7 +61,7 @@ export function saveSession(s) {
     const { world, player, inv, stats, ents } = s;
     ok = persistSession(world, player, inv, s.timeOfDay, stats, ents, s.difficultyId);
   } catch (e) {
-    console.warn('[blockbound] save failed', e);
+    if (caught('save failed', e)) toast(s.ui, 'Could not save just now');
     return false;
   }
   // localStorage is ~5 MB for the whole origin and a heavily dug world can be

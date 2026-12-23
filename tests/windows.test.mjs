@@ -7,13 +7,13 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { open, touchDevice, ok, section, finish } from './lib/gamePage.mjs';
+import { open, touchDevice, handFrames, ok, section, finish } from './lib/gamePage.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(new URL('../' + rel, import.meta.url));
 const { VILLAGERS } = await load('js/content/villagers.js');
 
-/** Collects complaints, and lets the test turn the frames by hand. */
+/** Collects complaints. */
 function probe() {
   window.__bad = [];
   for (const kind of ['error', 'warn']) {
@@ -27,21 +27,8 @@ function probe() {
   }
   const write = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
-    if (/glitch|Simple graphics/i.test(text)) window.__bad.push('on screen: ' + text);
+    if (/glitch|Simple graphics|Something went wrong/i.test(text)) window.__bad.push('on screen: ' + text);
     return write.call(this, text, ...rest);
-  };
-  const native = window.requestAnimationFrame.bind(window);
-  let held = null;
-  let now = 0;
-  window.requestAnimationFrame = (f) => (held ? held.push(f) : native(t => (held ? held.push(f) : f(t))));
-  window.__hold = () => { held = []; now = performance.now(); };
-  window.__held = () => held.length;
-  /** `n` frames of exactly 16 ms each, however busy the computer is. */
-  window.__step = (n = 3) => {
-    for (let i = 0; i < n; i++) {
-      now += 16;
-      for (const f of held.splice(0)) f(now);
-    }
   };
 }
 
@@ -54,6 +41,7 @@ async function run(width, height, options) {
   const { context, page, errors, go } = await open(options, {
     before: async (p) => {
       await p.addInitScript(probe);
+      await p.addInitScript(handFrames);
       await p.coverage.startJSCoverage({ resetOnNavigation: false });
     },
   });

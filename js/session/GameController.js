@@ -72,6 +72,7 @@ import {
 } from '../audio/audio.js';
 import { save, library, activeWorldId, claimSlot, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen, isCheatActive } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
+import { caught, safely, checkFlags, checkStuck, openWindow, windowFailed, setWindowCloser } from '../core/safety.js';
 import { mapLayout, makeView, panView, zoomView, centreOn, minimapTapRect } from '../render/mapView.js';
 import { held } from '../input/input.js';
 import { keyLabel } from '../input/keys.js';
@@ -477,6 +478,7 @@ export function gameUpdate(dt) {
   // A shrine has its own short update: no farming, survival, cheats or autosave.
   if (s.shrine) return s.shrine.update(s, dt);
   const { world, player, inv, input, ui, cam, stats, ents } = s;
+  checkFlags(ui);
 
   if (ui.toastT > 0) ui.toastT -= dt;
 
@@ -485,14 +487,16 @@ export function gameUpdate(dt) {
   if (input.pauseToggle) {
     input.pauseToggle = false;
     // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen) closeOpenPanel(ui);
+    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen) windowPart(s, () => closeOpenPanel(ui));
     else s.paused = !s.paused;
     if (s.paused) saveSession(s);
   }
   if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
   // None over an open window.
   if (ui.travel || menuOpen(ui)) ui.fireworks = null;
-  else if (!s.paused && ui.fireworks && updateFireworks(ui.fireworks, dt)) sfxBang();
+  else if (!s.paused && ui.fireworks) {
+    part('fireworks', () => { if (updateFireworks(ui.fireworks, dt)) sfxBang(); }, () => { ui.fireworks = null; });
+  }
   if (s.paused) {
     // Every one-shot handler below this return would otherwise keep its flag
     // set and all fire at once the moment play resumes — press Esc, mash keys,
@@ -505,29 +509,31 @@ export function gameUpdate(dt) {
   // Travelling: nothing else happens until the swirl is over.
   if (ui.travel) {
     clearLatchedInput(input);
-    stepTravel(s, dt);
+    part('travel', () => stepTravel(s, dt), () => { ui.travel = null; });
     return;
   }
 
-  holdForStar(s);
-  holdToCarry(s.ui);
-  swipeTick(s.ui, dt);
-  farmStep(s, dt);
+  windowPart(s, () => {
+    holdForStar(s);
+    holdToCarry(s.ui);
+    swipeTick(s.ui, dt);
+  });
+  part('farming', () => farmStep(s, dt));
 
   s.unlockT = (s.unlockT || 0) - dt;
   if (s.unlockT <= 0) {
     s.unlockT = 0.25;
-    announceUnlocks(s);
+    part('new recipes', () => announceUnlocks(s));
   }
-  watchProgress(s, dt);
+  part('awards and tour', () => watchProgress(s, dt));
 
   if (input.mapToggle) {
     input.mapToggle = false;
     if (ui.mapOpen) ui.mapOpen = null;
-    else openMap(s);
+    else windowPart(s, () => openMap(s), 'mapOpen');
   }
   if (ui.mapOpen && (input.craftToggle || input.bagToggle || input.creativeToggle)) ui.mapOpen = null;
-  if (ui.mapOpen) mapKeys(s, dt);
+  if (ui.mapOpen) windowPart(s, () => mapKeys(s, dt));
 
   applyZoom(s);
   // Don't dig / place while pinching
@@ -540,7 +546,8 @@ export function gameUpdate(dt) {
 
   const diff = getDifficulty(s.difficultyId);
   player.godMode = !!(diff.creative || diff.invincible);
-  const cheat = applyCheats(s, diff.creative);
+  let cheat = {};
+  part('cheats', () => { cheat = applyCheats(s, diff.creative); });
   s.timeRate = cheat.stoptime ? 0 : s.dbg && s.dbg.speed != null ? s.dbg.speed : 1;
   // Creative flight, or the Fly cheat
   player.canFly = !!(diff.creative || cheat.fly);
@@ -594,10 +601,10 @@ export function gameUpdate(dt) {
     // Legacy no-op (mine/place is tap vs hold now)
     input.modeToggle = false;
   }
-  menuNumberKey(s);
-  updateHotbar(s);
-  keyActions(s);
-  turnStep(s, dt);
+  windowPart(s, () => menuNumberKey(s));
+  part('hotbar', () => updateHotbar(s));
+  part('keys', () => keyActions(s));
+  part('turning', () => turnStep(s, dt));
 
   // Use / interact (F)
   if (input.usePressed) {
@@ -605,13 +612,13 @@ export function gameUpdate(dt) {
     if (ui.mapOpen) ui.mapOpen = null;
     else if (ui.portalOpen) ui.portalOpen = null;
     else if (ui.folkOpen) ui.folkOpen = null;
-    else handleUse(s);
+    else part('using', () => handleUse(s));
   }
 
   // Attack (X / J / Attack button)
   if (input.attackPressed || input._touchAttack) {
     input.attackPressed = false;
-    doPlayerAttack(s);
+    part('attack', () => doPlayerAttack(s));
   }
 
   // Sync control mode (Options → Kids / Classic)
@@ -626,14 +633,16 @@ export function gameUpdate(dt) {
   }
 
   // Promote long-press → mine; refresh hover after hold state is known
-  pollInput(input, ui.mode, cam);
+  part('touch', () => pollInput(input, ui.mode, cam));
   // Tap-to-walk sets jump too; this is the player's own.
   input.jumpByHand = input.jump;
   // Kids: run staged walk / dig / build queue
   let kidsNavResult = null;
   if (ui.controlMode === 'kids' && !ui.craftOpen && !ui.bagOpen && !ui.chestOpen && !ui.creativeOpen && !ui.portalOpen && !ui.awardsOpen && !ui.mapOpen) {
-    kidsNavResult = applyKidsNav(player, world, input, dt);
-    if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
+    part('queued jobs', () => {
+      kidsNavResult = applyKidsNav(player, world, input, dt);
+      if (kidsNavResult && kidsNavResult.toast) toast(ui, kidsNavResult.toast);
+    }, () => clearKidsQueue(input));
   }
   ui.moveMarker = input.moveTarget;
   ui.stickX = input.stickX;
@@ -680,7 +689,10 @@ export function gameUpdate(dt) {
   }
 
   const windowOpen = menuOpen(ui);
-  queueTick(s, dt, windowOpen, jumped);
+  part('crafting', () => queueTick(s, dt, windowOpen, jumped), () => {
+    // A job that cannot go on is given up, and what it took comes back.
+    try { stopCrafting(s); } finally { if (s.craftQ) s.craftQ.jobs.length = 0; }
+  });
 
   if (windowOpen) {
     player.grapple = null;
@@ -692,14 +704,14 @@ export function gameUpdate(dt) {
     input.tapPlace = null;
     input.holdMining = false;
     s.timeOfDay = (s.timeOfDay + dt * s.timeRate / DAY_LEN * 0.25) % 1;
-    workBehindWindow(s, dt);
+    part('waiting behind a window', () => workBehindWindow(s, dt));
     tickAutosave(s, dt);
     return;
   }
 
   if (player.hp <= 0) stopCrafting(s);
-  updateSurvival(s, dt);
-  if (player.ride) rideControls(s, dt);
+  part('hunger and health', () => updateSurvival(s, dt));
+  if (player.ride) part('riding', () => rideControls(s, dt));
 
   // Hold-to-mine only: until hold engages, force mine target clear
   // (placeTx still tracks the finger for tap-place / hover)
@@ -729,11 +741,14 @@ export function gameUpdate(dt) {
 
   const prevX = player.x;
   const wasFlying = !!player.flying;
-  const result = updatePlayer(player, world, input, dt, digTool);
-  exploreStep(s);
+  let result = {};
+  part('walking', () => { result = updatePlayer(player, world, input, dt, digTool); });
+  part('exploring', () => exploreStep(s));
   if (player.ride) {
-    const why = rideTick(world, player, dt);
-    if (why) toast(ui, why);
+    part('riding', () => {
+      const why = rideTick(world, player, dt);
+      if (why) toast(ui, why);
+    });
   }
   ui.autoHeld = auto && player.mining ? auto.slot : null;
   // Said as the dig starts, so there is time to stop; not for every block.
@@ -758,6 +773,87 @@ export function gameUpdate(dt) {
       } catch (_) {}
     }
   }
+
+  let dx = player.x - prevX;
+  if (dx > WORLD_W / 2) dx -= WORLD_W;
+  if (dx < -WORLD_W / 2) dx += WORLD_W;
+  stats.distanceWalked += Math.abs(dx);
+  stats.wrapAccum += dx;
+  if (Math.abs(stats.wrapAccum) >= WORLD_W) {
+    stats.circumnavigations += 1;
+    stats.wrapAccum = stats.wrapAccum % WORLD_W;
+    unlockMilestone(world.meta, stats, ui, 'loop');
+  }
+
+  part('tapping and digging', () => actStep(s, kidsNavResult, result, auto, digTool, dt));
+
+  // Entities
+  part('dropped items', () => { if (updateDrops(ents, world, player, inv, dt).length) sfxPickup(); });
+  const still = !!(s.dbg && s.dbg.freeze);
+  if (!still) {
+    part('rabbits', () => updateCritters(ents, world, dt));
+    part('animals', () => updateAnimals(ents, world, player, inv, dt, s.timeOfDay));
+  }
+  part('walking to an animal', () => goToAnimal(s));
+  if (!still) part('villagers', () => tickFolk(s, dt));
+
+  // Hostiles (skipped / harmless in creative)
+  let hostHits = [];
+  if (!still) {
+    part('bad guys', () => {
+      hostHits = updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
+        hostiles: diff.hostiles && !player.godMode && !cheat.nobad,
+        damageMul: diff.mobDamageMul,
+      });
+    });
+  }
+  for (const hh of hostHits) {
+    if (player.godMode || player.safe) break;
+    player.hp -= cutDamage(inv.worn, hh.dmg);
+    player.invuln = 0.7;
+    sfxHurt();
+    const label = hh.kind === 'zombie' ? 'Zombie hit!'
+      : hh.kind === 'skeleton' ? 'Skeleton hit!'
+      : hh.kind === 'wolf' ? 'Wolf bite!'
+      : 'Hit!';
+    toast(ui, (!player.noWear && wearArmour(inv)) || label);
+  }
+
+  part('weather', () => updateWeather(s, dt));
+  part('fishing', () => fishStep(s, dt), () => { s.fishing = null; });
+
+  // Recover boat if left on shore
+  if (!player.inBoat && s._hadBoat) {
+    part('boat', () => {
+      if (stowBoat(inv)) toast(ui, 'Picked up boat');
+      else dropBoatAtFeet(s);
+    });
+    s._hadBoat = false;
+  }
+  if (player.inBoat) s._hadBoat = true;
+
+  part('the Use button', () => promptStep(s));
+  part('camera', () => updateCamera(s, dt));
+  part('water and lava', () => tickLiquids(world, dt, LIQUID_API));
+  updateWorldServices(s, dt);
+}
+
+/** One part of the game step failing must not stop the others. */
+function part(what, fn, mend) {
+  try { fn(); } catch (err) {
+    caught(what, err);
+    if (mend) safely('mending ' + what, mend);
+  }
+}
+
+/** The same for the open window's own code, which closes the window. */
+function windowPart(s, fn, flag) {
+  try { fn(); } catch (err) { windowFailed(s.ui, flag || openWindow(s.ui), err); }
+}
+
+/** What he does where he stands: queued building, digging, taps. */
+function actStep(s, kidsNavResult, result, auto, digTool, dt) {
+  const { world, player, inv, input, ui, stats, ents } = s;
 
   // Kids queue: auto-place / auto-use when character arrives
   if (kidsNavResult && kidsNavResult.placed) {
@@ -823,17 +919,6 @@ export function gameUpdate(dt) {
     const { weak } = player.mining;
     spawnBurst(s.particles, player.mining.tx + 0.5, player.mining.ty + 0.5,
       weak ? WEAK_SPARK : (meta && meta.color) || '#888', weak ? 1 : 2);
-  }
-
-  let dx = player.x - prevX;
-  if (dx > WORLD_W / 2) dx -= WORLD_W;
-  if (dx < -WORLD_W / 2) dx += WORLD_W;
-  stats.distanceWalked += Math.abs(dx);
-  stats.wrapAccum += dx;
-  if (Math.abs(stats.wrapAccum) >= WORLD_W) {
-    stats.circumnavigations += 1;
-    stats.wrapAccum = stats.wrapAccum % WORLD_W;
-    unlockMilestone(world.meta, stats, ui, 'loop');
   }
 
   if (result.mined) {
@@ -1216,45 +1301,10 @@ export function gameUpdate(dt) {
   if (result.mined) {
     scheduleGravityNear(world, result.mined.tx, result.mined.ty, 8);
   }
+}
 
-  // Entities
-  const picked = updateDrops(ents, world, player, inv, dt);
-  if (picked.length) sfxPickup();
-  const still = !!(s.dbg && s.dbg.freeze);
-  if (!still) {
-    updateCritters(ents, world, dt);
-    updateAnimals(ents, world, player, inv, dt, s.timeOfDay);
-  }
-  goToAnimal(s);
-  if (!still) tickFolk(s, dt);
-
-  // Hostiles (skipped / harmless in creative)
-  const hostHits = still ? [] : updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
-    hostiles: diff.hostiles && !player.godMode && !cheat.nobad,
-    damageMul: diff.mobDamageMul,
-  });
-  for (const hh of hostHits) {
-    if (player.godMode || player.safe) break;
-    player.hp -= cutDamage(inv.worn, hh.dmg);
-    player.invuln = 0.7;
-    sfxHurt();
-    const label = hh.kind === 'zombie' ? 'Zombie hit!'
-      : hh.kind === 'skeleton' ? 'Skeleton hit!'
-      : hh.kind === 'wolf' ? 'Wolf bite!'
-      : 'Hit!';
-    toast(ui, (!player.noWear && wearArmour(inv)) || label);
-  }
-
-  updateWeather(s, dt);
-  fishStep(s, dt);
-
-  // Recover boat if left on shore
-  if (!player.inBoat && s._hadBoat) {
-    if (stowBoat(inv)) toast(ui, 'Picked up boat');
-    else dropBoatAtFeet(s);
-    s._hadBoat = false;
-  }
-  if (player.inBoat) s._hadBoat = true;
+function promptStep(s) {
+  const { world, player, inv, input, ui, ents } = s;
 
   // Interact prompt + big touch action (iPad has no F / X keys)
   const hit = nearInteract(world, world.meta, player.x, player.y);
@@ -1362,10 +1412,6 @@ export function gameUpdate(dt) {
       : slot && isBlockItem(slot.id) ? 'Tap empty tile to place · hold to dig'
       : 'Hold to dig · tap enemies to fight';
   }
-
-  updateCamera(s, dt);
-  tickLiquids(world, dt, LIQUID_API);
-  updateWorldServices(s, dt);
 }
 
 /** Endless Blocks, and Creative: putting something down uses nothing up. */
@@ -2235,9 +2281,18 @@ export function gameRender(ctx) {
   if (!s.ui.bagOpen) s.ui.lookOpen = false;
   s.ui.look = s.player.look;
   s.ui.folk = s.folk;
+  checkFlags(s.ui);
+  s.ui.drawn = null;
   // A shrine paints itself, so nothing outside the room is ever painted.
   if (s.shrine?.draw) s.shrine.draw(ctx, s);
-  else renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
+  else {
+    try {
+      renderWorld(ctx, s.world, s.player, s.inv, s.cam, s.timeOfDay, s.ui, s.particles, s.ents);
+    } finally {
+      // Even if the drawing stopped short, a window with no ✕ must not stay.
+      checkStuck(s.ui);
+    }
+  }
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
@@ -2639,12 +2694,35 @@ function closeOpenPanel(ui) {
   else if (ui.folkOpen) ui.folkOpen = null;
   ui.mapOpen = null;
   ui.awardsOpen = false;
+  letGo(ui);
+}
+
+/** Nothing stays picked up: it never left its slot. */
+function letGo(ui) {
   ui.invPick = null;
   ui.hoverTip = null;
   ui.hoverSlot = null;
   ui.craftPress = null;
   ui.invDrag = null;
 }
+
+/** Close a window that threw, forgetting everything about how it was left. */
+function closeBroken(ui, win) {
+  safely('letting go of a swipe', () => stopSwipe(ui));
+  ui[win.flag] = win.off;
+  letGo(ui);
+  Object.assign(ui, {
+    familyOpen: null, craftFamily: null, craftSelected: null, craftCountFor: null, craftBack: [], craftTab: 'all',
+    craftScroll: 0, creativeScroll: 0, awardsScroll: 0, creativeQuery: '', lookOpen: false, cheatItems: false,
+    invClickLast: null, panelRect: null, swallowUp: false,
+  });
+  if (!session) return;
+  clearLatchedInput(session.input);
+  session.input.pointerDown = false;
+  session.input._touchAttack = false;
+  session.input.stickX = session.input.stickY = 0;
+}
+setWindowCloser(closeBroken);
 
 /** A newly opened Craft tab starts at the top with the first thing that can be made. */
 function resetCraft(ui) {
@@ -2717,7 +2795,10 @@ function switchMenuTab(s, tab) {
 
 /** Scroll whichever menu list is open; trackpads add up small steps. */
 export function gameMenuWheel(deltaY, x, y, pinch) {
-  if (!session) return;
+  if (session) windowPart(session, () => menuWheel(deltaY, x, y, pinch));
+}
+
+function menuWheel(deltaY, x, y, pinch) {
   const ui = session.ui;
   if (ui.mapOpen) return mapWheel(session, deltaY, x, y, pinch);
   ui.wheelAcc = (ui.wheelAcc || 0) + Math.max(-50, Math.min(50, deltaY));
@@ -2832,11 +2913,11 @@ function tickFolk(s, dt) {
   }
   const ts = TILE * (cam.zoom || 1);
   const night = isNight(s.timeOfDay);
-  for (const v of folk) {
+  for (const v of folk) try {
     // Nobody walks off in the middle of a chat.
     if (ui.folkOpen && ui.folkOpen.resident === v.resident) continue;
     stepWalker(world, v, dt, { night, player, seen: onScreen(cam, ts, v) });
-  }
+  } catch (err) { caught('a villager', err); }
   walkToTalk(s);
 }
 
@@ -3041,6 +3122,15 @@ function awardsPointer(s, x, y, phase, opts) {
 }
 
 export function openAwards() {
+  try {
+    return openAwardsNow();
+  } catch (err) {
+    windowFailed(session.ui, 'awardsOpen', err);
+    return undefined;
+  }
+}
+
+function openAwardsNow() {
   if (!session) return;
   closeOpenPanel(session.ui);
   session.ui.creativeOpen = session.ui.craftOpen = session.ui.bagOpen = false;
@@ -3053,6 +3143,15 @@ export function openAwards() {
 
 /** A tap while paused. Returns true when it opened the Achievements window. */
 export function pauseTap(x, y) {
+  try {
+    return pauseTapNow(x, y);
+  } catch (err) {
+    caught('pause window', err);
+    return false;
+  }
+}
+
+function pauseTapNow(x, y) {
   if (session && session.shrine) return false;
   const r = pauseLayout(W, H).awards;
   if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
@@ -3062,6 +3161,15 @@ export function pauseTap(x, y) {
 
 /** A tap on the guide card. False leaves it to the world underneath. */
 export function guideTap(x, y) {
+  try {
+    return guideTapNow(x, y);
+  } catch (err) {
+    caught('tour card', err);
+    return false;
+  }
+}
+
+function guideTapNow(x, y) {
   const s = session;
   if (!s || s.paused || s.ui.hideHud) return false;
   // The little queue on the play screen: tap a picture to stop that one.
@@ -3112,6 +3220,15 @@ function openMap(s) {
 
 /** A tap on the small map. False when the tap is not for it. */
 export function mapTap(x, y) {
+  try {
+    return mapTapNow(x, y);
+  } catch (err) {
+    windowFailed(session.ui, 'mapOpen', err);
+    return false;
+  }
+}
+
+function mapTapNow(x, y) {
   const s = session;
   if (!s || s.paused) return false;
   const ui = s.ui;
@@ -3498,6 +3615,16 @@ function outsidePanel(ui, x, y) {
  * phase: 'down' | 'move' | 'up'
  */
 export function gameUiPointer(x, y, phase, opts) {
+  try {
+    return uiPointer(x, y, phase, opts);
+  } catch (err) {
+    windowFailed(session.ui, openWindow(session.ui), err);
+    // The tap was the window's: it must not reach the world behind.
+    return true;
+  }
+}
+
+function uiPointer(x, y, phase, opts) {
   const handled = menuPointer(x, y, phase, opts);
   // An item may just have moved, so look again at what is under the pointer.
   // Not after a swipe: nothing was pointed at.

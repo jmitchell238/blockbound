@@ -59,6 +59,23 @@ export async function open(options, { creative = false, before } = {}) {
   return { context, page, errors, go };
 }
 
+/** Added before the page loads: lets a test turn the frames by hand. */
+export function handFrames() {
+  const native = window.requestAnimationFrame.bind(window);
+  let held = null;
+  let now = 0;
+  window.requestAnimationFrame = (f) => (held ? held.push(f) : native(t => (held ? held.push(f) : f(t))));
+  window.__hold = () => { held = []; now = performance.now(); };
+  window.__held = () => held.length;
+  /** `n` frames of exactly 16 ms each, however busy the computer is. */
+  window.__step = (n = 3) => {
+    for (let i = 0; i < n; i++) {
+      now += 16;
+      for (const f of held.splice(0)) f(now);
+    }
+  };
+}
+
 export function hook(page) {
   return page.evaluate(async () => {
     const m = await import('/js/session/index.js');

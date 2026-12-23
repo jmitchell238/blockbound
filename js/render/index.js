@@ -65,6 +65,7 @@ import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
 import { shieldCount } from '../interact/wear.js';
 import { SX, SY } from './scale.js';
+import { WINDOWS, windowFailed, openWindow, safely } from '../core/safety.js';
 import { cropFor, makeRegionWatch, scrollRegions, warmCells } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
@@ -345,7 +346,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   try { if (ents) { drawFish(ctx, ents, cam, ts); drawEntities(ctx, ents, cam, ts); } } catch (_) {}
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
-  drawFireworks(ctx, cam, ts, ui && ui.fireworks);
+  safely('fireworks', () => drawFireworks(ctx, cam, ts, ui && ui.fireworks));
 
   try {
     // Digging with Auto tool, he is seen holding the tool that is doing the work.
@@ -384,7 +385,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   // It stops at roofs and at the ground, so rooms and caves stay dry.
   if (ui && ui.weather > 0.05) {
-    drawRain(ctx, ui.weather, cam, timeOfDay, { precip: ui.precip, world, ts });
+    safely('rain', () => drawRain(ctx, ui.weather, cam, timeOfDay, { precip: ui.precip, world, ts }));
   }
 
   // Soft screen-edge vignette only outdoors at night
@@ -403,34 +404,46 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   } catch (err) {
     console.warn('[blockbound] HUD', err);
   }
-  try {
-    if (ui.chestOpen) drawChestPanel(ctx, inv, ui);
-    if (ui.portalOpen) drawPortalPanel(ctx, world, ui);
-    if (ui.folkOpen) drawFolkPanel(ctx, world, ui, inv);
-    if (ui.bagOpen) drawBagPanel(ctx, inv, ui);
-    if (ui.creativeOpen) drawCreativePanel(ctx, inv, ui);
-    if (ui.craftOpen) drawCraftPanel(ctx, inv, world, player, ui);
-    if (ui.awardsOpen) drawAwardsPanel(ctx, world.meta, ui, drawItemIcon);
-    if (ui.mapOpen) drawBigMap(ctx, world, ui, player, ui.folk);
-    else releaseBigMap();
-    if (!ui.hideHud) drawGuide(ctx, ui);
-    if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
+  drawWindows(ctx, world, player, inv, ui);
+}
+
+/** Each window on its own: one that throws is closed, and the rest are drawn. */
+function drawWindows(ctx, world, player, inv, ui) {
+  const win = (flag, draw) => {
+    let m = null;
+    try {
+      if (flag && !ui[flag]) return;
+      m = ctx.getTransform && ctx.getTransform();
+      ctx.save();
+      draw();
+      ctx.restore();
+      const w = WINDOWS.find(w => w.flag === flag);
+      if (w && ui[w.hits] && ui[w.hits].some(h => h.kind === 'close')) (ui.drawn ||= {})[flag] = true;
+    } catch (err) {
+      // It may have stopped with saves and clips of its own still on.
+      for (let i = 0; i < 20; i++) ctx.restore();
+      if (m) ctx.setTransform(m);
+      windowFailed(ui, flag || openWindow(ui), err);
+    }
+  };
+  win('chestOpen', () => drawChestPanel(ctx, inv, ui));
+  win('portalOpen', () => drawPortalPanel(ctx, world, ui));
+  win('folkOpen', () => drawFolkPanel(ctx, world, ui, inv));
+  win('bagOpen', () => drawBagPanel(ctx, inv, ui));
+  win('creativeOpen', () => drawCreativePanel(ctx, inv, ui));
+  win('craftOpen', () => drawCraftPanel(ctx, inv, world, player, ui));
+  win('awardsOpen', () => drawAwardsPanel(ctx, world.meta, ui, drawItemIcon));
+  win('mapOpen', () => drawBigMap(ctx, world, ui, player, ui.folk));
+  safely('map picture', () => { if (!ui.mapOpen) releaseBigMap(); });
+  safely('tour card', () => { if (!ui.hideHud) drawGuide(ctx, ui); });
+  if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
+    win(null, () => {
       drawInvDragGhost(ctx, ui);
       drawHoverTip(ctx, ui);
       drawMenuToast(ctx, ui);
-    }
-    if (ui.travel) drawTravelSwirl(ctx, W, H, ui.travel.t / ui.travel.dur);
-  } catch (err) {
-    console.warn('[blockbound] menu panel', err);
-    try {
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.5);
-      ctx.fillStyle = '#7dffa0';
-      ctx.font = '700 18px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('Menu glitch — tap Menu', W / 2, H / 2);
-    } catch (_) {}
+    });
   }
+  safely('travel swirl', () => { if (ui.travel) drawTravelSwirl(ctx, W, H, ui.travel.t / ui.travel.dur); });
 }
 
 /** The moving part of each portal in view. There are at most a dozen. */

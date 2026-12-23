@@ -12,6 +12,7 @@ import { isShaped, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP }
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 import { saveAnimals, loadAnimals, saveHatched, loadHatched } from './animals.js';
 import { saveFish, loadFish } from './fish.js';
+import { caught, mapSafe } from '../core/safety.js';
 
 /**
  * Grounded walking mobs + item drops.
@@ -155,7 +156,7 @@ function addWorn(inv, d) {
 
 export function updateDrops(ents, world, player, inv, dt) {
   const picked = [];
-  for (let i = ents.drops.length - 1; i >= 0; i--) {
+  for (let i = ents.drops.length - 1; i >= 0; i--) try {
     const d = ents.drops[i];
     d.life -= dt;
     d.bob += dt * 6;
@@ -201,7 +202,7 @@ export function updateDrops(ents, world, player, inv, dt) {
 
     if (d.x < 0) d.x += WORLD_W;
     if (d.x >= WORLD_W) d.x -= WORLD_W;
-  }
+  } catch (err) { caught('a dropped item', err); }
   return picked;
 }
 
@@ -388,7 +389,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
   const pEyeX = player.x;
   const pEyeY = player.y - player.h * 0.45;
 
-  for (let i = ents.hostiles.length - 1; i >= 0; i--) {
+  for (let i = ents.hostiles.length - 1; i >= 0; i--) try {
     const h = ents.hostiles[i];
     const def = MOB[h.kind] || MOB.zombie;
     h.atkCd = Math.max(0, h.atkCd - dt);
@@ -446,12 +447,12 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
       }
       ents.hostiles.splice(i, 1);
     }
-  }
+  } catch (err) { caught('a bad guy', err); }
   return hits;
 }
 
 export function updateCritters(ents, world, dt) {
-  for (const c of ents.critters) {
+  for (const c of ents.critters) try {
     // Rabbits hop occasionally
     if (Math.random() < dt * 0.2) c.hop = 0.35;
     c.hop = Math.max(0, c.hop - dt);
@@ -468,7 +469,7 @@ export function updateCritters(ents, world, dt) {
 
     // Small hop offset for draw only (don't break feet permanently)
     c.drawHop = c.hop > 0 ? Math.sin(c.hop * Math.PI / 0.35) * 0.25 : 0;
-  }
+  } catch (err) { caught('a rabbit', err); }
 }
 
 /**
@@ -562,13 +563,13 @@ export function serializeEntities(ents) {
     ...(pets.length ? { pets } : {}),
     ...(hatched.length ? { hatched } : {}),
     ...(hfish.length ? { hfish } : {}),
-    drops: ents.drops.map(d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life, durability: d.durability })),
-    critters: ents.critters.map(c => ({
+    drops: mapSafe(ents.drops, 'saving a drop', d => ({ x: d.x, y: d.y, id: d.id, count: d.count, life: d.life, durability: d.durability })),
+    critters: mapSafe(ents.critters, 'saving a rabbit', c => ({
       x: c.x, y: c.y, vx: c.vx, kind: c.kind || 'rabbit', hp: c.hp, facing: c.facing,
       ...(c.egg ? { e: 1, home: c.homeX } : {}),
     })),
     // Mobs from eggs are not saved.
-    hostiles: (ents.hostiles || []).filter(h => !h.egg).map(h => ({
+    hostiles: mapSafe(ents.hostiles || [], 'saving a bad guy', h => !h.egg && ({
       x: h.x, y: h.y, vx: h.vx, kind: h.kind, hp: h.hp, facing: h.facing,
     })),
   };

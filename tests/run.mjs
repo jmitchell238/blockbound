@@ -769,8 +769,8 @@ console.log('\nChest panel layout');
     // Kid-sized tap targets: 30 units is ~55 CSS px on an iPad.
     ok(L.cell >= 30, `${name} cell >= 30 (got ${L.cell})`);
 
-    // Contract with drawChestPanel: it destructures these and will throw a
-    // "Menu glitch" panel if any are missing.
+    // Contract with drawChestPanel: it destructures these and will fail, and
+    // be closed, if any are missing.
     const needed = ['title', 'headerHint', 'chest', 'hotbar', 'bag', 'footer'];
     const missing = needed.filter(k =>
       !L.labels[k] || !Number.isFinite(L.labels[k].x) || !Number.isFinite(L.labels[k].y));

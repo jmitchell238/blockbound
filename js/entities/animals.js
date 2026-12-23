@@ -11,6 +11,7 @@ import { blocksWay } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep } from '../world/shapes.js';
 import { addItem, swapItem, selectedSlot } from '../inventory/inventory.js';
 import { isBambooForest } from '../world/land.js';
+import { caught, safely, mapSafe } from '../core/safety.js';
 
 export const ANIMALS = {
   sheep:   { name: 'Sheep', w: 0.9, h: 0.8, speed: 1.0, hp: 8, gift: 'wool', count: 2, wait: 240 },
@@ -182,10 +183,10 @@ function population(ents, world, player, dt, day) {
 
 export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
   const day = Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5 >= 0.35;
-  population(ents, world, player, dt, day);
+  safely('new animals', () => population(ents, world, player, dt, day));
   const held = selectedSlot(inv);
   const clock = (world.meta && world.meta.clock) || 0;
-  for (const a of ents.animals) {
+  for (const a of ents.animals) try {
     // Seen farther off first, so coming near can surprise a red panda.
     const came = a.kind === 'redpanda' && pandaNear(a, player, dt);
     if (a.ridden) continue;   // riding.js moves it
@@ -244,7 +245,7 @@ export function updateAnimals(ents, world, player, inv, dt, timeOfDay) {
     settle(a, world, dt);
     a.fell = a.y > wasY + 1e-6;
     if (a.lift || a.y !== wasY) { if (onShapes(world, a, a.x)) easeStep(a, wasY, dt); else delete a.lift; }
-  }
+  } catch (err) { caught('an animal', err); }
 }
 
 /** Room over it for a raised head and arms: it is about 1.4 tiles tall on its hind legs. */
@@ -417,7 +418,7 @@ function roomFor(inv, id, count) {
 
 /** Only the tame ones are saved. */
 export function saveAnimals(ents) {
-  return (ents.animals || []).filter(a => a.tame).map(a => ({
+  return mapSafe(ents.animals || [], 'saving a pet', a => a.tame && ({
     k: a.kind, x: a.x, y: a.y, home: a.homeX, ready: Math.round(a.ready),
     ...(a.ridden ? { r: 1 } : {}),
     ...(a.name ? { n: a.name } : {}),
@@ -426,7 +427,7 @@ export function saveAnimals(ents) {
 
 /** Hatched ones he has not befriended yet. */
 export function saveHatched(ents) {
-  return (ents.animals || []).filter(a => a.egg && !a.tame).map(a => ({
+  return mapSafe(ents.animals || [], 'saving a hatched animal', a => a.egg && !a.tame && ({
     k: a.kind, x: a.x, y: a.y, home: a.homeX,
     ...(a.fed ? { f: a.fed, nd: a.need } : {}),
   }));
