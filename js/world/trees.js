@@ -9,6 +9,7 @@ import { BLOCK, LOG_OF, isLeaves, isWalkThrough, isLog, woodOfLeaves } from '../
 import { tileKey } from '../content/items.js';
 import { WORLD_H } from '../core/constants.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX } from './index.js';
+import { roomWall } from '../content/walls.js';
 
 /** A trunk wider than this is a wall, not a tree. */
 const MAX_TRUNK_COLS = 3;
@@ -65,7 +66,7 @@ export function isTrunkWidth(tiles) {
 function looksLikeTree(world, tiles) {
   const cols = new Map();
   for (const t of tiles) {
-    if (getWall(world, t.tx, t.ty)) return false;
+    if (roomWall(getWall(world, t.tx, t.ty))) return false;
     const c = cols.get(t.tx) || { top: t.ty, bottom: t.ty, n: 0 };
     c.top = Math.min(c.top, t.ty);
     c.bottom = Math.max(c.bottom, t.ty);
@@ -141,7 +142,7 @@ function crownWood(world, trunk) {
  */
 export function trunkGives(world, x, y) {
   const { tiles, over } = collectWood(world, x, y);
-  if (over || tiles.some(t => getWall(world, t.tx, t.ty))) return BLOCK.WOOD;
+  if (over || tiles.some(t => roomWall(getWall(world, t.tx, t.ty)))) return BLOCK.WOOD;
   if (!isTrunkWidth(tiles) && !isTreeTrunk(world, x, y)) return BLOCK.WOOD;
   return LOG_OF[crownWood(world, tiles)];
 }

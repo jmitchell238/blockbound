@@ -3,9 +3,10 @@
  * Used by the renderer and by tests.
  */
 import { isShaped } from './shapes.js';
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, isGate, oakOf } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
+import { roomWall } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 
 /**
@@ -28,7 +29,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || oakOf(id) === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || oakOf(id) === BLOCK.FENCE || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
+    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || oakOf(id) === BLOCK.FENCE || isGate(id) || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
 }
 
 /**
@@ -90,7 +91,7 @@ export function isShelteredAir(world, wx, fromY) {
   // Terrain roof overhead (dirt/stone/etc., not trees)
   if (!hasRoofAbove(world, wx, fromY)) return false;
   // Under a roof with a back wall built behind: that is a room.
-  if (getWall(world, wx, fromY)) return true;
+  if (roomWall(getWall(world, wx, fromY))) return true;
   // Roofed, but open to the side within a few steps → an overhang, not a room.
   if (canReachOpenSky(world, wx, fromY, -1)) return false;
   if (canReachOpenSky(world, wx, fromY, 1)) return false;
@@ -121,7 +122,7 @@ export function normalizeWallId(id) {
   const m = BLOCK_META[id];
   if (m && m.decor) return null;
   // Furniture stands in front of the wall; it is not what the wall is made of.
-  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || (m && m.walkThrough)) return null;
+  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || (m && m.walkThrough)) return null;
   if (m && m.solid && m.color) return id;
   return null;
 }

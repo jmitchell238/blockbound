@@ -6,7 +6,9 @@ import { BLOCK, WOODS, TIMBER as WOOD_ROWS, inWood } from './blocks.js';
 
 export const WALL = { NONE: 0, WOOD: 1, STONE: 2, BRICK: 3, GLASS: 4, SAND: 5, DIRT: 6, PINE: 7, SPRUCE: 8, PLASTER: 9, SCREEN: 10, TIMBER: 11, MOON: 12,
   // The other woods' numbers are in their rows: see TIMBER in blocks.js.
-  ...Object.fromEntries(WOODS.slice(1).map(w => [w.toUpperCase(), WOOD_ROWS[w].wall])) };
+  ...Object.fromEntries(WOODS.slice(1).map(w => [w.toUpperCase(), WOOD_ROWS[w].wall])),
+  // Background fences (17 to 23): FENCE is oak's, then FENCE_PINE and so on.
+  ...Object.fromEntries(WOODS.map(w => [w === 'oak' ? 'FENCE' : 'FENCE_' + w.toUpperCase(), WOOD_ROWS[w].fenceWall])) };
 
 /** kind -> item id, display name and the front block it is made from. */
 export const WALL_TYPES = {
@@ -23,7 +25,16 @@ export const WALL_TYPES = {
   [WALL.SCREEN]: { item: 'wall_screen', name: 'Screen Wall', from: BLOCK.PAPER_SCREEN, color: '#ded3b4' },
   [WALL.TIMBER]: { item: 'wall_timber', name: 'Timber Post Wall', from: BLOCK.SPRUCE_WOOD, color: '#b8a07c' },
   [WALL.MOON]: { item: 'wall_moon', name: 'Moon Window', from: BLOCK.RED_POST, color: '#c9b48e' },
+  // A fence that stands behind: anyone walks in front of it, and it shuts nothing in.
+  ...Object.fromEntries(WOODS.map(w => [WOOD_ROWS[w].fenceWall, {
+    item: w === 'oak' ? 'wall_fence' : 'wall_fence_' + w, name: WOOD_ROWS[w].name + ' Back Fence',
+    from: inWood(BLOCK.FENCE, w), color: WOOD_ROWS[w].back || '#8a6234', fence: true,
+  }])),
 };
+
+export const isFenceWall = (kind) => !!(WALL_TYPES[kind] && WALL_TYPES[kind].fence);
+/** The wall if it closes a room in; a background fence is open air, so 0. */
+export const roomWall = (kind) => (isFenceWall(kind) ? 0 : kind);
 
 export const WALL_ITEMS = Object.values(WALL_TYPES).map(t => t.item);
 

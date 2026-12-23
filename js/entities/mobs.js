@@ -3,10 +3,10 @@ import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isCrop, isFence, isThin, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
+import { BLOCK, isPlatform, isCrop, isFence, isGate, isThin, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
+import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop, isDoorTileOpen } from '../world/index.js';
 import { bodySolid } from '../world/trees.js';
 import { isShaped, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP } from '../world/shapes.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
@@ -220,7 +220,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     const tile = getTile(world, tx, ty);
     if (tile === BLOCK.AIR || tile === BLOCK.WATER || oakOf(tile) === BLOCK.LADDER
         || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || isLeaves(tile) || isGlass(tile)
-        || tile === BLOCK.CAMPFIRE || isFence(tile) || isPlatform(tile) || isCrop(tile) || isThin(tile)) {
+        || tile === BLOCK.CAMPFIRE || isFence(tile) || isGate(tile) || isPlatform(tile) || isCrop(tile) || isThin(tile)) {
       continue;
     }
     if (oakOf(tile) === BLOCK.DOOR && world.meta && world.meta.openDoors
@@ -324,7 +324,10 @@ function fenceBetween(world, h, player) {
   const step = Math.sign(wrapDeltaX(h.x, player.x)) || 1;
   const n = Math.abs(Math.floor(h.x + wrapDeltaX(h.x, player.x)) - a);
   for (let i = 1; i < n; i++) {
-    if (isFence(getTile(world, a + step * i, Math.floor(h.y - 0.5)))) return true;
+    const x = a + step * i;
+    const y = Math.floor(h.y - 0.5);
+    const id = getTile(world, x, y);
+    if (isFence(id) || (isGate(id) && !isDoorTileOpen(world, x, y))) return true;
   }
   return false;
 }

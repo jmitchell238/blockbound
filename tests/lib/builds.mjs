@@ -235,7 +235,8 @@ await section('Nothing floats or hangs on nothing', () => {
       if (oakOf(id) === BLOCK.DOOR && oakOf(W.getTile(world, c.x, c.y - 1)) !== BLOCK.DOOR_TOP) door.push(where);
       if (oakOf(id) === BLOCK.DOOR_TOP && oakOf(under) !== BLOCK.DOOR) door.push(where);
       // A ladder has no rung missing: nothing but floor or ground under its lowest.
-      if (isLadder(id) && !isLadder(under) && !(onSomething)) ladder.push(where);
+      // (The wishing well's ladder goes down to the water, not to a floor.)
+      if (isLadder(id) && !isLadder(under) && !onSomething && !(pf.id === 'wishing-well' && under === BLOCK.WATER)) ladder.push(where);
     }
   }
   rule(float, 'every block is joined to the ground');

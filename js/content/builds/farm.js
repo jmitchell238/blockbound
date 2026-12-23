@@ -6,9 +6,9 @@ const HAY = BLOCK.YELLOW_WOOL;
 const STRAW = BLOCK.HALF_SANDSTONE;
 const FLOWERS = [BLOCK.POPPY, BLOCK.DAISY, BLOCK.BLUEBELL];
 
-/** A free-standing gate: a door on open ground, with a short fence beyond it. */
+/** A Fence Gate on open ground, with a short fence beyond it. */
 function gate(b, x, out, wood = 'oak') {
-  b.door(x, 0, wood);
+  b.set(x, -1, inWood(BLOCK.FENCE_GATE, wood));
   for (let i = 1; i <= out; i++) b.set(x + i * Math.sign(out), -1, inWood(BLOCK.FENCE, wood));
   for (let i = 1; i <= -out; i++) b.set(x - i, -1, inWood(BLOCK.FENCE, wood));
 }
@@ -90,8 +90,12 @@ function stable(b) {
   });
   b.set(23, -1, HAY); b.lamp(24, -4);
   // the paddock, with its gate
-  b.pen(26, 33);
+  b.pen(26, 32);
   gate(b, 34, 3, 'pine');
+  // a fence behind the paddock, and a tall post each side of the gate and at the far end
+  b.walls(26, 33, -1, -1, WALL.FENCE_PINE);
+  b.walls(35, 37, -1, -1, WALL.FENCE_PINE);
+  b.col(33, -2, -1, fence); b.col(35, -2, -1, fence); b.col(37, -2, -1, fence);
   b.set(28, -1, STRAW); b.set(29, -1, STRAW);
   b.set(32, -1, BLOCK.HALF_STONE);
   b.tree(40, 4);
@@ -119,12 +123,12 @@ function coop(b) {
   b.window(5, 5, -4, -3, WALL.GLASS);
   b.lamp(2, -4); b.lamp(8, -4);
   b.pen(2, 8, -1);
-  // the run: a board fence behind it, a rail along the top, and the gate at the end
-  b.pen(12, 17);
-  for (let x = 10; x <= 19; x++) b.set(x, -3, BLOCK.FENCE);
-  b.walls(12, 17, -2, -1, WALL.WOOD);
-  b.col(11, -2, -1, BLOCK.FENCE); b.set(19, -2, BLOCK.FENCE);
+  // the run: a low fence behind it, a tall post at its end and each side of the gate
+  b.pen(12, 16);
+  b.walls(11, 17, -1, -1, WALL.FENCE);
+  b.wall(19, -1, WALL.FENCE);
   gate(b, 18, 1);
+  for (const x of [11, 17, 19]) b.col(x, -2, -1, BLOCK.FENCE);
   b.set(13, -1, BLOCK.HALF_STONE); b.set(14, -1, BLOCK.HALF_STONE);
   b.set(16, -1, STRAW);
   b.set(-3, -1, BLOCK.CHEST); b.pot(-2, -1, 'wheat');
@@ -294,24 +298,25 @@ function flowerGarden(b) {
 
 function wishingWell(b) {
   const S = BLOCK.STONE;
-  // the deep shaft, with gold coins glinting at the bottom
-  b.fill(5, 11, 0, 5, S);
-  b.fill(7, 9, 0, 3, BLOCK.WATER);
-  b.walls(7, 9, 0, 3, WALL.STONE);
-  b.row(7, 9, 4, BLOCK.YELLOW_TILE);
-  // a wooden lid to stand on, and a rim either side
-  b.row(7, 9, -1, BLOCK.PLATFORM);
-  b.set(6, -1, BLOCK.HALF_STONE); b.set(10, -1, BLOCK.HALF_STONE);
-  for (const x of [6, 10]) b.col(x, -4, -2, BLOCK.FENCE);
-  b.gable(5, 11, -5, 'brick');
-  b.lantern(8, -4);
-  b.set(8, -8, BLOCK.BRICK); b.set(8, -9, BLOCK.YELLOW_WOOL);
-  b.row(3, 4, 0, BLOCK.SANDSTONE); b.row(12, 13, 0, BLOCK.SANDSTONE);
-  b.sign(3, -1, 'Make a wish');
-  b.pot(12, -1, BLOCK.BLUEBELL);
-  b.post(1, -1); b.post(15, -1);
-  b.flowers(13, 14, -1, FLOWERS); b.flowers(2, 2, -1);
-  b.tree(-3, 4, BLOCK.BLOSSOM_LEAVES);
+  // a cobbled path to stand it all on
+  b.row(0, 12, 0, S);
+  // the stone ring, two high, lining a narrow shaft down to the water
+  b.col(5, -2, 4, S); b.col(7, -2, 4, S); b.set(6, 4, S);
+  b.walls(6, 6, -2, 3, WALL.STONE);
+  b.fill(6, 6, 2, 3, BLOCK.WATER);
+  // a ladder up to the bucket's rope, so whoever falls in climbs straight out
+  b.ladder(6, -2, 1, 'spruce');
+  // two posts, the bucket between them, and a steep little roof
+  for (const x of [5, 7]) b.col(x, -4, -3, BLOCK.WELL_POST);
+  b.set(6, -3, BLOCK.WELL_BUCKET);
+  // cut off flat: a half block on the tip reads as a chimney
+  b.gable(4, 8, -5, 'spruce', 2);
+  // a step stone each side, to hop up on
+  b.set(4, -1, BLOCK.HALF_STONE); b.set(8, -1, BLOCK.HALF_STONE);
+  b.post(0, -1);
+  b.set(1, -1, BLOCK.CHAIR); b.set(2, -1, BLOCK.CHAIR); b.turn(2, -1);
+  b.sign(10, -1, 'Make a wish');
+  b.flowers(3, 3, -1, FLOWERS); b.flowers(9, 9, -1); b.flowers(11, 12, -1, FLOWERS);
 }
 
 export const FARM = [

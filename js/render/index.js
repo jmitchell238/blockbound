@@ -11,8 +11,8 @@ import {
 import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
-import { isShaped, fenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, oakOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
+import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
 import { recipeKind } from '../content/recipes.js';
 import { cropStage } from '../interact/farming.js';
@@ -77,7 +77,7 @@ import {
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
   getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
 } from './tiles.js';
-import { WALL } from '../content/walls.js';
+import { WALL, WALL_TYPES, isFenceWall, roomWall } from '../content/walls.js';
 import { drawCelestial, drawClouds, drawParallax, drawRain, drawVignette } from './sky.js';
 // The sky lives in sky.js; re-exported so callers and tests keep one import.
 export {
@@ -1062,10 +1062,17 @@ function leavesNear(get, tx, ty) {
 function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
   const open = (tx, ty) => isCaveOpenTile(get(tx, ty)) && sheltered(wrapX(tx), ty);
   const walled = [];
+  const fences = [];
   for (const t of vis) {
     const { id, tx, ty, wx } = t;
     let need;
     t.wall = getWall(world, wx, ty);
+    // A background fence is drawn last, over whatever is there without it.
+    if (isFenceWall(t.wall)) {
+      if (!isTerrainBlock(id) || isLog(id) || neighbourMask(get, tx, ty, coversTerrain) !== 0) fences.push(t);
+      t.fence = t.wall;
+      t.wall = 0;
+    }
     if (t.wall) {
       // A full block hides its wall; rounded corners and trunks let it through.
       need = !isTerrainBlock(id) || isLog(id) || neighbourMask(get, tx, ty, coversTerrain) !== 0;
@@ -1118,12 +1125,12 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       // Where the wall gives way to daylight, soften the cut. A built wall
       // ends in a clean outline instead.
       else if (t.wall) {
-        if (!getWall(world, nx, ny)) {
+        if (!roomWall(getWall(world, nx, ny))) {
           tctx.fillStyle = 'rgba(16,10,8,0.8)';
           tctx.fillRect(s === 1 ? x + w - line : x, s === 2 ? y + h - line : y,
             s % 2 ? line : w, s % 2 ? h : line);
         }
-      } else if (isCaveOpenTile(other) && !sheltered(wrapX(nx), ny) && !getWall(world, nx, ny)) fade |= 1 << s;
+      } else if (isCaveOpenTile(other) && !sheltered(wrapX(nx), ny) && !roomWall(getWall(world, nx, ny))) fade |= 1 << s;
     }
     if (shade) tctx.drawImage(getShadowPiece(shade), x, y, w, h);
     if (fade) {
@@ -1132,6 +1139,44 @@ function drawCaveWalls(tctx, world, vis, sheltered, get, tilePx) {
       tctx.globalCompositeOperation = 'source-over';
     }
   }
+
+  for (const t of fences) drawBackFence(tctx, world, t, get);
+}
+
+const BACK_FENCE_LIGHT = 0.8;
+
+/** The normal fence's picture, a shade dimmer so it reads as standing behind. */
+function drawBackFence(ctx, world, { tx, ty, wx, x, y, w, fence }, get) {
+  const id = WALL_TYPES[fence].from;
+  const piece = (px, py, joins) => drawFurniturePiece(ctx, px, py, w, id, { light: BACK_FENCE_LIGHT, joins });
+  piece(x, y, backFenceMask(world, wx, ty));
+  drawFenceFoot(ctx, x, y, w, id, footDrop(world, wx, ty), BACK_FENCE_LIGHT);
+  // A front fence's post stands in the middle of its tile, so the rails reach on to it.
+  for (const side of [-1, 1]) {
+    if (!isFence(get(tx + side, ty)) || isFenceWall(getWall(world, wrapX(tx + side), ty))) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(side < 0 ? x - w / 2 : x + w, y, w / 2, w);
+    ctx.clip();
+    piece(x + side * w, y, side < 0 ? 2 : 1);
+    ctx.restore();
+  }
+}
+
+/** A fence's post carried down to the half block or slope below, and never over it. */
+function drawFenceFoot(ctx, sx, sy, ts, id, drop, light) {
+  if (!drop) return;
+  const under = sy + ts;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx, under);
+  ctx.lineTo(sx + ts, under);
+  ctx.lineTo(sx + ts, under + drop[1] * ts);
+  ctx.lineTo(sx, under + drop[0] * ts);
+  ctx.closePath();
+  ctx.clip();
+  drawFurniturePiece(ctx, sx, under, ts, id, { light, joins: 12 });
+  ctx.restore();
 }
 
 function drawWaterTiles(tctx, vis, get, now) {
@@ -1414,7 +1459,7 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
         const at = getTile(world, wx, tileY);
         cave = inside && !isTerrainBlock(at) && !isCube(at);
         // A house, not a cave: at night only its own lamps light it.
-        roomHere = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
+        roomHere = inside && (tileY < world.surface[wx] || roomWall(getWall(world, wx, tileY))) ? 1 : 0;
       }
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
@@ -1956,21 +2001,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
     const joins = world ? fenceMask(world, wx, ty) : 3;
     drawFurniturePiece(ctx, sx, sy, ts, id, { light: shade, joins });
     if (world) {
-      // Down to the half block or slope below, and never over it.
-      const drop = footDrop(world, wx, ty);
-      if (drop) {
-        const under = sy + ts;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(sx, under);
-        ctx.lineTo(sx + ts, under);
-        ctx.lineTo(sx + ts, under + drop[1] * ts);
-        ctx.lineTo(sx, under + drop[0] * ts);
-        ctx.closePath();
-        ctx.clip();
-        drawFurniturePiece(ctx, sx, under, ts, id, { light: shade, joins: 12 });
-        ctx.restore();
-      }
+      drawFenceFoot(ctx, sx, sy, ts, id, footDrop(world, wx, ty), shade);
       // A door's frame stands a little inside its tile, so the rails reach in to it.
       for (const side of [-1, 1]) {
         const next = oakOf(getTile(world, wx + side, ty));
@@ -1985,12 +2016,12 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
         ctx.restore();
       }
     }
-  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isBed(id) || oakOf(id) === BLOCK.CHEST
+  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isBed(id) || oakOf(id) === BLOCK.CHEST
       || id === BLOCK.FURNACE || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || oakOf(id) === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
-    const doorOpen = (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP) && world && world.meta
+    const doorOpen = (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id)) && world && world.meta
       && isDoorOpen(world.meta, wx, oakOf(id) === BLOCK.DOOR_TOP ? ty + 1 : ty);
     // Hung on a back wall there is nothing for a sign's post to stand on.
     if (oakOf(id) === BLOCK.SIGN && world && getWall(world, wx, ty) && !isSolid(world, wx, ty + 1)) {
@@ -2446,7 +2477,7 @@ function drawGuide(ctx, ui) {
 export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
   if (oakOf(id) === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
-  if (oakOf(id) === BLOCK.FENCE && drawFurniturePiece(ctx, x, y, s, id, {})) return;
+  if ((oakOf(id) === BLOCK.FENCE || isGate(id)) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))
       && drawFurniturePiece(ctx, x, y, s, id, {})) return;

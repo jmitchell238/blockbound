@@ -10,7 +10,7 @@
 import { isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
 import { blocksWay, bodySolid } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
-import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isGate, oakOf } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
 /** Clear when this close to a pure go-target (tiles). */
@@ -441,6 +441,9 @@ function steerClimbAndJump(player, world, input, dx, dy, approach) {
     const floor = surfaceIn(world, l, l + player.w, player.y - STEP, player.y + 1.1);
     hop = !open || (floor == null && gapAhead) || (wantHigher && !player.onShape);
   }
+
+  // A shut gate is opened, as a door is, not hopped; unless he was sent up high.
+  if (!wantHigher && isGate(getTile(world, ax, footY)) && blocksWay(world, ax, footY)) hop = false;
 
   if (player.onGround && hop) {
     input.jump = true;

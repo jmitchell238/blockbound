@@ -44,6 +44,7 @@ export const RECIPES = [
   { id: 'sign', name: 'Sign ×2', station: 'hand', in: [[BLOCK.PLANKS, 4, OWN], ['stick', 1]], out: [BLOCK.SIGN, 2] },
   { id: 'house_sign', name: 'House Sign', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 1]], out: [BLOCK.HOUSE_SIGN, 1] },
   { id: 'fence', name: 'Fence ×4', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 2]], out: [BLOCK.FENCE, 4] },
+  { id: 'fence_gate', name: 'Fence Gate', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 4]], out: [BLOCK.FENCE_GATE, 1] },
   { id: 'table', name: 'Table', station: 'hand', in: [[BLOCK.PLANKS, 3, OWN], ['stick', 2]], out: [BLOCK.TABLE, 1] },
   { id: 'chair', name: 'Chair', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 2]], out: [BLOCK.CHAIR, 1] },
   { id: 'shelf', name: 'Shelf ×2', station: 'hand', in: [[BLOCK.PLANKS, 2, OWN], ['stick', 1]], out: [BLOCK.SHELF, 2] },
@@ -59,6 +60,8 @@ export const RECIPES = [
     in: [['wool', 1], [c.from, 1]], out: [BLOCK.RED_WOOL + i, 2] })),
   ...COLORS.map((c, i) => ({ id: c.key.toLowerCase() + '_tile', name: c.name + ' Tile ×4', station: 'hand',
     in: [[BLOCK.CLAY, 2], [c.from, 1]], out: [BLOCK.RED_TILE + i, 4] })),
+  { id: 'well_bucket', name: 'Well Bucket', station: 'hand', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: [BLOCK.WELL_BUCKET, 1] },
+  { id: 'well_post', name: 'Well Post ×2', station: 'hand', in: [[BLOCK.PLANKS, 1], ['stick', 2]], out: [BLOCK.WELL_POST, 2] },
   { id: 'campfire', name: 'Campfire', station: 'hand', in: [['stick', 4], [BLOCK.COAL, 1]], out: [BLOCK.CAMPFIRE, 1] },
   { id: 'bed', name: 'Bed', station: 'workbench', in: [[BLOCK.PLANKS, 3, OWN], [BLOCK.LEAVES, 3]], out: [BLOCK.BED, 1] },
   { id: 'soft_bed', name: 'Soft Bed', station: 'workbench', in: [['wool', 3], [BLOCK.PLANKS, 3]], out: [BLOCK.SOFT_BED, 1] },
@@ -110,7 +113,7 @@ export const RECIPES = [
   // One front block makes four back walls, so they unlock with the block.
   // The other woods' walls are added with their other things, below.
   ...Object.values(WALL_TYPES).filter(w => woodOf(w.from) === null || woodOf(w.from) === 'oak').map(w => (
-    { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1, w.from === BLOCK.PLANKS]], out: [w.item, 4] }
+    { id: w.item, name: w.name + ' ×4', station: 'hand', in: [[w.from, 1, woodOf(w.from) !== null]], out: [w.item, 4] }
   )),
   ...STAINED.map((c, i) => ({ id: c.key.toLowerCase() + '_glass', name: c.name + ' Glass ×2', station: 'bench2',
     in: [[BLOCK.GLASS, 2], [c.from, 1]], out: [BLOCK.RED_GLASS + i, 2] })),
@@ -122,7 +125,7 @@ export const RECIPES = [
 
 // The same things in every other wood, each made of its own.
 const IN_EACH_WOOD = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table',
-  'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood'];
+  'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood', 'wall_fence', 'fence_gate'];
 for (const wood of WOODS.slice(1)) {
   const Wood = TIMBER[wood].name;
   const planks = inWood(BLOCK.PLANKS, wood);
@@ -134,8 +137,8 @@ for (const wood of WOODS.slice(1)) {
       // A ladder is all sticks in oak, which would not be made of this wood.
       in: of === 'planks' ? [[LOG_OF[wood], 1, OWN]]
         : of === 'ladder' ? [[planks, 1, OWN], ['stick', 2]]
-          : r.in.map(([id, n, own]) => (id === BLOCK.PLANKS ? [planks, n, OWN] : [id, n, own])),
-      out: [of === 'wall_wood' ? 'wall_' + wood : inWood(r.out[0], wood), r.out[1]],
+          : r.in.map(([id, n, own]) => (id === BLOCK.PLANKS || id === BLOCK.FENCE ? [inWood(id, wood), n, OWN] : [id, n, own])),
+      out: [of === 'wall_wood' ? 'wall_' + wood : of === 'wall_fence' ? 'wall_fence_' + wood : inWood(r.out[0], wood), r.out[1]],
     });
   }
 }

@@ -4,6 +4,7 @@
  */
 import { BLOCK, BLOCK_META, isPlatform, oakOf } from '../content/blocks.js';
 import { getTile, getWall, wrapX } from './index.js';
+import { roomWall } from '../content/walls.js';
 
 export const ROOM_MIN = 12;
 export const ROOM_MAX = 400;
@@ -76,7 +77,7 @@ export function checkHouse(world, x, y) {
       if (LIGHTS.has(id)) light = true;
       if (oakOf(id) === BLOCK.TABLE) table = true;
       if (oakOf(id) === BLOCK.CHAIR) chair = true;
-      if (!getWall(world, cx, cy)) bare++;
+      if (!roomWall(getWall(world, cx, cy))) bare++;
       const under = getTile(world, cx, cy + 1);
       if (oakOf(under) !== BLOCK.TABLE && seen.has(cx + ',' + (cy - 1)) && canStand(world, cx, cy + 1)) {
         stand.push([cx, cy + 1]);

@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, BLOCK_TABLE_SIZE } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -126,7 +126,8 @@ export function markLightDirty(world, x, y) {
  */
 export function doorBase(world, x, y) {
   const t = getTile(world, x, y);
-  if (oakOf(t) === BLOCK.DOOR) return { x: wrapX(x), y };
+  // A Fence Gate is a door one tile high.
+  if (oakOf(t) === BLOCK.DOOR || isGate(t)) return { x: wrapX(x), y };
   if (oakOf(t) === BLOCK.DOOR_TOP) return { x: wrapX(x), y: y + 1 };
   return null;
 }
@@ -141,7 +142,7 @@ export function isDoorTileOpen(world, x, y) {
 export function isSolid(world, x, y) {
   const t = getTile(world, x, y);
   // Open doors are walkable — both halves, or the player's head clips the top.
-  if ((oakOf(t) === BLOCK.DOOR || oakOf(t) === BLOCK.DOOR_TOP) && isDoorTileOpen(world, x, y)) {
+  if ((oakOf(t) === BLOCK.DOOR || oakOf(t) === BLOCK.DOOR_TOP || isGate(t)) && isDoorTileOpen(world, x, y)) {
     return false;
   }
   const m = BLOCK_META[t];
@@ -496,7 +497,7 @@ function clearSpawnTrees(world, sx) {
 export function isLightTransparent(t) {
   return t === BLOCK.AIR || t === BLOCK.WATER || oakOf(t) === BLOCK.LADDER
     || t === BLOCK.TORCH || t === BLOCK.LANTERN || isLeaves(t) || isGlass(t)
-    || t === BLOCK.HEART_CRYSTAL || isThin(t) || isFence(t)
+    || t === BLOCK.HEART_CRYSTAL || isThin(t) || isFence(t) || isGate(t)
     || isPortal(t) || isCrop(t);
 }
 
@@ -562,7 +563,7 @@ export function lightBlocksPropagation(t) {
   }
   // Glass lets light through
   // A fence is only a post and two rails.
-  if (isGlass(t) || isThin(t) || isFence(t)) return false;
+  if (isGlass(t) || isThin(t) || isFence(t) || isGate(t)) return false;
   // Open platforms let light past vertically a bit — treat as non-blocking for glow
   if (isPlatform(t)) return false;
   const m = BLOCK_META[t];

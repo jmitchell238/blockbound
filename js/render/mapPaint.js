@@ -8,6 +8,7 @@ import { WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall } from '../world/index.js';
+import { roomWall } from '../content/walls.js';
 import { isExplored } from '../interact/explored.js';
 
 /** Stronger and further apart than the blocks' own colors, to read when tiny. */
@@ -97,7 +98,7 @@ export function paintColumns(world, exp, first, n, step, data) {
         g = (hex >> 8) & 255;
         b = hex & 255;
       } else if (y > world.surface[tx]) {
-        const wall = WALLS[getWall(world, tx, y)];
+        const wall = WALLS[roomWall(getWall(world, tx, y))];
         [r, g, b] = wall || rgb(CAVE);
       } else {
         const k = Math.min(1, y / 48);

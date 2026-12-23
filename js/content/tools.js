@@ -11,11 +11,11 @@ export const TOOL_BLOCKS = {
     ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],
   axe: everyWood([...LOG_IDS, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, ...BENCHES,
     BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD, BLOCK.SLOPE_WOOD_L, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
-    BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP]),
+    BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP, BLOCK.WELL_BUCKET, BLOCK.WELL_POST]),
   shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.MOSS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
 };
 // An axe is quick through these too, though Auto tool saves its wear.
-const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE]), ...Object.values(BLOCK).filter(isLeaves),
+const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE, BLOCK.FENCE_GATE]), ...Object.values(BLOCK).filter(isLeaves),
   BLOCK.BAMBOO, BLOCK.CACTUS];
 
 /** Tool power multiplies mining speed. Weapons also have damage + reach. */
@@ -85,6 +85,7 @@ export const ITEM_NAMES = {
   fish: 'Raw Fish',
   cooked_fish: 'Cooked Fish',
   wall_wood: 'Oak Wall', ...Object.fromEntries(WOODS.slice(1).map(w => ['wall_' + w, TIMBER[w].name + ' Wall'])),
+  wall_fence: 'Oak Back Fence', ...Object.fromEntries(WOODS.slice(1).map(w => ['wall_fence_' + w, TIMBER[w].name + ' Back Fence'])),
   wall_plaster: 'Plaster Wall', wall_screen: 'Screen Wall', wall_timber: 'Timber Post Wall', wall_moon: 'Moon Window',
   wall_stone: 'Stone Wall',
   wall_brick: 'Brick Wall',

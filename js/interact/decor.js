@@ -28,6 +28,12 @@ export function decorSupported(world, id, x, y) {
   if (id === BLOCK.RED_POST || id === BLOCK.GARDEN_TREE) {
     return floor || getTile(world, x, y + 1) === id || (id === BLOCK.RED_POST && isSolid(world, x, y + 1));
   }
+  if (id === BLOCK.WELL_POST) return floor || getTile(world, x, y + 1) === id;
+  // The beam rests on a post or a block, or the whole thing on a floor.
+  if (id === BLOCK.WELL_BUCKET) {
+    return floor || !!getWall(world, x, y) || isSolid(world, x, y - 1) || isPlatform(getTile(world, x, y - 1))
+      || [-1, 1].some(d => isSolid(world, x + d, y) || getTile(world, x + d, y) === BLOCK.WELL_POST);
+  }
   if (id === BLOCK.RED_BRIDGE) return floor || isSolid(world, x - 1, y) || isSolid(world, x + 1, y);
   if (id === BLOCK.BAMBOO) return floor || getTile(world, x, y + 1) === BLOCK.BAMBOO;
   if (id === BLOCK.CACTUS) return getTile(world, x, y + 1) === BLOCK.SAND || getTile(world, x, y + 1) === BLOCK.CACTUS;

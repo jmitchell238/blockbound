@@ -6,7 +6,7 @@ import * as B from './blocks.js';
 import { MATERIALS, ROCK_LEVEL, TOOL_KINDS, PIECES } from './materials.js';
 import { TOOLS } from './tools.js';
 import { isSeed, cropFor } from './crops.js';
-import { WALL_TYPES, wallKind } from './walls.js';
+import { WALL_TYPES, wallKind, isFenceWall } from './walls.js';
 import { SPAWN_EGGS, isSpawnEgg } from './spawneggs.js';
 import { itemName } from './items.js';
 
@@ -41,6 +41,7 @@ export const FAMILIES = [
   { id: 'glass', name: 'Glass kinds', has: (id) => num(id) && B.isGlass(id) && id !== BLOCK.PAPER_SCREEN },
   { id: 'doors', name: 'Doors', has: wooden(BLOCK.DOOR) },
   { id: 'fences', name: 'Fences', has: wooden(BLOCK.FENCE) },
+  { id: 'gates', name: 'Fence gates', has: wooden(BLOCK.FENCE_GATE) },
   { id: 'beds', name: 'Beds', has: (id, is) => num(id) && (is.oakOf(id) === BLOCK.BED || id === BLOCK.SOFT_BED || id === BLOCK.GOLD_BED) },
   { id: 'chests', name: 'Chests', has: wooden(BLOCK.CHEST) },
   { id: 'tables', name: 'Tables', has: wooden(BLOCK.TABLE) },
@@ -58,6 +59,7 @@ export const FAMILIES = [
   { id: 'arches', name: 'Arches', has: (id) => meta(id).shape === 'arch' },
   { id: 'wool', name: 'Wool colors', has: colored(BLOCK.RED_WOOL), plain: BLOCK.WHITE_WOOL },
   { id: 'tiles', name: 'Tiles', has: colored(BLOCK.RED_TILE), plain: BLOCK.WHITE_TILE },
+  { id: 'backfences', name: 'Back fences', has: (id) => isFenceWall(wallKind(id)) },
   { id: 'woodwalls', name: 'Wooden walls', has: woodWall },
   { id: 'walls', name: 'Other walls', has: (id) => !!wallKind(id) },
   ...Object.entries(TOOL_KINDS).map(([kind, word]) => ({ id: kind, name: word + 's', has: gear(kind) })),

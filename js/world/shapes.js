@@ -5,7 +5,8 @@
  * With none of them nearby, every mover takes its old path unchanged.
  */
 import { BLOCK, BLOCK_META, isPlatform, isFence, isLeaves, isWalkThrough, oakOf } from '../content/blocks.js';
-import { getTile } from './index.js';
+import { getTile, getWall } from './index.js';
+import { isFenceWall } from '../content/walls.js';
 import { blocksWay } from './trees.js';
 
 /** The tallest rise walked up, and the deepest drop followed down, without a jump. */
@@ -56,6 +57,13 @@ const postDown = (id) => isFence(id) || (isBuilt(id) && isShaped(id));
 export function fenceMask(world, x, y) {
   return (fenceMeets(world, x, y, -1) ? 1 : 0) | (fenceMeets(world, x, y, 1) ? 2 : 0)
     | (postUp(getTile(world, x, y - 1)) ? 4 : 0) | (postDown(getTile(world, x, y + 1)) ? 8 : 0);
+}
+
+/** The same for a background fence: it also runs on to more of itself. */
+export function backFenceMask(world, x, y) {
+  const more = (dx, dy) => isFenceWall(getWall(world, x + dx, y + dy));
+  return (more(-1, 0) || fenceMeets(world, x, y, -1) ? 1 : 0) | (more(1, 0) || fenceMeets(world, x, y, 1) ? 2 : 0)
+    | (more(0, -1) ? 4 : 0) | (more(0, 1) || postDown(getTile(world, x, y + 1)) ? 8 : 0);
 }
 
 /**

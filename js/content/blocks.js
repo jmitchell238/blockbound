@@ -119,6 +119,9 @@ export const BLOCK = {
   // Only inside a shrine (ids 196 up): never carried, dug, built or saved.
   SHRINE_WALL: 196, SHRINE_DOOR: 197, SHRINE_VINE: 198, ROOT: 199, SHRINE_LEAVES: 200,
   // Ids 201 to 272 are birch, palm, maple and cherry: see TIMBER.
+
+  // The wishing well's crank and bucket, and the stout post that holds its beam.
+  WELL_BUCKET: 273, WELL_POST: 274,
 };
 
 /**
@@ -130,21 +133,22 @@ export const BLOCK = {
  *
  * `leaves` say whose crown it is, `tree` what its sapling grows into, `color`
  * and `top` paint the planks, `log` the trunk, `map` the trunk on a map and
- * `back` the back wall.
+ * `back` the back wall. `fenceWall` is the number of its background fence and
+ * `gate` the id of its Fence Gate (275 up, outside the 18 in a row).
  */
 export const TIMBER = {
-  oak: { name: 'Oak', wall: 1, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
-  birch: { name: 'Birch', first: 201, wall: 13, tree: 'birch', leaves: ['BIRCH_LEAVES'],
+  oak: { name: 'Oak', wall: 1, fenceWall: 17, gate: 275, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
+  birch: { name: 'Birch', first: 201, wall: 13, fenceWall: 18, gate: 276, tree: 'birch', leaves: ['BIRCH_LEAVES'],
     color: '#ddc995', top: '#f2e4bc', log: ['#dedacb', '#f4f1e6'], map: 0xe4e0d0, back: '#a89468' },
-  pine: { name: 'Pine', wall: 7, tree: 'pine', leaves: ['PINE_LEAVES'],
+  pine: { name: 'Pine', wall: 7, fenceWall: 19, gate: 277, tree: 'pine', leaves: ['PINE_LEAVES'],
     color: '#c66a32', top: '#e08a4a', log: ['#b4582a', '#d0743c'], map: 0xc86a30, back: '#8a4824' },
-  spruce: { name: 'Spruce', wall: 8, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
+  spruce: { name: 'Spruce', wall: 8, fenceWall: 20, gate: 278, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
     color: '#66493d', top: '#836455', log: ['#4a2e1c', '#5e3d26'], map: 0x3a2414, back: '#46332c' },
-  palm: { name: 'Palm', first: 219, wall: 14, tree: 'palm', leaves: ['PALM_LEAVES'],
+  palm: { name: 'Palm', first: 219, wall: 14, fenceWall: 21, gate: 279, tree: 'palm', leaves: ['PALM_LEAVES'],
     color: '#bda04e', top: '#d8c074', log: ['#a5895a', '#c2a672'], map: 0xb49660, back: '#7e6a34' },
-  maple: { name: 'Maple', first: 237, wall: 15, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
+  maple: { name: 'Maple', first: 237, wall: 15, fenceWall: 22, gate: 280, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
     color: '#a23c22', top: '#c2582e', log: ['#80776c', '#999086'], map: 0x8a8074, back: '#6e2a1a' },
-  cherry: { name: 'Cherry', first: 255, wall: 16, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
+  cherry: { name: 'Cherry', first: 255, wall: 16, fenceWall: 23, gate: 281, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
     color: '#bc7474', top: '#d89694', log: ['#4e3034', '#684246'], map: 0x5a363c, back: '#80484c' },
 };
 const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
@@ -153,6 +157,11 @@ for (const [wood, row] of Object.entries(TIMBER)) {
   if (!row.first) continue;
   ['WOOD', ...KINDS, 'SAPLING'].forEach((kind, i) => { BLOCK[wood.toUpperCase() + '_' + kind] = row.first + i; });
 }
+for (const [wood, row] of Object.entries(TIMBER)) {
+  BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'FENCE_GATE'] = row.gate;
+}
+/** The wooden things of each wood, by name, in the order of WOODEN. */
+const NAMES = [...KINDS, 'FENCE_GATE'];
 
 /**
  * Length of every lookup table indexed by block id: past the largest id, with
@@ -173,14 +182,14 @@ export const woodOfLeaves = (id) => WOODS.find(w => TIMBER[w].leaves.some(k => B
 /** Every wooden block, by its oak id. */
 export const WOODEN = [BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.FENCE, BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD,
   BLOCK.SLOPE_WOOD_L, BLOCK.PLATFORM, BLOCK.LADDER, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF, BLOCK.CHEST, BLOCK.BED,
-  BLOCK.HOUSE_SIGN, BLOCK.SIGN];
+  BLOCK.HOUSE_SIGN, BLOCK.SIGN, BLOCK.FENCE_GATE];
 const OAK_OF = new Map();
 const WOOD_OF = new Map(WOODEN.map(id => [id, 'oak']));
 const IN_WOOD = { oak: new Map(WOODEN.map(id => [id, id])) };
 for (const wood of WOODS.slice(1)) {
   IN_WOOD[wood] = new Map();
   WOODEN.forEach((oak, i) => {
-    const id = BLOCK[wood.toUpperCase() + '_' + KINDS[i]];
+    const id = BLOCK[wood.toUpperCase() + '_' + NAMES[i]];
     IN_WOOD[wood].set(oak, id);
     OAK_OF.set(id, oak);
     WOOD_OF.set(id, wood);
@@ -270,6 +279,8 @@ export const BLOCK_META = {
   [BLOCK.PLATFORM]:  { name: 'Platform', solid: true, mine: 0.25, drops: BLOCK.PLATFORM, color: '#c4a060', top: '#d4b070', platform: true },
   // Walk in front of it or stand on it; animals and enemies cannot get past.
   [BLOCK.FENCE]:     { name: 'Fence', solid: true, walkThrough: true, mine: 0.4, drops: BLOCK.FENCE, color: '#bd8748', top: '#d9a865' },
+  // A door one tile high in a fence: shut it stops everyone, as the fence stops animals.
+  [BLOCK.FENCE_GATE]: { name: 'Fence Gate', solid: true, mine: 0.4, drops: BLOCK.FENCE_GATE, color: '#bd8748', top: '#d9a865', interact: 'door' },
   [BLOCK.CAMPFIRE]:  { name: 'Campfire', solid: false, mine: 0.3, drops: BLOCK.CAMPFIRE, color: '#8b4513', light: 10, interact: 'campfire' },
   // Never solid: a sign is a label, not a wall. Hangs on a wall, stands on the
   // ground, or sits above a door, and you walk straight through it.
@@ -297,6 +308,9 @@ decor(BLOCK.CANDLE, 'Candle', '#f4e8c8', 0.1, { light: 10 });
 // Tap it to see what the room still needs.
 decor(BLOCK.HOUSE_SIGN, 'House Sign', '#c9a063', 0.2, { mount: true, interact: 'house' });
 decor(BLOCK.PILLAR, 'Pillar', '#b9bfc9', 0.8, { solid: true, thin: false });
+// Its rope can be climbed: that is what gets a child from the ladder up over the rim.
+decor(BLOCK.WELL_BUCKET, 'Well Bucket', '#a8763f', 0.3, { climb: true });
+decor(BLOCK.WELL_POST, 'Well Post', '#7a5230', 0.4);
 COLORS.forEach((c, i) => {
   decor(BLOCK.RED_WOOL + i, c.name + ' Wool', c.hex, 0.3, { solid: true, thin: false, cube: true });
   decor(BLOCK.RED_TILE + i, c.name + ' Tile', c.hex, 0.7, { solid: true, thin: false, cube: true });
@@ -487,6 +501,10 @@ export function isBed(id) {
 
 export function isFence(id) {
   return oakOf(id) === BLOCK.FENCE;
+}
+
+export function isGate(id) {
+  return oakOf(id) === BLOCK.FENCE_GATE;
 }
 
 export function isGravityBlock(id) {

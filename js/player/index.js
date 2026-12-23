@@ -9,7 +9,7 @@ import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, fa
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key, trunkGives, notePlacedLog } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
-import { isFence, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isFence, isGate, isBed, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { isTurnable, isSlopeKind, isFurnitureTurnable, autoLeft, slopeFacing } from '../interact/turn.js';
 import { setTurned } from '../interact/meta.js';
 import { placePortal } from '../interact/portals.js';
@@ -115,6 +115,7 @@ export function autoJumpStep(world, p, ix) {
     return top != null && p.y - top > STEP && bodyFits(world, ax + 0.5, top, 0.9, p.h);
   }
   return blocksWay(world, ax, footY)          // a step, exactly one tall...
+    && !isGate(getTile(world, ax, footY))     // (never a shut gate: that is opened, or jumped on purpose)
     && !blocksWay(world, ax, footY - 1)       // ...with room to stand on it...
     && !blocksWay(world, ax, footY - 2);      // ...and room for their head.
 }

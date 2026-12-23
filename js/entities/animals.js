@@ -4,7 +4,7 @@
  */
 import { WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isFence, isGrassy } from '../content/blocks.js';
+import { BLOCK, isPlatform, isFence, isGate, isGrassy } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { getTile, getWall, wrapX, wrapDeltaX } from '../world/index.js';
 import { blocksWay } from '../world/trees.js';
@@ -52,6 +52,8 @@ export function makeAnimal(kind, x, y) {
 const stands = (world, x, y) => blocksWay(world, x, y) || isPlatform(getTile(world, x, y));
 /** Furniture is nothing to an animal, but a fence is a wall. */
 const stops = (world, x, y) => blocksWay(world, x, y) || isFence(getTile(world, x, y));
+/** What may be hopped up onto: never a Fence Gate, which holds them as its fence does. */
+const step = (world, x, y) => blocksWay(world, x, y) && !isGate(getTile(world, x, y));
 const wet = (t) => t === BLOCK.WATER || t === BLOCK.LAVA;
 
 function columnClear(world, x, top, bottom) {
@@ -68,7 +70,7 @@ const closed = (world, x, y) => stops(world, x, y) || wet(getTile(world, x, y));
 function walkOnShapes(a, world, nx, steps) {
   let y = walkShaped(world, a.y, nx, a.w, a.h, closed, steps ? 2.05 : STEP);
   if (y == null && steps) {
-    const up = surfaceIn(world, nx - a.w / 2, nx + a.w / 2, a.y - 1.05, a.y);
+    const up = surfaceIn(world, nx - a.w / 2, nx + a.w / 2, a.y - 1.05, a.y, true, step);
     if (up != null && bodyFits(world, nx, up, a.w, a.h, closed)) y = up;
   }
   if (y == null) return false;
@@ -96,7 +98,7 @@ function walk(a, world, dt, dir, speed, steps) {
     return false;
   }
   // Hop up one block while following him.
-  if (steps && blocksWay(world, tx, row) && columnClear(world, tx, top - 1, row - 1)) {
+  if (steps && step(world, tx, row) && columnClear(world, tx, top - 1, row - 1)) {
     a.x = wrapPos(tx + 0.5);
     a.y = row;
     a.hopT = 0.3;

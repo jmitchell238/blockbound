@@ -2,7 +2,7 @@
  * Riding a donkey. While he rides, the player is the pair of them: player.x/y
  * are the donkey's feet, player.ride is the donkey, and one body box covers both.
  */
-import { BLOCK, isPlatform, isFence, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, isPlatform, isFence, isGate, isWalkThrough } from '../content/blocks.js';
 import { getTile, wrapX, wrapDeltaX } from '../world/index.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
 import { STEP, isShaped, shapeTop, surfaceIn } from '../world/shapes.js';
@@ -67,7 +67,7 @@ export function rideStep(world, p, dir) {
     const top = surfaceIn(world, edge - 0.05, edge + 0.05, p.y - 1.05, p.y);
     return top != null && p.y - top > STEP && rideFits(world, p.x, top) && rideFits(world, p.x + dir * 0.5, top);
   }
-  return blocksWay(world, ax, row) && !isFence(getTile(world, ax, row))
+  return blocksWay(world, ax, row) && !isFence(getTile(world, ax, row)) && !isGate(getTile(world, ax, row))
     && rideFits(world, p.x, row) && rideFits(world, p.x + dir * 0.5, row);
 }
 

@@ -456,6 +456,18 @@ PAINT.bucket_water = (g) => {
  * A back wall item is a piece of room wall (posts, rail and skirting board), so
  * it cannot be taken for the block it is made from.
  */
+/** A run of fence with an end post each side, standing on a bit of grass. */
+function paintBackFence(g, wood) {
+  const { tones } = ART[wood];
+  const piece = (x, y, w, h, color) => shape(g, (c) => { c.rect(x, y, w, h); }, color, 0.035);
+  for (const y of [0.34, 0.58]) piece(0.1, y, 0.8, 0.11, tones.base);
+  for (const x of [0.06, 0.43, 0.8]) {
+    piece(x, 0.2, 0.14, 0.64, tones.shade);
+    piece(x + 0.015, 0.13, 0.11, 0.09, tones.light);
+  }
+  piece(0.02, 0.82, 0.96, 0.1, '#6fbf45');
+}
+
 function paintWall(g, kind) {
   // The posts, rail and skirting are wood: oak except in another wood's room.
   const boards = kind === 'wood' || kind in ART;
@@ -509,6 +521,7 @@ function paintWall(g, kind) {
   bar(0.18, 0.74, 0.64, 0.16, skirt);
 }
 for (const k of ['wood', 'stone', 'brick', 'glass', 'sand', 'dirt', ...WOODS.slice(1), 'plaster', 'screen', 'timber', 'moon']) PAINT['wall_' + k] = (g) => paintWall(g, k);
+for (const w of WOODS) PAINT[w === 'oak' ? 'wall_fence' : 'wall_fence_' + w] = (g) => paintBackFence(g, w);
 
 PAINT.grapple_hook = (g) => {
   stroke(g, (c) => { c.moveTo(0.14, 0.88); c.bezierCurveTo(0.02, 0.5, 0.52, 0.9, 0.5, 0.5); }, '#8a5c30', 0.12);

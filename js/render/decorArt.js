@@ -220,6 +220,80 @@ function rug(g, joins) {
   if (!(joins & 2)) for (const y of [0.92, 0.96]) line(g, [[0.95, y], [1, y]], '#e8d8b0', 0.02);
 }
 
+const ROPE = '#e3c588';
+const BAND = '#6a7486';
+
+/**
+ * A crank beam with a rope and a wooden bucket. `v`: 1 a well post to the left,
+ * 2 one to the right, where the beam runs on to meet it.
+ */
+function wellBucket(g, v) {
+  const x0 = v & 1 ? 0 : 0.06;
+  const x1 = v & 2 ? 1 : 0.86;
+  box(g, x0, 0.09, x1 - x0, 0.13, v & 3 ? 0 : 0.03, '#a8763f', 0);
+  bar(g, x0, 0.11, x1 - x0, 0.03, '#d9a865');
+  line(g, [[x0, 0.09], [x1, 0.09]], OUT, 0.035);
+  line(g, [[x0, 0.22], [x1, 0.22]], OUT, 0.035);
+  if (!(v & 1)) line(g, [[x0, 0.09], [x0, 0.22]], OUT, 0.035);
+  if (!(v & 2)) {
+    // on its own it carries its own handle
+    line(g, [[x1, 0.09], [x1, 0.22]], OUT, 0.035);
+    stem(g, [[0.86, 0.155], [0.95, 0.155], [0.95, 0.38]], '#9aa6bd', 0.045);
+    disc(g, 0.95, 0.41, 0.045, '#c4544a', 0.025);
+  }
+  // the rope wound round the beam, and down to the handle
+  box(g, 0.34, 0.06, 0.32, 0.19, 0.05, ROPE);
+  for (const x of [0.42, 0.5, 0.58]) line(g, [[x, 0.08], [x - 0.02, 0.23]], '#a8884e', 0.025);
+  stem(g, [[0.5, 0.25], [0.5, 0.45]], ROPE, 0.035);
+  g.beginPath();
+  g.moveTo(0.23, 0.62);
+  g.quadraticCurveTo(0.5, 0.27, 0.77, 0.62);
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.065;
+  g.stroke();
+  g.strokeStyle = '#c9d0dc';
+  g.lineWidth = 0.03;
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0.19, 0.58);
+  g.lineTo(0.81, 0.58);
+  g.lineTo(0.73, 0.97);
+  g.lineTo(0.27, 0.97);
+  g.closePath();
+  g.fillStyle = '#b5813f';
+  g.fill();
+  g.strokeStyle = OUT;
+  g.lineWidth = 0.045;
+  g.stroke();
+  for (const x of [0.36, 0.5, 0.64]) line(g, [[x, 0.62], [x + (0.5 - x) * 0.18, 0.95]], '#7a5128', 0.025);
+  bar(g, 0.25, 0.64, 0.08, 0.3, '#d9a865');
+  for (const [y, half] of [[0.66, 0.295], [0.86, 0.255]]) bar(g, 0.5 - half, y, half * 2, 0.065, BAND);
+  box(g, 0.17, 0.54, 0.66, 0.08, 0.03, '#cf9c58', 0.035);
+}
+
+/** A stout square post. `v`: 1 a bucket to the left, 2 one to the right. */
+function wellPost(g, v) {
+  for (const [bit, a, b] of [[1, 0, 0.5], [2, 0.5, 1]]) {
+    if (!(v & bit)) continue;
+    bar(g, a, 0.09, b - a, 0.13, '#a8763f');
+    bar(g, a, 0.11, b - a, 0.03, '#d9a865');
+    line(g, [[a, 0.09], [b, 0.09]], OUT, 0.035);
+    line(g, [[a, 0.22], [b, 0.22]], OUT, 0.035);
+  }
+  bar(g, 0.28, 0, 0.44, 1, '#8a5c30');
+  bar(g, 0.33, 0, 0.1, 1, '#b5813f');
+  bar(g, 0.6, 0, 0.12, 1, '#653d22');
+  line(g, [[0.52, 0.3], [0.5, 0.62]], '#653d22', 0.025);
+  line(g, [[0.47, 0.72], [0.48, 0.92]], '#653d22', 0.025);
+  for (const x of [0.28, 0.72]) line(g, [[x, 0], [x, 1]], OUT, 0.04);
+  // the beam's end, pegged through; the post on the right of a bucket turns it
+  if (v & 3) disc(g, 0.5, 0.155, 0.085, '#c9d0dc', 0.03);
+  if (v & 1) {
+    stem(g, [[0.5, 0.155], [0.86, 0.155], [0.86, 0.46]], '#9aa6bd', 0.055);
+    box(g, 0.78, 0.44, 0.17, 0.1, 0.04, '#c4544a', 0.03);
+  }
+}
+
 /** `joins`: 1 = pillar above, 2 = pillar below. */
 function pillar(g, joins) {
   const top = joins & 1 ? 0 : 0.16;
@@ -449,6 +523,8 @@ export const DECOR_PAINTERS = {
   [BLOCK.PICTURE]: picture,
   [BLOCK.RUG]: rug,
   [BLOCK.PILLAR]: pillar,
+  [BLOCK.WELL_BUCKET]: wellBucket,
+  [BLOCK.WELL_POST]: wellPost,
   [BLOCK.VINE]: vine,
   [BLOCK.WALL_LAMP]: wallLamp,
   [BLOCK.CANDLE]: candle,
@@ -508,6 +584,10 @@ export function decorVariant(world, id, x, y) {
   }
   if (id === BLOCK.RUG) {
     return (getTile(world, x - 1, y) === id ? 1 : 0) | (getTile(world, x + 1, y) === id ? 2 : 0);
+  }
+  if (id === BLOCK.WELL_BUCKET || id === BLOCK.WELL_POST) {
+    const other = id === BLOCK.WELL_POST ? BLOCK.WELL_BUCKET : BLOCK.WELL_POST;
+    return 16 | (getTile(world, x - 1, y) === other ? 1 : 0) | (getTile(world, x + 1, y) === other ? 2 : 0);
   }
   return id === BLOCK.VINE && getTile(world, x, y + 1) !== id ? 1 : 0;
 }

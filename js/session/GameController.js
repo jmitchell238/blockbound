@@ -14,7 +14,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
@@ -885,6 +885,8 @@ export function gameUpdate(dt) {
         spawnDrop(ents, mx + 0.5, my + 0.5, inWood(BLOCK.DOOR, woodOf(result.mined.id)), 1);
       }
     }
+    // A gate dug out takes its open state with it, so the next one starts shut.
+    if (isGate(result.mined.id)) delete world.meta.openDoors[tileKey(result.mined.tx, result.mined.ty)];
     if (isLampPost(result.mined.id)) {
       const top = result.mined.id === BLOCK.LAMP_TOP;
       const otherY = result.mined.ty + (top ? 1 : -1);
@@ -1311,7 +1313,7 @@ export function gameUpdate(dt) {
   } else if (hit) {
     ui.prompt = touch
       ? ('Tap ' + (ui.touchAct ? ui.touchAct.label : 'Use') + ' or tap the block')
-      : ((hit.kind === 'door' ? 'F / Tap · ' + (isDoorOpen(world.meta, hit.x, hit.y) ? 'Close door' : 'Open door')
+      : ((hit.kind === 'door' ? 'F / Tap · ' + (isDoorOpen(world.meta, hit.x, hit.y) ? 'Close ' : 'Open ') + (isGate(hit.id) ? 'gate' : 'door')
         : hit.kind === 'chest' ? 'F / Tap · Open chest'
         : hit.kind === 'bed' ? 'F / Tap · Sleep'
         : hit.kind === 'furnace' ? 'F / Tap · Furnace'
@@ -1618,7 +1620,7 @@ export function handleUse(s, tapped) {
   if (hit && hit.kind === 'door') {
     const open = toggleDoor(world.meta, hit.x, hit.y);
     sfxDoor();
-    toast(ui, open ? 'Door opened' : 'Door closed');
+    toast(ui, (isGate(hit.id) ? 'Gate ' : 'Door ') + (open ? 'opened' : 'closed'));
     return;
   }
   if (hit && hit.kind === 'portal') {

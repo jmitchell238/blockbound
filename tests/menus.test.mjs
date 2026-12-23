@@ -274,6 +274,8 @@ await section('Menu clicks in a session', async () => {
   GC.gameUpdate(0.3);
   ok(heard.some(t => /new recipes|New recipe/.test(t)) && GC.hasNewRecipes() === false, 'the new ones are announced');
   draw();
+  // The list is longer than the window: scroll until the pick shows.
+  for (let i = 0; i < 40 && !find('select', h => h.id === 'wood_pick'); i++) { ui.craftScroll = i; draw(); }
   tap(find('select', h => h.id === 'wood_pick'));
   tap(find('ingredient', h => h.id === 'stick'));
   ok(ui.craftSelected === 'stick' && !world.meta.fresh.stick, 'tapping an ingredient jumps to its recipe');
