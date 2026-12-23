@@ -28,4 +28,5 @@ H=y+rowh+2; A=np.zeros((H,W,4),np.float32)
 for n,(x,y,w,h) in pos.items(): A[y:y+h,x:x+w]=items[n]
 al=A[...,3:]; rgb=np.where(al>0,A[...,:3]*255/np.maximum(al,1),0)
 im=Image.fromarray(np.concatenate([rgb,al],-1).clip(0,255).astype(np.uint8),'RGBA')
+im.save('redpanda.png')
 json.dump({'size':[W,H],'box':pos},open('redpanda.json','w'),indent=1)

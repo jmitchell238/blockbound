@@ -291,6 +291,57 @@ await section('Room on the device', () => {
   ok(bytes < 4000, `a player with a full bag adds ${bytes} characters to a world`);
 });
 
+/** What each list began with: a saved number must go on meaning the same thing. */
+const PREFIX = {
+  STYLE_NAMES: ['Messy', 'Neat', 'Curly', 'Long curls', 'Long', 'Ponytail', 'Braids', 'Bun', 'Buzz'],
+  TOP_NAMES: ['Shirt', 'T-shirt', 'Hoodie', 'Stripes', 'Dress', 'Party dress', 'Sundress', 'Dot dress', 'Flower dress',
+    'Princess', 'Pinafore', 'Cozy dress', 'Cardigan', 'Puff blouse', 'Frill blouse', 'Heart tee', 'Star tee', 'Sweater',
+    'Denim jacket'],
+  BOTTOM_NAMES: ['Trousers', 'Shorts', 'Skirt', 'Pleated skirt', 'Tutu', 'Long skirt', 'Leggings', 'Overalls',
+    'Skirt & leggings'],
+  SHOE_NAMES: ['Boots', 'Flats', 'Sneakers', 'Sandals', 'Rain boots'],
+  HATS: ['none', 'cap', 'straw', 'beanie', 'crown', 'sun', 'beret', 'wreath'],
+  EXTRA_NAMES: ['Nothing', 'Bow', 'Glasses', 'Flower', 'Headband', 'Hair clips', 'Tiara', 'Cat ears', 'Necklace', 'Scarf',
+    'Wings', 'Backpack'],
+};
+const HAIR_PREFIX = ['#80462a', '#2f2a30', '#e0b04a', '#c8561f', '#4a2c1c', '#9a9aa2', '#d9669a', '#3f74c0',
+  '#b5773c', '#a88f58', '#f7e29c', '#ee9a5c', '#8e2b20', '#eef0f4', '#f5127f', '#ffb3cf', '#8434c4', '#bda2ee',
+  '#7fd0f5', '#14a39a', '#55b83a'];
+
+await section('Old saved numbers keep their meaning, and every choice has a name', async () => {
+  const { heroGear } = await load('js/render/hero/gear.js');
+  const starts = (list, want) => want.every((v, i) => list[i] === v);
+  for (const [name, want] of Object.entries(PREFIX)) ok(starts(L[name], want), `${name} begins as before`);
+  ok(starts(L.SWATCHES.hair, HAIR_PREFIX), 'hair colors begin as before');
+  ok(L.HAT_NAMES.length === L.HATS.length && L.HAT_NAMES.every(Boolean), 'every hat has a name');
+  ok([...L.SWATCH_ORDER.hair].sort((a, b) => a - b).join() === L.SWATCHES.hair.map((_, i) => i).join(),
+    'every hair color is shown once');
+  ok([...L.TOPS, ...L.DRESSES].sort((a, b) => a - b).join() === L.TOP_NAMES.map((_, i) => i).join(),
+    'every top is either a top or a dress');
+  ok(L.cleanLook({ shoe: 0 }) === null && heroGear({ shoe: 2 }, null).shoe === 2, 'no shoe choice is today\'s boots');
+  ok(L.DRESSES.every(top => heroGear({ top, bottom: 7 }, null).skirt && !heroGear({ top, bottom: 7 }, null).overalls),
+    'every dress has its skirt and hides the bottoms');
+  ok(L.SKIRTS.every(bottom => heroGear({ bottom }, null).skirt) && !heroGear({ bottom: 6 }, null).skirt
+    && heroGear({ bottom: 6 }, null).tights && heroGear({ bottom: 7 }, null).overalls, 'skirts, leggings and overalls');
+  ok(heroGear({ shoe: 2 }, [null, null, null, { id: 'iron_boots', count: 1, durability: 50 }]).shoe === 0,
+    'armored boots go on in place of any shoes');
+});
+
+await section('Villagers keep their clothes', async () => {
+  const { ROBE } = await load('js/render/hero/outfit.js');
+  const F = await load('js/render/folkDraw.js');
+  const { EAST_LOOKS } = await load('js/content/eastFolk.js');
+  const { VILLAGERS } = await load('js/content/villagers.js');
+  ok(typeof ROBE !== 'number' && EAST_LOOKS.every((_, i) => {
+    const g = F.eastGear('farmer', i);
+    return g.top === ROBE && g.skirt === 'dress' && !g.tights && !g.shoe && !g.sleeve;
+  }), 'the robe is not one of the numbered tops');
+  ok(VILLAGERS.every(v => {
+    const g = F.villagerGear(v.kind);
+    return g.top === 0 && !g.skirt && !g.shoe;
+  }), 'the others are in shirts as before');
+});
+
 await section('Every choice draws in every pose with every armor', async () => {
   const { drawHero } = await load('js/render/hero/draw.js');
   const { heroGear } = await load('js/render/hero/gear.js');
@@ -305,6 +356,7 @@ await section('Every choice draws in every pose with every armor', async () => {
     { swimming: 2, onGround: false, vx: 3 }, { swimming: 1, onGround: false }, { attackT: 0.1 }, { ride: { anim: 1, moving: true } },
     { inBoat: true }, { crouching: true }, { invuln: 0.5 }, { flying: true, onGround: false, vx: 6 }, { facing: -1 }];
   const looks = [L.BOY, L.GIRL];
+  for (const top of L.DRESSES) looks.push({ ...L.GIRL, top, extra: 11, hat: 7, shoe: 4 });
   for (const [key, n] of Object.entries(L.CHOICES)) for (let v = 1; v < n; v++) looks.push({ ...L.GIRL, [key]: v }, { [key]: v });
   let drawn = 0;
   const broke = [];
@@ -323,6 +375,55 @@ await section('Every choice draws in every pose with every armor', async () => {
   ok(!broke.length && drawn > 5000, `${drawn} drawings` + (broke.length ? ': ' + broke[0] : ''));
   ok(heroGear({ style: 1 }, null).bare === false && heroGear({ bottom: 2 }, armor[1]).bare === false
     && heroGear({ bottom: 2 }, armor[1]).skirt === 'skirt', 'leg armor covers bare legs and the skirt stays on top');
+});
+
+await section('The second color shows when something uses it, and Undo holds', async () => {
+  wipe();
+  const { makeWardrobe } = await load('js/ui/charactersScreen.js');
+  Save.loadSave();
+  const oldDocument = globalThis.document, oldListen = globalThis.addEventListener;
+  globalThis.document = { createElement: fakeElement };
+  globalThis.addEventListener = () => {};
+  const card = fakeElement('div'), dialog = fakeElement('div'), screen = fakeElement('div');
+  dialog.classList.add('hidden');
+  screen.querySelector = (sel) => (sel === '.ward-card' ? card : dialog);
+  const wardrobe = makeWardrobe({ root: screen, onChange: () => {} });
+  wardrobe.open({ done: () => {} });
+  card.all('ward-change')[0].fire('click');
+  card.all('ward-boy')[0].fire('click');
+  const tab = (id) => card.all('ward-tab').find(b => b.dataset.tab === id).fire('click');
+  const tile = (key, v) => [...card.all('ward-option'), ...card.all('ward-colour')]
+    .find(b => b.dataset.key === key && +b.dataset.v === v);
+  const second = () => card.all('ward-colour').some(b => b.dataset.key === 'accent');
+  const tried = [
+    ['top', 'top', L.TOP_NAMES, (v) => L.accentUses({ top: v }).top],
+    ['bottom', 'bottom', L.BOTTOM_NAMES, (v) => v === 4 || v === 8],
+    ['extra', 'extra', L.EXTRA_NAMES, (v) => v !== 0 && v !== 2],
+  ];
+  for (const [id, key, names, uses] of tried) {
+    tab(id);
+    const wrong = [];
+    names.forEach((name, v) => {
+      tile(key, v).fire('click');
+      if (second() !== uses(v)) wrong.push(name);
+    });
+    ok(!wrong.length, `${id}: second color shows just when used ${wrong}`);
+    tile(key, 0).fire('click');
+  }
+  // A new hair color and a new shoe, then back.
+  tab('hair');
+  const before = JSON.stringify(C.currentPlayer(lib()).chars);
+  tile('hair', 20).fire('click');
+  tab('shoes');
+  tile('shoe', 3).fire('click');
+  const now = C.chosenChar(C.currentPlayer(lib())).look;
+  ok(now.hair === 20 && now.shoe === 3, 'the new choices are saved');
+  card.all('ward-undo')[0].fire('click');
+  card.all('ward-undo')[0].fire('click');
+  ok(JSON.stringify(C.currentPlayer(lib()).chars) === before, 'and Undo takes them back');
+  wardrobe.close();
+  globalThis.document = oldDocument;
+  globalThis.addEventListener = oldListen;
 });
 
 /** Just enough of a page for the wardrobe to build itself and be tapped. */

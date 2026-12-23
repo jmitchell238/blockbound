@@ -2,7 +2,7 @@
   "name": "BlockBound",
   "short_name": "BlockBound",
   "description": "Mine, craft, and build in a looping 2D world — dig to magma, climb to the sky. Inspired by The Blockheads.",
-  "start_url": "./?v=1.9.132",
+  "start_url": "./?v=1.9.134",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
