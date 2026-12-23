@@ -318,6 +318,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
 
   try { if (ui && ui.turnGhosts && ui.turnGhosts.length) drawTurnGhosts(ctx, ui.turnGhosts, cam, ts); } catch (_) {}
 
+  try { if (ui && ui.turnMark) drawTurnMark(ctx, ui.turnMark, cam, ts); } catch (_) {}
+
   // Mining crack overlay
   try {
     if (player.mining) {
@@ -1887,6 +1889,22 @@ export function drawTurnedIcon(ctx, x, y, s, id) {
   ctx.translate(x * 2 + s, 0);
   ctx.scale(-1, 1);
   drawItemIcon(ctx, x, y, s, id);
+  ctx.restore();
+}
+
+/** A soft frame round the placed thing Turn will work on. */
+function drawTurnMark(ctx, at, cam, ts) {
+  const sx = (nearestViewX(cam.x, at.x) - cam.x) * ts + W / 2;
+  const sy = (at.y - cam.y) * ts + H / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(sx - 2, sy - 2, ts + 4, ts + 4, 6);
+  ctx.strokeStyle = 'rgba(40, 24, 70, 0.75)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.strokeStyle = '#d9c2ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.restore();
 }
 

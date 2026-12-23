@@ -15,12 +15,15 @@ import { keyMap, keysFor, actionFor, eventKey } from './keys.js';
 export const HOLD_MINE_MS = 160;
 /** Kids mode: longer hold before dig so little fingers can tap-to-walk. */
 export const HOLD_MINE_KIDS_MS = 340;
+/** On a chair, bed or slope, where a slow tap must still count as a tap. */
+export const HOLD_MINE_TURN_MS = 600;
 /** Screen-space drag (stage px) before a press becomes free-camera pan in Kids mode. */
 export const PAN_SLOP_PX = 10;
 /** How long free-look lasts after you stop dragging (seconds). */
 export const PAN_FREELOOK_SEC = 3.5;
 
 function holdMineThreshold(input) {
+  if (input.holdSlow) return HOLD_MINE_TURN_MS;
   return input.controlMode === 'kids' ? HOLD_MINE_KIDS_MS : HOLD_MINE_MS;
 }
 

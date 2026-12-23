@@ -1707,10 +1707,8 @@ function wireUI() {
     // Out of a shrine first, so the save is the real world's.
     const inside = getSession();
     if (inside && inside.shrine) inside.shrine.leave();
-    const s = getSession();
-    if (s) saveSession(s);
-    // Put the game away. Left behind, Back on the title screen wrote it over
-    // whichever world had been picked in the list since.
+    // Saved and put away. Left open behind the list, it was written over
+    // whichever world was picked there next.
     enterMenu();
     showWorlds();
   });

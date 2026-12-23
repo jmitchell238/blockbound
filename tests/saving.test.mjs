@@ -108,5 +108,33 @@ w = writes;
 p.hide(); p.leave();
 ok(count(w) === 0, 'no world loaded: nothing to write');
 
+console.log('A world is only ever saved as itself');
+{
+  const a = Save.createWorldEntry({ name: 'A', worldSizeId: 'tour', difficultyId: 'normal' });
+  await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 11, input });
+  GC.enterMenu();
+  const b = Save.createWorldEntry({ name: 'B', worldSizeId: 'tour', difficultyId: 'normal' });
+  const playing = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 22, input }) || GC.getSession();
+  A.saveSession(playing);
+  const text = (m) => store['blockbound-w-' + m.id];
+  const was = text(a);
+  const list = () => JSON.stringify(Save.listWorlds().find(x => x.id === a.id));
+  // B is still open while A is picked in the list.
+  Save.selectWorld(a.id);
+  const entry = list();
+  ok(A.saveSession(playing) === false && text(a) === was, 'the timed save leaves the picked world alone');
+  GC.enterMenu();
+  ok(text(a) === was && list() === entry, 'and so does going back to the menu');
+  ok(JSON.parse(text(a)).world.seed === 11 && JSON.parse(text(b)).world.seed === 22, 'each world is still its own');
+  // Deleting the open world makes another one active.
+  Save.loadWorldData(b.id);
+  await GC.enterPlay(true, { worldSizeId: 'tour', difficultyId: 'normal', input });
+  const others = () => JSON.stringify(Object.entries(store).filter(([k]) => k.startsWith('blockbound-w-') && !k.endsWith(b.id)));
+  const rest = others();
+  Save.deleteWorld(b.id);
+  GC.enterMenu();
+  ok(others() === rest && !text(b), 'deleting it does not put it over another, nor bring it back');
+}
+
 console.log(failed ? `\n${failed} failed` : '\nAll saving tests passed');
 process.exit(failed ? 1 : 0);
