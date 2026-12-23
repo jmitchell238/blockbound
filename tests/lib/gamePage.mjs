@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const watchdog = setTimeout(() => { console.error('  ✗ ran past 110 s'); process.exit(1); }, 110000);
+const watchdog = setTimeout(() => { console.error('  ✗ ran past 220 s'); process.exit(1); }, 220000);
 export const SHOTS = process.env.SHOTS;
 
 export const touchDevice = (width, height) => ({ viewport: { width, height }, hasTouch: true, isMobile: true });

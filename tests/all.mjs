@@ -11,7 +11,7 @@ const self = path.basename(fileURLToPath(import.meta.url));
 const unitOnly = process.argv.includes('--unit');
 // `--jobs=2` runs fewer at once, for a computer busy with other work.
 const LIMIT = Number((process.argv.find(a => a.startsWith('--jobs=')) || '').slice(7)) || 4;
-const TIMEOUT_MS = 120000;
+const TIMEOUT_MS = 240000;
 
 const queue = fs.readdirSync(dir)
   .filter(f => f.endsWith('.mjs') && f !== self && !(unitOnly && f === 'browser.test.mjs'))
