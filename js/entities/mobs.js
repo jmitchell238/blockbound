@@ -402,7 +402,9 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     const aggro = def.aggroRange || 10;
 
     let targetVx;
-    if (canSee && !sheltered && dist < aggro) {
+    // Animals Are Friendly: a wolf only wanders.
+    const gentle = !!player.friendly && h.kind === 'wolf';
+    if (canSee && !sheltered && !gentle && dist < aggro) {
       targetVx = Math.sign(dx || 1) * def.speed;
     } else {
       if (Math.random() < dt * 0.25) h.vx *= -1;
@@ -413,7 +415,7 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
 
     // Melee
     const reach = h.kind === 'skeleton' ? 1.35 : 1.2;
-    if (canSee && !sheltered && !player.godMode && dist < reach && h.atkCd <= 0 && player.invuln <= 0
+    if (canSee && !sheltered && !gentle && !player.godMode && !player.safe && dist < reach && h.atkCd <= 0 && player.invuln <= 0
         && !fenceBetween(world, h, player)
         && !(player.attackT > 0) && damageMul > 0) {
       h.atkCd = h.kind === 'zombie' ? 1.25 : 1.0;
@@ -534,7 +536,7 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
     }
   }
 
-  if (hits > 0 && inv && !fist && !player.godMode) {
+  if (hits > 0 && inv && !fist && !player.godMode && !player.noWear) {
     const slot = selectedSlot(inv);
     if (slot && isTool(slot.id) && !TOOLS[slot.id].armour && TOOLS[slot.id].durability < Infinity) {
       slot.durability = (slot.durability != null ? slot.durability : TOOLS[slot.id].durability) - 1;

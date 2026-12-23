@@ -732,6 +732,8 @@ export function getLight(world, x, y) {
  * so solid walls next to a torch actually brighten.
  */
 export function getRenderLight(world, x, y) {
+  // Light Up Caves: drawing only, the rules still see the dark.
+  if (world.bright) return 15;
   y = Math.floor(y);
   if (y < 0) return 15;
   if (y >= WORLD_H) return 0;

@@ -41,7 +41,7 @@ export function planWallTap(world, tx, ty, itemId) {
 }
 
 export function wallInReach(p, tx, ty) {
-  return Math.hypot(wrapDeltaX(p.x, Math.floor(tx) + 0.5), (p.y - p.h * 0.5) - (Math.floor(ty) + 0.5)) <= REACH;
+  return Math.hypot(wrapDeltaX(p.x, Math.floor(tx) + 0.5), (p.y - p.h * 0.5) - (Math.floor(ty) + 0.5)) <= (p.reach || REACH);
 }
 
 const copy = (arr) => arr.map(s => (s ? { ...s } : null));

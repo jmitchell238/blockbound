@@ -11,12 +11,14 @@ import {
 /** What one prick takes, and how long before the next. */
 const PRICK = 4;
 const PRICK_WAIT = 1.5;
+/** Hearts lost each second while set on fire, in health points. */
+const FIRE_DPS = 6;
 
 /** Walking into a cactus stings a little. Not in kids' controls, and it never kills. */
 function prick(s, dt) {
   const { world, player, ui } = s;
   s.prickT = Math.max(0, (s.prickT || 0) - dt);
-  if (s.prickT > 0 || ui.controlMode === 'kids') return;
+  if (s.prickT > 0 || player.safe || ui.controlMode === 'kids') return;
   const half = (player.w || 0.6) / 2;
   for (let y = Math.floor(player.y - player.h + 0.05); y <= Math.floor(player.y - 0.05); y++) {
     for (let x = Math.floor(player.x - half); x <= Math.floor(player.x + half); x++) {
@@ -45,16 +47,24 @@ export function updateSurvival(s, dt) {
   }
 
   prick(s, dt);
+  if (s.cheat && s.cheat.nohunger) player.hunger = player.maxHunger;
+  // Set on fire from the debug menu.
+  const dbg = s.dbg;
+  if (dbg && dbg.fire > 0) {
+    dbg.fire = Math.max(0, dbg.fire - dt);
+    player.burning = 0.75;
+    if (!player.safe) player.hp -= FIRE_DPS * dt;
+  }
 
   const moving = Math.abs(player.vx) > 0.15 || Math.abs(player.vy) > 0.5;
-  const baseDrain = hungerDrainPerSec(diff, player.maxHunger);
+  const baseDrain = s.cheat && s.cheat.nohunger ? 0 : hungerDrainPerSec(diff, player.maxHunger);
   // Small move/idle variance around the target full-bar time
   const rate = baseDrain * (moving ? 1.12 : 0.88);
   if (rate > 0) {
     player.hunger = Math.max(0, player.hunger - dt * rate);
   }
 
-  if (player.hunger <= 0 && diff.starveDamagesHp) {
+  if (player.hunger <= 0 && diff.starveDamagesHp && !player.safe) {
     const dps = starveHpPerSec(diff, player.maxHp);
     if (dps > 0) {
       s.hungerTimer += dt;
@@ -95,20 +105,24 @@ export function updateSurvival(s, dt) {
   // Can't sprint without energy
   if (player.energy < 12) player.canSprint = false;
 
-  if (player.hp <= 0) {
-    player.hp = player.maxHp;
-    player.energy = player.maxEnergy;
-    player.hunger = Math.max(40, player.hunger);
-    player.inBoat = false;
-    player.grapple = null;
-    getOff(world, player);   // the donkey waits, safe
-    s.fishing = ui.fishing = null;
-    player.sprinting = false;
-    const sp = findSpawn(world, player);
-    player.x = sp.x + 0.5;
-    player.y = sp.y;
-    player.vx = 0;
-    player.vy = 0;
-    toast(ui, sp.atBed ? 'Respawned at your bed' : 'You collapsed — respawned at spawn');
-  }
+  if (player.hp <= 0) respawn(s);
+}
+
+/** Back on his feet at his bed or the start, with his things. */
+export function respawn(s) {
+  const { world, player, ui } = s;
+  player.hp = player.maxHp;
+  player.energy = player.maxEnergy;
+  player.hunger = Math.max(40, player.hunger);
+  player.inBoat = false;
+  player.grapple = null;
+  getOff(world, player);   // the donkey waits, safe
+  s.fishing = ui.fishing = null;
+  player.sprinting = false;
+  const sp = findSpawn(world, player);
+  player.x = sp.x + 0.5;
+  player.y = sp.y;
+  player.vx = 0;
+  player.vy = 0;
+  toast(ui, sp.atBed ? 'Respawned at your bed' : 'You collapsed — respawned at spawn');
 }

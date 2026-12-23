@@ -6,10 +6,10 @@ import { bodySolid, blocksWay } from '../world/trees.js';
 import { isShaped, feetInside } from '../world/shapes.js';
 import { CROPS, isSeed } from '../content/crops.js';
 import {
-  advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, seedDrops, wasTall,
+  advanceClock, plantSpot, plant, isRipe, harvest, uproot, tendCrops, hurryCrops, seedDrops, wasTall,
 } from '../interact/farming.js';
 import {
-  DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT, TILE,
+  DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT, TILE, REACH,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
@@ -66,7 +66,7 @@ import { renderWorld, skyColors } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
 } from '../audio/audio.js';
-import { save, library, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen } from '../save/save.js';
+import { save, library, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen, isCheatActive } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
 import { mapLayout, makeView, panView, zoomView, centreOn, minimapTapRect } from '../render/mapView.js';
 import { held } from '../input/input.js';
@@ -101,6 +101,7 @@ import {
   portalProblem, placeHomePortal, arrivalSpot, PORTAL_NAME_MAX,
 } from '../interact/portals.js';
 import { getPrefab } from '../content/prefabs.js';
+import { applyCheats } from './debugActions.js';
 
 /** Tile accessors handed to the liquid sim so it needs no world/index import. */
 const LIQUID_API = { getTile, setTile };
@@ -410,7 +411,7 @@ export async function enterPlay(continueSave, extra) {
 }
 
 export function enterMenu() {
-  if (session) {
+  if (session && !session.noSave) {
     stopCrafting(session);
     try {
       persistSession(
@@ -420,6 +421,20 @@ export function enterMenu() {
     } catch (_) {}
   }
   session = null;
+}
+
+/**
+ * The time to move the game on this frame: the debug menu may hold it, step it
+ * one frame at a time, or slow it down.
+ */
+export function debugDt(s, dt) {
+  const d = s.dbg;
+  if (!d) return dt;
+  if (d.step > 0) {
+    d.step--;
+    return 1 / 60;
+  }
+  return d.hold ? 0 : d.slow ? dt * 0.25 : dt;
 }
 
 export function gameUpdate(dt) {
@@ -496,8 +511,15 @@ export function gameUpdate(dt) {
 
   const diff = getDifficulty(s.difficultyId);
   player.godMode = !!(diff.creative || diff.invincible);
-  // Creative flight
-  player.canFly = !!diff.creative;
+  const cheat = applyCheats(s, diff.creative);
+  s.timeRate = cheat.stoptime ? 0 : s.dbg && s.dbg.speed != null ? s.dbg.speed : 1;
+  // Creative flight, or the Fly cheat
+  player.canFly = !!(diff.creative || cheat.fly);
+  // A cheat that opened the item window shuts it when turned off.
+  if (ui.cheatItems && (!ui.creativeOpen || !isCheatActive('give'))) {
+    if (!diff.creative) ui.creativeOpen = false;
+    ui.cheatItems = false;
+  }
   // Magma burn scales with the same dial that scales mob damage: Creative 0,
   // Easy 0.35, Normal 1, Hard 1.55. No new tuning knob to keep in sync.
   player.hazardMul = diff.creative ? 0 : diff.mobDamageMul;
@@ -639,7 +661,7 @@ export function gameUpdate(dt) {
     input.placeTy = null;
     input.tapPlace = null;
     input.holdMining = false;
-    s.timeOfDay = (s.timeOfDay + dt / DAY_LEN * 0.25) % 1;
+    s.timeOfDay = (s.timeOfDay + dt * s.timeRate / DAY_LEN * 0.25) % 1;
     workBehindWindow(s, dt);
     tickAutosave(s, dt);
     return;
@@ -722,7 +744,7 @@ export function gameUpdate(dt) {
     } else if (placeId != null && isBlockItem(placeId)) {
       const placed = tryPlace(player, world, tx, ty, placeId);
       if (placed) {
-        if (!player.godMode) consumePlaced(inv, placeId);
+        if (!freeBlocks(player)) consumePlaced(inv, placeId);
         sfxPlace();
         const m = BLOCK_META[placeId];
         spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
@@ -877,7 +899,7 @@ export function gameUpdate(dt) {
     spillDecor(s, gone);
 
     if (!player.godMode) {
-      const worn = auto ? wearTool(inv, auto) : inv.tool !== 'hand' ? wearSelectedTool(inv) : null;
+      const worn = player.noWear ? null : auto ? wearTool(inv, auto) : inv.tool !== 'hand' ? wearSelectedTool(inv) : null;
       if (auto) syncEquippedTool(inv);
       if (worn) toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
     }
@@ -892,7 +914,7 @@ export function gameUpdate(dt) {
 
   if (result.hurt) {
     sfxHurt();
-    if (result.fall) toast(ui, wearArmour(inv) || 'Ouch — fall damage!');
+    if (result.fall) toast(ui, (!player.noWear && wearArmour(inv)) || 'Ouch — fall damage!');
   }
 
   // TAP place (short press) — HOLD digs via mineTx
@@ -987,10 +1009,10 @@ export function gameUpdate(dt) {
           || isAttachableBlock(slot.id))) {
         // Stage a build (or cancel if same tile already staged)
         // If already in reach, place immediately for snappy building
-        if (tapDist <= 4.2) {
+        if (tapDist <= (player.reach || REACH)) {
           const placed = tryPlace(player, world, ptx, pty, slot.id);
           if (placed) {
-            if (!player.godMode) consumePlaced(inv, slot.id);
+            if (!freeBlocks(player)) consumePlaced(inv, slot.id);
             sfxPlace();
             const m = BLOCK_META[slot.id];
             spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
@@ -1066,7 +1088,7 @@ export function gameUpdate(dt) {
       const placed = tryPlace(player, world, ptx, pty, slot.id);
       if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
       if (placed) {
-        if (!player.godMode) consumePlaced(inv, slot.id);
+        if (!freeBlocks(player)) consumePlaced(inv, slot.id);
         sfxPlace();
         const m = BLOCK_META[slot.id];
         notePlaced(world.meta, slot.id, placed.tx, placed.ty);
@@ -1123,18 +1145,21 @@ export function gameUpdate(dt) {
   // Entities
   const picked = updateDrops(ents, world, player, inv, dt);
   if (picked.length) sfxPickup();
-  updateCritters(ents, world, dt);
-  updateAnimals(ents, world, player, inv, dt, s.timeOfDay);
+  const still = !!(s.dbg && s.dbg.freeze);
+  if (!still) {
+    updateCritters(ents, world, dt);
+    updateAnimals(ents, world, player, inv, dt, s.timeOfDay);
+  }
   goToAnimal(s);
-  tickFolk(s, dt);
+  if (!still) tickFolk(s, dt);
 
   // Hostiles (skipped / harmless in creative)
-  const hostHits = updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
-    hostiles: diff.hostiles && !player.godMode,
+  const hostHits = still ? [] : updateHostiles(ents, world, player, dt, s.timeOfDay, ui, {
+    hostiles: diff.hostiles && !player.godMode && !cheat.nobad,
     damageMul: diff.mobDamageMul,
   });
   for (const hh of hostHits) {
-    if (player.godMode) break;
+    if (player.godMode || player.safe) break;
     player.hp -= cutDamage(inv.worn, hh.dmg);
     player.invuln = 0.7;
     sfxHurt();
@@ -1142,7 +1167,7 @@ export function gameUpdate(dt) {
       : hh.kind === 'skeleton' ? 'Skeleton hit!'
       : hh.kind === 'wolf' ? 'Wolf bite!'
       : 'Hit!';
-    toast(ui, wearArmour(inv) || label);
+    toast(ui, (!player.noWear && wearArmour(inv)) || label);
   }
 
   updateWeather(s, dt);
@@ -1272,16 +1297,24 @@ export function gameUpdate(dt) {
   updateWorldServices(s, dt);
 }
 
+/** Endless Blocks, and Creative: putting something down uses nothing up. */
+const freeBlocks = (player) => !!(player.godMode || player.endless);
+/** Seconds of growth Fast Crops adds each second. */
+const FAST_CROP_SECS = 60;
+
 /** The world clock follows the sun, so sleeping and menus count as they should. */
 function farmStep(s, dt) {
   const gone = s._clockAt == null ? 0 : (s.timeOfDay - s._clockAt + 1) % 1;
   s._clockAt = s.timeOfDay;
   advanceClock(s.world, gone * DAY_LEN);
+  // With the Stop Time cheat the sun holds still but things still grow.
+  if (s.cheat && s.cheat.stoptime) advanceClock(s.world, dt);
   remindAtDusk(s);
   s.tendT = (s.tendT || 0) - dt;
   if (s.tendT > 0) return;
   s.tendT = 1;
-  for (const p of tendCrops(s.world, s.player.x)) dropAll(s, p.x, p.y, p.drops);
+  if (s.cheat && s.cheat.fastcrops) hurryCrops(s.world, s.player.x, FAST_CROP_SECS);
+  for (const p of tendCrops(s.world, s.player.x, !!(s.dbg && s.dbg.dry))) dropAll(s, p.x, p.y, p.drops);
 }
 
 function remindAtDusk(s) {
@@ -1312,11 +1345,11 @@ function potTap(s, tx, ty, slot) {
   } else if (has && give != null) {
     toast(ui, 'The pot is full');
   } else if (has) {
-    if (!player.godMode && addItem(inv, has, 1) !== 0) toast(ui, 'Your bag is full');
+    if (!freeBlocks(player) && addItem(inv, has, 1) !== 0) toast(ui, 'Your bag is full');
     else { setPot(world, tx, ty, null); sfxPickup(); }
   } else {
     setPot(world, tx, ty, give);
-    if (!player.godMode) consumePlaced(inv, give);
+    if (!freeBlocks(player)) consumePlaced(inv, give);
     sfxPlace();
   }
   return true;
@@ -1380,7 +1413,7 @@ function plantSeed(s, tx, ty, seed) {
     toast(ui, 'Plant on grass or dirt');
     return;
   }
-  if (!player.godMode) consumePlaced(inv, seed);
+  if (!freeBlocks(player)) consumePlaced(inv, seed);
   sfxPlace();
   spawnBurst(s.particles, spot.x + 0.5, spot.y + 0.9, '#8b5a2b', 5);
   syncEquippedTool(inv);
@@ -1455,7 +1488,7 @@ function pullLine(s) {
   if (what === 'early') { toast(s.ui, 'Not yet! Wait for the float to dip'); return; }
   const { world, player, inv, ui, stats, ents } = s;
   const got = rollCatch(f, s.fishStock);
-  const { rest, worn } = landCatch(inv, f, got);
+  const { rest, worn } = landCatch(inv, f, got, player.noWear);
   syncEquippedTool(inv);
   if (rest > 0) {
     spawnDrop(ents, player.x, player.y - 0.5, got.id, rest);
@@ -1484,7 +1517,7 @@ function pullLine(s) {
 
 function fishStep(s, dt) {
   const { world, player, inv, ui, ents } = s;
-  updateFish(ents, world, player, dt);
+  if (!(s.dbg && s.dbg.freeze)) updateFish(ents, world, player, dt);
   // Jumping in frightens them.
   const wet = !!(player.swimming || player.inBoat);
   if (wet && !s.wasWet) scareFish(ents, player.x, player.y);
@@ -1788,7 +1821,7 @@ function hatchAt(s, tx, ty, id, down) {
   const { world, player, inv, ui, ents } = s;
   const r = hatch(ents, world, id, Math.floor(tx), Math.floor(ty), down);
   if (r.ok) {
-    if (!player.godMode) consumePlaced(inv, id);
+    if (!freeBlocks(player)) consumePlaced(inv, id);
     sfxHatch();
     spawnBurst(s.particles, r.x, r.y - 0.4, '#fff6dc', 14);
     syncEquippedTool(inv);
@@ -1897,7 +1930,7 @@ function putWall(s, tx, ty, itemId) {
     toast(ui, 'Too far away');
     return;
   }
-  const r = applyWall(inv, world, tx, ty, itemId, player.godMode);
+  const r = applyWall(inv, world, tx, ty, itemId, freeBlocks(player));
   if (!r.ok) {
     toast(ui, r.why);
     return;
@@ -3197,7 +3230,7 @@ function useFirework(s) {
   const list = ui.fireworks || (ui.fireworks = []);
   if (!outdoors(world, player)) toast(ui, 'Go outside to set it off');
   else if (launchFirework(list, player.x + player.facing, player.y)) {
-    if (!player.godMode) consumePlaced(inv, slot.id);
+    if (!freeBlocks(player)) consumePlaced(inv, slot.id);
     sfxWhistle();
     unlockMilestone(world.meta, stats, ui, 'first_firework');
   } else toast(ui, 'Wait for one to finish');

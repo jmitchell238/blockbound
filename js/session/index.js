@@ -1,6 +1,6 @@
 export {
   session, createSession, enterPlay, enterMenu, getSession,
-  gameUpdate, gameRender, gameClickCraft, gameUiPointer, gameMenuWheel, openAwards, pauseTap, guideTap, mapTap, hasNewRecipes, handleUse, doPlayerAttack,
+  gameUpdate, debugDt, gameRender, gameClickCraft, gameUiPointer, gameMenuWheel, openAwards, pauseTap, guideTap, mapTap, hasNewRecipes, handleUse, doPlayerAttack,
   handleInvSlotClick, stowHotbarToBag, cheatSetDaytime, TIME_PHASES, nextTimePhase, nearestTimePhase, cheatHealFeed,
   commitSignText, pendingSignEdit,
   beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,

@@ -1444,7 +1444,7 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
 /** A block drawn on its own takes the same night dimming as the room round it. */
 function roomShade(wx, ty, mul) {
   const L = _lit;
-  if (!L || !L.night) return mul;
+  if (!L || !L.night || mul >= 1) return mul;
   const i = Math.floor((wrapDeltaX(L.otx, wx + 0.5)) * RES);
   const j = Math.floor((ty + 0.5 - L.oty) * RES);
   if (i < 0 || j < 0 || i >= L.bw || j >= L.bh) return mul;
@@ -1493,6 +1493,7 @@ function lightFlames(L, emitters, now) {
 }
 
 function drawLight(world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player, cache) {
+  if (world.bright) return;
   const tctx = _terrainCtx;
   const padT = 1;
   const tw = tilesX + 2 + padT * 2;
@@ -2231,9 +2232,10 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   if (ui.showMinimap !== false) drawMinimap(ctx, world, player, cam, ui.folk);
 
   // Interact prompt, above the hearts and clear of the touch pads.
+  const flyShown = isCreative || !!ui.flyButton;
   const obstacles = ui.showTouch ? padObstacles(W, H, {
-    kids: ui.controlMode === 'kids', flying: !!player.flying, creative: isCreative,
-  }) : chromeObstacles(W, H, { creative: isCreative });
+    kids: ui.controlMode === 'kids', flying: !!player.flying, creative: flyShown,
+  }) : chromeObstacles(W, H, { creative: flyShown });
   const widthOf = (text) => Math.min(W - 16, textWidth(ctx, text) + 28);
   ctx.font = '600 12px system-ui';
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;

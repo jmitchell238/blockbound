@@ -9,6 +9,8 @@ import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
 import { recipeUnlocked, unlockedRecipes, familyOf } from './unlocks.js';
 
 export const CHEST_REACH = 6;
+/** Craft for Free: set each frame from the cheat switch. */
+export const craftRules = { free: false };
 
 /** Slot arrays of the chests close enough to craft from. */
 export function nearbyChests(world, px, py, reach = CHEST_REACH) {
@@ -34,6 +36,7 @@ export function chestCount(chests, id, exact) {
 
 export function missingFor(inv, chests, recipe, batches = 1) {
   const miss = [];
+  if (craftRules.free) return miss;
   for (const [id, n, exact] of recipe.in) {
     const have = countFor(inv, id, exact) + chestCount(chests, id, exact);
     if (have < n * batches) miss.push({ id, need: n * batches, have });
@@ -43,6 +46,7 @@ export function missingFor(inv, chests, recipe, batches = 1) {
 
 /** Most batches the materials allow, ignoring room. */
 export function materialBatches(inv, chests, recipe) {
+  if (craftRules.free) return 99;
   let max = Infinity;
   for (const [id, n, exact] of recipe.in) {
     max = Math.min(max, Math.floor((countFor(inv, id, exact) + chestCount(chests, id, exact)) / n));
@@ -54,6 +58,7 @@ const copy = (arr) => arr.map(s => (s ? { ...s } : null));
 
 /** Use up one batch's materials, pockets first. */
 export function takeMaterials(inv, chests, recipe) {
+  if (craftRules.free) return;
   for (const [id, n, exact] of recipe.in) {
     const own = Math.min(n, countFor(inv, id, exact));
     if (own) removeFor(inv, id, own, exact);

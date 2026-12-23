@@ -12,17 +12,19 @@ export const MINIMAP = { w: 104, y: 32, h: 64 };
 
 export function guideLayout(W, H, ask) {
   const landscape = W > H;
-  const menu = chromeLayout(W, H).menu;
+  const { menu, cheats } = chromeLayout(W, H, { cheats: CHROME.row });
+  // Under the row of cheat buttons, when there is one.
+  const under = cheats.length ? cheats[0].y + cheats[0].h + 6 : 0;
   let card;
   if (landscape) {
     // Between the Menu button and the minimap, above the toast.
     const left = menu.x + menu.w + 8;
     const right = W - MINIMAP.w - 8;
     const w = Math.min(460, right - left);
-    card = rect(Math.max(left, Math.min(right - w, (W - w) / 2)), 4 + CHROME.top, w, 50);
+    card = rect(Math.max(left, Math.min(right - w, (W - w) / 2)), Math.max(4 + CHROME.top, under), w, 50);
   } else {
     // Under the toast; the top row is too narrow.
-    card = rect(8, Math.max(142, menu.y + menu.h + 30), W - 16, 58);
+    card = rect(8, Math.max(142, menu.y + menu.h + 30, under), W - 16, 58);
   }
   const bh = 38;
   const by = card.y + (card.h - bh) / 2;

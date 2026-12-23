@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.140" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.141" />
   <script>
     (function () {
-      var BUILD = '1.9.140';
+      var BUILD = '1.9.141';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -144,8 +144,10 @@
   <link rel="modulepreload" href="js/render/titleScene.js" />
   <link rel="modulepreload" href="js/render/woodTones.js" />
   <link rel="modulepreload" href="js/save/characters.js" />
+  <link rel="modulepreload" href="js/save/copies.js" />
   <link rel="modulepreload" href="js/save/save.js" />
   <link rel="modulepreload" href="js/session/GameController.js" />
+  <link rel="modulepreload" href="js/session/debugActions.js" />
   <link rel="modulepreload" href="js/session/index.js" />
   <link rel="modulepreload" href="js/systems/autosave.js" />
   <link rel="modulepreload" href="js/systems/camera.js" />
@@ -155,6 +157,7 @@
   <link rel="modulepreload" href="js/textures/textures.js" />
   <link rel="modulepreload" href="js/ui/buildMenu.js" />
   <link rel="modulepreload" href="js/ui/charactersScreen.js" />
+  <link rel="modulepreload" href="js/ui/cheatPanel.js" />
   <link rel="modulepreload" href="js/ui/colorPicker.js" />
   <link rel="modulepreload" href="js/ui/controlsPage.js" />
   <link rel="modulepreload" href="js/ui/heroPicture.js" />
@@ -353,6 +356,7 @@
           <button id="btnGraphics" class="secondary" type="button">Graphics: Auto</button>
           <button id="btnKeys" class="secondary" type="button">Keyboard Controls</button>
           <button id="btnCheats" class="secondary" type="button">🎮 Cheats</button>
+          <button id="btnDebug" class="secondary" type="button">🔧 Debug</button>
           <button id="btnForceUpdate" class="secondary" type="button">↻ Fix / update game</button>
           <p class="size-hint">Stuck on an old version, or menus not working? Tap Fix / update game.</p>
           <p class="size-hint">Rotate your phone or resize the window for landscape / portrait.</p>
@@ -386,6 +390,17 @@
       </div>
     </div>
 
+    <div class="screen menu-screen hidden" data-screen="debug" id="screenDebug">
+      <div class="menu-card options-card">
+        <h2 class="menu-title">Debug</h2>
+        <div class="menu-stack">
+          <button id="btnDebugSwitch" class="secondary" type="button">Debug menu: Off</button>
+          <p class="size-hint">For testing the game. When on, a Debug button shows while playing (or press F3). The world is copied before anything is changed.</p>
+          <button id="btnDebugBack" class="ghost" type="button">← Back</button>
+        </div>
+      </div>
+    </div>
+
     <!-- SIGN TEXT EDITOR (overlay) -->
     <div class="screen menu-screen hidden" id="signPanel">
       <div class="menu-card sign-card">
@@ -397,6 +412,31 @@
           <button id="btnSignClear" class="secondary" type="button">Rub it out</button>
           <button id="btnSignCancel" class="ghost" type="button">← Cancel</button>
         </div>
+      </div>
+    </div>
+
+    <!-- CHEATS PANEL (overlay, on the play screen) -->
+    <div class="screen prefabs-panel hidden" id="cheatPanel">
+      <div class="menu-card prefabs-card cheat-card">
+        <h2 class="menu-title" id="cheatTitle">Cheats</h2>
+        <p class="panel-say" id="cheatSay" role="status" aria-live="polite"></p>
+        <div id="cheatList" class="panel-scroll"></div>
+        <div class="menu-actions">
+          <button id="btnCheatPanelBack" class="ghost" type="button">← Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEBUG MENU (overlay, filled by js/ui/debugMenu.js) -->
+    <div class="screen prefabs-panel hidden" id="debugPanel">
+      <div class="menu-card prefabs-card debug-card">
+        <div class="debug-head">
+          <h2 class="menu-title">Debug</h2>
+          <button id="btnDebugClose" class="ghost" type="button">✕ Close</button>
+        </div>
+        <div id="debugTabs" class="build-tabs" role="tablist"></div>
+        <p class="panel-say" id="debugSay" role="status" aria-live="polite"></p>
+        <div id="debugBody" class="panel-scroll"></div>
       </div>
     </div>
 
@@ -431,6 +471,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.140"></script>
+  <script type="module" src="js/main.js?v=1.9.141"></script>
 </body>
 </html>

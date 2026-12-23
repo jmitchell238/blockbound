@@ -349,7 +349,7 @@ export function useAnimal(ents, world, a, inv, player) {
       return { ok: true, msg: called + ' is happy to follow you' };
     }
     if (a.eatT > 0) return { ok: false, msg: null };
-    const need = a.need || (Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3);
+    const need = player.friendly ? 1 : a.need || (Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3);
     const taming = a.fed + 1 >= need;
     if (taming && tameCount(ents) >= MAX_TAME) {
       return { ok: false, msg: 'You have ' + MAX_TAME + ' animals. That is plenty!' };

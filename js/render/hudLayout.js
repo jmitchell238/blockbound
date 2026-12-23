@@ -94,7 +94,7 @@ export const DOWN_PAD = { right: 168, up: 160, r: 36 };
  * How the screen buttons are sized: stage scale (screen pixels per unit) and the
  * device's safe-area insets in stage units. Set by ui/playChrome.js.
  */
-export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0 };
+export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0, row: 0 };
 
 /**
  * Where each DOM screen button goes, in stage units. `cheats` is how many cheat

@@ -84,6 +84,8 @@ export function makePlayer(spawnTileX, spawnTileY) {
  * @param {number} ix horizontal intent, -1 / 0 / +1
  */
 export const BOUNCE_TILES = 5;
+/** How much harder the High Jump cheat pushes off: about twice as high. */
+const HIGH_JUMP = 1.45;
 
 /** His feet are on a trampoline. He is not thrown from a donkey, boat, rope or water. */
 function onTrampoline(world, p, roped) {
@@ -197,7 +199,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
   p.sprinting = wantSprint && !p.flying;
   // Fly is a bit faster than walk; sprint-in-fly even faster
   const flyMul = p.flying ? (wantSprint || input.sprint ? 2.1 : 1.55) : 1;
-  const speedMul = p.ride ? RIDE_SPEED : (p.sprinting ? 1.48 : 1) * flyMul;
+  const speedMul = (p.ride ? RIDE_SPEED : (p.sprinting ? 1.48 : 1) * flyMul) * (p.runBoost || 1);
   const targetVx = ix * (MOVE_SPEED * speedMul) / TILE; // tiles/sec
   const accel = p.ride ? 60 : p.flying ? 28 : (p.onGround ? 40 : 22);
   if (Math.abs(targetVx - p.vx) < accel * dt) p.vx = targetVx;
@@ -219,6 +221,10 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     p.coyote = 0;
   }
 
+  // Hopping up a step by itself stays an ordinary hop with High Jump on.
+  if (input.jump) p.hopOnly = false;
+  else if (autoHop) p.hopOnly = true;
+  const jumpVel = p.highJump && !p.hopOnly ? JUMP_VEL * HIGH_JUMP : JUMP_VEL;
   if (input.jump || autoHop) p.jumpBuf = JUMP_BUFFER;
   else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
 
@@ -272,7 +278,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     if (input.down || input.stickY > 0.3) iy = 1;
     p.vy = iy * (MOVE_SPEED * 0.7) / TILE;
     if (p.jumpBuf > 0 && !input.down) {
-      p.vy = JUMP_VEL / TILE;
+      p.vy = jumpVel / TILE;
       p.jumpBuf = 0;
       p.onGround = false;
       p.climbing = false;
@@ -290,13 +296,13 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     else p.coyote = Math.max(0, p.coyote - dt);
 
     if (p.jumpBuf > 0 && p.coyote > 0) {
-      p.vy = JUMP_VEL / TILE;
+      p.vy = jumpVel / TILE;
       p.jumpBuf = 0;
       p.coyote = 0;
       p.onGround = false;
     } else if (press && !p.airJumped && !p.onGround && !p.ride && !p.inBoat && !p.swimming
         && p.worn && p.worn[3] && p.worn[3].id === 'cloud_boots') {
-      p.vy = JUMP_VEL / TILE;
+      p.vy = jumpVel / TILE;
       p.airJumped = true;
       // Only what he drops below this spot counts, or two jumps on flat grass would hurt.
       p.airY = p.y;
@@ -353,8 +359,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     // Fall damage only after a real drop (~4+ tiles). 1–3 block hops are free.
     const dist = p.fallDist || 0;
     // Coming down from a bounce is free too, even off to the side.
-    const safeDist = p.ride ? 6 : p.bounced ? BOUNCE_TILES + 2 : 3.75; // tiles free-fall before hurt
-    if (!p.godMode && dist > safeDist && p.invuln <= 0) {
+    let safeDist = p.ride ? 6 : p.bounced ? BOUNCE_TILES + 2 : 3.75; // tiles free-fall before hurt
+    if (p.highJump) safeDist = Math.max(safeDist, BOUNCE_TILES + 3);
+    if (!p.godMode && !p.safe && !p.noFall && !p.softLand && dist > safeDist && p.invuln <= 0) {
       const dmg = Math.floor((dist - safeDist) * (p.ride ? 2.5 : 5));
       if (dmg > 0) {
         p.hp -= cutDamage(p.worn, Math.min(40, dmg)); // cap single hits
@@ -370,6 +377,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     p.fallVy = 0;
     p.fallDist = 0;
     p.bounced = false;
+    p.softLand = false;
     // Holding down stands still on it.
     if (!(input.down || input.stickY > 0.55) && onTrampoline(world, p, roped)) {
       p.vy = -Math.sqrt(2 * (GRAVITY / TILE) * (BOUNCE_TILES + 0.2));
@@ -407,7 +415,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     // sinking magma is now supposed to allow, throwing the player up and down
     // instead of letting them swim. And 18 points every 0.8s made a four-deep
     // pool unsurvivable, so it burns continuously at a rate you can escape.
-    if (!p.godMode) {
+    if (!p.godMode && !p.safe) {
       const mul = p.hazardMul == null ? 1 : p.hazardMul;
       p.hp -= LAVA_DPS * mul * dt;
       // Block idle regen while burning. On Easy the burn is 2.8 hp/s and
@@ -474,7 +482,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
     const tx = input.mineTx;
     const ty = input.mineTy;
     const dist = Math.hypot(wrapDeltaX(p.x, tx + 0.5), (p.y - p.h * 0.5) - (ty + 0.5));
-    if (dist <= REACH) {
+    if (dist <= (p.reach || REACH)) {
       const id = getTile(world, tx, ty);
       const meta = BLOCK_META[id];
       // Creative can break almost anything except bedrock/magma
@@ -484,7 +492,7 @@ export function updatePlayer(p, world, input, dt, toolPower) {
         // Keep a short minimum so dig animation always has a beat to read
         const need = p.godMode
           ? 0.16
-          : Math.max(0.22, meta.mine / Math.max(0.5, toolPower));
+          : p.fastDig ? 0.12 : Math.max(0.22, meta.mine / Math.max(0.5, toolPower));
         if (!p.mining || p.mining.tx !== wrapX(tx) || p.mining.ty !== ty) {
           p.mining = { tx: wrapX(tx), ty, progress: 0, need };
         }
@@ -748,7 +756,7 @@ export function adjacentPlaceCell(p, world, solidTx, solidTy) {
     const t = getTile(world, c.tx, c.ty);
     if (t !== BLOCK.AIR && t !== BLOCK.WATER) continue;
     const dist = Math.hypot(wrapDeltaX(p.x, c.tx + 0.5), pcy - (c.ty + 0.5));
-    if (dist > REACH) continue;
+    if (dist > (p.reach || REACH)) continue;
     return { tx: c.tx, ty: c.ty, solidTx, solidTy };
   }
   return null;
@@ -836,7 +844,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
 
   // A portal is six cells that walk through, with rules of its own.
   if (blockId === BLOCK.PORTAL) {
-    if (Math.hypot(wrapDeltaX(p.x, tx + 0.5), (p.y - p.h * 0.5) - (ty + 0.5)) > REACH) return false;
+    if (Math.hypot(wrapDeltaX(p.x, tx + 0.5), (p.y - p.h * 0.5) - (ty + 0.5)) > (p.reach || REACH)) return false;
     const at = placePortal(world, tx, ty);
     if (!at) return false;
     p.placeCooldown = 0.12;
@@ -872,7 +880,7 @@ export function tryPlace(p, world, tx, ty, blockId) {
   if (cur !== BLOCK.AIR && cur !== BLOCK.WATER) return false;
 
   const dist = Math.hypot(wrapDeltaX(p.x, placeTx + 0.5), (p.y - p.h * 0.5) - (placeTy + 0.5));
-  if (dist > REACH) return false;
+  if (dist > (p.reach || REACH)) return false;
 
   // Don't place inside the player. Things he walks straight past are fine there.
   const rel = nearestTileX(p.x, placeTx);

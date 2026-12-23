@@ -6,6 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { moduleList } from '../scripts/preload-modules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
@@ -332,7 +333,8 @@ await section('Service worker precache list', () => {
   // index.html asks for them all at once; a stale list costs a download or a stall.
   const html = read('index.html');
   const listed = [...html.matchAll(/<link rel="modulepreload" href="([^"]*)"/g)].map(x => './' + x[1]).sort();
-  const wanted = reachable.filter(f => f !== './js/main.js');
+  // Only what is imported up front: the debug menu's files are fetched when first opened.
+  const wanted = moduleList(root).map(f => './' + f);
   const absent = wanted.filter(f => !listed.includes(f));
   const extra = listed.filter((f, i) => !wanted.includes(f) || listed[i - 1] === f);
   ok(absent.length === 0 && extra.length === 0,

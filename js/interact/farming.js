@@ -127,6 +127,14 @@ function growTree(world, x, y) {
   return true;
 }
 
+/** Give every crop near px `secs` more seconds of growth. */
+export function hurryCrops(world, px, secs) {
+  const crops = world.meta && world.meta.crops;
+  for (const key in crops) {
+    if (Math.abs(wrapDeltaX(px, Number(key.split(',')[0]))) <= TEND_REACH) crops[key][0] += secs;
+  }
+}
+
 /** How far round him crops are looked after. */
 export const TEND_REACH = 48;
 
@@ -135,7 +143,7 @@ export const TEND_REACH = 48;
  * saplings, and pop any whose soil has gone.
  * @returns {{x:number, y:number, drops:Array}[]} what popped out
  */
-export function tendCrops(world, px) {
+export function tendCrops(world, px, dry = false) {
   const crops = world.meta && world.meta.crops;
   const popped = [];
   if (!crops) return popped;
@@ -148,7 +156,7 @@ export function tendCrops(world, px) {
       popped.push({ x, y, drops: uproot(world, x, y) });
       continue;
     }
-    const wet = watered(world, x, y);
+    const wet = dry ? 0 : watered(world, x, y);
     if (wet !== crops[key][2]) crops[key] = [grown(world, x, y), world.meta.clock || 0, wet];
     if (isSapling(id) && isRipe(world, x, y)) growTree(world, x, y);
   }

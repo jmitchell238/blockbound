@@ -17,6 +17,8 @@ import { getDifficulty } from '../core/difficulty.js';
 import { keyMap, changedKeys } from '../input/keys.js';
 import { cleanLook } from '../interact/look.js';
 import { ensurePlayers, takeSeat } from './characters.js';
+import { dropWorldCopies } from './copies.js';
+import { cheatDefault, DEFAULT_PINS, MAX_PINS } from '../content/cheats.js';
 
 function defaultLibrary() {
   return {
@@ -38,6 +40,8 @@ function defaultLibrary() {
     cheatsEnabled: false,
     /** Per-cheat state: { 'daytime': true, 'heal': true, 'build': true, ... } */
     cheats: {},
+    /** Debug menu switch (defaults OFF). */
+    debugEnabled: false,
     selectedWorldId: null,
     defaults: {
       difficultyId: 'normal',
@@ -424,13 +428,13 @@ export function setCheatsEnabled(value) {
 }
 
 /**
- * Get the enabled state of a specific cheat.
- * Individual cheats default ON (so flipping master on immediately shows them).
+ * Get the enabled state of a specific cheat. Buttons start ON (so flipping
+ * master on immediately shows them); switches that change play start OFF.
  * @param {string} id
  */
 export function getCheat(id) {
   const val = library.cheats && library.cheats[id];
-  return val !== false;
+  return val === undefined ? cheatDefault(id) : !!val;
 }
 
 /**
@@ -453,6 +457,31 @@ export function setCheat(id, value) {
  */
 export function isCheatActive(id) {
   return getCheatsEnabled() && getCheat(id);
+}
+
+/** The cheat buttons pinned to the play screen. */
+export function getPins() {
+  return Array.isArray(library.cheatPins) ? library.cheatPins.slice(0, MAX_PINS) : DEFAULT_PINS.slice();
+}
+
+/** Pin or unpin. False when there is no room for another. */
+export function togglePin(id) {
+  const pins = getPins();
+  const at = pins.indexOf(id);
+  if (at >= 0) pins.splice(at, 1);
+  else if (pins.length >= MAX_PINS) return false;
+  else pins.push(id);
+  library.cheatPins = pins;
+  writeLibrary();
+  return true;
+}
+
+export const getDebugEnabled = () => !!library.debugEnabled;
+
+export function setDebugEnabled(on) {
+  library.debugEnabled = !!on;
+  writeLibrary();
+  return library.debugEnabled;
 }
 
 export function getControlMode() {
@@ -629,6 +658,7 @@ export function deleteWorld(id) {
   if (idx < 0) return false;
   library.worlds.splice(idx, 1);
   removeWorldPayload(id);
+  dropWorldCopies(id);
   if (activeWorldId === id) {
     activeWorldId = library.worlds[0] ? library.worlds[0].id : null;
     library.selectedWorldId = activeWorldId;
@@ -673,19 +703,8 @@ export function persistSession(world, player, inv, timeOfDay, stats, ents, diffi
   return withHeldReturned(inv, ents, () => writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId));
 }
 
-function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
-  if (!activeWorldId) {
-    // Create a slot if somehow missing
-    createWorldEntry({
-      name: 'World',
-      seedInput: world && world.seed,
-      difficultyId: difficultyId || 'normal',
-      worldSizeId: library.defaults.worldSizeId,
-    });
-  }
-  const meta = getWorldMeta(activeWorldId);
-  if (!meta) return;
-
+/** The save text's object for the active world. */
+function makePayload(world, player, inv, timeOfDay, ents) {
   if (seats.worldId !== activeWorldId) {
     ensurePlayers(library);
     const read = readWorldPayload(activeWorldId);
@@ -693,7 +712,7 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
     seats = { worldId: activeWorldId, who: library.playerId, others: seat.others };
   }
   // `player` and `inv` are whoever played last; everyone else is under `others`.
-  const payload = {
+  return {
     world: serializeWorld(world),
     player: {
       x: player.x,
@@ -713,6 +732,46 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
     who: seats.who,
     ...(Object.keys(seats.others).length ? { others: seats.others } : {}),
   };
+}
+
+/** Exactly what saving now would write, as text, without writing it. */
+export function sessionSaveText(world, player, inv, timeOfDay, ents) {
+  return withHeldReturned(inv, ents, () => JSON.stringify(makePayload(world, player, inv, timeOfDay, ents)));
+}
+
+/**
+ * Put a spare copy back as the world's save. False when it could not be
+ * written; the save on disk is then as it was.
+ */
+export function writeRestoredSave(id, text, stats) {
+  const meta = getWorldMeta(id);
+  if (!meta) return false;
+  try {
+    localStorage.setItem(worldDataKey(id), text);
+  } catch (e) {
+    console.warn('[blockbound] restore failed (quota?)', e);
+    return false;
+  }
+  Object.assign(meta, stats, { hasData: true, saveFailed: false });
+  seats = { worldId: null, who: null, others: {} };
+  writeLibrary();
+  return true;
+}
+
+function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
+  if (!activeWorldId) {
+    // Create a slot if somehow missing
+    createWorldEntry({
+      name: 'World',
+      seedInput: world && world.seed,
+      difficultyId: difficultyId || 'normal',
+      worldSizeId: library.defaults.worldSizeId,
+    });
+  }
+  const meta = getWorldMeta(activeWorldId);
+  if (!meta) return;
+
+  const payload = makePayload(world, player, inv, timeOfDay, ents);
 
   const ok = writeWorldPayload(activeWorldId, payload);
   // Never downgrade on failure: the previous good payload is still on disk, and

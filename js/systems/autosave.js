@@ -17,7 +17,7 @@ export function updateWorldServices(s, dt) {
   const { world, player, inv, stats, ents } = s;
 
   updateParticles(s.particles, dt);
-  s.timeOfDay = (s.timeOfDay + dt / DAY_LEN) % 1;
+  s.timeOfDay = (s.timeOfDay + dt * (s.timeRate ?? 1) / DAY_LEN) % 1;
 
   // Only disturbed blocks fall, and only until they land. Nothing here depends
   // on where the player is standing.
@@ -47,6 +47,8 @@ export function tickAutosave(s, dt) {
 /** Save now. Never throws; false means nothing was written. */
 export function saveSession(s) {
   s.saveTimer = 0;
+  // Being swapped for a spare copy: writing now would undo that.
+  if (s.noSave) return false;
   let ok;
   try {
     const { world, player, inv, stats, ents } = s;

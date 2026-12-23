@@ -148,8 +148,9 @@ await section('Diamond comes from the debug list and nowhere else', async () => 
     if (e.name.endsWith('.js') && e.name !== 'materials.js' && /['"`]diamond(_[a-z]+)?['"`]/.test(fs.readFileSync(p, 'utf8'))) named.push(e.name);
   });
   walk(path.join(root, 'js'));
-  // The rarity mark shaped like a diamond is named in these two.
-  ok(named.every((f) => f === 'rarity.js' || f === 'hudDraw.js'), 'no code hands it out by name ' + named.join(' '));
+  // The rarity mark shaped like a diamond is named in two; the other two are the debug menu.
+  const allowed = ['rarity.js', 'hudDraw.js', 'debug.js', 'debugTools.js'];
+  ok(named.every((f) => allowed.includes(f)), 'no code but the debug menu hands it out by name ' + named.join(' '));
 });
 
 await section('Diamond is saved and loaded, held and worn', () => {

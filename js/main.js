@@ -9,7 +9,10 @@ import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset } from './
 import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.js';
 import { randomSeed, parseSeed } from './core/seed.js';
 import { BLOCK } from './content/blocks.js';
-import { CHEATS } from './content/cheats.js';
+import {
+  renderCheatSettings, openCheatPanel, closeCheatPanel, cheatPanelOpen, cheatPanelBack, setCheatHost, runCheat, pinButton, glyph,
+} from './ui/cheatPanel.js';
+import { applyCheats } from './session/debugActions.js';
 import { openBuildMenu } from './ui/buildMenu.js';
 import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
@@ -17,6 +20,7 @@ import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
 import { placeChrome, faceButton, setWord, syncKeyBadges, ICONS } from './ui/playChrome.js';
 import { makeControlsPage } from './ui/controlsPage.js';
+import { actionFor } from './input/keys.js';
 import { drawTitleScene } from './render/titleScene.js';
 import { makeWardrobe } from './ui/charactersScreen.js';
 import { paintLook } from './ui/heroPicture.js';
@@ -26,14 +30,14 @@ import { drawLogo, LOGO_ASPECT } from './render/logo.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
-  formatSeedDisplay, persistSession, setControlMode, getControlMode, preferKidsOnTouch,
-  getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, getCheat, setCheat, isCheatActive,
+  formatSeedDisplay, setControlMode, getControlMode, preferKidsOnTouch,
+  getPlayToggle, setPlayToggle, getCheatsEnabled, setCheatsEnabled, isCheatActive, getPins, getDebugEnabled, setDebugEnabled,
   getGraphics, setGraphics, GRAPHICS_MODES, getKeys, getAutoTool, setAutoTool, library,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
   enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pauseTap, guideTap, mapTap,
-  cheatSetDaytime, TIME_PHASES, nearestTimePhase, cheatHealFeed, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
+  debugDt, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
 
@@ -258,8 +262,10 @@ function setScreen(name) {
   if (!isPlay) syncCreativeChrome(null);
   else syncCreativeChrome(getSession());
   // cheat icons only when in play mode
-  if (!isPlay) syncCheatChrome(null);
-  else syncCheatChrome(getSession());
+  if (!isPlay) {
+    closeMenuPanels();
+    syncCheatChrome(null);
+  } else syncCheatChrome(getSession());
   // Deferred PWA update reload (never mid-game)
   if (!isPlay && window.__bbPendingReload) {
     window.__bbPendingReload = false;
@@ -394,40 +400,37 @@ function updateMuteButtons() {
 }
 
 function updateCheatsMasterUi() {
-  const on = getCheatsEnabled();
   const btn = document.getElementById('btnCheatsMaster');
-  if (btn) btn.textContent = `Cheats: ${on ? 'On' : 'Off'}`;
-  // Per-cheat buttons: when master is off, they're visibly inert (disabled).
-  const container = document.getElementById('cheatsContainer');
-  if (container) {
-    const buttons = container.querySelectorAll('button');
-    buttons.forEach(b => {
-      b.disabled = !on;
-    });
-  }
+  if (btn) btn.textContent = `Cheats: ${getCheatsEnabled() ? 'On' : 'Off'}`;
 }
 
 function renderCheatsMenu() {
   const container = document.getElementById('cheatsContainer');
-  if (!container) return;
-  container.innerHTML = '';
-  CHEATS.forEach(cheat => {
-    // Skip rendering if cheat is marked as coming soon
-    if (cheat.comingSoon) return;
+  if (container) renderCheatSettings(container, () => syncCheatChrome(getSession()));
+}
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'secondary';
-    const on = getCheat(cheat.id);
-    btn.textContent = `${cheat.name}: ${on ? 'On' : 'Off'}`;
-    btn.disabled = !getCheatsEnabled();
-    btn.addEventListener('click', () => {
-      setCheat(cheat.id);
-      renderCheatsMenu();
-      syncCheatChrome(getSession());
-    });
-    container.appendChild(btn);
+function openBuilds() {
+  openBuildMenu((id) => {
+    closePrefabsPanel();
+    beginPrefabPlacement(id);
   });
+}
+
+/** Apply a cheat change at once and redraw the buttons it affects. */
+function syncCheats() {
+  const s = getSession();
+  if (s) applyCheats(s, s.ui.creative);
+  syncCheatChrome(s);
+  syncCreativeChrome(s);
+}
+
+const cheatHost = { close: closeCheatPanel, build: openBuilds, sync: syncCheats };
+
+/** A pinned button does its thing straight from the play screen. */
+function pressPin(id) {
+  // These two need a list to pick from.
+  if (id === 'hatch' || id === 'goplace') openCheatPanel();
+  runCheat(id);
 }
 
 function closePrefabsPanel() {
@@ -890,6 +893,19 @@ function ensureListeners() {
     s.ui.creativeScroll = 0;
   });
 
+  // F3: the debug menu, only when switched on and the key is not his own.
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'F3' || screenName !== 'play' || !getDebugEnabled() || actionFor(getKeys(), 'f3')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toggleDebugMenu();
+  }, true);
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || screenName !== 'play' || !menuPanelOpen()) return;
+    closeMenuPanels();
+    e.stopImmediatePropagation();
+  }, true);
+
   // Esc shuts the builds list too.
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || screenName !== 'play') return;
@@ -983,9 +999,31 @@ function ensureListeners() {
   }, { capture: true, passive: false });
 }
 
+/** The debug menu's code, fetched the first time it is wanted. */
+let debugMenu = null;
+async function toggleDebugMenu() {
+  if (screenName !== 'play' || !getDebugEnabled()) return;
+  if (!debugMenu) debugMenu = await import('./ui/debugMenu.js');
+  if (debugMenu.debugMenuOpen()) debugMenu.closeDebugMenu();
+  else {
+    closeCheatPanel();
+    debugMenu.openDebugMenu({ sync: syncCheats });
+  }
+}
+
+/** The Cheats or Debug panel is over the game, which waits. */
+function menuPanelOpen() {
+  return cheatPanelOpen() || !!(debugMenu && debugMenu.debugMenuOpen());
+}
+
+function closeMenuPanels() {
+  closeCheatPanel();
+  if (debugMenu) debugMenu.closeDebugMenu();
+}
+
 /** A panel with its own typing or buttons is up, so game keys wait. */
 function textPanelOpen() {
-  return ['signPanel', 'prefabsPanel', 'screenChars'].some(id => !document.getElementById(id).classList.contains('hidden'));
+  return ['signPanel', 'prefabsPanel', 'screenChars', 'cheatPanel', 'debugPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
 /** Keep the real search input over the box drawn in the Creative window. */
@@ -1023,7 +1061,7 @@ function syncBlockSearch(ui) {
 function syncChromeForPanels(session) {
   const ui = session && session.ui;
   const builds = !document.getElementById('prefabsPanel').classList.contains('hidden');
-  const open = builds || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
+  const open = builds || menuPanelOpen() || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1043,7 +1081,7 @@ function syncCreativeChrome(session) {
   if (btn) btn.classList.toggle('hidden', !creative || screenName !== 'play');
   const flyBtn = document.getElementById('btnFly');
   if (flyBtn) {
-    const show = creative && screenName === 'play';
+    const show = (creative || !!(session && session.ui.flyButton)) && screenName === 'play';
     flyBtn.classList.toggle('hidden', !show);
     const flying = !!(session && session.player && session.player.flying);
     flyBtn.classList.toggle('is-on', flying);
@@ -1060,53 +1098,30 @@ function syncCheatChrome(session) {
   // Only render if we're in play mode
   if (screenName !== 'play') return;
 
-  // Render active cheat icons dynamically from the catalog
-  CHEATS.forEach(cheat => {
-    // Skip if marked as coming soon or if the cheat is not active
-    if (cheat.comingSoon || !isCheatActive(cheat.id)) return;
-
+  if (getCheatsEnabled()) {
+    for (const id of getPins()) if (isCheatActive(id)) container.appendChild(pinButton(id, pressPin));
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.className = 'icon-btn play-chrome chrome-btn cheat-icon';
+    all.id = 'cheatBtnmenu';
+    all.title = 'All the cheats';
+    all.addEventListener('mousedown', e => e.preventDefault());
+    faceButton(all, glyph('⭐'), 'Cheats');
+    all.addEventListener('click', openCheatPanel);
+    container.appendChild(all);
+  }
+  if (getDebugEnabled()) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'icon-btn play-chrome chrome-btn cheat-icon';
-    btn.id = 'cheatBtn' + cheat.id;
-    btn.title = cheat.name;
+    btn.id = 'btnDebugMenu';
+    btn.title = 'Debug menu (F3)';
     btn.addEventListener('mousedown', e => e.preventDefault());
-
-    // Wire up the cheat action based on the id
-    if (cheat.id === 'daytime') {
-      // The button doubles as the readout: it shows the time it just set, so a
-      // child can see that tapping again moves on rather than repeating.
-      const s = getSession();
-      const now = s ? TIME_PHASES[nearestTimePhase(s.timeOfDay)] : null;
-      if (now) showPhase(btn, now);
-      btn.addEventListener('click', () => {
-        const phase = cheatSetDaytime();
-        if (phase) {
-          showPhase(btn, phase);
-          btn.title = phase.name;
-        }
-      });
-    } else if (cheat.id === 'heal') {
-      faceButton(btn, ICONS.heart, 'Heal');
-      btn.addEventListener('click', () => cheatHealFeed());
-    } else if (cheat.id === 'build') {
-      faceButton(btn, ICONS.house, 'Build');
-      btn.addEventListener('click', () => {
-        openBuildMenu((id) => {
-          closePrefabsPanel();
-          beginPrefabPlacement(id);
-        });
-      });
-    }
-
+    faceButton(btn, glyph('🔧'), 'Debug');
+    btn.addEventListener('click', toggleDebugMenu);
     container.appendChild(btn);
-  });
+  }
   placeChrome(cv);
-}
-
-/** The clock button shows the time it last set. */
-function showPhase(btn, phase) {
-  faceButton(btn, ICONS[phase.id], phase.name);
 }
 
 function resetInput() {
@@ -1291,7 +1306,9 @@ function frameBody(now) {
     if (s && s.ui.lookOpen && !wardrobe.isOpen) openWardrobeInPlay(s);
     wardrobe.tick(now);
     try {
-      if (s && !wardrobe.isOpen) gameUpdate(dt);
+      // The Cheats and Debug panels hold the game; Step still moves it one frame.
+      const gdt = s ? debugDt(s, menuPanelOpen() ? 0 : dt) : 0;
+      if (s && !wardrobe.isOpen && gdt > 0) gameUpdate(gdt);
     } catch (err) {
       console.error('[blockbound] update error', err);
       if (s && s.ui) {
@@ -1311,8 +1328,10 @@ function frameBody(now) {
         ctx.fillRect(0, 0, W, H);
       } catch (_) {}
       try {
-        if (s) gameRender(ctx);
-        else drawMenuBackdrop(ctx, now);
+        if (s) {
+          gameRender(ctx);
+          if (s.dbg && s.dbg.draw) s.dbg.draw(ctx, s);
+        } else drawMenuBackdrop(ctx, now);
       } catch (err) {
         console.error('[blockbound] render error', err);
         try {
@@ -1458,15 +1477,28 @@ function wireUI() {
   document.getElementById('btnKeysReset').addEventListener('click', () => controlsPage.reset());
   document.getElementById('btnKeysBack').addEventListener('click', showOptions);
 
+  const debugSwitch = document.getElementById('btnDebugSwitch');
+  const debugUi = () => { debugSwitch.textContent = `Debug menu: ${getDebugEnabled() ? 'On' : 'Off'}`; };
+  document.getElementById('btnDebug').addEventListener('click', () => { debugUi(); setScreen('debug'); });
+  document.getElementById('btnDebugBack').addEventListener('click', showOptions);
+  debugSwitch.addEventListener('click', () => {
+    setDebugEnabled(!getDebugEnabled());
+    debugUi();
+    // Off puts everything it was doing back to normal.
+    const s = getSession();
+    if (s && !getDebugEnabled()) s.dbg = null;
+  });
   document.getElementById('btnCheats').addEventListener('click', showCheats);
   document.getElementById('btnCheatsBack').addEventListener('click', showOptions);
 
+  setCheatHost(cheatHost);
   document.getElementById('btnCheatsMaster').addEventListener('click', () => {
     setCheatsEnabled();
     updateCheatsMasterUi();
     renderCheatsMenu();
-    syncCheatChrome(getSession());
+    syncCheats();
   });
+  document.getElementById('btnCheatPanelBack').addEventListener('click', cheatPanelBack);
 
   document.getElementById('btnClosePrefabs').addEventListener('click', () => {
     closePrefabsPanel();
@@ -1552,13 +1584,7 @@ function wireUI() {
 
   bindPlayChrome('btnMenu', () => {
     const s = getSession();
-    if (s) {
-      try {
-        persistSession(
-          s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId
-        );
-      } catch (_) {}
-    }
+    if (s) saveSession(s);
     showWorlds();
   });
   bindPlayChrome('btnCraft', () => {

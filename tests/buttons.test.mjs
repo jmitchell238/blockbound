@@ -59,7 +59,7 @@ await section('Buttons at every size (creative, with cheats)', async () => {
     const { context, page, errors } = await open(touchDevice(w, h), { creative: true });
     await frames(page);
     const r = await placement(page);
-    ok(r.count === 10 && r.bad.length === 0 && !errors.length,
+    ok(r.count === 11 && r.bad.length === 0 && !errors.length,
       `${w}x${h}: ${r.count} buttons, ${r.size.toFixed(0)}px, clear (${r.bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/creative-${w}x${h}.png` });
     await context.close();

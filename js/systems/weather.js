@@ -17,9 +17,16 @@ export function updateWeather(s, dt) {
   // kind fades out before the new one starts.
   const here = PRECIP[world.biome[wrapX(Math.floor(player.x))]] || 'rain';
   if (!ui.precip || ui.weather <= FAINT) ui.precip = here;
-  const target = ui.precip === here && here !== 'none' && dayAmt > 0.2 && rainWave > 0.55
+  let target = ui.precip === here && here !== 'none' && dayAmt > 0.2 && rainWave > 0.55
     ? Math.min(1, (rainWave - 0.55) * 3) : 0;
-  const step = dt * EASE;
+  let step = dt * EASE;
+  // Chosen by a cheat or the debug menu: there at once.
+  const set = (s.dbg && s.dbg.weather) || s.weatherSet;
+  if (set) {
+    if (set.kind !== 'clear') ui.precip = set.kind;
+    target = set.strength;
+    step = 1;
+  }
   ui.weather += Math.max(-step, Math.min(step, target - ui.weather));
   // Blue splashes are rain; snow is left to the renderer.
   if (ui.precip === 'rain' && ui.weather > 0.3 && Math.random() < dt * 20) {

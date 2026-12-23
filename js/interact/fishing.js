@@ -154,8 +154,8 @@ export function rollCatch(f, stock, rand = Math.random) {
  * Put the catch in the bag and wear the rod by one. `rest` is what did not fit,
  * for the caller to leave at his feet. `worn` is 'broke', 'replaced' or null.
  */
-export function landCatch(inv, f, got) {
+export function landCatch(inv, f, got, noWear) {
   const rest = addItem(inv, got.id, got.count);
-  const worn = wearTool(inv, { arr: inv.hotbar, i: f.at, slot: f.rod });
+  const worn = noWear ? null : wearTool(inv, { arr: inv.hotbar, i: f.at, slot: f.rod });
   return { rest, worn };
 }

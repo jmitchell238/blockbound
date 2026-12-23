@@ -55,6 +55,7 @@ export function placeChrome(canvas) {
   });
 
   const cheats = [...document.querySelectorAll('#cheatsChrome .cheat-icon')];
+  CHROME.row = cheats.length;
   const L = chromeLayout(W, H, { cheats: cheats.length });
   const layer = document.getElementById('playChrome');
   if (layer) layer.style.setProperty('--btn', (L.size * scale).toFixed(1) + 'px');
