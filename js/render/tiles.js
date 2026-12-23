@@ -8,6 +8,7 @@
  */
 import { BLOCK, BLOCK_META, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
+import { ORES } from '../content/materials.js';
 import { paintEastWall } from './eastArt.js';
 import { TONES } from './woodTones.js';
 
@@ -464,7 +465,7 @@ function paintBedrock(c) {
  * Chunky nuggets set into the stone patch. They stay inside their own tile so
  * an ore tile next to plain stone never shows a nugget sliced in half.
  */
-function paintOre(c, seed, tones) {
+export function paintOre(c, seed, tones) {
   paintStone(c);
   const rng = seededRng(seed);
   const layouts = [
@@ -529,9 +530,7 @@ function nugget(c, rng, x, y, r, t) {
 
 export const ORE_TONES = {
   [BLOCK.COAL]: { base: '#2f313a', light: '#565a69', shade: '#1b1c23', line: '#121318', glint: '#c9d2ea' },
-  [BLOCK.IRON]: { base: '#d8a284', light: '#f6cdb0', shade: '#ab735c', line: '#6b4334', glint: '#fff1e6' },
-  [BLOCK.GOLD]: { base: '#ffcb2e', light: '#ffe879', shade: '#dd9612', line: '#8a5a0a', glint: '#ffffff' },
-  [BLOCK.COPPER]: { base: '#df7136', light: '#ff9e5e', shade: '#a8481f', line: '#6e2c12', glint: '#ffd9bd', fleck: '#4fbf9c' },
+  ...Object.fromEntries(ORES.map(m => [m.ore.block, m.ore.tones])),
 };
 
 function cracks(c, rng, list) {
@@ -623,9 +622,7 @@ const PAINTERS = {
   [BLOCK.BRICK]: paintBrick,
   [BLOCK.BEDROCK]: paintBedrock,
   [BLOCK.COAL]: (c) => paintOre(c, 101, ORE_TONES[BLOCK.COAL]),
-  [BLOCK.IRON]: (c) => paintOre(c, 103, ORE_TONES[BLOCK.IRON]),
-  [BLOCK.GOLD]: (c) => paintOre(c, 107, ORE_TONES[BLOCK.GOLD]),
-  [BLOCK.COPPER]: (c) => paintOre(c, 109, ORE_TONES[BLOCK.COPPER]),
+  ...Object.fromEntries(ORES.map(m => [m.ore.block, (c) => paintOre(c, m.ore.seed || 95 + m.ore.block, ORE_TONES[m.ore.block])])),
   [BLOCK.MAGMA]: paintMagma,
   [BLOCK.LAVA]: paintLava,
   magmaGlow: paintMagmaGlow,

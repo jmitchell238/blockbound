@@ -1,17 +1,33 @@
 import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, inWood, woodOf } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
+import { MATERIALS, ORES, TOOL_KINDS, PIECES } from './materials.js';
 
 /** Furnace smelts (ore → ingot). Needs coal fuel in inventory when crafting at furnace. */
 export const SMELTS = [
-  { in: BLOCK.IRON, out: 'iron_ingot', fuel: BLOCK.COAL },
-  { in: BLOCK.GOLD, out: 'gold_ingot', fuel: BLOCK.COAL },
-  { in: BLOCK.COPPER, out: 'copper_ingot', fuel: BLOCK.COAL },
+  ...ORES.map(m => ({ in: m.ore.block, out: m.item, fuel: BLOCK.COAL })),
   { in: BLOCK.SAND, out: BLOCK.GLASS, fuel: BLOCK.COAL, outCount: 1 },
   { in: BLOCK.CLAY, out: BLOCK.BRICK, fuel: BLOCK.COAL, outCount: 1 },
 ];
 
 /** An ingredient that must be just that wood, not any. */
 const OWN = true;
+
+/** How many of its material each thing takes, and how many sticks. */
+const TOOL_COST = { pick: [3, 2], axe: [3, 2], shovel: [1, 2], sword: [2, 1] };
+const ARMOUR_COST = { helmet: 4, chestplate: 6, leggings: 5, boots: 3 };
+const stationOf = (m, kind) => (m.craft.station && m.craft.station[kind]) || 'workbench';
+
+/** A material's tool recipes: at the plain bench, or those that want a better one. */
+const toolRecipes = (better) => MATERIALS.filter(m => m.craft && m.tools).flatMap(m =>
+  Object.keys(TOOL_KINDS).filter(k => m.tools[k] && (stationOf(m, k) !== 'workbench') === better).map(k => ({
+    id: m.id + '_' + k, name: m.name + ' ' + TOOL_KINDS[k], station: stationOf(m, k),
+    in: [[m.craft.from, TOOL_COST[k][0]], ['stick', TOOL_COST[k][1]]], out: [m.id + '_' + k, 1],
+  })));
+
+const armourRecipes = () => MATERIALS.filter(m => m.craft && m.armour).flatMap(m => PIECES.map(p => ({
+  id: m.id + '_' + p, name: m.name + ' ' + p[0].toUpperCase() + p.slice(1),
+  station: 'workbench', in: [[m.craft.from, ARMOUR_COST[p]]], out: [m.id + '_' + p, 1],
+})));
 
 /** Crafting recipes. station: 'hand' | 'workbench' | 'bench2' | 'bench3' | 'furnace' | 'cook' (campfire or furnace).
  * bench2 and bench3 need a Workbench of that level or higher. */
@@ -54,23 +70,8 @@ export const RECIPES = [
   { id: 'fishing_rod', name: 'Fishing Rod', station: 'workbench', in: [['wool', 2], ['stick', 3]], out: ['fishing_rod', 1] },
   { id: 'bucket', name: 'Bucket', station: 'workbench', in: [['iron_ingot', 3]], out: ['bucket', 1] },
   { id: 'bucket_water', name: 'Water Bucket', station: 'hand', in: [], out: ['bucket_water', 1], hidden: true },
-  { id: 'wood_pick', name: 'Wood Pickaxe', station: 'workbench', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: ['wood_pick', 1] },
-  { id: 'wood_axe', name: 'Wood Axe', station: 'workbench', in: [[BLOCK.PLANKS, 3], ['stick', 2]], out: ['wood_axe', 1] },
-  { id: 'wood_shovel', name: 'Wood Shovel', station: 'workbench', in: [[BLOCK.PLANKS, 1], ['stick', 2]], out: ['wood_shovel', 1] },
-  { id: 'wood_sword', name: 'Wood Sword', station: 'workbench', in: [[BLOCK.PLANKS, 2], ['stick', 1]], out: ['wood_sword', 1] },
-  { id: 'stone_pick', name: 'Stone Pickaxe', station: 'workbench', in: [[BLOCK.STONE, 3], ['stick', 2]], out: ['stone_pick', 1] },
-  { id: 'stone_axe', name: 'Stone Axe', station: 'workbench', in: [[BLOCK.STONE, 3], ['stick', 2]], out: ['stone_axe', 1] },
-  { id: 'stone_shovel', name: 'Stone Shovel', station: 'workbench', in: [[BLOCK.STONE, 1], ['stick', 2]], out: ['stone_shovel', 1] },
-  { id: 'stone_sword', name: 'Stone Sword', station: 'workbench', in: [[BLOCK.STONE, 2], ['stick', 1]], out: ['stone_sword', 1] },
-  { id: 'iron_pick', name: 'Iron Pickaxe', station: 'workbench', in: [['iron_ingot', 3], ['stick', 2]], out: ['iron_pick', 1] },
-  { id: 'iron_axe', name: 'Iron Axe', station: 'workbench', in: [['iron_ingot', 3], ['stick', 2]], out: ['iron_axe', 1] },
-  { id: 'iron_shovel', name: 'Iron Shovel', station: 'workbench', in: [['iron_ingot', 1], ['stick', 2]], out: ['iron_shovel', 1] },
-  { id: 'iron_sword', name: 'Iron Sword', station: 'workbench', in: [['iron_ingot', 2], ['stick', 1]], out: ['iron_sword', 1] },
-  { id: 'gold_pick', name: 'Gold Pickaxe', station: 'workbench', in: [['gold_ingot', 3], ['stick', 2]], out: ['gold_pick', 1] },
-  ...['copper', 'iron', 'gold'].flatMap(m => [['helmet', 4], ['chestplate', 6], ['leggings', 5], ['boots', 3]].map(([p, n]) => ({
-    id: m + '_' + p, name: m[0].toUpperCase() + m.slice(1) + ' ' + p[0].toUpperCase() + p.slice(1),
-    station: 'workbench', in: [[m + '_ingot', n]], out: [m + '_' + p, 1],
-  }))),
+  ...toolRecipes(false),
+  ...armourRecipes(),
   { id: 'grapple_hook', name: 'Grappling Hook', station: 'workbench', in: [['iron_ingot', 4], ['wool', 3]], out: ['grapple_hook', 1] },
   { id: 'glow_helmet', name: 'Glow Helmet', station: 'workbench', in: [['gold_ingot', 1], [BLOCK.LANTERN, 1], ['copper_ingot', 4]], out: ['glow_helmet', 1] },
   { id: 'cloud_boots', name: 'Cloud Boots', station: 'workbench', in: [['gold_ingot', 2], ['wool', 6]], out: ['cloud_boots', 1] },
@@ -81,9 +82,7 @@ export const RECIPES = [
   { id: 'pie', name: 'Pumpkin Pie', station: 'cook', in: [['pumpkin', 1], ['wheat', 2]], out: ['pie', 1] },
   { id: 'cooked_egg', name: 'Cooked Egg', station: 'cook', in: [['egg', 1]], out: ['cooked_egg', 1] },
   { id: 'cooked_fish', name: 'Cooked Fish', station: 'cook', in: [['fish', 1]], out: ['cooked_fish', 1] },
-  { id: 'smelt_iron', name: 'Iron Ingot', station: 'furnace', in: [[BLOCK.IRON, 1], [BLOCK.COAL, 1]], out: ['iron_ingot', 1] },
-  { id: 'smelt_gold', name: 'Gold Ingot', station: 'furnace', in: [[BLOCK.GOLD, 1], [BLOCK.COAL, 1]], out: ['gold_ingot', 1] },
-  { id: 'smelt_copper', name: 'Copper Ingot', station: 'furnace', in: [[BLOCK.COPPER, 1], [BLOCK.COAL, 1]], out: ['copper_ingot', 1] },
+  ...ORES.map(m => ({ id: 'smelt_' + m.id, name: m.name + ' Ingot', station: 'furnace', in: [[m.ore.block, 1], [BLOCK.COAL, 1]], out: [m.item, 1] })),
   { id: 'glass', name: 'Glass', station: 'furnace', in: [[BLOCK.SAND, 1], [BLOCK.COAL, 1]], out: [BLOCK.GLASS, 1] },
   { id: 'brick', name: 'Brick', station: 'furnace', in: [[BLOCK.CLAY, 1], [BLOCK.COAL, 1]], out: [BLOCK.BRICK, 1] },
   { id: 'sandstone', name: 'Sandstone', station: 'hand', in: [[BLOCK.SAND, 1]], out: [BLOCK.SANDSTONE, 1] },
@@ -117,9 +116,7 @@ export const RECIPES = [
     in: [[BLOCK.GLASS, 2], [c.from, 1]], out: [BLOCK.RED_GLASS + i, 2] })),
   { id: 'lamp_post', name: 'Lamp Post', station: 'bench2', in: [['iron_ingot', 1], [BLOCK.TORCH, 1], [BLOCK.STONE, 2]], out: [BLOCK.LAMP_POST, 1] },
   { id: 'trampoline', name: 'Trampoline', station: 'bench2', in: [['copper_ingot', 2], ['wool', 3], [BLOCK.PLANKS, 2]], out: [BLOCK.TRAMPOLINE, 1] },
-  { id: 'gold_axe', name: 'Gold Axe', station: 'bench3', in: [['gold_ingot', 3], ['stick', 2]], out: ['gold_axe', 1] },
-  { id: 'gold_shovel', name: 'Gold Shovel', station: 'bench3', in: [['gold_ingot', 1], ['stick', 2]], out: ['gold_shovel', 1] },
-  { id: 'gold_sword', name: 'Gold Sword', station: 'bench3', in: [['gold_ingot', 2], ['stick', 1]], out: ['gold_sword', 1] },
+  ...toolRecipes(true),
   { id: 'firework', name: 'Firework ×4', station: 'bench3', in: [['copper_ingot', 1], [BLOCK.COAL, 1], ['stick', 1]], out: ['firework', 4] },
 ];
 

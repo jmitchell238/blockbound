@@ -6,7 +6,8 @@
  */
 import { SEED_ITEMS } from '../content/crops.js';
 import { BLOCK, oakOf, variantsOf } from '../content/blocks.js';
-import { TOOLS, FOOD } from '../content/tools.js';
+import { TOOLS, FOOD, DEBUG_ITEMS } from '../content/tools.js';
+import { MATERIALS } from '../content/materials.js';
 import { WALL_ITEMS } from '../content/walls.js';
 import { SPAWN_EGG_IDS } from '../content/spawneggs.js';
 import { addItem } from '../inventory/inventory.js';
@@ -164,12 +165,12 @@ export function creativeCatalog() {
     out.push(id, ...variantsOf(id));
   }
   for (const id of Object.keys(TOOLS)) {
-    if (id === 'hand') continue;
+    if (id === 'hand' || DEBUG_ITEMS.includes(id)) continue;
     out.push(id);
   }
   for (const id of Object.keys(FOOD)) out.push(id);
   const extras = [
-    'stick', 'iron_ingot', 'gold_ingot', 'copper_ingot',
+    'stick', ...MATERIALS.filter(m => m.item && !m.debugOnly).map(m => m.item),
     'boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework',
     ...SEED_ITEMS, 'wheat', 'pumpkin', 'wool', 'egg',
     ...WALL_ITEMS,

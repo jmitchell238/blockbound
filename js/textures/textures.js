@@ -1,5 +1,6 @@
 import { BLOCK, BLOCK_META, isLeaves, oakOf, variantsOf } from '../content/blocks.js';
 import { TILE_PX, paintFace, makeCanvas } from '../render/tiles.js';
+import { ORES } from '../content/materials.js';
 
 /**
  * Texture atlas loader + softer cube bake (less harsh outlines/seams).
@@ -9,7 +10,7 @@ const TEX_SIZE = TILE_PX;
 /** Blocks that get a painted face. Furniture ids are drawn by the renderer. */
 const PAINTED_IDS = [
   BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.WOOD, BLOCK.LEAVES, BLOCK.COAL,
-  BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.LAVA, BLOCK.BEDROCK, BLOCK.WATER, BLOCK.SNOW,
+  ...ORES.map(m => m.ore.block), BLOCK.LAVA, BLOCK.BEDROCK, BLOCK.WATER, BLOCK.SNOW,
   BLOCK.CLAY, BLOCK.LADDER, BLOCK.TORCH, BLOCK.WORKBENCH, BLOCK.PLANKS, BLOCK.GLASS,
   BLOCK.BRICK, BLOCK.MAGMA, BLOCK.SANDSTONE,
   BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,

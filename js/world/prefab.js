@@ -13,6 +13,7 @@ import { tileKey } from '../content/items.js';
 import { getTile, getWall, setTile, setWall, wrapX, markLightDirty, flushLight } from './index.js';
 import { isTreeTrunk, collectWood, NEIGHBOURS } from './trees.js';
 import { bodyFits } from './shapes.js';
+import { ORES } from '../content/materials.js';
 
 /**
  * How far from the ground a tap still counts as "put it here on the ground".
@@ -34,7 +35,7 @@ const REACH = 4;
 const TILE_META = ['openDoors', 'signText', 'crops', 'pots', 'torchFacing', 'lanternMode', 'liquid'];
 
 const TERRAIN = new Set([BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY, BLOCK.COAL,
-  BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.SANDSTONE, BLOCK.MOSS]);
+  ...ORES.map(m => m.ore.block), BLOCK.SANDSTONE, BLOCK.MOSS]);
 const GROWTH = (id) => isLeaves(id) || isFlora(id) || id === BLOCK.BAMBOO || id === BLOCK.CACTUS || id === BLOCK.VINE;
 
 /** A tile the world grew by itself, safe to clear. */

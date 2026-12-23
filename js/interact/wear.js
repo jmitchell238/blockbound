@@ -3,7 +3,7 @@ import { TOOLS, isArmour } from '../content/tools.js';
 
 export const WORN_SIZE = 4;                 // hat, top, trousers, boots
 const PER_SHIELD = 0.04;
-const MAX_SHIELDS = 12;                     // under half, whatever is added later
+const MAX_SHIELDS = 16;                     // a full diamond set; never much over half
 const LOW = 0.15;
 
 const REFUSE = [

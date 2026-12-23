@@ -1077,10 +1077,13 @@ function legPlate(ctx, at, far) {
   ctx.lineTo(t.x - nx, t.y - ny);
   ctx.stroke();
   if (far) return;
-  ctx.fillStyle = m.light;
-  ctx.beginPath();
-  ctx.arc(k.x + 0.012, k.y - 0.012, 0.014, 0, TAU);
-  ctx.fill();
+  if (m.gem) jewel(ctx, m, k.x + 0.012, k.y, 0.026);
+  else {
+    ctx.fillStyle = m.light;
+    ctx.beginPath();
+    ctx.arc(k.x + 0.012, k.y - 0.012, 0.014, 0, TAU);
+    ctx.fill();
+  }
 }
 
 /** Drawn inside the torso's own frame, over the shirt. */
@@ -1111,6 +1114,7 @@ function chestPlate(ctx, lx) {
   ctx.moveTo(-0.075 * lx + 0.004, -0.13);
   ctx.quadraticCurveTo(-0.078 * lx + 0.004, -0.2, -0.042 * lx + 0.004, -0.222);
   ctx.stroke();
+  if (m.gem) jewel(ctx, m, 0.05, -0.15, 0.036);
 }
 
 function shoulderPlate(ctx, s, e, far) {
@@ -1136,11 +1140,36 @@ function drawHelmet(ctx, m) {
     Q(-0.66, -0.1, -0.68, 0.3);
     Q(-1.0, 0.44, -1.36, 0.28);
   }), m.base);
-  headLine(ctx, m.shade, 0.026, (M, Q) => {
-    M(1.18, -0.53); Q(0.4, -0.76, -0.56, -0.52); Q(-0.8, -0.2, -0.82, 0.26);
+  // The brim band and its rivets, as on the helmet's picture.
+  headLine(ctx, m.shade, 0.038, (M, Q) => {
+    M(1.17, -0.55); Q(0.4, -0.8, -0.56, -0.55); Q(-0.82, -0.2, -0.86, 0.26);
   });
-  headLine(ctx, m.deep, 0.024, (M, Q) => { M(-0.12, -1.55); Q(0.3, -1.2, 0.3, -0.68); });
-  headLine(ctx, m.light, 0.03, (M, Q) => { M(-1.05, -0.62); Q(-0.9, -1.24, -0.36, -1.36); });
+  headLine(ctx, m.deep, 0.024, (M, Q) => { M(-0.12, -1.55); Q(0.3, -1.2, 0.3, -0.72); });
+  headLine(ctx, m.light, 0.032, (M, Q) => { M(-1.05, -0.62); Q(-0.9, -1.24, -0.36, -1.36); });
+  ctx.fillStyle = m.light;
+  for (const [x, y] of [[0.86, -0.66], [-0.2, -0.66], [-0.76, -0.28]]) {
+    ctx.beginPath();
+    ctx.arc(x * R, y * R, 0.009, 0, TAU);
+    ctx.fill();
+  }
+  if (m.gem) jewel(ctx, m, 0.55 * R, -0.98 * R, 0.036);
+}
+
+/** A cut stone, only on armor made of a gem. */
+function jewel(ctx, m, x, y, r) {
+  const stone = new Path2D();
+  stone.moveTo(x, y - r);
+  stone.lineTo(x + r * 0.85, y);
+  stone.lineTo(x, y + r);
+  stone.lineTo(x - r * 0.85, y);
+  stone.closePath();
+  paint(ctx, stone, m.shade, LINE * 0.6);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * 0.8);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x - r * 0.65, y);
+  ctx.fill();
 }
 
 function drawHat(ctx, hat, colour) {

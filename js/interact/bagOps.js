@@ -1,6 +1,7 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
 import { SHAPE_MATS, BLOCK, isDecor, oakOf } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
+import { MATERIALS as KINDS_OF_STUFF, ORES } from '../content/materials.js';
 import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
@@ -8,7 +9,8 @@ import { isWallItem } from '../content/walls.js';
 import { SPAWN_EGGS, isSpawnEgg } from '../content/spawneggs.js';
 import { isSeed } from '../content/crops.js';
 
-const MATERIALS = ['stick', 'iron_ingot', 'gold_ingot', 'copper_ingot'];
+const INGOTS = KINDS_OF_STUFF.filter(m => m.item);
+const MATERIALS = ['stick', ...INGOTS.map(m => m.item)];
 
 function sortGroup(id) {
   if (isArmour(id)) return 1.5;
@@ -210,26 +212,21 @@ const BLOCK_USES = {
   bucket_milk: 'Drink it and keep the bucket',
   [BLOCK.PORTAL]: 'Jump between your portals',
   [BLOCK.COAL]: 'Fuel for torches and furnaces',
-  [BLOCK.IRON]: 'Melt it in a Furnace',
-  [BLOCK.GOLD]: 'Melt it in a Furnace',
-  [BLOCK.COPPER]: 'Melt it in a Furnace',
+  ...Object.fromEntries(ORES.map(m => [m.ore.block, 'Melt it in a Furnace'])),
   heart_crystal: 'Use it for one more heart',
   stick: 'Used to make tools',
-  iron_ingot: 'Used to make tools',
-  gold_ingot: 'Used to make tools',
-  copper_ingot: 'Used to make armor',
+  ...Object.fromEntries(INGOTS.map(m => [m.item, m.tools ? 'Used to make tools' : 'Used to make armor'])),
   boat: 'Float across water',
   fish: 'Cook it at a campfire',
   bucket: 'Scoops up water',
   bucket_water: 'Pour water out',
 };
 
-const TOOL_USES = {
-  wood_pick: 'Digs stone', stone_pick: 'Digs stone and iron',
-  iron_pick: 'Digs stone, iron and gold', gold_pick: 'Digs very fast',
-  gold_axe: 'Chops very fast', gold_shovel: 'Digs dirt very fast', gold_sword: 'A very strong sword',
-  fishing_rod: 'Tap water to fish',
-};
+const TOOL_USES = { fishing_rod: 'Tap water to fish' };
+for (const m of KINDS_OF_STUFF) {
+  if (m.pickUse) TOOL_USES[m.id + '_pick'] = m.pickUse;
+  for (const [kind, use] of Object.entries(m.uses || {})) TOOL_USES[m.id + '_' + kind] = use;
+}
 
 /** One short, plain line about an item. */
 export function itemInfo(slot) {

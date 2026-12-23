@@ -1,4 +1,5 @@
 import { BLOCK, COLORS, BENCHES, variantsOf } from './blocks.js';
+import { MATERIALS, TOOL_KINDS, PIECES, gearIds } from './materials.js';
 
 const everyWood = (ids) => ids.flatMap(id => [id, ...variantsOf(id)]);
 
@@ -21,24 +22,24 @@ const AXE_BONUS = [...TOOL_BLOCKS.axe, ...everyWood([BLOCK.FENCE]), BLOCK.LEAVES
 /** Tool power multiplies mining speed. Weapons also have damage + reach. */
 export const TOOLS = {
   hand:      { id: 'hand', name: 'Hands', power: 1, durability: Infinity, damage: 9, reach: 1.65 },
-  wood_pick: { id: 'wood_pick', name: 'Wood Pickaxe', power: 2.2, durability: 80, mineBonus: TOOL_BLOCKS.pick, damage: 6, reach: 1.5 },
-  stone_pick:{ id: 'stone_pick', name: 'Stone Pickaxe', power: 3.5, durability: 160, mineBonus: TOOL_BLOCKS.pick, damage: 7, reach: 1.5 },
-  iron_pick: { id: 'iron_pick', name: 'Iron Pickaxe', power: 5.5, durability: 320, mineBonus: TOOL_BLOCKS.pick, damage: 8, reach: 1.5 },
-  gold_pick: { id: 'gold_pick', name: 'Gold Pickaxe', power: 7.5, durability: 200, mineBonus: TOOL_BLOCKS.pick, damage: 7, reach: 1.5 },
-  wood_axe:  { id: 'wood_axe', name: 'Wood Axe', power: 2.5, durability: 80, mineBonus: AXE_BONUS, damage: 7, reach: 1.5 },
-  stone_axe: { id: 'stone_axe', name: 'Stone Axe', power: 3.8, durability: 160, mineBonus: AXE_BONUS, damage: 8, reach: 1.5 },
-  iron_axe:  { id: 'iron_axe', name: 'Iron Axe', power: 5.2, durability: 300, mineBonus: AXE_BONUS, damage: 9, reach: 1.5 },
-  wood_shovel:  { id: 'wood_shovel', name: 'Wood Shovel', power: 2.0, durability: 70, mineBonus: TOOL_BLOCKS.shovel, damage: 5, reach: 1.5, shovel: true },
-  stone_shovel: { id: 'stone_shovel', name: 'Stone Shovel', power: 3.2, durability: 140, mineBonus: TOOL_BLOCKS.shovel, damage: 6, reach: 1.5, shovel: true },
-  iron_shovel:  { id: 'iron_shovel', name: 'Iron Shovel', power: 4.8, durability: 280, mineBonus: TOOL_BLOCKS.shovel, damage: 7, reach: 1.5, shovel: true },
-  // Gold: quicker than iron, but it wears out sooner.
-  gold_axe:  { id: 'gold_axe', name: 'Gold Axe', power: 7.2, durability: 190, mineBonus: AXE_BONUS, damage: 10, reach: 1.5 },
-  gold_shovel: { id: 'gold_shovel', name: 'Gold Shovel', power: 6.6, durability: 170, mineBonus: TOOL_BLOCKS.shovel, damage: 7, reach: 1.5, shovel: true },
-  gold_sword:  { id: 'gold_sword', name: 'Gold Sword', power: 1.5, durability: 220, damage: 27, reach: 2.3, weapon: true },
-  wood_sword:  { id: 'wood_sword', name: 'Wood Sword', power: 1.2, durability: 100, damage: 12, reach: 2.0, weapon: true },
-  stone_sword: { id: 'stone_sword', name: 'Stone Sword', power: 1.3, durability: 180, damage: 16, reach: 2.1, weapon: true },
-  iron_sword:  { id: 'iron_sword', name: 'Iron Sword', power: 1.4, durability: 350, damage: 22, reach: 2.25, weapon: true },
 };
+
+// Every material's tools, a kind at a time (that is their order in the catalog).
+const BONUS = { pick: TOOL_BLOCKS.pick, axe: AXE_BONUS, shovel: TOOL_BLOCKS.shovel };
+for (const [kind, word] of Object.entries(TOOL_KINDS)) {
+  for (const m of MATERIALS) {
+    const stats = m.tools && m.tools[kind];
+    if (!stats) continue;
+    const id = m.id + '_' + kind;
+    const [power, durability, damage, reach = 1.5] = stats;
+    const t = TOOLS[id] = { id, name: m.name + ' ' + word, power, durability, damage, reach };
+    if (BONUS[kind]) t.mineBonus = BONUS[kind];
+    if (kind === 'shovel') t.shovel = true;
+    if (kind === 'sword') t.weapon = true;
+    // Extra quickness through timber for the two plainest axes.
+    if (kind === 'axe' && m.chops) t.chops = m.chops;
+  }
+}
 
 /** Food: eat with F when selected. hunger restore + optional heal. */
 export const FOOD = {
@@ -58,22 +59,6 @@ export const FOOD = {
 
 export const ITEM_NAMES = {
   stick: 'Stick',
-  wood_pick: 'Wood Pickaxe',
-  stone_pick: 'Stone Pickaxe',
-  iron_pick: 'Iron Pickaxe',
-  gold_pick: 'Gold Pickaxe',
-  wood_axe: 'Wood Axe',
-  stone_axe: 'Stone Axe',
-  iron_axe: 'Iron Axe',
-  wood_shovel: 'Wood Shovel',
-  stone_shovel: 'Stone Shovel',
-  iron_shovel: 'Iron Shovel',
-  wood_sword: 'Wood Sword',
-  stone_sword: 'Stone Sword',
-  iron_sword: 'Iron Sword',
-  gold_axe: 'Gold Axe',
-  gold_shovel: 'Gold Shovel',
-  gold_sword: 'Gold Sword',
   firework: 'Firework',
   apple: 'Apple',
   bread: 'Bread',
@@ -91,9 +76,6 @@ export const ITEM_NAMES = {
   sapling: 'Sapling',
   sapling_pine: 'Pine Sapling',
   sapling_spruce: 'Spruce Sapling',
-  iron_ingot: 'Iron Ingot',
-  gold_ingot: 'Gold Ingot',
-  copper_ingot: 'Copper Ingot',
   heart_crystal: 'Heart Crystal',
   boat: 'Boat',
   bucket: 'Bucket',
@@ -113,23 +95,23 @@ export const ITEM_NAMES = {
 };
 
 /** Worn pieces live in TOOLS too: no stacking, a wear bar, never put away, like tools. */
-export const ARMOUR_PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
-const ARMOUR_METALS = {
-  copper: { name: 'Copper', shields: [1, 2, 1, 1], durability: 80 },
-  iron: { name: 'Iron', shields: [2, 3, 2, 2], durability: 200 },
-  gold: { name: 'Gold', shields: [2, 4, 3, 2], durability: 120 },
-};
-for (const [metal, m] of Object.entries(ARMOUR_METALS)) {
+export const ARMOUR_PIECES = PIECES;
+for (const m of MATERIALS) {
+  if (m.item) ITEM_NAMES[m.item] = m.finish === 'gem' ? m.name : m.name + ' Ingot';
+  if (!m.armour) continue;
   ARMOUR_PIECES.forEach((piece, slot) => {
-    const id = metal + '_' + piece;
+    const id = m.id + '_' + piece;
     const name = m.name + ' ' + piece[0].toUpperCase() + piece.slice(1);
     TOOLS[id] = {
-      id, name, power: 1, durability: m.durability, damage: TOOLS.hand.damage, reach: TOOLS.hand.reach,
-      armour: { slot, shields: m.shields[slot], metal },
+      id, name, power: 1, durability: m.armour.durability, damage: TOOLS.hand.damage, reach: TOOLS.hand.reach,
+      armour: { slot, shields: m.armour.shields[slot], metal: m.id },
     };
-    ITEM_NAMES[id] = name;
   });
 }
+for (const m of MATERIALS) for (const id of gearIds(m)) ITEM_NAMES[id] = TOOLS[id].name;
+
+/** Only the debug menu hands these out: no recipe, chest, villager or Creative list has them. */
+export const DEBUG_ITEMS = MATERIALS.filter((m) => m.debugOnly).flatMap(gearIds);
 
 // Gadgets. The two worn ones are no metal, so they never count toward a matching set.
 TOOLS.grapple_hook = {

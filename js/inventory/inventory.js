@@ -165,9 +165,9 @@ export function toolPowerFor(toolId, blockId) {
   const t = TOOLS[toolId] || TOOLS.hand;
   let power = t.power || 1;
   if (t.mineBonus && t.mineBonus.indexOf(blockId) >= 0) power *= 1.35;
-  if ((toolId === 'wood_axe' || toolId === 'stone_axe') &&
+  if (t.chops &&
       (isLog(blockId) || isLeaves(blockId) || oakOf(blockId) === BLOCK.PLANKS)) {
-    power *= 1.2;
+    power *= t.chops;
   }
   return power;
 }

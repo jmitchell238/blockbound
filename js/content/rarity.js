@@ -3,6 +3,7 @@
  * level has its own shape as well as its own colour, for colour-blind players.
  */
 import { BLOCK } from './blocks.js';
+import { MATERIALS, gearIds } from './materials.js';
 
 export const RARITY = [
   { id: 'common', color: '#f2fff7', mark: null },
@@ -12,11 +13,15 @@ export const RARITY = [
 ];
 
 const LEVELS = [
-  [BLOCK.IRON, BLOCK.LANTERN, 'iron_ingot', 'iron_pick', 'iron_axe', 'iron_shovel', 'iron_sword',
-    'iron_helmet', 'iron_chestplate', 'iron_leggings', 'iron_boots', 'stew', 'soup', BLOCK.SOFT_BED, BLOCK.BENCH2],
-  [BLOCK.GOLD, 'gold_ingot', 'gold_pick', 'gold_helmet', 'gold_chestplate', 'gold_leggings', 'gold_boots', 'grapple_hook', 'glow_helmet', 'pie', BLOCK.GOLD_BED, BLOCK.BENCH3, 'gold_axe', 'gold_shovel', 'gold_sword'],
+  [BLOCK.LANTERN, 'stew', 'soup', BLOCK.SOFT_BED, BLOCK.BENCH2],
+  ['grapple_hook', 'glow_helmet', 'pie', BLOCK.GOLD_BED, BLOCK.BENCH3],
   [BLOCK.PORTAL, BLOCK.HEART_CRYSTAL, 'heart_crystal', 'cloud_boots'],
 ];
+// A material's ore, ingot or gem, tools and armor are all as rare as its row says.
+for (const m of MATERIALS) {
+  if (!m.rarity) continue;
+  LEVELS[m.rarity - 1].push(...gearIds(m), ...[m.item, m.ore && m.ore.block].filter(x => x != null));
+}
 
 const BY_ID = new Map(LEVELS.flatMap((ids, i) => ids.map(id => [id, RARITY[i + 1]])));
 

@@ -6,6 +6,7 @@ import { isShaped } from './shapes.js';
 import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
+import { ORES } from '../content/materials.js';
 
 /**
  * Terrain roof material. Trees/leaves do NOT count — treating them as roofs
@@ -112,8 +113,8 @@ export function normalizeWallId(id) {
   if (isBench(id) || id === BLOCK.FURNACE) return null;
   // Terrain / built solids that read as cave walls
   if (id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
-    || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
-    || id === BLOCK.GOLD || id === BLOCK.COPPER || oakOf(id) === BLOCK.PLANKS
+    || id === BLOCK.CLAY || id === BLOCK.COAL || ORES.some(m => m.ore.block === id)
+    || oakOf(id) === BLOCK.PLANKS
     || id === BLOCK.BRICK) {
     return id;
   }

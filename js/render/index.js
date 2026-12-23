@@ -20,6 +20,7 @@ import {
 } from './hudLayout.js';
 import { guideLayout } from './guideLayout.js';
 import { rarityOf } from '../content/rarity.js';
+import { ORES } from '../content/materials.js';
 import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
   wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid,
@@ -1670,8 +1671,8 @@ function paintLight(L, otx, oty, day, night, player) {
 /** Terrain types that should look seamless rather than toy-cubes. */
 export function isTerrainBlock(id) {
   return id === BLOCK.GRASS || id === BLOCK.MOSS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
-    || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || id === BLOCK.IRON
-    || id === BLOCK.GOLD || id === BLOCK.COPPER || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.PLANKS
+    || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || ORES.some(m => m.ore.block === id)
+    || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.PLANKS
     || id === BLOCK.BRICK || isLog(id) || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
 }
 
@@ -2071,7 +2072,7 @@ export function heldItem(inv, h) {
     },
     gripX: grip.gx,
     gripY: grip.gy,
-    size: h * (kind === 'tool' || kind === 'weapon' ? 0.4 : 0.26),
+    size: h * (kind === 'tool' || kind === 'weapon' ? 0.46 : 0.26),
     restAngle: REST[type] || 0,
     kind,
   };
@@ -2453,7 +2454,7 @@ const MINI_COLORS = (() => {
   set(0xaa3333, BLOCK.MAGMA);
   set(0xddbb66, BLOCK.SAND);
   set(0xeeeeff, BLOCK.SNOW);
-  set(0xffcc55, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER);
+  set(0xffcc55, ...ORES.map(m => m.ore.block));
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
   set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING, BLOCK.PINE_SAPLING, BLOCK.SPRUCE_SAPLING);

@@ -5,6 +5,7 @@
 import { WORLD_H } from '../core/constants.js';
 import { BLOCK, BLOCK_META, PORTAL_CELLS } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
+import { ORES } from '../content/materials.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall } from '../world/index.js';
 import { isExplored } from '../interact/explored.js';
@@ -44,9 +45,7 @@ const COLORS = (() => {
   set(0xff6a10, BLOCK.LAVA);
   set(0xb23a32, BLOCK.MAGMA);
   set(0x2e2f38, BLOCK.COAL);
-  set(0xeab795, BLOCK.IRON);
-  set(0xffd42e, BLOCK.GOLD);
-  set(0xf08a3c, BLOCK.COPPER);
+  for (const m of ORES) set(m.ore.map, m.ore.block);
   set(0x3b3d46, BLOCK.BEDROCK);
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);

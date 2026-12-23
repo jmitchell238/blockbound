@@ -2,6 +2,7 @@
 import { isVillageChest } from '../world/villages.js';
 import { BLOCK, BENCHES, isLog, oakOf } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
+import { MATERIALS } from '../content/materials.js';
 
 const VISIBLE = RECIPES.filter(r => !r.hidden);
 
@@ -88,7 +89,7 @@ export function unlockMessage(recipes) {
     : recipes.length + ' new recipes!';
 }
 
-const PICKS = ['wood_pick', 'stone_pick', 'iron_pick', 'gold_pick'];
+const PICKS = MATERIALS.filter(m => m.tools && !m.debugOnly).map(m => m.id + '_pick');
 
 /** The first jobs in a world, in words. nextStep and the first-day guide both use them. */
 export const TASKS = {

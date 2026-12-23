@@ -3,12 +3,12 @@
  * and the painter then does exactly what it always did.
  */
 import { TOOLS } from '../../content/tools.js';
+import { MATERIALS } from '../../content/materials.js';
 import { SWATCHES, HATS, DRESS, SKIRTS, PLACES, colorOf, extraColor, isDress } from '../../interact/look.js';
 
 export const METAL = {
-  copper: { light: '#ffc59a', base: '#e2804a', shade: '#a84d24', deep: '#80391a' },
-  iron: { light: '#ffffff', base: '#cfdae6', shade: '#8798ae', deep: '#5f6e86' },
-  gold: { light: '#fff3a0', base: '#ffc928', shade: '#cf8a0c', deep: '#9c6405' },
+  ...Object.fromEntries(MATERIALS.filter(m => m.armour).map(m => [m.id,
+    { light: m.light, base: m.base, shade: m.shade, deep: m.dark, gem: m.finish === 'gem' }])),
   // Gadgets, not metals: painted the same way.
   glow: { light: '#d9fff4', base: '#3fbfae', shade: '#23867f', deep: '#175c58' },
   cloud: { light: '#ffffff', base: '#d6ecff', shade: '#86b4e0', deep: '#5585b4' },

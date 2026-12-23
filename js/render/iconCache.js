@@ -9,6 +9,10 @@ const MAX_ENTRIES = 160;
 const MAX_PX = 320;
 const cache = new Map();
 
+/** The dark line round every icon, as a fraction of its size. */
+const RIM = 0.015;
+const RIM_COLOR = '#3a2418';
+
 /** Device pixels per drawing unit under the current transform. */
 export function deviceScale(ctx) {
   if (!ctx || typeof ctx.getTransform !== 'function') return 1;
@@ -21,6 +25,8 @@ export function deviceScale(ctx) {
 export function getItemCanvas(id, px) {
   if (!hasItemArt(id) || typeof document === 'undefined') return null;
   px = Math.max(8, Math.min(MAX_PX, Math.round(px) || 8));
+  // Held things grow through a swing: in steps of 4 px, not a new picture each frame.
+  if (px > 48) px = Math.min(MAX_PX, Math.ceil(px / 4) * 4);
   const key = id + '|' + px;
   let c = cache.get(key);
   if (c) {
@@ -33,10 +39,35 @@ export function getItemCanvas(id, px) {
   c.height = px;
   const g = c.getContext('2d');
   if (!g) return null;
-  drawItemArt(g, id, 0, 0, px);
+  rimmed(g, id, px);
   cache.set(key, c);
   if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
   return c;
+}
+
+/**
+ * The art with one even dark line round its whole outline, stamped from its own
+ * shadow, so every icon reads alike whatever shapes it is built from.
+ */
+function rimmed(g, id, px) {
+  const art = document.createElement('canvas');
+  art.width = art.height = px;
+  const a = art.getContext('2d');
+  const r = px * RIM;
+  drawItemArt(a, id, r, r, px - r * 2);
+  const shadow = document.createElement('canvas');
+  shadow.width = shadow.height = px;
+  const s = shadow.getContext('2d');
+  s.drawImage(art, 0, 0);
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = RIM_COLOR;
+  s.fillRect(0, 0, px, px);
+  for (let i = 0; i < 12; i++) {
+    const turn = (i / 12) * Math.PI * 2;
+    g.drawImage(shadow, Math.cos(turn) * r, Math.sin(turn) * r);
+  }
+  g.drawImage(art, 0, 0);
+  art.width = shadow.width = 0;
 }
 
 /** Draw a cached icon into (x, y, s, s). False when there is no art for `id`. */
