@@ -1,7 +1,8 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
 import { SHAPE_MATS, BLOCK, isDecor, oakOf } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
-import { MATERIALS as KINDS_OF_STUFF, ORES } from '../content/materials.js';
+import { MATERIALS as KINDS_OF_STUFF, ORES, ROCK_LEVEL } from '../content/materials.js';
+import { getsDrop, oreWord, pickNeeded } from './digging.js';
 import { putOn, takeOff } from './wear.js';
 import { itemName } from '../content/items.js';
 import { canStack } from '../inventory/inventory.js';
@@ -211,8 +212,8 @@ const BLOCK_USES = {
   egg: 'Cook it at a campfire',
   bucket_milk: 'Drink it and keep the bucket',
   [BLOCK.PORTAL]: 'Jump between your portals',
-  [BLOCK.COAL]: 'Fuel for torches and furnaces',
-  ...Object.fromEntries(ORES.map(m => [m.ore.block, 'Melt it in a Furnace'])),
+  [BLOCK.COAL]: 'Fuel. Dig with ' + pickNeeded(BLOCK.COAL),
+  ...Object.fromEntries(ORES.map(m => [m.ore.block, 'Melt it. Dig with ' + pickNeeded(m.ore.block)])),
   heart_crystal: 'Use it for one more heart',
   stick: 'Used to make tools',
   ...Object.fromEntries(INGOTS.map(m => [m.item, m.tools ? 'Used to make tools' : 'Used to make armor'])),
@@ -222,9 +223,18 @@ const BLOCK_USES = {
   bucket_water: 'Pour water out',
 };
 
+/** 'Gets coal and copper', worked out from the ores so it stays true. */
+function pickGets(toolId) {
+  const ores = Object.keys(ROCK_LEVEL).map(Number).filter(id => ROCK_LEVEL[id] > 0)
+    .sort((a, b) => ROCK_LEVEL[a] - ROCK_LEVEL[b]);
+  const got = ores.filter(id => getsDrop(toolId, id)).map(oreWord);
+  if (got.length === ores.length) return 'Gets every ore';
+  return 'Gets ' + [got.slice(0, -1).join(', '), got[got.length - 1]].filter(Boolean).join(' and ');
+}
+
 const TOOL_USES = { fishing_rod: 'Tap water to fish' };
 for (const m of KINDS_OF_STUFF) {
-  if (m.pickUse) TOOL_USES[m.id + '_pick'] = m.pickUse;
+  if (m.tools && m.tools.pick) TOOL_USES[m.id + '_pick'] = pickGets(m.id + '_pick') + (m.pickUse || '');
   for (const [kind, use] of Object.entries(m.uses || {})) TOOL_USES[m.id + '_' + kind] = use;
 }
 

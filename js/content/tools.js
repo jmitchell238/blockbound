@@ -1,11 +1,11 @@
 import { BLOCK, COLORS, BENCHES, variantsOf } from './blocks.js';
-import { MATERIALS, TOOL_KINDS, PIECES, gearIds } from './materials.js';
+import { MATERIALS, TOOL_KINDS, PIECES, ROCK_LEVEL, gearIds } from './materials.js';
 
 const everyWood = (ids) => ids.flatMap(id => [id, ...variantsOf(id)]);
 
 /** What each kind of tool digs: Auto tool picks by it and it earns the bonus. */
 export const TOOL_BLOCKS = {
-  pick: [BLOCK.STONE, BLOCK.COAL, BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA,
+  pick: [...Object.keys(ROCK_LEVEL).map(Number), BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA,
     BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i),
     BLOCK.SANDSTONE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK,
     ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],

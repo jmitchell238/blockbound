@@ -133,7 +133,11 @@ export function animate(p, dt, opts = {}) {
   const action = p.inBoat ? null : attacking ? 'attack' : mining ? 'mine' : null;
   if (action) {
     if (action !== s.action) {
-      if (action === 'mine') { s.minePhase = 0.3; s.aim = opts.aim; s.high = opts.aim < OVERHEAD_AIM; }
+      if (action === 'mine') {
+        // Block after quick block, the swing carries on instead of starting over.
+        if (s.actionW <= 0) s.minePhase = 0.3;
+        s.aim = opts.aim; s.high = opts.aim < OVERHEAD_AIM;
+      }
       // Changing actions mid-swing cross-fades from where the arm is now.
       if (s.actionW > 0 && s.actionPose) { s.swapFrom = s.actionPose; s.swap = 0; }
       s.action = action;

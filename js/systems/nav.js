@@ -274,8 +274,11 @@ export function applyKidsNav(player, world, input, dt) {
   const approach = approachPoint(player, action);
   input.moveTarget = { x: approach.x, y: approach.y, kind: action.kind };
 
-  // Stuck detection
-  if (input._navLastX != null) {
+  // Stuck detection. Standing still to dig the job's own block is not stuck.
+  const digging = action.kind === 'mine' && player.mining
+    && player.mining.tx === wrapX(action.tx) && player.mining.ty === action.ty;
+  if (digging) input._navStuckT = 0;
+  else if (input._navLastX != null) {
     const moved = Math.hypot(wrapDeltaX(input._navLastX, player.x), player.y - input._navLastY);
     if (moved < 0.035) input._navStuckT = (input._navStuckT || 0) + dt;
     else input._navStuckT = 0;

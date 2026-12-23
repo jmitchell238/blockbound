@@ -165,7 +165,7 @@ await section('Sort, quick move, chest buttons', () => {
 });
 
 await section('Item lines', () => {
-  ok(Ops.itemInfo(slot('stone_pick', 1, { durability: 128 })) === 'Digs stone and iron. 80% left', 'tool');
+  ok(Ops.itemInfo(slot('stone_pick', 1, { durability: 128 })) === 'Gets coal, copper and iron. 80% left', 'tool');
   ok(/^Fills \d+ hunger$/.test(Ops.itemInfo(slot('apple'))), 'food');
   ok(Ops.itemInfo(slot(BLOCK.WORKBENCH)) === 'Lets you make tools', 'station');
   ok(St.recipeTabId(recipe('glass')) === 'blocks' && St.recipeTabId(recipe('smelt_iron')) === 'smelt'

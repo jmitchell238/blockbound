@@ -79,7 +79,7 @@ export function guideHow(id, o) {
   }
   if (id === 'pick') return got.stick ? 'By your Workbench, ' + lower(craft('Wood Pickaxe')) : craft('Sticks');
   if (id === 'stone') return 'Dig under the dirt for gray rock';
-  if (id === 'torch') return got.coal ? craft('Torch') : 'Look for black spots in stone';
+  if (id === 'torch') return got.coal ? craft('Torch') : 'Dig black spots in stone with a pickaxe';
   return 'Craft a Bed, or stay under a roof at night';
 }
 

@@ -30,7 +30,7 @@ import {
 } from '../player/index.js';
 import {
   makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
-  syncEquippedTool, toolPowerFor, deserializeInv,
+  syncEquippedTool, deserializeInv,
   moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon, getHeldTool,
   countItem, consumePlaced, wearSelectedTool, pickToHotbar, takeSelected,
 } from '../inventory/inventory.js';
@@ -54,6 +54,7 @@ import {
   sortSlots, quickMove, putMatching, putAway, takeAll, swapSlots, moveSome, toggleStar, itemInfo,
 } from '../interact/bagOps.js';
 import { chooseTool, wearTool } from '../interact/autoTool.js';
+import { betterDig, needPickWords } from '../interact/digging.js';
 import { mount, getOff, rideTick, tooSmall, deepWater, rideSpot } from '../entities/riding.js';
 import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
 import {
@@ -102,6 +103,8 @@ import {
 } from '../interact/portals.js';
 import { getPrefab } from '../content/prefabs.js';
 import { applyCheats } from './debugActions.js';
+
+const WEAK_SPARK = '#77716c';
 
 /** Tile accessors handed to the liquid sim so it needs no world/index import. */
 const LIQUID_API = { getTile, setTile };
@@ -683,26 +686,35 @@ export function gameUpdate(dt) {
     input.mineTy = input.placeTy;
   }
 
-  // The dig time is fixed on its first frame, so the power must suit the tile now.
+  // One tool does this dig: its speed, its wear and whether the ore comes out.
   const target = input.mineTx != null ? getTile(world, input.mineTx, input.mineTy) : null;
-  let minePower = toolPowerFor(inv.tool, target);
+  const inHand = selectedSlot(inv);
+  const handTool = inHand && isTool(inHand.id) ? inHand.id : null;
+  // With something else in hand, the last tool held still digs, if he still has it.
+  let digTool = handTool || (countItem(inv, inv.tool) ? inv.tool : 'hand');
   // Auto tool: the right carried tool does this dig. The chosen slot never moves.
   let auto = null;
   if (target != null && !player.godMode && getAutoTool()) {
     auto = chooseTool(inv, target);
-    if (auto && auto.slot === selectedSlot(inv)) auto = null;
-    if (auto) minePower = Math.max(minePower, toolPowerFor(auto.slot.id, target));
+    if (auto && (auto.slot === inHand || (handTool && betterDig(handTool, auto.slot.id, target)))) auto = null;
+    else if (auto) digTool = auto.slot.id;
   }
 
   const prevX = player.x;
   const wasFlying = !!player.flying;
-  const result = updatePlayer(player, world, input, dt, minePower);
+  const result = updatePlayer(player, world, input, dt, digTool);
   exploreStep(s);
   if (player.ride) {
     const why = rideTick(world, player, dt);
     if (why) toast(ui, why);
   }
   ui.autoHeld = auto && player.mining ? auto.slot : null;
+  // Said as the dig starts, so there is time to stop; not for every block.
+  if (s.weakSaid > 0) s.weakSaid -= dt;
+  if (result.weak != null && !(s.weakSaid > 0)) {
+    toast(ui, needPickWords(result.weak));
+    s.weakSaid = 5;
+  }
   if (s._pendingFlyToast || (wasFlying !== !!player.flying)) {
     s._pendingFlyToast = false;
     if (player.canFly && wasFlying !== !!player.flying) {
@@ -778,7 +790,10 @@ export function gameUpdate(dt) {
 
   if (player.mining && Math.random() < dt * 10) {
     const meta = BLOCK_META[getTile(world, player.mining.tx, player.mining.ty)];
-    spawnBurst(s.particles, player.mining.tx + 0.5, player.mining.ty + 0.5, (meta && meta.color) || '#888', 2);
+    // Too weak a tool only knocks dull grit off it.
+    const { weak } = player.mining;
+    spawnBurst(s.particles, player.mining.tx + 0.5, player.mining.ty + 0.5,
+      weak ? WEAK_SPARK : (meta && meta.color) || '#888', weak ? 1 : 2);
   }
 
   let dx = player.x - prevX;
@@ -799,13 +814,14 @@ export function gameUpdate(dt) {
     if (result.mined.ty > SURFACE_Y + 30) unlockMilestone(world.meta, stats, ui, 'deep_dig');
 
     const meta = BLOCK_META[result.mined.id];
-    spawnBurst(s.particles, result.mined.tx + 0.5, result.mined.ty + 0.5, (meta && meta.color) || '#c4a060', 10);
+    spawnBurst(s.particles, result.mined.tx + 0.5, result.mined.ty + 0.5,
+      result.mined.weak ? WEAK_SPARK : (meta && meta.color) || '#c4a060', result.mined.weak ? 4 : 10);
 
     // Every tile this dig clears, for what was resting on it.
     const gone = [{ x: result.mined.tx, y: result.mined.ty }];
 
     // Drops (floating)
-    let dropId = meta && meta.drops;
+    let dropId = result.mined.weak ? null : meta && meta.drops;
     let dropN = 1;
     if (isLeaves(result.mined.id) && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, 'apple', 1);
@@ -899,7 +915,7 @@ export function gameUpdate(dt) {
     spillDecor(s, gone);
 
     if (!player.godMode) {
-      const worn = player.noWear ? null : auto ? wearTool(inv, auto) : inv.tool !== 'hand' ? wearSelectedTool(inv) : null;
+      const worn = player.noWear ? null : auto ? wearTool(inv, auto) : digTool !== 'hand' ? wearSelectedTool(inv) : null;
       if (auto) syncEquippedTool(inv);
       if (worn) toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
     }

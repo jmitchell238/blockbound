@@ -1,4 +1,5 @@
 import { cutDamage } from '../interact/wear.js';
+import { digSeconds, getsDrop } from '../interact/digging.js';
 import {
   WORLD_H, SKY_LIMIT, MAGMA_Y, GRAVITY, MOVE_SPEED, JUMP_VEL, MAX_FALL,
   COYOTE, JUMP_BUFFER, REACH, TILE,
@@ -151,7 +152,7 @@ export function playerAABB(p) {
  * Integrate platformer movement with wrapping tile collision.
  * @returns {{ mined: null|{tx,ty,id}, hurt: number }}
  */
-export function updatePlayer(p, world, input, dt, toolPower) {
+export function updatePlayer(p, world, input, dt, tool = 'hand') {
   const result = { mined: null, hurt: 0, placed: false };
 
   if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
@@ -490,11 +491,12 @@ export function updatePlayer(p, world, input, dt, toolPower) {
         && (p.godMode ? meta.mine < 99 : meta.mine < 50);
       if (mineable) {
         // Keep a short minimum so dig animation always has a beat to read
-        const need = p.godMode
-          ? 0.16
-          : p.fastDig ? 0.12 : Math.max(0.22, meta.mine / Math.max(0.5, toolPower));
-        if (!p.mining || p.mining.tx !== wrapX(tx) || p.mining.ty !== ty) {
-          p.mining = { tx: wrapX(tx), ty, progress: 0, need };
+        const need = p.godMode ? 0.16 : p.fastDig ? 0.12 : digSeconds(tool, id);
+        // Changing tool starts again, so time and drop are always the same tool's.
+        if (!p.mining || p.mining.tx !== wrapX(tx) || p.mining.ty !== ty || p.mining.tool !== tool) {
+          const weak = !p.godMode && !getsDrop(tool, id);
+          p.mining = { tx: wrapX(tx), ty, progress: 0, need, tool, weak };
+          if (weak) result.weak = id;
         }
         p.mining.progress += dt;
         // Face the block being mined (look left/right toward it)
@@ -503,9 +505,9 @@ export function updatePlayer(p, world, input, dt, toolPower) {
           p.facing = aimDx > 0 ? 1 : -1;
         }
         if (p.mining.progress >= p.mining.need) {
-          const drop = meta.drops;
+          const { weak } = p.mining;
           setTile(world, tx, ty, BLOCK.AIR);
-          result.mined = { tx: wrapX(tx), ty, id, drop };
+          result.mined = { tx: wrapX(tx), ty, id, drop: weak ? null : meta.drops, weak };
           p.mining = null;
         }
       } else {

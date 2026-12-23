@@ -174,17 +174,18 @@ export const STAINED = [
   { key: 'BLUE', name: 'Blue', hex: '#3f7fe0', from: BLOCK.COPPER },
 ];
 
+/** `mine` is seconds by hand, except stone and ore: see ROCK_LEVEL in materials.js. */
 export const BLOCK_META = {
   [BLOCK.AIR]:       { name: 'Air', solid: false, mine: 0, drops: null, color: null },
   [BLOCK.GRASS]:     { name: 'Grass', solid: true, mine: 0.35, drops: BLOCK.DIRT, color: '#5a9e3a', top: '#6fbf45' },
   [BLOCK.DIRT]:      { name: 'Dirt', solid: true, mine: 0.35, drops: BLOCK.DIRT, color: '#8b5a2b', top: '#9a6a3a' },
-  [BLOCK.STONE]:     { name: 'Stone', solid: true, mine: 0.9, drops: BLOCK.STONE, color: '#7a7f88', top: '#8e949e' },
+  [BLOCK.STONE]:     { name: 'Stone', solid: true, mine: 0.6, drops: BLOCK.STONE, color: '#7a7f88', top: '#8e949e' },
   [BLOCK.SAND]:      { name: 'Sand', solid: true, mine: 0.3, drops: BLOCK.SAND, color: '#e0c878', top: '#edd89a', gravity: true },
   [BLOCK.WOOD]:      { name: 'Wood', solid: true, mine: 0.55, drops: BLOCK.WOOD, color: '#8b5a2b', top: '#a06a38', face: '#6e4520' },
   [BLOCK.LEAVES]:    { name: 'Leaves', solid: false, mine: 0.2, drops: BLOCK.LEAVES, color: '#3d8c3a', top: '#4eaa48', alpha: 0.92, fruitChance: 0.12 },
-  [BLOCK.COAL]:      { name: 'Coal Ore', solid: true, mine: 1.1, drops: BLOCK.COAL, color: '#3a3a3a', spark: '#1a1a1a' },
-  [BLOCK.IRON]:      { name: 'Iron Ore', solid: true, mine: 1.4, drops: BLOCK.IRON, color: '#8a7a70', spark: '#d4a574' },
-  [BLOCK.GOLD]:      { name: 'Gold Ore', solid: true, mine: 1.6, drops: BLOCK.GOLD, color: '#9a8a50', spark: '#ffd700' },
+  [BLOCK.COAL]:      { name: 'Coal Ore', solid: true, mine: 0.75, drops: BLOCK.COAL, color: '#3a3a3a', spark: '#1a1a1a' },
+  [BLOCK.IRON]:      { name: 'Iron Ore', solid: true, mine: 1.75, drops: BLOCK.IRON, color: '#8a7a70', spark: '#d4a574' },
+  [BLOCK.GOLD]:      { name: 'Gold Ore', solid: true, mine: 2.1, drops: BLOCK.GOLD, color: '#9a8a50', spark: '#ffd700' },
   // Molten. Not solid: you fall in and sink. mine:99 keeps it unmineable —
   // the way down is to quench it with water and mine the stone that leaves.
   [BLOCK.LAVA]:      { name: 'Lava', solid: false, mine: 99, drops: null, color: '#ff4500', top: '#ff6a00', hazard: true },
@@ -202,7 +203,7 @@ export const BLOCK_META = {
   [BLOCK.PLANKS]:    { name: 'Planks', solid: true, mine: 0.4, drops: BLOCK.PLANKS, color: '#c49a5a', top: '#d4aa6a' },
   [BLOCK.GLASS]:     { name: 'Glass', solid: true, mine: 0.25, drops: BLOCK.GLASS, color: '#a8d8ff', alpha: 0.45 },
   [BLOCK.BRICK]:     { name: 'Brick', solid: true, mine: 0.8, drops: BLOCK.BRICK, color: '#b05040', top: '#c06050' },
-  [BLOCK.COPPER]:    { name: 'Copper Ore', solid: true, mine: 1.2, drops: BLOCK.COPPER, color: '#8a6a50', spark: '#e07a40' },
+  [BLOCK.COPPER]:    { name: 'Copper Ore', solid: true, mine: 0.96, drops: BLOCK.COPPER, color: '#8a6a50', spark: '#e07a40' },
   [BLOCK.DOOR]:      { name: 'Door', solid: true, mine: 0.45, drops: BLOCK.DOOR, color: '#a07840', top: '#c09858', interact: 'door' },
   // The top half carries no drop of its own — the pair yields one door, and the
   // bottom half is the one that owns the open/closed state.

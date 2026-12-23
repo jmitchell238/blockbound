@@ -24,6 +24,7 @@ const { isTool, TOOLS, TOOL_BLOCKS } = await load('js/content/tools.js');
 const I = await load('js/inventory/inventory.js');
 const Ops = await load('js/interact/bagOps.js');
 const A = await load('js/interact/autoTool.js');
+const { digSeconds } = await load('js/interact/digging.js');
 const slot = (id, count = 1, extra) => ({ id, count, ...extra });
 const box = (...items) => Object.assign(Array(16).fill(null), items);
 const inv = (hot = [], bag = []) => {
@@ -348,17 +349,16 @@ await section('The right tool digs faster from the first frame', () => {
     GC.gameUpdate(1 / 60);
     return n;
   };
-  const want = (id, power) => Math.max(0.22, BLOCK_META[id].mine / power);
   reset([slot('wood_pick', 1, { durability: 40 }), slot(BLOCK.DIRT, 1)]);
   v.selected = 0;
   I.syncEquippedTool(v);
   Save.setAutoTool(false);
-  ok(Math.abs(need(BLOCK.IRON) - want(BLOCK.IRON, TOOLS.wood_pick.power * 1.35)) < 1e-9, 'the tool in hand');
-  ok(Math.abs(need(BLOCK.DIRT) - want(BLOCK.DIRT, TOOLS.wood_pick.power)) < 1e-9, 'no bonus on the wrong block');
+  ok(Math.abs(need(BLOCK.IRON) - digSeconds('wood_pick', BLOCK.IRON)) < 1e-9, 'the tool in hand');
+  ok(Math.abs(need(BLOCK.DIRT) - digSeconds('wood_pick', BLOCK.DIRT)) < 1e-9, 'no bonus on the wrong block');
   Save.setAutoTool(true);
   v.selected = 1;
   v.tool = 'hand';
-  ok(Math.abs(need(BLOCK.IRON) - want(BLOCK.IRON, TOOLS.wood_pick.power * 1.35)) < 1e-9, 'and the tool Auto tool takes out');
+  ok(Math.abs(need(BLOCK.IRON) - digSeconds('wood_pick', BLOCK.IRON)) < 1e-9, 'and the tool Auto tool takes out');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nAll put-away tests passed');

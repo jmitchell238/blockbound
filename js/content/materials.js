@@ -13,6 +13,9 @@
  *   tools     pick/axe/shovel: [power, durability, damage]; sword adds reach
  *   armour    shields for helmet, chestplate, leggings, boots, and durability
  *   craft     what recipes use and where; leave out for things nobody can make
+ *   level     how hard an ore its pick gets something from (see ROCK_LEVEL)
+ *   digSpeed  how quick its pick is through stone and ore
+ *   pickUse   words added to the pick's line about what it gets
  *   ore       the block it is dug from, its map color, nugget colors and layout seed
  *   rarity    0 common to 3 epic
  *   debugOnly handed out by the debug menu and by nothing else
@@ -23,13 +26,26 @@ export const TOOL_KINDS = { pick: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', sword
 export const PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
 export const SOFT = 'gold';
 
+/**
+ * Stone and ore, and the pick `level` that gets anything out of each (0: hands
+ * do). A new ore is one row here. Seconds to dig one are its `mine` in
+ * blocks.js over the pick's `digSpeed`.
+ */
+export const ROCK_LEVEL = {
+  [BLOCK.STONE]: 0,
+  [BLOCK.COAL]: 1,
+  [BLOCK.COPPER]: 1,
+  [BLOCK.IRON]: 2,
+  [BLOCK.GOLD]: 3,
+};
+
 export const MATERIALS = [
   {
     id: 'wood', name: 'Wood', finish: 'grain',
     dark: '#6b4322', shade: '#98683a', base: '#c99a5c', light: '#e8c184', shine: '#ffeac4', trim: '#6d4324',
     tools: { pick: [2.2, 80, 6], axe: [2.5, 80, 7], shovel: [2.0, 70, 5], sword: [1.2, 100, 12, 2.0] },
     craft: { from: BLOCK.PLANKS },
-    pickUse: 'Digs stone', chops: 1.2,
+    level: 1, digSpeed: 1, chops: 1.2,
   },
   {
     id: 'copper', name: 'Copper', finish: 'metal',
@@ -44,7 +60,7 @@ export const MATERIALS = [
     dark: '#47444a', shade: '#66626a', base: '#8b868c', light: '#b0aaac', shine: '#d6d0ca', trim: '#8a5a32',
     tools: { pick: [3.5, 160, 7], axe: [3.8, 160, 8], shovel: [3.2, 140, 6], sword: [1.3, 180, 16, 2.1] },
     craft: { from: BLOCK.STONE },
-    pickUse: 'Digs stone and iron', chops: 1.2,
+    level: 2, digSpeed: 1.5, chops: 1.2,
   },
   {
     id: 'iron', name: 'Iron', finish: 'metal',
@@ -54,7 +70,7 @@ export const MATERIALS = [
     armour: { shields: [2, 3, 2, 2], durability: 200 },
     craft: { from: 'iron_ingot' },
     ore: { block: BLOCK.IRON, seed: 103, map: 0xeab795, tones: { base: '#d8a284', light: '#f6cdb0', shade: '#ab735c', line: '#6b4334', glint: '#fff1e6' } },
-    rarity: 1, pickUse: 'Digs stone, iron and gold',
+    rarity: 1, level: 3, digSpeed: 2.15,
   },
   {
     id: 'gold', name: 'Gold', finish: 'glow',
@@ -64,7 +80,7 @@ export const MATERIALS = [
     armour: { shields: [2, 4, 3, 2], durability: 120 },
     craft: { from: 'gold_ingot', station: { axe: 'bench3', shovel: 'bench3', sword: 'bench3' } },
     ore: { block: BLOCK.GOLD, seed: 107, map: 0xffd42e, tones: { base: '#ffcb2e', light: '#ffe879', shade: '#dd9612', line: '#8a5a0a', glint: '#ffffff' } },
-    rarity: 2, pickUse: 'Digs very fast',
+    rarity: 2, level: 3, digSpeed: 3, pickUse: ', very fast',
     uses: { axe: 'Chops very fast', shovel: 'Digs dirt very fast', sword: 'A very strong sword' },
   },
   {
@@ -75,7 +91,7 @@ export const MATERIALS = [
     armour: { shields: [3, 5, 4, 3], durability: 500 },
     // No ore block yet; these color its nuggets when it gets one.
     ore: { tones: { base: '#45d6e0', light: '#bdf9f5', shade: '#1b9fb6', line: '#0e5a6b', glint: '#ffffff' } },
-    rarity: 3, debugOnly: true, pickUse: 'Digs faster than anything',
+    rarity: 3, debugOnly: true, level: 4, digSpeed: 4.5, pickUse: ', fastest',
     uses: { axe: 'Chops faster than anything', shovel: 'Digs dirt fastest of all', sword: 'The strongest sword' },
   },
 ];

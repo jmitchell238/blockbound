@@ -4,6 +4,7 @@
  */
 import { TOOLS, TOOL_BLOCKS, isTool } from '../content/tools.js';
 import { refillSlot, countItem } from '../inventory/inventory.js';
+import { getsDrop } from './digging.js';
 
 /** 'pick', 'axe', 'shovel', or null when no tool is worth wearing out on it. */
 export function toolKindFor(blockId) {
@@ -12,7 +13,8 @@ export function toolKindFor(blockId) {
 
 /**
  * The strongest carried tool for this block as { arr, i, slot }, or null when
- * there is none. The one in hand wins a tie.
+ * there is none. One that gets the ore out beats any that does not, and the one
+ * in hand wins a tie.
  */
 export function chooseTool(inv, blockId) {
   const kind = toolKindFor(blockId);
@@ -21,7 +23,8 @@ export function chooseTool(inv, blockId) {
   const look = (arr, i) => {
     const s = arr[i];
     if (!s || !isTool(s.id) || !s.id.endsWith('_' + kind)) return;
-    if (!best || TOOLS[s.id].power > TOOLS[best.slot.id].power) best = { arr, i, slot: s };
+    const gain = best ? getsDrop(s.id, blockId) - getsDrop(best.slot.id, blockId) : 1;
+    if (gain > 0 || (!gain && TOOLS[s.id].power > TOOLS[best.slot.id].power)) best = { arr, i, slot: s };
   };
   look(inv.hotbar, inv.selected);
   for (let i = 0; i < inv.hotbar.length; i++) look(inv.hotbar, i);
