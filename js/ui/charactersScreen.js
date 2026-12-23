@@ -5,29 +5,62 @@
 import { library, saveLibrary } from '../save/save.js';
 import * as C from '../save/characters.js';
 import {
-  BOY, BOTTOM_NAMES, DRESS, EXTRA_NAMES, FACE_NAMES, GIRL, HAT_NAMES, STYLE_NAMES, SWATCHES, TOP_NAMES,
-  cleanLook, setLook, surpriseLook,
+  BOY, BOTTOM_NAMES, DRESSES, DYED_HATS, EXTRA_NAMES, FACE_NAMES, GIRL, HAT_NAMES, SHOE_NAMES, STYLE_NAMES,
+  SWATCHES, SWATCH_ORDER, TOPS, TOP_NAMES, accentUses, cleanLook, isDress, setLook, surpriseLook, usesAccent,
 } from '../interact/look.js';
 import { makeModel, paintLook } from './heroPicture.js';
 
 /** Look changes the editor can step back through. */
 const UNDO_MAX = 50;
+/** Pictures painted in one frame: the device draws them later than the clock can see. */
+const PAINT_SLICE = 4;
 
 const COLOUR_WORDS = {
   skin: 'Skin', eyes: 'Eye color', hair: 'Hair color', shirt: 'Color', trousers: 'Color', boots: 'Shoe color',
   hatColour: 'Hat color', accent: 'Color',
 };
 
+/** How close each extra's picture looks. */
+const EXTRA_CROPS = ['head', 'hair', 'head', 'hair', 'hair', 'hair', 'hair', 'hair', 'chest', 'chest', 'body', 'body'];
+
+const second = (when) => ({ colour: 'accent', label: 'Second color', when });
+const tops = (title, only) => ({ key: 'top', names: TOP_NAMES, crop: only === DRESSES ? 'body' : 'torso', only, title });
+
+/** A color that comes and goes with a choice sits after that choice, so no tile jumps. */
+function topRows(look) {
+  const rows = [tops('Tops', TOPS), tops('Dresses', DRESSES)];
+  // Dresses come first for a girl.
+  if (look.face) rows.reverse();
+  if (accentUses(look).top) {
+    rows.splice(rows.findIndex(r => r.only.includes(look.top | 0)) + 1, 0, second(() => true));
+  }
+  return [{ colour: 'shirt' }, ...rows];
+}
+
 const TABS = [
   { id: 'skin', label: 'Skin', rows: [{ colour: 'skin' }] },
-  { id: 'hair', label: 'Hair', rows: [{ key: 'style', names: STYLE_NAMES, crop: 'hair' }, { colour: 'hair' }] },
+  { id: 'hair', label: 'Hair', rows: [{ colour: 'hair' }, { key: 'style', names: STYLE_NAMES, crop: 'hair' }] },
   { id: 'eyes', label: 'Eyes', rows: [{ colour: 'eyes' }, { key: 'face', names: FACE_NAMES, crop: 'head' }] },
-  { id: 'top', label: 'Top', rows: [{ key: 'top', names: TOP_NAMES, crop: 'body' }, { colour: 'shirt' }] },
-  { id: 'bottom', label: 'Legs', rows: [{ key: 'bottom', names: BOTTOM_NAMES, crop: 'body' }, { colour: 'trousers' }] },
-  { id: 'shoes', label: 'Shoes', rows: [{ colour: 'boots' }] },
-  { id: 'hat', label: 'Hat', rows: [{ key: 'hat', names: HAT_NAMES, crop: 'hair' }, { colour: 'hatColour' }] },
-  { id: 'extra', label: 'Extra', rows: [{ key: 'extra', names: EXTRA_NAMES, crop: 'head' }, { colour: 'accent' }] },
+  { id: 'top', label: 'Top', rows: topRows },
+  { id: 'bottom', label: 'Legs', rows: [{ colour: 'trousers' }, { key: 'bottom', names: BOTTOM_NAMES, crop: 'legs' },
+    second((l) => accentUses(l).bottom)] },
+  { id: 'shoes', label: 'Shoes', rows: [{ colour: 'boots' }, { key: 'shoe', names: SHOE_NAMES, crop: 'feet' }] },
+  { id: 'hat', label: 'Hat', rows: [{ key: 'hat', names: HAT_NAMES, crop: 'hair' },
+    { colour: 'hatColour', when: (l) => DYED_HATS.includes(l.hat) }] },
+  { id: 'extra', label: 'Extra', rows: [{ key: 'extra', names: EXTRA_NAMES, crops: EXTRA_CROPS },
+    { colour: 'accent', when: usesAccent }] },
 ];
+
+/** The look a tile shows: whatever would hide the thing on offer comes off. */
+function tried(look, key, v) {
+  // A hat would hide what tells one hair style, or head thing, from another.
+  if (key === 'style' || key === 'extra') return setLook(setLook(look, 'hat', 0), key, v);
+  let worn = look;
+  if ((key === 'bottom' || key === 'shoe') && isDress(worn && worn.top)) worn = setLook(worn, 'top', 0);
+  // Shoes show best under shorts.
+  if (key === 'shoe') worn = setLook(worn, 'bottom', 1);
+  return setLook(worn, key, v);
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -57,6 +90,9 @@ export function makeWardrobe({ root, onChange }) {
   let inPlay = false;
   let edit = null;              // { slot, name, look, past, isNew, newPlayer, tab, model }
   let pictures = [];            // still ones, painted once they have a size
+  let painted = 0;              // how many of them have been
+  let below = null;             // shows or hides the "More" sign
+  let keep = null;              // the tile just tapped, to hold in place
   let moving = null;            // the large preview
   let clock = 0, last = 0, stale = false;
 
@@ -71,7 +107,7 @@ export function makeWardrobe({ root, onChange }) {
   }
 
   /** Views queue their pictures while being built, so call this first. */
-  const fresh = () => { pictures = []; };
+  const fresh = () => { pictures = []; painted = 0; below = null; };
 
   function page(title, ...parts) {
     moving = null;
@@ -329,42 +365,58 @@ export function makeWardrobe({ root, onChange }) {
     const box = el('div', 'ward-options');
     const look = edit.look || {};
     const tab = TABS.find(t => t.id === edit.tab) || TABS[0];
-    for (const row of tab.rows) {
+    for (const row of typeof tab.rows === 'function' ? tab.rows(look) : tab.rows) {
       const key = row.colour || row.key;
       const list = row.colour ? SWATCHES[key] : row.names;
       // A color that nothing is using would only puzzle.
-      if (key === 'hatColour' && ![1, 2, 3].includes(look.hat)) continue;
-      // Used by the bow, the flower, hair ties and the sash on a dress.
-      if (key === 'accent' && !(look.extra === 1 || look.extra === 3 || look.style === 5
-        || look.style === 6 || look.top === DRESS)) continue;
-      if (row.colour) box.append(el('div', 'ward-label', COLOUR_WORDS[key]));
+      if (row.when && !row.when(look)) continue;
+      if (row.colour) box.append(el('div', 'ward-label', row.label || COLOUR_WORDS[key]));
+      else if (row.title) box.append(el('div', 'ward-label', row.title));
       const grid = el('div', row.colour ? 'ward-colours' : 'ward-pictures');
-      list.forEach((item, v) => {
+      const order = row.only || (row.colour && SWATCH_ORDER[key]) || list.map((_, v) => v);
+      for (const v of order) {
+        const item = list[v];
         const on = (look[key] || 0) === v;
         const b = button((row.colour ? 'ward-colour' : 'ward-option') + (on ? ' chosen' : ''), '',
           () => {
             const next = setLook(edit.look, key, v);
             // Trousers and skirts cannot be seen under a dress, so it comes off.
-            const under = (key === 'bottom' || key === 'trousers') && look.top === DRESS;
+            const under = (key === 'bottom' || key === 'trousers') && isDress(look.top);
+            keep = { key, v, top: b.offsetTop };
             setDraft(under ? setLook(next, 'top', 0) : next);
+            keep = null;
           });
         b.dataset.key = key;
         b.dataset.v = v;
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         if (row.colour) {
           b.style.background = item;
-          b.setAttribute('aria-label', COLOUR_WORDS[key] + ' ' + (v + 1));
+          b.setAttribute('aria-label', (row.label || COLOUR_WORDS[key]) + ' ' + (v + 1));
         } else {
-          // A hat would hide what tells one hair style from another.
-          const worn = key === 'style' ? setLook(edit.look, 'hat', 0) : edit.look;
-          b.append(picture('ward-thumb', setLook(worn, key, v), row.crop), el('span', null, item));
+          const crop = row.crops ? row.crops[v] : row.crop;
+          b.append(picture('ward-thumb', tried(edit.look, key, v), crop), el('span', null, item));
         }
         grid.append(b);
-      });
+      }
       box.append(grid);
     }
     return box;
   }
+
+  /** The list of choices, with a sign when there is more of it further down. */
+  function scroller(list) {
+    const wrap = el('div', 'ward-scroll');
+    const more = button('ward-more hidden', 'More \u25BC', () => {
+      list.scrollBy({ top: list.clientHeight * 0.75, behavior: 'smooth' });
+    });
+    list.addEventListener('scroll', () => hint(list, more));
+    wrap.append(list, more);
+    below = () => hint(list, more);
+    return wrap;
+  }
+
+  const hint = (list, more) => more.classList.toggle('hidden',
+    !(list.scrollHeight - list.clientHeight - list.scrollTop > 12));
 
   /** @param {boolean} [again] the same page redrawn: keep scroll and model */
   function dress(again) {
@@ -405,7 +457,7 @@ export function makeWardrobe({ root, onChange }) {
       b.dataset.tab = t.id;
       tabs.append(b);
     }
-    right.append(tabs, options());
+    right.append(tabs, scroller(options()));
 
     const foot = el('div', 'ward-foot');
     const name = el('input', 'field-input ward-input');
@@ -435,12 +487,16 @@ export function makeWardrobe({ root, onChange }) {
 
     const body = el('div', 'ward-edit');
     body.append(left, right);
-    const keep = card.scrollTop;
+    const held = card.scrollTop;
     const who = edit.newPlayer || me().name;
     page(who + (edit.isNew ? ': new look' : ': edit look'), body, foot);
     if (again) {
-      card.scrollTop = keep;
-      card.querySelector('.ward-options').scrollTop = at;
+      card.scrollTop = held;
+      const list = card.querySelector('.ward-options');
+      list.scrollTop = at;
+      // Rows that came or went above the tapped tile must not slide it away.
+      const same = keep && keep.top != null && list.querySelector(`[data-key="${keep.key}"][data-v="${keep.v}"]`);
+      if (same) list.scrollTop = at + same.offsetTop - keep.top;
     }
     moving = { c: big, model, look: () => edit.look };
   }
@@ -472,6 +528,7 @@ export function makeWardrobe({ root, onChange }) {
       view = null;
       edit = null;
       pictures = [];
+      below = null;
       moving = null;
       closeDialog();
     },
@@ -482,8 +539,13 @@ export function makeWardrobe({ root, onChange }) {
       if (!view) return;
       if (stale) {
         stale = false;
-        for (const p of pictures) paintLook(p.c, p.look, p.crop);
+        painted = 0;
       }
+      if (painted < pictures.length) {
+        // A few at a time: a tab can hold many.
+        for (const p of pictures.slice(painted, painted += PAINT_SLICE)) paintLook(p.c, p.look, p.crop);
+      }
+      if (below) below();
       if (!moving) return;
       clock += dt;
       // Stands a while, then takes a few steps.

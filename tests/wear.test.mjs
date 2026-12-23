@@ -90,7 +90,7 @@ await section('The default look is left alone', () => {
   ok(heroGear(null, [null, null, null, null]) === null && heroGear(undefined, undefined) === null, 'nothing chosen, nothing worn: no gear at all');
   ok(heroGear({ hideArmour: true }, set('iron')) === null, 'armour hidden over plain clothes is the plain hero');
   ok(heroGear(null, set('iron')).helmet && heroGear({ hat: 1 }, []).hat === 'cap', 'armour and hats show');
-  ok(Object.values(L.SWATCHES).every(a => a.length === 8), 'eight of each colour');
+  ok(Object.entries(L.SWATCHES).every(([k, a]) => a.length === (k === 'hair' ? 21 : 8)), 'eight of each colour, and more for hair');
   ok(L.SWATCHES.hair[0] === '#80462a' && L.SWATCHES.shirt[0] === '#ea6340' && L.SWATCHES.trousers[0] === '#4373b8' && L.SWATCHES.boots[0] === '#8a5530', "today's colours first");
 });
 

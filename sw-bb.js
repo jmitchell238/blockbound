@@ -36,6 +36,8 @@ const ASSETS = [
   './js/render/hero/ink.js',
   './js/render/hero/hair.js',
   './js/render/hero/outfit.js',
+  './js/render/hero/garments.js',
+  './js/render/hero/accessories.js',
   './js/core/rng.js',
   './js/core/seed.js',
   './js/core/difficulty.js',

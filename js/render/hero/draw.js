@@ -8,6 +8,10 @@ import { tone } from './gear.js';
 import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
 import { drawHairBehind, drawHairFront, paintHairShadow, paintStyleBack, paintStyleFront } from './hair.js';
 import { drawExtra, drawHood, drawSkirt, drawTopDetail } from './outfit.js';
+import { drawBib } from './garments.js';
+import {
+  NECKLACE, RAINBOOTS, drawNeck, drawNewHat, drawPack, drawShoe, drawWings, rainShaft,
+} from './accessories.js';
 
 const BASE = {
   iris: '#7a4322', nose: '#cf8660', blush: 'rgba(240,104,92,0.34)',
@@ -108,6 +112,22 @@ function drawBoot(ctx, leg, far, lx) {
   ctx.save();
   ctx.translate(leg.ankle.x, leg.ankle.y);
   ctx.rotate(leg.footA);
+  const shoe = GEAR ? GEAR.shoe | 0 : 0;
+  if (shoe) drawShoe(ctx, C, shoe, far, ankleColor(far), far ? C.skinFar : C.skin);
+  else drawLaceBoot(ctx, far);
+  if (GEAR && GEAR.boots) bootPlate(ctx, far);
+  if (GEAR && GEAR.wings) bootWing(ctx, far);
+  ctx.restore();
+}
+
+/** What shows between a low shoe and the hem above it. */
+function ankleColor(far) {
+  if (GEAR.tights) return GEAR.tights[far ? 2 : 0];
+  if (GEAR.bare) return far ? C.skinFar : C.skin;
+  return far ? C.jeanFar : C.jean;
+}
+
+function drawLaceBoot(ctx, far) {
   const p = new Path2D();
   p.moveTo(-0.048, -0.028);
   p.quadraticCurveTo(0, -0.046, 0.04, -0.026);
@@ -133,9 +153,6 @@ function drawBoot(ctx, leg, far, lx) {
     ctx.quadraticCurveTo(0.068, -0.004, 0.08, 0.008);
     ctx.stroke();
   }
-  if (GEAR && GEAR.boots) bootPlate(ctx, far);
-  if (GEAR && GEAR.wings) bootWing(ctx, far);
-  ctx.restore();
 }
 
 function drawLeg(ctx, leg, far, lx, hip) {
@@ -147,7 +164,12 @@ function drawLeg(ctx, leg, far, lx, hip) {
   const segs = bare ? taper(at, 0.87, 0.052, 0.042, 0.037) : taper(at, 0.87, 0.063, 0.049, 0.045);
   // The seat of his jeans belongs to the near leg so there is no hip gap.
   const seat = hip && [hip.x - 0.032, hip.y - 0.012, 0.06, hip.x + 0.032, hip.y - 0.012, 0.06];
-  if (bare) {
+  const tights = GEAR && GEAR.tights;
+  if (tights) {
+    const snug = taper(at, 0.9, 0.055, 0.043, 0.037);
+    if (seat) snug.push(seat);
+    limb(ctx, snug, tights[far ? 2 : 0], tights[far ? 3 : 1], lx);
+  } else if (bare) {
     limb(ctx, segs, far ? C.skinFar : C.skin, far ? C.skinFarLo : C.skinLo, lx);
     if (GEAR.shorts) {
       const short = taper(at, 0.46, 0.067, 0.058, 0.056);
@@ -158,7 +180,14 @@ function drawLeg(ctx, leg, far, lx, hip) {
     if (seat) segs.push(seat);
     limb(ctx, segs, far ? C.jeanFar : C.jean, far ? C.jeanFarLo : C.jeanLo, lx);
   }
-  // Turned-up cuff, square across the shin.
+  const shoe = GEAR ? GEAR.shoe | 0 : 0;
+  if (shoe === RAINBOOTS) rainShaft(ctx, C, at, far);
+  // Turned-up cuff, square across the shin. Leggings and low shoes on bare legs have none.
+  else if (!tights && !(bare && (shoe === 1 || shoe === 3))) drawCuff(ctx, at, far, bare);
+  if (GEAR && GEAR.legs) legPlate(ctx, at, far);
+}
+
+function drawCuff(ctx, at, far, bare) {
   const c0 = at(0.84), c1 = at(0.9);
   ctx.save();
   ctx.translate(c0.x, c0.y);
@@ -171,16 +200,30 @@ function drawLeg(ctx, leg, far, lx, hip) {
   q.quadraticCurveTo(-0.062, 0.004, -0.052, -0.022);
   paint(ctx, q, bare ? (far ? C.sockFar : C.sock) : far ? C.cuffFar : C.cuff, LINE * 0.8);
   ctx.restore();
-  if (GEAR && GEAR.legs) legPlate(ctx, at, far);
+}
+
+/** Into the torso's frame: the hips at the origin, leaning with him. */
+function torsoFrame(ctx, J) {
+  const { hip, chest } = J;
+  ctx.translate(hip.x, hip.y);
+  ctx.rotate(Math.atan2(chest.x - hip.x, hip.y - chest.y));
+  ctx.scale(1, 0.91);
+}
+
+/** Wings or a backpack, worn behind him. */
+function drawOnBack(ctx, J, wings) {
+  ctx.save();
+  torsoFrame(ctx, J);
+  if (wings) {
+    const aloft = J.clip === 'fly' || J.clip === 'jump' || J.clip === 'apex' || J.clip === 'fall';
+    drawWings(ctx, C, aloft ? Math.abs(Math.sin(performance.now() / 110)) : 0);
+  } else drawPack(ctx, C);
+  ctx.restore();
 }
 
 function drawTorso(ctx, J, lx) {
-  const { hip, chest } = J;
-  const a = Math.atan2(chest.x - hip.x, hip.y - chest.y);
   ctx.save();
-  ctx.translate(hip.x, hip.y);
-  ctx.rotate(a);
-  ctx.scale(1, 0.91);
+  torsoFrame(ctx, J);
   const tw = J.twist * 0.008;
   const p = new Path2D();
   p.moveTo(-0.092, -0.038);
@@ -190,9 +233,10 @@ function drawTorso(ctx, J, lx) {
   p.bezierCurveTo(0.12, -0.175, 0.095, -0.1, 0.098, -0.038);
   p.quadraticCurveTo(0.005, -0.004, -0.092, -0.038);
   p.closePath();
-  const top = GEAR ? GEAR.top | 0 : 0;
+  const top = (GEAR && GEAR.top) || 0;
+  const [shirt, shirtHi, shirtLo] = (GEAR && GEAR.body) || [C.shirt, C.shirtHi, C.shirtLo];
   if (top === 2) drawHood(ctx, C);
-  paint(ctx, p, C.shirt);
+  paint(ctx, p, shirt);
   // Shade down whichever side is away from the light.
   const sh = new Path2D();
   if (lx > 0) {
@@ -208,11 +252,11 @@ function drawTorso(ctx, J, lx) {
     sh.quadraticCurveTo(-0.066, -0.05, -0.064, -0.11);
     sh.quadraticCurveTo(-0.08, -0.18, -0.074, -0.232);
   }
-  ctx.fillStyle = C.shirtLo;
+  ctx.fillStyle = shirtLo;
   ctx.fill(sh);
   // Hem, collar, a soft fold and a light patch high on the chest.
   ctx.lineCap = 'round';
-  ctx.strokeStyle = C.shirtLo;
+  ctx.strokeStyle = shirtLo;
   ctx.lineWidth = 0.014;
   ctx.beginPath();
   ctx.moveTo(-0.08, -0.05);
@@ -220,19 +264,20 @@ function drawTorso(ctx, J, lx) {
   ctx.moveTo(-0.06, -0.11);
   ctx.quadraticCurveTo(-0.03, -0.09, 0.012, -0.098);
   ctx.stroke();
-  ctx.strokeStyle = C.shirtHi;
+  ctx.strokeStyle = shirtHi;
   ctx.lineWidth = 0.02;
   ctx.beginPath();
   ctx.moveTo(-0.072 * lx + 0.004, -0.19);
   ctx.quadraticCurveTo(-0.064 * lx + 0.004, -0.228, -0.028 * lx + 0.004, -0.24);
   ctx.stroke();
-  ctx.strokeStyle = C.shirtLo;
+  ctx.strokeStyle = shirtLo;
   ctx.lineWidth = 0.02;
   ctx.beginPath();
   ctx.moveTo(-0.035, -0.256);
   ctx.quadraticCurveTo(0.025, -0.215, 0.07, -0.252);
   ctx.stroke();
   if (top) drawTopDetail(ctx, C, top, p);
+  if (GEAR && GEAR.overalls) drawBib(ctx, C.jean, C.cuff, '#ffd84a');
   if (GEAR && GEAR.bib) {
     const bib = new Path2D();
     bib.moveTo(-0.045, -0.215);
@@ -245,6 +290,7 @@ function drawTorso(ctx, J, lx) {
     paint(ctx, bib, GEAR.bib, LINE * 0.6);
   }
   if (GEAR && GEAR.chest) chestPlate(ctx, lx);
+  if (GEAR && GEAR.extra >= NECKLACE) drawNeck(ctx, C, GEAR.extra, swing(J, J.lean, 0.5));
   ctx.restore();
 }
 
@@ -270,21 +316,42 @@ function drawSleeve(ctx, arm, far, lx) {
   const short = !!(GEAR && GEAR.short);
   const end = short ? 0.28 : 0.87;
   if (short) bareArm(ctx, at, far);
-  limb(ctx, short ? taper(at, end, 0.051, 0.048, 0.044) : taper(at, end, 0.05, 0.04, 0.035),
-    far ? C.shirtFar : C.shirt, far ? C.shirtFarLo : C.shirtLo, lx);
+  const own = GEAR && GEAR.sleeve;
+  const color = own ? own[far ? 2 : 0] : far ? C.shirtFar : C.shirt;
+  const shade = own ? own[far ? 3 : 1] : far ? C.shirtFarLo : C.shirtLo;
+  limb(ctx, short ? taper(at, end, 0.051, 0.048, 0.044) : taper(at, end, 0.05, 0.04, 0.035), color, shade, lx);
   const w = at(end - 0.01), v = at(end - 0.07);
   const wx = w.x, wy = w.y;
   // Cuff rib.
   const d = Math.hypot(w.x - v.x, w.y - v.y) || 1;
   const nx = -(w.y - v.y) / d, ny = (w.x - v.x) / d;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = far ? C.shirtFarLo : C.shirtLo;
+  ctx.strokeStyle = shade;
   ctx.lineWidth = 0.017;
   ctx.beginPath();
   ctx.moveTo(wx + nx * 0.028, wy + ny * 0.028);
   ctx.lineTo(wx - nx * 0.028, wy - ny * 0.028);
   ctx.stroke();
+  if (GEAR && GEAR.puff) puffSleeve(ctx, at, far, color, shade);
   if (GEAR && GEAR.chest) shoulderPlate(ctx, s, e, far);
+}
+
+/** A round puff over the top of a short sleeve. */
+function puffSleeve(ctx, at, far, color, shade) {
+  const a = at(0.02), b = at(0.2);
+  const turn = Math.atan2(b.y - a.y, b.x - a.x);
+  const p = new Path2D();
+  ell(p, b.x * 0.62 + a.x * 0.38, b.y * 0.62 + a.y * 0.38, 0.06, 0.067, turn);
+  paint(ctx, p, color, LINE * 0.8);
+  ctx.strokeStyle = shade;
+  ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  for (const k of [-0.022, 0.022]) {
+    const x = b.x + Math.cos(turn) * 0.014, y = b.y + Math.sin(turn) * 0.014;
+    ctx.moveTo(x - Math.sin(turn) * k, y + Math.cos(turn) * k);
+    ctx.lineTo(x - Math.sin(turn) * k - Math.cos(turn) * 0.03, y + Math.cos(turn) * k - Math.sin(turn) * 0.03);
+  }
+  ctx.stroke();
 }
 
 /** Where the palm sits: just past the wrist. */
@@ -761,6 +828,10 @@ const BOX = { x: -1.8 * R, y: -1.9 * R, w: 3.3 * R, h: 3.1 * R };
 // Long hair, tails and plaits reach further down and back.
 const HANG = { x: -2.3 * R, y: -1.1 * R, w: 2.9 * R, h: 3.8 * R };
 
+// The newer hats; the sun hat's brim is wider than the head's own box.
+const NEW_HATS = ['sun', 'beret', 'wreath'];
+const HAT = { x: -2.3 * R, y: -2.3 * R, w: 4.6 * R, h: 2.6 * R };
+
 function makeCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
   if (typeof document === 'undefined') return null;
@@ -826,6 +897,7 @@ function swing(J, a, k) {
 const STILL = { x: 0, y: 0 };
 const paintBehind = (g) => drawHairBehind(g, C, GEAR, STILL);
 const paintFront = (g) => drawHairFront(g, C, GEAR, STILL);
+const paintNewHat = (g) => drawNewHat(g, GEAR.hat, GEAR.hatColour, tone(GEAR.hatColour, -0.24), tone(GEAR.hatColour, 0.35));
 const paintSpecs = (g) => drawExtra(g, C, 2, false);
 const paintExtra = (g) => drawExtra(g, C, GEAR.extra, GEAR.covered);
 
@@ -871,7 +943,7 @@ function drawHead(ctx, J, lx, cache) {
   tuft.quadraticCurveTo(0.14 * R + hx * 1.3, -1.5 * R + hy * 1.4, 0.26 * R + bx, -1.2 * R + by);
   tuft.closePath();
   // A hat or helmet holds the tuft down; a crown sits round it.
-  const covered = GEAR && (GEAR.helmet || (GEAR.hat && GEAR.hat !== 'crown'));
+  const covered = GEAR && (GEAR.helmet || (GEAR.hat && GEAR.hat !== 'crown' && GEAR.hat !== 'wreath'));
   const style = GEAR ? GEAR.style | 0 : 0;
   if (!covered && !style) paint(ctx, tuft, C.hair);
   layer(ctx, 'back', paintHairBack, P, lx, ppu, bx, by);
@@ -908,8 +980,11 @@ function drawHead(ctx, J, lx, cache) {
   if (style) swinging(ctx, 'front', paintFront, lx, ppu, swing(J, head.a, 1.3));
   if (GEAR && GEAR.helmet) drawHelmet(ctx, GEAR.helmet);
   if (GEAR && GEAR.lamp) drawLamp(ctx);
-  else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
-  if (extra && extra !== 2) layer(ctx, 'extra', paintExtra, null, lx, ppu, 0, 0);
+  else if (GEAR && NEW_HATS.includes(GEAR.hat)) {
+    // Many small parts, so kept as a picture; the color is part of its name.
+    layer(ctx, 'hat' + GEAR.hat + GEAR.hatColour, paintNewHat, null, lx, ppu, 0, 0, HAT);
+  } else if (GEAR && GEAR.hat) drawHat(ctx, GEAR.hat, GEAR.hatColour);
+  if (extra && extra !== 2 && extra < NECKLACE) layer(ctx, 'extra', paintExtra, null, lx, ppu, 0, 0);
   ctx.restore();
 }
 
@@ -1178,7 +1253,9 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
   if (boat) drawOar(ctx, J.far.hand, 0.14, -0.27, true);
   drawSleeve(ctx, J.far, true, lx);
   drawPalm(ctx, J.far, true);
+  if (gear && gear.back === 'wings') drawOnBack(ctx, J, true);
   if (gear && gear.style) drawHanging(ctx, J, lx, cache);
+  if (gear && gear.back === 'pack') drawOnBack(ctx, J, false);
   drawLeg(ctx, J.farLeg, true, lx, null);
   // The donkey goes over his far leg and under the near one.
   if (mount) {
@@ -1188,7 +1265,7 @@ export function paintHero(ctx, J, { lx = 1, item = null, h = 1, boat = false, ca
     ctx.lineCap = 'round';
   }
   drawLeg(ctx, J.nearLeg, false, lx, J.hip);
-  if (gear && gear.skirt) drawSkirt(ctx, C, J, gear.skirt === 'dress', swing(J, 0, 0.55), lx);
+  if (gear && gear.skirt) drawSkirt(ctx, C, J, gear.skirt, swing(J, 0, 0.55), lx);
   drawTorso(ctx, J, lx);
   if (boat) {
     drawHead(ctx, J, lx, cache);

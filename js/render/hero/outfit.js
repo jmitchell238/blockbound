@@ -1,27 +1,18 @@
 /** Skirts, tops and the little extras. */
 import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
+import { drawFancySkirt, drawGarmentTop, hull } from './garments.js';
+import { drawHeadExtra } from './accessories.js';
 
-/** Corner points of the convex shape round `pts` (x, y pairs). */
-function hull(pts) {
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list) => {
-    const out = [];
-    for (const p of list) {
-      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
-      out.push(p);
-    }
-    out.pop();
-    return out;
-  };
-  return half(pts).concat(half(pts.slice().reverse()));
-}
+/** The top a Bamboo Forest villager wears. Not one of the choices, so no number. */
+export const ROBE = 'robe';
 
 /**
  * A skirt from the waist to part way down the thighs. It is the shape round the
  * waist and both thighs, so no leg can poke through it whatever he is doing.
  */
-export function drawSkirt(ctx, C, J, dress, sway, lx) {
+export function drawSkirt(ctx, C, J, kind, sway, lx) {
+  if (kind !== 'dress' && kind !== 'skirt') return drawFancySkirt(ctx, C, J, kind, sway, lx);
+  const dress = kind === 'dress';
   const { hip, nearLeg, farLeg } = J;
   const down = dress ? 0.9 : 0.72;
   const c = Math.cos(J.lean), s = Math.sin(J.lean);
@@ -123,7 +114,7 @@ export function drawTopDetail(ctx, C, top, torso) {
     }
     ctx.stroke();
     ctx.restore();
-  } else if (top === 5) {
+  } else if (top === ROBE) {
     // A cross-collared robe: one side folded over the other, and a wide sash.
     const band = (pts, width, color) => {
       ctx.strokeStyle = color;
@@ -151,11 +142,12 @@ export function drawTopDetail(ctx, C, top, torso) {
     ell(p, -0.012, -0.232, 0.032, 0.018, 0.35);
     ell(p, 0.05, -0.232, 0.032, 0.018, -0.35);
     paint(ctx, p, '#fdf8ec', LINE * 0.5);
-  }
+  } else drawGarmentTop(ctx, C, top, torso);
 }
 
 /** Bow, glasses or flower, in head units. */
 export function drawExtra(ctx, C, extra, covered) {
+  if (extra > 3) return drawHeadExtra(ctx, C, extra, covered);
   if (extra === 2) {
     ctx.strokeStyle = '#2c3742';
     ctx.lineWidth = 0.016;

@@ -4,6 +4,7 @@ import { wrapDeltaX } from '../world/index.js';
 import { villagerOf } from '../content/villagers.js';
 import { tone, heroGear } from './hero/gear.js';
 import { drawHero } from './hero/draw.js';
+import { ROBE } from './hero/outfit.js';
 import { EAST_LOOKS } from '../content/eastFolk.js';
 import { cleanLook } from '../interact/look.js';
 
@@ -51,7 +52,7 @@ export function eastGear(kind, wear) {
       accent: tone(robe, -0.42), accentLo: tone(robe, -0.55), stripe: v.trim,
     },
     spriteKey: base.spriteKey + ':e' + wear,
-    top: 5,
+    top: ROBE,
     skirt: 'dress',
     bare: false,
     hat: v.hat ? 'douli' : null,
