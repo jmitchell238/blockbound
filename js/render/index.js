@@ -58,7 +58,7 @@ import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
 import { shieldCount } from '../interact/wear.js';
 import { SX, SY } from './scale.js';
-import { makeRegionWatch, scrollRegions } from './perf.js';
+import { cropFor, makeRegionWatch, scrollRegions, warmCells } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
 import { drawFolkPanel } from './folkMenu.js';
@@ -67,7 +67,7 @@ import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDr
 import { drawPlayQueue, drawWorkRing } from './queueDraw.js';
 import { isWholePortal } from '../interact/portals.js';
 import {
-  getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile,
+  getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile, edgeTilesMade,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
   getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
 } from './tiles.js';
@@ -742,8 +742,9 @@ function staticLayer(world, cam, ts, DW, DH, get) {
 
   // While a pinch is changing the zoom every frame repaints, so paint no spare.
   const zooming = c.ts !== ts;
-  const spanX = lastX - firstX + 2;
-  const spanY = lastY - firstY + 2;
+  // The widest the view can span: a cache that changed size would be repainted whole.
+  const spanX = Math.floor(W / ts) + 5;
+  const spanY = Math.floor(H / ts) + 5;
   let margin = zooming ? 0 : CACHE_MARGIN;
   while (margin > 1 && (spanX + 2 * margin) * ts * SX * (spanY + 2 * margin) * ts * SY > CACHE_BUDGET) margin--;
   const cols = spanX + 2 * margin;
@@ -812,7 +813,45 @@ function staticLayer(world, cam, ts, DW, DH, get) {
 
   if (full) paintStaticLayer(c, world, get, null, null);
   else if (shift || flow) paintStaticLayer(c, world, get, shift, flow);
+  else warmPieces(c, get);
   return c;
+}
+
+/** Spare rings of tiles round the cache whose edge pictures are made early. */
+const WARM = 4;
+
+/**
+ * Make the ground pictures he is walking toward, one in a quiet frame, so a
+ * newly uncovered strip does not make them all at once and stutter.
+ */
+function warmPieces(c, get) {
+  if (c.warmX !== c.ox || c.warmY !== c.oy) {
+    c.warm = warmCells(c.ox, c.oy, c.cols, c.rows, WARM, c.ox - (c.warmX ?? c.ox), c.oy - (c.warmY ?? c.oy));
+    c.warmX = c.ox;
+    c.warmY = c.oy;
+  }
+  const made = edgeTilesMade();
+  for (let n = 0; n < 48 && c.warm.length && made === edgeTilesMade(); n++) {
+    const [tx, ty] = c.warm.pop();
+    const id = get(tx, ty);
+    if (isTerrainBlock(id) && id !== BLOCK.WOOD && getPatch(id)) edgePiece(get, id, tx, ty, patchCell(wrapX(tx), ty));
+  }
+}
+
+/** The rounded or blended picture of this ground tile, or null for a plain one. */
+function edgePiece(get, id, tx, ty, cell) {
+  const mask = neighbourMask(get, tx, ty, coversTerrain);
+  const rank = blendRank(id);
+  let blends = NONE;
+  if (rank) {
+    for (let s = 0; s < 4; s++) {
+      const other = get(tx + SIDE_STEPS[s][0], ty + SIDE_STEPS[s][1]);
+      if (other === id || !isTerrainBlock(other) || blendRank(other) <= rank) continue;
+      if (blends === NONE) blends = [0, 0, 0, 0];
+      blends[s] = other === BLOCK.GRASS ? BLOCK.DIRT : other;
+    }
+  }
+  return mask || blends !== NONE ? getEdgeTile(id, cell.u, cell.v, mask, blends) : null;
 }
 
 /**
@@ -853,7 +892,8 @@ function paintStaticLayer(c, world, get, from, flow) {
   }
 
   // Rows of bare sky at the top take no canvas: memory is short on an iPad.
-  const cropY = Math.max(0, Y(Math.floor((top - 1) / 4) * 4));
+  const cropY = cropFor(Math.max(0, Y(Math.floor((top - 1) / 4) * 4)), c.cvs.width ? c.cropY : null,
+    Math.round(c.ts * SY));
   const cw = Math.ceil(cols * tilePx) + 1;
   const ch = Math.max(1, Math.ceil(rows * c.ts * SY) + 1 - cropY);
   let regions = null;
@@ -881,7 +921,10 @@ function paintStaticLayer(c, world, get, from, flow) {
 
   c.water = vis.filter(t => isWetId(t.id));
   c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
+  // What the swaying leaves can reach is drawn live, over them; the rest is baked in.
   c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
+  for (const t of c.decor) t.baked = !leavesNear(get, t.tx, t.ty);
+  c.decor = c.decor.filter(t => !t.baked);
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
 
@@ -927,23 +970,10 @@ function paintCells(c, world, get, vis, leaves) {
       fillTileColor(tctx, x, y, w, id);
       continue;
     }
-    const mask = neighbourMask(get, tx, ty, coversTerrain);
-    const rank = blendRank(id);
-    let blends = NONE;
-    if (rank) {
-      for (let s = 0; s < 4; s++) {
-        const other = get(tx + SIDE_STEPS[s][0], ty + SIDE_STEPS[s][1]);
-        if (other === id || !isTerrainBlock(other) || blendRank(other) <= rank) continue;
-        if (blends === NONE) blends = [0, 0, 0, 0];
-        blends[s] = other === BLOCK.GRASS ? BLOCK.DIRT : other;
-      }
-    }
-    if (mask || blends !== NONE) {
-      const piece = getEdgeTile(id, cell.u, cell.v, mask, blends);
-      if (piece) {
-        tctx.drawImage(piece, x, y, w, h);
-        continue;
-      }
+    const piece = edgePiece(get, id, tx, ty, cell);
+    if (piece) {
+      tctx.drawImage(piece, x, y, w, h);
+      continue;
     }
     const m = mipFor(patch, tilePx);
     tctx.drawImage(m.img, cell.u * m.size, cell.v * m.size, m.size, m.size, x, y, w, h);
@@ -968,6 +998,17 @@ function paintCells(c, world, get, vis, leaves) {
 
   // The leaves at the back never move; the clumps in front are drawn live.
   drawLeaves(tctx, leaves, get, 0, 0, c.steps);
+  // Shapes stroke with whatever line ends the live layer has, so these match.
+  tctx.lineCap = _terrainCtx.lineCap;
+  drawDecor(tctx, world, vis.filter(t => t.baked), get);
+}
+
+/** Might a clump of leaves hang over this cell's picture? */
+function leavesNear(get, tx, ty) {
+  for (let y = ty - 2; y <= ty + 2; y++) {
+    for (let x = tx - 1; x <= tx + 1; x++) if (get(x, y) === BLOCK.LEAVES) return true;
+  }
+  return false;
 }
 
 /**
@@ -1313,7 +1354,10 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
     const sxf = fx - 0.5;
     const sx0 = Math.floor(sxf);
     const surf = surfaceAt(sx0) + (surfaceAt(sx0 + 1) - surfaceAt(sx0)) * (sxf - sx0);
-    let roomY = -1;
+    // Each tile holds several samples, so ask about it once.
+    let asked = -1;
+    let inside = false;
+    let cave = false;
     let roomHere = 0;
     for (let j = 0; j < bh; j++) {
       const t = j * bw + i;
@@ -1321,9 +1365,14 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       const tileY = Math.floor(fy);
       if (tileY < 0) { kind[t] = L_SKY; continue; }
       if (tileY >= WORLD_H) { kind[t] = L_BEDROCK; continue; }
-      const inside = sheltered(wx, tileY);
-      const at = getTile(world, wx, tileY);
-      const cave = inside && !isTerrainBlock(at) && !isCube(at);
+      if (tileY !== asked) {
+        asked = tileY;
+        inside = sheltered(wx, tileY);
+        const at = getTile(world, wx, tileY);
+        cave = inside && !isTerrainBlock(at) && !isCube(at);
+        // A house, not a cave: at night only its own lamps light it.
+        roomHere = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
+      }
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
       const ax = fx - x0;
@@ -1339,11 +1388,6 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       lvl[t] = v;
       // Daylight reaches a few tiles into the ground and then lets go.
       sun[t] = smooth01(1 - (fy - surf - 2) / 7);
-      // A house, not a cave: at night only its own lamps light it.
-      if (tileY !== roomY) {
-        roomY = tileY;
-        roomHere = inside && (tileY < world.surface[wx] || getWall(world, wx, tileY)) ? 1 : 0;
-      }
       room[t] = roomHere;
     }
   }
@@ -1925,7 +1969,7 @@ export function drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tile
       const sx = (txi - cam.x) * ts + W / 2 + ts / 2;
       const sy = (ty - cam.y) * ts + H / 2 + ts * 0.37;
       // A dark plate behind the words keeps them legible against any wall.
-      const tw = ctx.measureText(text).width;
+      const tw = textWidth(ctx, text);
       ctx.fillStyle = 'rgba(18, 12, 6, 0.82)';
       ctx.fillRect(sx - tw / 2 - 4, sy - size * 0.75, tw + 8, size * 1.5);
       ctx.fillStyle = '#ffe9c2';
@@ -2014,6 +2058,20 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
   });
 }
 
+const _widths = new Map();
+
+/** Width of `text` in the current font. The same words are measured every frame. */
+function textWidth(ctx, text) {
+  const key = ctx.font + '\n' + text;
+  let w = _widths.get(key);
+  if (w === undefined) {
+    if (_widths.size >= 200) _widths.clear();
+    w = ctx.measureText(text).width;
+    _widths.set(key, w);
+  }
+  return w;
+}
+
 export function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -2033,7 +2091,7 @@ export function fitText(ctx, text, x, y, maxW) {
   const size = parseFloat(/([\d.]+)px/.exec(font)[1]);
   const least = Math.min(size, 9);
   let px = size;
-  let w = ctx.measureText(text).width;
+  let w = textWidth(ctx, text);
   while (w > maxW && px > least) {
     px = Math.max(least, px - 0.5);
     ctx.font = font.replace(/[\d.]+px/, px + 'px');
@@ -2051,7 +2109,7 @@ export function fitText(ctx, text, x, y, maxW) {
 /** Message box centred on `cx` that is always as wide as its words. */
 export function drawPill(ctx, text, cx, y, h, maxW, fill, ink = '#f2fff7') {
   const pad = 14;
-  const w = Math.min(maxW, ctx.measureText(text).width + pad * 2);
+  const w = Math.min(maxW, textWidth(ctx, text) + pad * 2);
   ctx.fillStyle = fill;
   roundRect(ctx, cx - w / 2, y, w, h, h * 0.36);
   ctx.fill();
@@ -2134,7 +2192,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
   const obstacles = ui.showTouch ? padObstacles(W, H, {
     kids: ui.controlMode === 'kids', flying: !!player.flying, creative: isCreative,
   }) : chromeObstacles(W, H, { creative: isCreative });
-  const widthOf = (text) => Math.min(W - 16, ctx.measureText(text).width + 28);
+  const widthOf = (text) => Math.min(W - 16, textWidth(ctx, text) + 28);
   ctx.font = '600 12px system-ui';
   const promptW = ui.prompt ? widthOf(ui.prompt) : 200;
   const spots = hudTextSpots(W, H, HOTBAR_SIZE, {

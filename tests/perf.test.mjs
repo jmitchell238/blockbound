@@ -1,5 +1,5 @@
 /** Render speed-up: the change watcher behind the caches, and Auto graphics. */
-import { makeRegionWatch, makeQualityGovernor, scrollRegions } from '../js/render/perf.js';
+import { cropFor, makeRegionWatch, makeQualityGovernor, scrollRegions, warmCells } from '../js/render/perf.js';
 import { stripBand } from '../js/render/sky.js';
 
 let failed = 0;
@@ -56,6 +56,26 @@ for (const dx of [-3, -1, 0, 2, 5]) {
 }
 ok(missed === 0, 'a moved cache repaints every newly uncovered tile');
 ok(!scrollRegions({ ox: 1, oy: 1 }, { ox: 1, oy: 1 }, 24, 18).length, 'a cache that did not move repaints nothing');
+
+// ── Keeping the ground cache from being sized again ──
+let had = null;
+let sized = 0;
+let cut = true;
+for (const needed of [640, 672, 608, 640, 704, 672, 640]) {
+  const next = cropFor(needed, had, 32);
+  if (next > needed) cut = false;
+  if (next !== had) sized++;
+  had = next;
+}
+ok(cut, 'the sky cut off never reaches into the ground');
+ok(sized === 1, 'hills that rise and fall a little keep the same canvas');
+ok(cropFor(2000, had, 32) > had && cropFor(0, had, 32) === 0, 'a big rise or fall sizes it again');
+
+// ── Making ground pictures ahead ──
+const warm = warmCells(10, 20, 6, 4, 2, 3, 0);
+ok(warm.length === 10 * 8 - 6 * 4, 'every cell of the rings round the cache, and none inside');
+ok(warm[warm.length - 1][0] >= 16, 'the side he is heading for is made first');
+ok(warmCells(10, 20, 6, 4, 2, -3, 0).pop()[0] < 10, 'whichever side that is');
 
 const band = stripBand('hill', 0, 8000, 30, 832, 0, 36, 300);
 ok(band[0] >= 0 && band[1] <= 300 && band[1] > band[0], 'a scenery strip keeps inside its full height');

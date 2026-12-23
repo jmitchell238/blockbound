@@ -449,6 +449,46 @@ scenario('Text stays in its boxes', async () => {
   }
 });
 
+scenario('Ground cache: patched as it goes, same as painted afresh', async () => {
+  // Whole device pixels per tile, so both ways of painting must agree exactly.
+  const { context, page } = await open({ viewport: { width: 800, height: 400 } });
+  try {
+    await createWorld(page, (sel) => page.click(sel));
+    const worst = await page.evaluate(async () => {
+      const { gameRender } = await import('/js/session/GameController.js');
+      const { s, World, BLOCK } = window.__t;
+      const now = performance.now();
+      performance.now = () => now;
+      const cv = document.getElementById('cv');
+      const ctx = cv.getContext('2d');
+      const snap = () => ctx.getImageData(0, 0, cv.width, cv.height).data;
+      // The most any colour differs from the same view painted from nothing.
+      const stale = () => {
+        gameRender(ctx);
+        const kept = snap();
+        s.world.decorRev = (s.world.decorRev || 0) + 1;
+        gameRender(ctx);
+        const fresh = snap();
+        let most = 0;
+        for (let i = 0; i < kept.length; i++) most = Math.max(most, Math.abs(kept[i] - fresh[i]));
+        return most;
+      };
+      const walk = (dx, dy) => {
+        for (let i = 0; i < 80; i++) { s.cam.x += dx; s.cam.y += dy; gameRender(ctx); }
+        return stale();
+      };
+      const out = { right: walk(0.13, 0), down: walk(0, 0.09), back: walk(-0.11, -0.07) };
+      World.setTile(s.world, Math.floor(s.player.x) + 2, Math.floor(s.player.y), BLOCK.AIR);
+      gameRender(ctx);
+      out.dug = stale();
+      return out;
+    });
+    for (const [how, most] of Object.entries(worst)) ok(most <= 3, `no stale or missing ground, ${how} (${most})`);
+  } finally {
+    await context.close();
+  }
+});
+
 // Two at a time: more than that and slow frames upset the play-throughs.
 const lane = async () => { while (started.length) await runScenario(started.shift()); };
 await Promise.all([lane(), lane()]);

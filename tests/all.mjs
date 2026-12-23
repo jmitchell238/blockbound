@@ -9,7 +9,8 @@ import { fileURLToPath } from 'url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const self = path.basename(fileURLToPath(import.meta.url));
 const unitOnly = process.argv.includes('--unit');
-const LIMIT = 4;
+// `--jobs=2` runs fewer at once, for a computer busy with other work.
+const LIMIT = Number((process.argv.find(a => a.startsWith('--jobs=')) || '').slice(7)) || 4;
 const TIMEOUT_MS = 120000;
 
 const queue = fs.readdirSync(dir)

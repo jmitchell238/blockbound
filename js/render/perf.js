@@ -142,3 +142,34 @@ export function scrollRegions(from, to, cols, rows, keep = 2) {
   if (dy < 0) out.push([ox, oy, ox + cols, oy - dy + keep], [ox, oy + rows - keep, ox + cols, oy + rows]);
   return out;
 }
+
+/** Rows the ground cache may keep above what is needed, so hills do not resize it. */
+const CROP_KEEP = 8;
+/** Rows of headroom taken when it must be sized again. */
+const CROP_ROOM = 4;
+
+/**
+ * Where to cut the empty sky off the top of the ground cache. `needed` is the
+ * first pixel row with anything in it, `had` the cut now in use (or null).
+ * A new cut means a new canvas, and that means painting all of it.
+ */
+export function cropFor(needed, had, rowPx) {
+  if (had != null && had <= needed && needed - had <= CROP_KEEP * rowPx) return had;
+  return Math.max(0, needed - CROP_ROOM * rowPx);
+}
+
+/**
+ * The cells in `ring` rings round a cache, last to be wanted first: take them
+ * from the end. (dx, dy) is how the cache last moved; that side comes first.
+ */
+export function warmCells(ox, oy, cols, rows, ring, dx = 0, dy = 0) {
+  const out = [];
+  for (let ty = oy - ring; ty < oy + rows + ring; ty++) {
+    for (let tx = ox - ring; tx < ox + cols + ring; tx++) {
+      if (tx >= ox && tx < ox + cols && ty >= oy && ty < oy + rows) continue;
+      out.push([tx, ty]);
+    }
+  }
+  const ahead = ([tx, ty]) => Math.sign(dx) * (tx - ox - cols / 2) / cols + Math.sign(dy) * (ty - oy - rows / 2) / rows;
+  return out.sort((a, b) => ahead(a) - ahead(b));
+}

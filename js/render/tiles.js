@@ -836,6 +836,9 @@ function drawBlend(c, otherId, side, u, v) {
 const composed = new Map();
 /** More than any one view uses; 64 KB each. */
 const MAX_EDGE_PIECES = 256;
+let made = 0;
+/** How many edge pictures have been painted, to tell a cheap call from a dear one. */
+export const edgeTilesMade = () => made;
 
 /**
  * One tile with rounded exposed corners, lit rim, contour and blends, cached.
@@ -851,9 +854,15 @@ export function getEdgeTile(id, u, v, mask, blends) {
   }
   const patch = getPatch(id);
   if (!patch) return null;
-  if (composed.size >= MAX_EDGE_PIECES) composed.delete(composed.keys().next().value);
-  c = makeCanvas(P, P);
+  // The oldest picture's canvas is painted over: a new one costs far more.
+  if (composed.size >= MAX_EDGE_PIECES) {
+    const oldest = composed.keys().next().value;
+    c = composed.get(oldest);
+    composed.delete(oldest);
+  } else c = makeCanvas(P, P);
+  made++;
   const x = c.getContext('2d');
+  x.clearRect(0, 0, P, P);
   const st = edgeStyle(id);
   const r = P * st.radius;
   x.save();
