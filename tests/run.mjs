@@ -2222,9 +2222,15 @@ console.log('\nPrefab tests');
       `tapping ${dy} off the ground still lands the castle on it (slab ${slab}, ground ${ground})`);
   }
 
+  // Solid rock well under the surface, whatever caves this world has there.
+  const bury = (w) => {
+    for (let x = 340; x <= 470; x++) for (let y = w.surface[400] + 2; y < w.surface[400] + 40; y++) w.tiles[y * w.w + x] = BLOCK.STONE;
+    return w;
+  };
+
   // A deliberate tap far from the ground is still honoured — that is a choice.
   {
-    const w = fresh();
+    const w = bury(fresh());
     const highY = ground + 20;
     const res = PL.placePrefab(w, castle, x0, highY);
     ok(res.ok && res.bounds.y0 + castle.anchorRow === highY,
@@ -2379,6 +2385,7 @@ console.log('\nPrefab tests');
   // A tap inside solid rock is a deliberate dig-in, not a hillside build.
   {
     const w = Wld.generateWorld(777);
+    for (let x = 340; x <= 470; x++) for (let y = w.surface[400] + 2; y < w.surface[400] + 40; y++) w.tiles[y * w.w + x] = BB.BLOCK.STONE;
     w.meta = M.makeWorldMeta();
     const buriedY = w.surface[400] + 20;
     ok(PL.groundAtColumn(w, 400, buriedY) === null,

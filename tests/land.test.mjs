@@ -137,10 +137,10 @@ for (const e of worlds) {
     let lava = 0;
     for (let k = 0; k < queue.length && k < 4000; k++) {
       const [x, y] = queue[k];
-      deepest = Math.max(deepest, y - surface[((x % w) + w) % w]);
+      deepest = Math.max(deepest, y - surface[m.x]);
       for (const d of [-1, 1]) {
         const nx = x + d;
-        if (gap(w, nx, m.x) > 40) continue;
+        if (gap(w, nx, m.x) > 80) continue;
         let ny = stands(nx, y) ? y : stands(nx, y - 1) && passable(x, y - 2) ? y - 1 : null;
         if (ny == null) continue;
         while (passable(nx, ny + 1) && ny < C.MAGMA_Y) ny++;

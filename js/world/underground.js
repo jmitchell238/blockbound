@@ -136,7 +136,7 @@ export function carveUnderground(world) {
     let to = null;
     for (const cave of caverns) {
       const far = wrap((cave.x - c) * dir);
-      if (far >= 30 && far <= 220 && (!to || far < to.far)) to = { far, floor: cave.floor };
+      if (far >= 30 && far <= 220 && cave.floor >= surface[c] + 18 && (!to || far < to.far)) to = { far, floor: cave.floor };
     }
     const length = to ? to.far : 30 + Math.floor(rng() * 25);
     const ground = surface[c] + 1;
