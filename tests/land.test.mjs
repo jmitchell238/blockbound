@@ -158,6 +158,48 @@ for (const e of worlds) {
   ok(land.caverns.length >= 2 && land.pools.length >= 1, tag + `${land.caverns.length} caverns, ${land.pools.length} pools`);
 }
 
+console.log('a mouth with his own legs: in, across the gap, and out again');
+{
+  const P = await load('js/player/index.js');
+  const { makeInput } = await load('js/input/input.js');
+  let n = 0;
+  const bad = [];
+  for (const e of worlds.slice(0, 3)) {
+    const world = use(e);
+    const { w, surface } = world;
+    for (const m of world.land.mouths.slice(0, 5)) {
+      n++;
+      const col = (k) => ((m.x + m.dir * Math.round(k)) % w + w) % w;
+      const floor = (k) => surface[col(k)] + 1;
+      /** Drive him from column `from`, `toward` +1 deeper or -1 back, jumping when told. */
+      const go = (from, toward, secs, jumpAt, y = floor(from)) => {
+        const p = P.makePlayer(col(from) + 0.5, y);
+        p.godMode = true;
+        let low = p.y;
+        let k = from;
+        for (let i = 0; i < secs * 60; i++) {
+          const input = Object.assign(makeInput(), toward * m.dir > 0 ? { right: true } : { left: true });
+          if (jumpAt && jumpAt(k, p)) input.jump = true;
+          P.updatePlayer(p, world, input, 1 / 60);
+          k = W.wrapDeltaX(m.x + 0.5, p.x) * m.dir;
+          low = Math.max(low, p.y);
+        }
+        return { k, y: p.y, low };
+      };
+      const g = floor(0);
+      const walkIn = go(-2, 1, 8);
+      if (walkIn.low - g < 10) bad.push(['in', e.seed, m.x]);
+      const hop = go(-3, 1, 2, (k) => k > -0.2 && k < 0.6);
+      if (hop.k < 3.5 || hop.y > floor(hop.k) + 0.1) bad.push(['over', e.seed, m.x]);
+      const home = go(6, -1, 3, (k, p) => p.onGround && k < 3.6 && k > -0.5);
+      if (home.k > -1 || home.y > floor(home.k) + 0.1) bad.push(['back', e.seed, m.x]);
+      const out = go(3, -1, 3, (k, p) => p.onGround, g + 3);
+      if (out.k > -0.5 || out.y > floor(out.k) + 0.1) bad.push(['climb out', e.seed, m.x]);
+    }
+  }
+  ok(!bad.length, `${n} mouths walked in, hopped over and climbed out of ${JSON.stringify(bad.slice(0, 3))}`);
+}
+
 console.log('ore and what else there is');
 for (const e of worlds) {
   const world = use(e);
