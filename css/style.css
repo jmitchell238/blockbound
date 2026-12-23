@@ -1016,12 +1016,14 @@ body.landscape .mode-row-4 {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .title-menu .who-btn { grid-column: 1 / -1; }
+/* Help needs the room, and is closed with its own button. */
+.title-screen.how-open .who-btn { display: none; }
 /* The corner tag already shows the version here. */
 .title-screen .ver { display: none; }
 .title-screen .how {
   position: absolute;
   z-index: 3;
-  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 266);
+  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 206);
   margin: 0;
   overflow-y: auto;
   touch-action: pan-y;
