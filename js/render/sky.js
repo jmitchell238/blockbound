@@ -226,7 +226,7 @@ export function drawClouds(ctx, camX, sky, timeOfDay, weather) {
 
 /** How much of the view around camX belongs to each biome (sums to 1). */
 export function biomeWeights(world, camX) {
-  const out = [0, 0, 0, 0];
+  const out = BIOME_LAYERS.map(() => 0);
   const b = world && world.biome;
   if (!b || !b.length) {
     out[0] = 1;
@@ -244,12 +244,12 @@ export function biomeWeights(world, camX) {
   }
   // Sharpened so a sliver of neighbouring biome does not ghost the skyline.
   let sum = 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < out.length; i++) {
     const k = out[i] / (total || 1);
     out[i] = k * k * k;
     sum += out[i];
   }
-  for (let i = 0; i < 4; i++) out[i] /= sum || 1;
+  for (let i = 0; i < out.length; i++) out[i] /= sum || 1;
   return out;
 }
 
@@ -273,6 +273,10 @@ const BIOME_LAYERS = [
   [{ c: '#8ea6cc', k: 'alp' }, { c: '#cfe0f2', k: 'hill' }, { c: '#5d8591', k: 'pines' }],
   // plains
   [{ c: '#86a6c4', k: 'peak' }, { c: '#93bf6a', k: 'hill' }, { c: '#6aa34c', k: 'bush' }],
+  // meadow
+  [{ c: '#94add6', k: 'alp' }, { c: '#a6d27a', k: 'hill' }, { c: '#7cbc54', k: 'bush' }],
+  // autumn
+  [{ c: '#8a8fb4', k: 'peak' }, { c: '#c99a4e', k: 'hill' }, { c: '#b4622e', k: 'trees' }],
 ];
 
 /** Horizon height (fraction of H), relief and parallax per depth. */
@@ -492,7 +496,7 @@ export function drawParallax(ctx, camX, day, opts) {
     const d = DEPTH[depth];
     const baseY = H * d.y + lift * (0.3 + depth * 0.35);
     // Strongest biome first at full strength, others faded in over it.
-    const order = [0, 1, 2, 3].filter(i => weights[i] > 0.015).sort((a, b) => weights[b] - weights[a]);
+    const order = [...weights.keys()].filter(i => weights[i] > 0.015).sort((a, b) => weights[b] - weights[a]);
     let acc = 0;
     for (const bi of order) {
       acc += weights[bi];

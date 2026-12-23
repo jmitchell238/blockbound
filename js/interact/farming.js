@@ -4,7 +4,8 @@
  * Nothing ticks per crop: each one keeps how far it had grown at a moment on the
  * world clock, and its size now is worked out from the time since.
  */
-import { BLOCK, isCrop } from '../content/blocks.js';
+import { BLOCK, isCrop, isLeaf } from '../content/blocks.js';
+import { TREES, canopy, saplingKind } from '../world/flora.js';
 import { CROPS, cropFor, STAGES, WET_RATE, WATER_REACH } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
 import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
@@ -105,20 +106,21 @@ export function uproot(world, x, y, was) {
 
 /** Turn a ripe sapling into a tree. False while something is in the way. */
 function growTree(world, x, y) {
-  const trunk = 3 + ((x * 7 + y * 3) % 3);
+  const roll = x * 7 + y * 3;
+  // Older land keeps growing the one tree it has always had.
+  const kind = world.meta.land ? saplingKind(world, wrapX(x), roll) : 'oak';
+  const { trunk: [lo, hi], leaf, rows } = TREES[kind];
+  const trunk = lo + (roll % (hi - lo + 1));
   const top = y + 1 - trunk;
-  if (top - 2 <= SKY_LIMIT) return false;
+  if (top + rows[0][0] <= SKY_LIMIT) return false;
   for (let ty = top; ty <= y; ty++) {
     const id = getTile(world, x, ty);
-    if (ty !== y && id !== BLOCK.AIR && id !== BLOCK.LEAVES) return false;
+    if (ty !== y && id !== BLOCK.AIR && !isLeaf(id)) return false;
   }
   delete world.meta.crops[tileKey(x, y)];
   for (let ty = y; ty > y - trunk; ty--) setTile(world, x, ty, BLOCK.WOOD);
-  for (let dy = -2; dy <= 1; dy++) {
-    for (let dx = -2; dx <= 2; dx++) {
-      if (Math.abs(dx) + Math.abs(dy) > 3 || top + dy >= WORLD_H) continue;
-      if (getTile(world, x + dx, top + dy) === BLOCK.AIR) setTile(world, x + dx, top + dy, BLOCK.LEAVES);
-    }
+  for (const [dx, dy] of canopy(kind)) {
+    if (top + dy < WORLD_H && getTile(world, x + dx, top + dy) === BLOCK.AIR) setTile(world, x + dx, top + dy, leaf);
   }
   return true;
 }
@@ -174,7 +176,7 @@ export function seedDrops(id, tall, rng = Math.random) {
     const r = rng();
     return [r < 0.45 ? 'seed_wheat' : r < 0.85 ? 'seed_carrot' : 'seed_pumpkin'];
   }
-  if (id === BLOCK.LEAVES) {
+  if (isLeaf(id)) {
     const r = rng();
     return r < 0.1 ? ['sapling'] : r < 0.18 ? ['seed_berry'] : r < 0.2 ? ['seed_pumpkin'] : [];
   }

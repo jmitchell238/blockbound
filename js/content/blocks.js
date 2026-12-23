@@ -90,6 +90,11 @@ export const BLOCK = {
   SLOPE_WOOD_L: 118, SLOPE_STONE_L: 119, SLOPE_BRICK_L: 120, SLOPE_SANDSTONE_L: 121,
   ARCH_STONE: 122, ARCH_BRICK: 123,
   SANDSTONE: 124,
+
+  // Leaves of other trees (ids 125 up); each drops plain Leaves.
+  PINE_LEAVES: 125, PALM_LEAVES: 126, BIRCH_LEAVES: 127, AUTUMN_LEAVES: 128,
+  // Flowers and a mushroom, to pick and put down again.
+  DAISY: 129, POPPY: 130, BLUEBELL: 131, MUSHROOM: 132,
 };
 
 /** What the shapes are made of: name, full block, color, digging time. */
@@ -213,6 +218,20 @@ export const isBench = (id) => benchLevel(id) > 0;
 /** Clear or stained: light, sky and neighbors treat them alike. */
 export const isGlass = (id) => id === BLOCK.GLASS || (id >= BLOCK.RED_GLASS && id <= BLOCK.BLUE_GLASS);
 
+for (const [id, name, color, top] of [
+  [BLOCK.PINE_LEAVES, 'Pine Needles', '#2c6a4c', '#3b8260'],
+  [BLOCK.PALM_LEAVES, 'Palm Leaves', '#5aa83c', '#7cc44e'],
+  [BLOCK.BIRCH_LEAVES, 'Birch Leaves', '#8cbc3e', '#aad455'],
+  [BLOCK.AUTUMN_LEAVES, 'Autumn Leaves', '#d0762c', '#e89a38'],
+]) BLOCK_META[id] = { ...BLOCK_META[BLOCK.LEAVES], name, color, top };
+/** Any tree's leaves (cacti are made of the plain ones). */
+export const isLeaf = (id) => id === BLOCK.LEAVES || (id >= BLOCK.PINE_LEAVES && id <= BLOCK.AUTUMN_LEAVES);
+decor(BLOCK.DAISY, 'Daisy', '#f4f2e4', 0.1);
+decor(BLOCK.POPPY, 'Poppy', '#e0483c', 0.1);
+decor(BLOCK.BLUEBELL, 'Bluebell', '#6a82e0', 0.1);
+decor(BLOCK.MUSHROOM, 'Mushroom', '#c8503c', 0.1);
+export const isFlora = (id) => id >= BLOCK.DAISY && id <= BLOCK.MUSHROOM;
+
 decor(BLOCK.LAMP_POST, 'Lamp Post', '#5a6478', 0.4);
 decor(BLOCK.LAMP_TOP, 'Lamp Post', '#ffd46a', 0.4, { light: 14, drops: null });
 // Land on it from above and it throws him back up.
@@ -269,7 +288,7 @@ export function isPortal(id) {
   return id >= BLOCK.PORTAL && id < BLOCK.PORTAL + PORTAL_CELLS;
 }
 
-export const BIOME_NAMES = ['Forest', 'Desert', 'Snow', 'Plains'];
+export const BIOME_NAMES = ['Forest', 'Desert', 'Snow', 'Plains', 'Meadow', 'Autumn Forest'];
 
 export function isPlatform(id) {
   return id === BLOCK.PLATFORM || !!(BLOCK_META[id] && BLOCK_META[id].platform);

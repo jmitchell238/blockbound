@@ -1,4 +1,4 @@
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaf } from '../content/blocks.js';
 import { TILE_PX, paintFace, makeCanvas } from '../render/tiles.js';
 
 /**
@@ -12,6 +12,7 @@ const PAINTED_IDS = [
   BLOCK.IRON, BLOCK.GOLD, BLOCK.COPPER, BLOCK.LAVA, BLOCK.BEDROCK, BLOCK.WATER, BLOCK.SNOW,
   BLOCK.CLAY, BLOCK.LADDER, BLOCK.TORCH, BLOCK.WORKBENCH, BLOCK.PLANKS, BLOCK.GLASS,
   BLOCK.BRICK, BLOCK.MAGMA, BLOCK.SANDSTONE,
+  BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
 ];
 
 export const textures = {
@@ -161,7 +162,7 @@ export async function loadTextures() {
       console.warn('[blockbound] paint face', id, err);
       face = makeFallbackFace(id);
     }
-    const seeThrough = id === BLOCK.LADDER || id === BLOCK.TORCH || id === BLOCK.LEAVES;
+    const seeThrough = id === BLOCK.LADDER || id === BLOCK.TORCH || isLeaf(id);
     textures.tiles[id] = face;
     textures.cube[id] = bakeCube(face, seeThrough);
     textures.soft[id] = seeThrough ? face : bakeSoftFace(face);

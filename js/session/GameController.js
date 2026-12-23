@@ -13,7 +13,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaf } from '../content/blocks.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
 import { canPot, potItem, setPot, dropVines } from '../interact/decor.js';
@@ -776,7 +776,7 @@ export function gameUpdate(dt) {
     // Drops (floating)
     let dropId = meta && meta.drops;
     let dropN = 1;
-    if (result.mined.id === BLOCK.LEAVES && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
+    if (isLeaf(result.mined.id) && meta && meta.fruitChance && Math.random() < meta.fruitChance) {
       spawnDrop(ents, result.mined.tx + 0.5, result.mined.ty + 0.5, 'apple', 1);
     }
     if (result.mined.id === BLOCK.CHEST) {
@@ -854,7 +854,7 @@ export function gameUpdate(dt) {
       for (const t of felled) {
         const fm = BLOCK_META[t.id];
         spawnBurst(s.particles, t.tx + 0.5, t.ty + 0.5, (fm && fm.color) || '#c4a060', 4);
-        if (t.id === BLOCK.LEAVES && fm && fm.fruitChance && Math.random() < fm.fruitChance) {
+        if (isLeaf(t.id) && fm && fm.fruitChance && Math.random() < fm.fruitChance) {
           spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, 'apple', 1);
         }
         if (fm && fm.drops != null) spawnDrop(ents, t.tx + 0.5, t.ty + 0.5, fm.drops, 1);
@@ -1091,7 +1091,7 @@ export function gameUpdate(dt) {
         unlockMilestone(world.meta, stats, ui, 'fed');
       }
     } else if (
-      tid === BLOCK.AIR || tid === BLOCK.WATER || tid === BLOCK.LEAVES
+      tid === BLOCK.AIR || tid === BLOCK.WATER || isLeaf(tid)
       || (slot && isTool(slot.id))
       || !slot
     ) {

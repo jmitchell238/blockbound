@@ -12,7 +12,7 @@ export const TOOL_BLOCKS = {
   shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
 };
 // An axe is quick through these too, though Auto tool saves its wear.
-const AXE_BONUS = [...TOOL_BLOCKS.axe, BLOCK.FENCE, BLOCK.LEAVES];
+const AXE_BONUS = [...TOOL_BLOCKS.axe, BLOCK.FENCE, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES];
 
 /** Tool power multiplies mining speed. Weapons also have damage + reach. */
 export const TOOLS = {

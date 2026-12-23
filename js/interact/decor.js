@@ -1,5 +1,5 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaf } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, setTile, isSolid, wrapX } from '../world/index.js';
@@ -8,7 +8,7 @@ import { isShaped } from '../world/shapes.js';
 /** A vine hangs from a full block, a platform, leaves or more vine. */
 export function vineHeld(world, x, y) {
   const above = getTile(world, x, y - 1);
-  return above === BLOCK.VINE || above === BLOCK.LEAVES || isPlatform(above)
+  return above === BLOCK.VINE || isLeaf(above) || isPlatform(above)
     || (isSolid(world, x, y - 1) && !isWalkThrough(above));
 }
 

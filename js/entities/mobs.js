@@ -3,7 +3,7 @@ import {
   WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, isPlatform, isCrop, isFence, isThin, isGlass } from '../content/blocks.js';
+import { BLOCK, isPlatform, isCrop, isFence, isThin, isGlass, isLeaf } from '../content/blocks.js';
 import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop } from '../world/index.js';
@@ -125,7 +125,7 @@ export function seedCritters(ents, world, n) {
     let feet = surface + 1;
     while (feet < WORLD_H - 1 && !isSolid(world, x, feet)) feet++;
     if (feet >= WORLD_H - 2) continue;
-    if (getTile(world, x, feet - 1) !== BLOCK.AIR && getTile(world, x, feet - 1) !== BLOCK.LEAVES) continue;
+    if (getTile(world, x, feet - 1) !== BLOCK.AIR && !isLeaf(getTile(world, x, feet - 1))) continue;
     const bio = world.biome[x];
     if (bio === 1 && Math.random() < 0.4) continue; // fewer in desert
     spawnCritter(ents, x, feet);
@@ -216,7 +216,7 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     const ty = Math.floor(y);
     const tile = getTile(world, tx, ty);
     if (tile === BLOCK.AIR || tile === BLOCK.WATER || tile === BLOCK.LADDER
-        || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || tile === BLOCK.LEAVES || isGlass(tile)
+        || tile === BLOCK.TORCH || tile === BLOCK.LANTERN || isLeaf(tile) || isGlass(tile)
         || tile === BLOCK.CAMPFIRE || isFence(tile) || isPlatform(tile) || isCrop(tile) || isThin(tile)) {
       continue;
     }

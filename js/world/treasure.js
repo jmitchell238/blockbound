@@ -28,13 +28,18 @@ export function placeTreasure(world) {
   // No lists built here: it is asked of every cave floor in the world.
   const wet = (x, y) => liquid(at(x - 1, y)) || liquid(at(x + 1, y)) || liquid(at(x, y - 1)) || liquid(at(x, y));
 
+  const floor = new Uint8Array(256);
+  for (const id of [BLOCK.STONE, BLOCK.DIRT, BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD]) floor[id] = 1;
+  // The first row in each column deep enough under it and the ground either side.
+  const tops = new Int16Array(w);
+  for (let x = 0; x < w; x++) {
+    let low = 0;
+    for (let dx = -3; dx <= 3; dx++) low = Math.max(low, surface[wrap(x + dx)]);
+    tops[x] = low + MIN_DEPTH;
+  }
+
   // A floor cell of a cave two or more tiles high.
   const fits = (x, y, near) => {
-    if (at(x, y) !== BLOCK.AIR || at(x, y - 1) !== BLOCK.AIR) return false;
-    const under = at(x, y + 1);
-    if (under !== BLOCK.STONE && under !== BLOCK.DIRT && under !== BLOCK.COAL
-      && under !== BLOCK.COPPER && under !== BLOCK.IRON && under !== BLOCK.GOLD) return false;
-    for (let dx = -3; dx <= 3; dx++) if (y - surface[wrap(x + dx)] < MIN_DEPTH) return false;
     if (wet(x, y)) return false;
     return !near.some(p => Math.abs(p.y - y) < SPACING
       && Math.min(wrap(p.x - x), wrap(x - p.x)) < SPACING);
@@ -51,10 +56,11 @@ export function placeTreasure(world) {
       const near = placed.filter(p => wrap(p.x - x0 + SPACING) < x1 - x0 + SPACING * 2);
       for (let x = x0; x < x1; x++) {
         if (Math.abs(x - spawn) <= SPAWN_CLEAR) continue;
-        const top = surface[x] + MIN_DEPTH;
+        const top = tops[x];
         for (let y = top, i = x + top * w; y < deepest; y++, i += w) {
-          // Most cells are rock; skip those before the longer look.
-          if (tiles[i] === BLOCK.AIR && fits(x, y, near)) spots.push(x, y);
+          // Most cells are rock or open air; skip those before the longer look.
+          if (tiles[i] === BLOCK.AIR && floor[tiles[i + w]] && tiles[i - w] === BLOCK.AIR
+            && fits(x, y, near)) spots.push(x, y);
         }
       }
       if (!spots.length) continue;

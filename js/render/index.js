@@ -9,7 +9,7 @@ import {
 } from './lampLight.js';
 import { drawShape } from './shapeArt.js';
 import { isShaped } from '../world/shapes.js';
-import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass } from '../content/blocks.js';
+import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaf } from '../content/blocks.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
 import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
@@ -424,7 +424,7 @@ function drawPortalLights(ctx, world, cam, ts, sky, now, still) {
 
 /** Drawn into the lit world layer, so the per-tile block pass skips them. */
 function isLayerBlock(id) {
-  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || id === BLOCK.LEAVES || isGlass(id) || id === BLOCK.LADDER
+  return isDecor(id) || !!(BLOCK_META[id] && BLOCK_META[id].shape) || id === BLOCK.WATER || isLeaf(id) || isGlass(id) || id === BLOCK.LADDER
     || id === BLOCK.LAVA;
 }
 
@@ -613,7 +613,7 @@ function coversTerrain(id, side) {
 
 function hasFringe(id, above) {
   if (id !== BLOCK.GRASS && id !== BLOCK.SNOW) return false;
-  if (above === BLOCK.WOOD || above === BLOCK.LEAVES) return true;
+  if (above === BLOCK.WOOD || isLeaf(above)) return true;
   return !coversTerrain(above, 1);
 }
 
@@ -869,7 +869,7 @@ function paintStaticLayer(c, world, get, from, flow) {
   c.tilePx = tilePx;
 
   c.water = vis.filter(t => isWetId(t.id));
-  c.leaves = vis.filter(t => t.id === BLOCK.LEAVES);
+  c.leaves = vis.filter(t => isLeaf(t.id));
   c.decor = vis.filter(t => isGlass(t.id) || t.id === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
@@ -1121,13 +1121,13 @@ function drawTrunk(tctx, t, cell, get) {
 
 /** Where two clumps of leaves meet at a corner, a knot hides the notch. */
 function leafSteps(leaves, get) {
-  const leaf = (tx, ty) => get(tx, ty) === BLOCK.LEAVES;
+  const leaf = (tx, ty) => isLeaf(get(tx, ty));
   const steps = [];
   for (const { tx, ty, x, y, w, h } of leaves) {
     for (const d of [-1, 1]) {
       for (const e of [-1, 1]) {
         if (leaf(tx + d, ty + e) && leaf(tx + d, ty) && get(tx, ty + e) === BLOCK.AIR) {
-          steps.push([x + (d > 0 ? w : 0) - d * w * 0.1, y + (e > 0 ? h : 0) + e * h * 0.1, w]);
+          steps.push([x + (d > 0 ? w : 0) - d * w * 0.1, y + (e > 0 ? h : 0) + e * h * 0.1, w, get(tx, ty)]);
         }
       }
     }
@@ -1137,12 +1137,11 @@ function leafSteps(leaves, get) {
 
 /** One layer of leaves. Only the lit clumps sway; the silhouette behind stays put. */
 function drawLeaves(tctx, leaves, get, now, layer, steps) {
-  const knot = steps.length ? mipFor(getLeafKnot(layer), steps[0][2]).img : null;
-  for (const [x, y, w] of steps) tctx.drawImage(knot, x - w / 2, y - w / 2, w, w);
+  for (const [x, y, w, id] of steps) tctx.drawImage(mipFor(getLeafKnot(layer, id), w).img, x - w / 2, y - w / 2, w, w);
   for (const t of leaves) {
     const { tx, ty, wx, x, y, w, h } = t;
-    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, (id) => id === BLOCK.LEAVES);
-    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4));
+    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, isLeaf);
+    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4), t.id);
     const m = mipFor(piece, w);
     const sway = layer ? Math.sin(now * 0.0013 + tx * 0.55 + ty * 0.35) * w * 0.028 : 0;
     tctx.drawImage(m.img, x - w * LEAF_PAD + sway, y - h * LEAF_PAD,
@@ -2377,7 +2376,7 @@ const MINI_Y = 48;
 const MINI_COLORS = (() => {
   const c = {};
   const set = (hex, ...ids) => { for (const id of ids) c[id] = hex; };
-  set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES);
+  set(0x44aa88, BLOCK.GRASS, BLOCK.LEAVES, BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES);
   set(0x886644, BLOCK.DIRT, BLOCK.WOOD, BLOCK.PLANKS);
   set(0xccaa66, BLOCK.SANDSTONE);
   for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);

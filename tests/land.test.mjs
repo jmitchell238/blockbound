@@ -1,0 +1,247 @@
+/** New land: what every newly made world has to be like. */
+import path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
+let failed = 0;
+const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
+
+globalThis.window = globalThis;
+const W = await load('js/world/index.js');
+const S = await load('js/core/worldSize.js');
+const C = await load('js/core/constants.js');
+const B = await load('js/content/blocks.js');
+const { BLOCK, BLOCK_META, BIOME_NAMES, isLeaf, isFlora } = B;
+const F = await load('js/world/flora.js');
+const T = await load('js/world/trees.js');
+const { fellTree } = await load('js/world/felling.js');
+const Farm = await load('js/interact/farming.js');
+const { biomeWeights } = await load('js/render/sky.js');
+const { creativeCatalog } = await load('js/core/difficulty.js');
+
+const make = (w, seed) => { S.applyWorldSize(w); return W.generateWorld(seed); };
+const WORLDS = [[1024, 1], [1024, 9001], [4096, 777], [4096, 5], [16384, 99]];
+const worlds = WORLDS.map(([w, seed]) => ({ w, seed, world: make(w, seed) }));
+const use = (e) => { S.applyWorldSize(e.w); return e.world; };
+const gap = (w, a, b) => { const d = Math.abs(a - b) % w; return Math.min(d, w - d); };
+const around = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+/** Columns where the surface may be broken: village grounds have their own rules. */
+function villageColumns(world) {
+  const out = new Uint8Array(world.w);
+  for (const v of world.meta.villages || []) for (let i = -2; i < v.w + 2; i++) out[(v.x + i + world.w) % world.w] = 1;
+  return out;
+}
+
+console.log('the start, and walking round');
+for (const e of worlds) {
+  const world = use(e);
+  const { w, surface } = world;
+  const tag = `${e.w}/${e.seed}: `;
+  const start = w >> 1;
+  let steep = 0;
+  let wet = 0;
+  let trunks = 0;
+  for (let d = -40; d <= 40; d++) {
+    const x = start + d;
+    for (let y = 0; y <= surface[x] + 3; y++) if (world.tiles[x + y * w] === BLOCK.WATER) wet++;
+    if (Math.abs(d) <= 20 && world.tiles[x + surface[x] * w] === BLOCK.WOOD) trunks++;
+    if (d > -40 && Math.abs(surface[x] - surface[x - 1]) > 1) steep++;
+  }
+  const hs = surface.slice(start - 40, start + 41);
+  ok(!wet && !steep && Math.max(...hs) - Math.min(...hs) <= 12, tag + 'the start is dry and gentle');
+  ok(trunks >= 2 && world.biome[start] !== 1, tag + `trees near the start (${trunks})`);
+
+  // The ground: the first solid row from a little above the old line. A cave
+  // mouth is the named exception, a gap to hop with a ledge two up beyond it.
+  const skip = villageColumns(world);
+  for (const m of world.land.mouths) for (let k = -1; k <= 4; k++) skip[(m.x + m.dir * k + w) % w] = 1;
+  let walls = 0;
+  for (let x = 0; x < w; x++) {
+    const n = (x + 1) % w;
+    if (!skip[x] && !skip[n] && Math.abs(surface[x] - surface[n]) > 1) walls++;
+    if (!skip[x] && !BLOCK_META[world.tiles[x + (surface[x] + 1) * w]].solid && !world.land.water[x]) walls++;
+  }
+  ok(!walls, tag + `the ground can be walked all the way round (${walls})`);
+  const top = Math.min(...surface);
+  const low = Math.max(...surface);
+  ok(top > C.SKY_LIMIT + 8 && top <= 26 && low >= 46 && low < 70, tag + `mountains and valleys (rows ${top} to ${low})`);
+}
+
+console.log('water lies still, and nothing hangs in the air');
+for (const e of worlds) {
+  const world = use(e);
+  const { w, tiles, surface } = world;
+  const tag = `${e.w}/${e.seed}: `;
+  let leaks = 0;
+  let deep = 0;
+  let loose = 0;
+  for (let y = 1; y < C.WORLD_H - 1; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = x + y * w;
+      const t = tiles[i];
+      const below = tiles[i + w];
+      if (t === BLOCK.WATER) {
+        const side = [tiles[y * w + (x + 1) % w], tiles[y * w + (x + w - 1) % w], below];
+        if (side.includes(BLOCK.AIR)) leaks++;
+        if (below === BLOCK.WATER) deep++;
+      } else if (isFlora(t)) {
+        if (below !== BLOCK.GRASS) loose++;
+      } else if (y <= surface[x] && t === BLOCK.WOOD) {
+        if (!BLOCK_META[below].solid) loose++;
+      }
+    }
+  }
+  ok(!leaks, tag + `no water with air beside or under it (${leaks})`);
+  ok(deep > 40 && world.land.lakes.length >= 2, tag + `${world.land.lakes.length} lakes, some deep enough for fish`);
+  // Every leaf and cactus piece joins the ground through what it touches.
+  const seen = new Uint8Array(tiles.length);
+  const queue = [];
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    if (BLOCK_META[t].solid && !isLeaf(t) && t !== BLOCK.WOOD && Math.floor(i / w) > surface[i % w]) { seen[i] = 1; queue.push(i); }
+  }
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k];
+    const x = i % w;
+    const y = (i - x) / w;
+    for (const [dx, dy] of around) {
+      const ny = y + dy;
+      if (ny < 0 || ny > surface[x] + 1) continue;
+      const n = (x + dx + w) % w + ny * w;
+      if (!seen[n] && (isLeaf(tiles[n]) || tiles[n] === BLOCK.WOOD)) { seen[n] = 1; queue.push(n); }
+    }
+  }
+  const skip = villageColumns(world);
+  for (let i = 0; i < tiles.length; i++) {
+    if ((isLeaf(tiles[i]) || tiles[i] === BLOCK.WOOD) && !seen[i] && !skip[i % w] && Math.floor(i / w) <= surface[i % w]) loose++;
+  }
+  ok(!loose, tag + `no floating trees or plants (${loose})`);
+}
+
+console.log('caves');
+for (const e of worlds) {
+  const world = use(e);
+  const { w, tiles, surface, land } = world;
+  const tag = `${e.w}/${e.seed}: `;
+  const at = (x, y) => tiles[((x % w) + w) % w + y * w];
+  const passable = (x, y) => (!BLOCK_META[at(x, y)].solid || BLOCK_META[at(x, y)].walkThrough) && at(x, y) !== BLOCK.LAVA;
+  const stands = (x, y) => passable(x, y) && passable(x, y - 1);
+  /** Walk in: along, down any drop, or up one; returns the lowest row reached. */
+  const walkIn = (m) => {
+    const start = [m.x, surface[m.x]];
+    const seen = new Set([start.join()]);
+    const queue = [start];
+    let deepest = 0;
+    let lava = 0;
+    for (let k = 0; k < queue.length && k < 4000; k++) {
+      const [x, y] = queue[k];
+      deepest = Math.max(deepest, y - surface[((x % w) + w) % w]);
+      for (const d of [-1, 1]) {
+        const nx = x + d;
+        if (gap(w, nx, m.x) > 40) continue;
+        let ny = stands(nx, y) ? y : stands(nx, y - 1) && passable(x, y - 2) ? y - 1 : null;
+        if (ny == null) continue;
+        while (passable(nx, ny + 1) && ny < C.MAGMA_Y) ny++;
+        if (at(nx, ny + 1) === BLOCK.LAVA || at(nx, ny + 1) === BLOCK.MAGMA) lava++;
+        if (!seen.has(nx + ',' + ny)) { seen.add(nx + ',' + ny); queue.push([nx, ny]); }
+      }
+    }
+    return { deepest, lava };
+  };
+  const went = land.mouths.map(walkIn);
+  ok(land.mouths.length >= 3, tag + `${land.mouths.length} cave mouths`);
+  ok(went.every(r => r.deepest >= 10), tag + 'each can be walked into, ten rows down and more (' + Math.min(...went.map(r => r.deepest)) + ')');
+  ok(went.every(r => !r.lava), tag + 'none drops him on the lava');
+  ok(land.mouths.every(m => gap(w, m.x, w >> 1) >= 35), tag + 'none at the start');
+  ok(land.caverns.length >= 2 && land.pools.length >= 1, tag + `${land.caverns.length} caverns, ${land.pools.length} pools`);
+}
+
+console.log('ore and what else there is');
+for (const e of worlds) {
+  const world = use(e);
+  const n = {};
+  for (const t of world.tiles) n[t] = (n[t] || 0) + 1;
+  const per = (id) => ((n[id] || 0) * 1000) / e.w;
+  const got = [BLOCK.COAL, BLOCK.COPPER, BLOCK.IRON, BLOCK.GOLD].map(per);
+  const range = [[1700, 2600], [400, 640], [100, 190], [20, 45]];
+  ok(got.every((v, i) => v >= range[i][0] && v <= range[i][1]), `${e.w}/${e.seed}: ore per 1000 columns ${got.map(Math.round).join(', ')}`);
+  ok(isLeaf(BLOCK.PINE_LEAVES) && [BLOCK.LEAVES, BLOCK.PINE_LEAVES].every(id => n[id]), `${e.w}/${e.seed}: more than one kind of tree`);
+}
+
+console.log('every kind of land');
+{
+  const big = use(worlds[4]);
+  const counts = BIOME_NAMES.map((_, b) => big.biome.filter(v => v === b).length);
+  ok(counts.every(c => c > 200), 'all of them turn up: ' + counts.join(', '));
+  ok(worlds.every(e => e.world.biome.every(b => b < BIOME_NAMES.length)), 'and nothing without a name');
+  S.applyWorldSize(big.w);
+  for (let b = 0; b < BIOME_NAMES.length; b++) {
+    const x = big.biome.indexOf(b) + 30;
+    const weights = biomeWeights(big, x);
+    ok(weights.length === BIOME_NAMES.length && Math.abs(weights.reduce((a, v) => a + v, 0) - 1) < 1e-6,
+      BIOME_NAMES[b] + ' has scenery');
+  }
+  const have = new Set(creativeCatalog());
+  const added = [BLOCK.PINE_LEAVES, BLOCK.PALM_LEAVES, BLOCK.BIRCH_LEAVES, BLOCK.AUTUMN_LEAVES,
+    BLOCK.DAISY, BLOCK.POPPY, BLOCK.BLUEBELL, BLOCK.MUSHROOM];
+  ok(added.every(id => have.has(id) && BLOCK_META[id].name && BLOCK_META[id].color && BLOCK_META[id].drops != null),
+    'new blocks have a name, color, drop and a place in creative');
+  ok(added.filter(isLeaf).every(id => BLOCK_META[id].drops === BLOCK.LEAVES), 'every tree gives ordinary leaves');
+}
+
+console.log('each tree stands, is walked past, felled and grown again');
+{
+  S.applyWorldSize(1024);
+  for (const kind of Object.keys(F.TREES)) {
+    const world = W.makeWorld(3);
+    const x = 100;
+    const g = 40;
+    world.surface.fill(g - 1);
+    for (let i = 0; i < world.tiles.length; i++) if (i >= g * world.w) world.tiles[i] = BLOCK.GRASS;
+    const { trunk: [, high], leaf } = F.TREES[kind];
+    for (let y = g - 1; y >= g - high; y--) world.tiles[x + y * world.w] = BLOCK.WOOD;
+    for (const [dx, dy] of F.canopy(kind)) if (!world.tiles[x + dx + (g - 1 - high + dy) * world.w]) world.tiles[x + dx + (g - 1 - high + dy) * world.w] = leaf;
+    const trunk = T.isTreeTrunk(world, x, g - 1);
+    W.setTile(world, x, g - 1, BLOCK.AIR);
+    fellTree(world, x, g - 1);
+    ok(trunk && !world.tiles.some(t => t === BLOCK.WOOD || isLeaf(t)), `${kind}: walked past, and comes down whole`);
+  }
+  const grows = (biome, land) => {
+    const world = W.makeWorld(3);
+    world.surface.fill(39);
+    world.biome.fill(biome);
+    world.tiles.fill(BLOCK.DIRT, 40 * world.w);
+    world.meta.land = land;
+    W.setTile(world, 100, 39, BLOCK.SAPLING);
+    world.meta.crops['100,39'] = [1e9, 0, 0];
+    Farm.tendCrops(world, 100);
+    return [...new Set(world.tiles)].filter(isLeaf)[0];
+  };
+  ok(grows(2, 2) === BLOCK.PINE_LEAVES && grows(1, 2) === BLOCK.PALM_LEAVES && grows(5, 2) === BLOCK.AUTUMN_LEAVES,
+    'a sapling grows the tree of its land');
+  ok(grows(2, undefined) === BLOCK.LEAVES && grows(1, undefined) === BLOCK.LEAVES, 'on older land, the tree it always did');
+}
+
+console.log('same seed, same world; saved worlds come back');
+{
+  for (const [w, seed] of [[1024, 9001], [4096, 5]]) {
+    const a = use(worlds.find(e => e.w === w && e.seed === seed));
+    const b = await W.generateWorldAsync(seed);
+    ok(a.tiles.every((t, i) => t === b.tiles[i]) && a.biome.every((t, i) => t === b.biome[i])
+      && JSON.stringify(a.meta) === JSON.stringify(b.meta), `${w}/${seed}: the same, made at once or in steps`);
+  }
+  const world = use(worlds[0]);
+  const data = JSON.parse(JSON.stringify(W.serializeWorld(world)));
+  const back = W.deserializeWorld(data);
+  ok(back && back.meta.land === 2 && back.tiles.every((t, i) => t === world.tiles[i]), 'saved and loaded');
+  // A save from before: no `land` mark, four kinds of country, plain leaves.
+  delete data.meta.land;
+  const old = W.deserializeWorld(data);
+  ok(old && old.meta.land === undefined && W.serializeWorld(old).meta.land === undefined
+    && old.tiles.every((t, i) => t === world.tiles[i]), 'an older save loads as it was, unmarked');
+}
+
+console.log(failed ? failed + ' failed' : 'all passed');
+process.exit(failed ? 1 : 0);

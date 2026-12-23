@@ -1,5 +1,5 @@
 import { TOOLS } from '../content/tools.js';
-import { BLOCK } from '../content/blocks.js';
+import { BLOCK, isLeaf } from '../content/blocks.js';
 import { isTool } from '../content/tools.js';
 
 export const HOTBAR_SIZE = 8;
@@ -136,7 +136,7 @@ export function toolPowerFor(toolId, blockId) {
   let power = t.power || 1;
   if (t.mineBonus && t.mineBonus.indexOf(blockId) >= 0) power *= 1.35;
   if ((toolId === 'wood_axe' || toolId === 'stone_axe') &&
-      (blockId === BLOCK.WOOD || blockId === BLOCK.LEAVES || blockId === BLOCK.PLANKS)) {
+      (blockId === BLOCK.WOOD || isLeaf(blockId) || blockId === BLOCK.PLANKS)) {
     power *= 1.2;
   }
   return power;

@@ -237,6 +237,61 @@ function vine(g, tail) {
   if (tail) disc(g, 0.5, 0.86, 0.09, LEAF[2], 0.03, 0.11);
 }
 
+/** Stalk, two leaves and a head, a little to one side of the tile. */
+function stalk(g, x, top) {
+  stem(g, [[x, 1], [x - 0.03, (1 + top) / 2], [x, top]], LEAF[0], 0.045);
+  disc(g, x - 0.12, 0.86, 0.1, LEAF[1], 0.025, 0.055);
+  disc(g, x + 0.1, 0.78, 0.09, LEAF[2], 0.025, 0.05);
+}
+
+function daisy(g) {
+  for (const [x, y, r] of [[0.36, 0.5, 0.085], [0.72, 0.68, 0.065]]) {
+    stalk(g, x, y);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      disc(g, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.66, '#fbf8ec', 0.02);
+    }
+    disc(g, x, y, r * 0.7, '#f2bc30', 0.02);
+  }
+}
+
+function poppy(g) {
+  for (const [x, y, r] of [[0.6, 0.48, 0.15], [0.28, 0.7, 0.1]]) {
+    stalk(g, x, y);
+    disc(g, x - r * 0.45, y, r * 0.75, '#e0483c');
+    disc(g, x + r * 0.45, y, r * 0.75, '#e0483c');
+    disc(g, x, y + r * 0.2, r * 0.8, '#f2604a', 0.02);
+    disc(g, x, y - r * 0.15, r * 0.3, '#3a2418', 0);
+  }
+}
+
+function bluebell(g) {
+  stem(g, [[0.42, 1], [0.38, 0.6], [0.48, 0.36], [0.68, 0.34]], LEAF[0], 0.045);
+  disc(g, 0.28, 0.84, 0.13, LEAF[1], 0.025, 0.055);
+  disc(g, 0.56, 0.82, 0.12, LEAF[2], 0.025, 0.055);
+  for (const [x, y] of [[0.3, 0.55], [0.52, 0.46], [0.7, 0.47]]) {
+    disc(g, x, y, 0.085, '#6a82e0', 0.03, 0.11);
+    disc(g, x, y + 0.085, 0.085, '#8ea4f2', 0.02, 0.04);
+  }
+}
+
+function mushroom(g) {
+  for (const [x, y, r] of [[0.4, 0.66, 0.23], [0.74, 0.82, 0.13]]) {
+    box(g, x - r * 0.35, y, r * 0.7, 1 - y, 0.04, '#f4e8c8', 0.03);
+    g.beginPath();
+    g.ellipse(x, y + 0.02, r, r * 0.9, 0, Math.PI, Math.PI * 2);
+    g.closePath();
+    g.fillStyle = '#d0443a';
+    g.fill();
+    g.strokeStyle = OUT;
+    g.lineWidth = 0.035;
+    g.stroke();
+    disc(g, x - r * 0.4, y - r * 0.4, r * 0.18, '#fbf8ec', 0);
+    disc(g, x + r * 0.3, y - r * 0.55, r * 0.14, '#fbf8ec', 0);
+    disc(g, x + r * 0.55, y - r * 0.18, r * 0.11, '#fbf8ec', 0);
+  }
+}
+
 function wool(g, hex) {
   box(g, 0, 0, 1, 1, 0.06, hex, 0);
   g.globalAlpha = 0.22;
@@ -321,6 +376,10 @@ export const DECOR_PAINTERS = {
   [BLOCK.WALL_LAMP]: wallLamp,
   [BLOCK.CANDLE]: candle,
   [BLOCK.HOUSE_SIGN]: houseSign,
+  [BLOCK.DAISY]: daisy,
+  [BLOCK.POPPY]: poppy,
+  [BLOCK.BLUEBELL]: bluebell,
+  [BLOCK.MUSHROOM]: mushroom,
 };
 COLORS.forEach((c, i) => {
   DECOR_PAINTERS[BLOCK.RED_WOOL + i] = (g) => wool(g, c.hex);

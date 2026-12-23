@@ -5,7 +5,7 @@
  * other wood is a build and stays solid. felling.js shares the shape test.
  * When in doubt the answer is "build", so a house never leaks.
  */
-import { BLOCK, isWalkThrough } from '../content/blocks.js';
+import { BLOCK, isLeaf, isWalkThrough } from '../content/blocks.js';
 import { WORLD_H } from '../core/constants.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX } from './index.js';
 
@@ -72,13 +72,13 @@ function looksLikeTree(world, tiles) {
     cols.set(t.tx, c);
   }
   const grove = !isTrunkWidth(tiles);
-  const leaf = (x, y) => getTile(world, x, y) === BLOCK.LEAVES;
+  const leaf = (x, y) => isLeaf(getTile(world, x, y));
   for (const [x, c] of cols) {
     if (c.n !== c.bottom - c.top + 1 || c.n > MAX_TRUNK_HEIGHT) return false;
     if (grove && c.n < 2) return false;
     const above = getTile(world, x, c.top - 1);
-    if (above !== BLOCK.AIR && above !== BLOCK.LEAVES) return false;
-    if (!(above === BLOCK.LEAVES || leaf(x - 1, c.top - 1) || leaf(x + 1, c.top - 1)
+    if (above !== BLOCK.AIR && !isLeaf(above)) return false;
+    if (!(isLeaf(above) || leaf(x - 1, c.top - 1) || leaf(x + 1, c.top - 1)
         || leaf(x - 1, c.top) || leaf(x + 1, c.top))) return false;
   }
   return true;

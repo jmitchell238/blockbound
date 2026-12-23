@@ -6,7 +6,7 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isLeaf } from '../content/blocks.js';
 import { WALL } from '../content/walls.js';
 
 export const TILE_PX = 128;
@@ -1005,12 +1005,26 @@ export function getFringe(id, variant, ends) {
 export const LEAF_PAD = 0.32;
 const leafCache = new Map();
 
+/** Backing, clump, its sunny side, two loose-leaf greens and the dark underside. */
+const LEAF_COLORS = {
+  [BLOCK.LEAVES]: ['#2f7433', '#479a3a', 'rgba(108,192,74,0.75)', '#8bd65c', '#6cc04a', '#3b8a36'],
+  [BLOCK.PINE_LEAVES]: ['#1d4d3a', '#2a6649', 'rgba(62,136,96,0.75)', '#55a074', '#3d8660', '#23573f'],
+  [BLOCK.PALM_LEAVES]: ['#3f8a30', '#52a238', 'rgba(128,198,66,0.75)', '#a6da5a', '#7cc243', '#47942f'],
+  [BLOCK.BIRCH_LEAVES]: ['#628c2e', '#86b23a', 'rgba(182,214,78,0.75)', '#d0e86a', '#a8cc4a', '#749c34'],
+  [BLOCK.AUTUMN_LEAVES]: ['#9c4a22', '#c4662a', 'rgba(232,146,50,0.75)', '#f4bc48', '#e08a30', '#ac5024'],
+};
+/** Long narrow leaves for pine and palm, round ones for the rest. */
+const LEAF_SHAPE = { [BLOCK.PINE_LEAVES]: [1.15, 0.45], [BLOCK.PALM_LEAVES]: [1.9, 0.42] };
+
 /**
  * @param {0|1} layer 0 dark backing silhouette, 1 lit clumps
  * @param {number} mask exposed sides
+ * @param {number} [id] which kind of leaves
  */
-export function getLeafPiece(layer, mask, variant) {
-  const key = layer + ':' + mask + ':' + variant;
+export function getLeafPiece(layer, mask, variant, id = BLOCK.LEAVES) {
+  const key = layer + ':' + mask + ':' + variant + ':' + id;
+  const [back, body, sunny, pale, mid, deep] = LEAF_COLORS[id];
+  const [long, wide] = LEAF_SHAPE[id] || [1, 0.95];
   let cv = leafCache.get(key);
   if (cv) return cv;
   const pad = P * LEAF_PAD;
@@ -1020,7 +1034,7 @@ export function getLeafPiece(layer, mask, variant) {
   const rng = seededRng(variant * 7919 + 3);
 
   if (layer === 0) {
-    c.fillStyle = '#2f7433';
+    c.fillStyle = back;
     const l = mask & WEST ? P * 0.14 : -2;
     const r = mask & E ? P * 0.86 : P + 2;
     const t = mask & N ? P * 0.14 : -2;
@@ -1056,13 +1070,13 @@ export function getLeafPiece(layer, mask, variant) {
   } else {
     // One almond leaf pointing along `a`.
     const leaf = (x, y, len, a, color) => {
-      const dx = Math.cos(a) * len;
-      const dy = Math.sin(a) * len;
+      const dx = Math.cos(a) * len * long;
+      const dy = Math.sin(a) * len * long;
       c.fillStyle = color;
       c.beginPath();
       c.moveTo(x - dx, y - dy);
-      c.quadraticCurveTo(x + dy * 0.95, y - dx * 0.95, x + dx, y + dy);
-      c.quadraticCurveTo(x - dy * 0.95, y + dx * 0.95, x - dx, y - dy);
+      c.quadraticCurveTo(x + dy * wide, y - dx * wide, x + dx, y + dy);
+      c.quadraticCurveTo(x - dy * wide, y + dx * wide, x - dx, y - dy);
       c.fill();
     };
     const keepX = (x) => Math.max(mask & WEST ? 0.2 : -0.05, Math.min(mask & E ? 0.8 : 1.05, x));
@@ -1076,24 +1090,24 @@ export function getLeafPiece(layer, mask, variant) {
         && ((mask & WEST && x < P / 2) || (mask & E && x > P / 2));
       if (corner) { x += (P / 2 - x) * 0.45; y += (P / 2 - y) * 0.45; }
       const r = sr * P * (0.8 + rng() * 0.35);
-      c.fillStyle = '#479a3a';
+      c.fillStyle = body;
       circle(c, x, y, r);
-      c.fillStyle = 'rgba(108,192,74,0.75)';
+      c.fillStyle = sunny;
       circle(c, x - r * 0.18, y - r * 0.24, r * 0.66);
       for (let i = 0; i < 7; i++) {
         const a = -Math.PI * 1.15 + (i / 6) * Math.PI * 1.3 + (rng() - 0.5) * 0.4;
         leaf(x + Math.cos(a) * r * 0.82, y + Math.sin(a) * r * 0.82, P * 0.085, a + 0.5,
-          i % 3 === 0 ? '#8bd65c' : '#6cc04a');
+          i % 3 === 0 ? pale : mid);
       }
       for (let i = 0; i < 4; i++) {
         const a = 0.2 + (i / 3) * 1.9;
         leaf(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85, P * 0.08, a - 0.4,
-          i % 2 ? '#479a3a' : '#3b8a36');
+          i % 2 ? body : deep);
       }
     }
     for (let i = 0; i < 6; i++) {
       leaf(keepX(rng()) * P, keepY(rng()) * P, P * (0.06 + rng() * 0.03), rng() * Math.PI,
-        i % 2 ? '#8bd65c' : '#3b8a36');
+        i % 2 ? pale : deep);
     }
   }
   leafCache.set(key, cv);
@@ -1103,18 +1117,19 @@ export function getLeafPiece(layer, mask, variant) {
 const knots = [];
 
 /** A loose puff that fills the step between two leaf tiles set diagonally. */
-export function getLeafKnot(layer) {
-  if (knots[layer]) return knots[layer];
+export function getLeafKnot(layer, id = BLOCK.LEAVES) {
+  const slot = id + ':' + layer;
+  if (knots[slot]) return knots[slot];
   const cv = makeCanvas(P, P);
   const c = cv.getContext('2d');
   if (layer === 0) {
-    c.fillStyle = '#2f7433';
+    c.fillStyle = LEAF_COLORS[id][0];
     for (const [x, y, r] of [[0.5, 0.5, 0.36], [0.3, 0.42, 0.22], [0.7, 0.44, 0.22], [0.5, 0.26, 0.2]]) circle(c, x * P, y * P, r * P);
   } else {
-    c.fillStyle = '#479a3a';
+    c.fillStyle = LEAF_COLORS[id][1];
     circle(c, P * 0.5, P * 0.5, P * 0.25);
   }
-  knots[layer] = cv;
+  knots[slot] = cv;
   return cv;
 }
 
@@ -1317,9 +1332,9 @@ export function paintFace(id) {
   else if (id === BLOCK.GLASS) {
     x.drawImage(getGlassPiece(N | E | S | WEST), 0, 0);
     drawGlint(x, 0, 0, P, P, 0);
-  } else if (id === BLOCK.LEAVES) {
+  } else if (isLeaf(id)) {
     const s = P / (1 + LEAF_PAD * 2);
-    for (const layer of [0, 1]) x.drawImage(getLeafPiece(layer, N | E | S | WEST, 0), 0, 0, s * (1 + LEAF_PAD * 2), s * (1 + LEAF_PAD * 2));
+    for (const layer of [0, 1]) x.drawImage(getLeafPiece(layer, N | E | S | WEST, 0, id), 0, 0, s * (1 + LEAF_PAD * 2), s * (1 + LEAF_PAD * 2));
   } else if (id === BLOCK.WATER) {
     x.drawImage(getWaterStrip(), 0, 0, 4, 64, 0, 16, P, P - 16);
     x.fillStyle = '#d8f4ff';
