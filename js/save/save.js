@@ -339,6 +339,15 @@ export function setGraphics(mode) {
   return library.graphics;
 }
 
+/** The one-time line about the big map. */
+export const getMapHintSeen = () => !!library.mapHint;
+
+export function setMapHintSeen() {
+  if (library.mapHint) return;
+  library.mapHint = true;
+  writeLibrary();
+}
+
 /** action id -> key, defaults filled in. */
 export function getKeys() {
   return keyMap(library.keys);
