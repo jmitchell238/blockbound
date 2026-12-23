@@ -14,6 +14,8 @@ import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
 import { isBed, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
+import { ART } from './woodTones.js';
+import { findTrees, drawTreeWood, hangingLeaves, treeHash, REACH_X } from './treeLimbs.js';
 import { recipeKind } from '../content/recipes.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
@@ -76,6 +78,7 @@ import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile, edgeTilesMade,
   getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
   getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
+  N, E, S, WEST,
 } from './tiles.js';
 import { WALL, WALL_TYPES, isFenceWall, roomWall } from '../content/walls.js';
 import { drawCelestial, drawClouds, drawParallax, drawRain, drawVignette } from './sky.js';
@@ -692,7 +695,7 @@ function drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tile
     tctx.globalCompositeOperation = 'source-over';
     tctx.setTransform(1, 0, 0, 1, bx, by);
   }
-  if (leaves.length) drawLeaves(tctx, leaves, get, now, 1, c.steps);
+  if (leaves.length) drawLeaves(tctx, leaves, get, now, 1, c);
   drawDecor(tctx, world, c.decor.filter(onScreen), get);
   tctx.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -868,7 +871,7 @@ function edgePiece(get, id, tx, ty, cell) {
  * Paint the whole cache, or, given where it was before (`from`) or a tile
  * rectangle of water (`flow`), only what those uncover.
  */
-function paintStaticLayer(c, world, get, from, flow) {
+export function paintStaticLayer(c, world, get, from, flow) {
   const { ox, oy, cols, rows, sheltered } = c;
   const tilePx = c.ts * SX;
   // Tile edges are snapped to whole device pixels: no seams, no shimmer. They
@@ -937,6 +940,8 @@ function paintStaticLayer(c, world, get, from, flow) {
   c.decor = c.decor.filter(t => !t.baked);
   c.molten = vis.filter(t => t.id === BLOCK.LAVA || t.id === BLOCK.MAGMA);
   c.steps = leafSteps(c.leaves, get);
+  c.seams = leafSeams(c.leaves, get);
+  plantTreeArt(c, world, get, (tx) => X(tx), (ty) => Y(ty), ox, oy, cols, rows);
 
   if (!regions) {
     paintCells(c, world, get, vis, c.leaves);
@@ -960,6 +965,17 @@ function paintStaticLayer(c, world, get, from, flow) {
   }
 }
 
+/**
+ * Find the trees in view, their wood and the leaves that hang before it. `X`
+ * and `Y` give the pixel edge of a whole tile.
+ */
+function plantTreeArt(c, world, get, X, Y, x0, y0, cols, rows) {
+  c.wood = findTrees(world, get, x0, y0, cols, rows);
+  c.px = (x) => { const tx = Math.floor(x); return X(tx) + (x - tx) * (X(tx + 1) - X(tx)); };
+  c.py = (y) => { const ty = Math.floor(y); return Y(ty) + (y - ty) * (Y(ty + 1) - Y(ty)); };
+  c.puffs = hangingLeaves(get, c.wood.trees);
+}
+
 /** The still picture of these cells: rock behind, ground, grass, far leaves. */
 function paintCells(c, world, get, vis, leaves) {
   const { sheltered, tilePx } = c;
@@ -972,7 +988,7 @@ function paintCells(c, world, get, vis, leaves) {
     if (!isTerrainBlock(id)) continue;
     const cell = patchCell(wx, ty);
     if (isLog(id)) {
-      drawTrunk(tctx, t, cell, get, barkOf(world, wx, ty));
+      drawTrunk(tctx, t, cell, get, barkOf(world, wx, ty), c.wood.broken.has(ty * 65536 + wx));
       continue;
     }
     const patch = getPatch(id);
@@ -1007,7 +1023,22 @@ function paintCells(c, world, get, vis, leaves) {
   drawTufts(tctx, world, vis);
 
   // The leaves at the back never move; the clumps in front are drawn live.
-  drawLeaves(tctx, leaves, get, 0, 0, c.steps);
+  // Trunk cells inside a crown get leaves behind them, so no sky shows round it.
+  const inside = vis.filter(t => c.wood.crown.has(t.ty * 65536 + t.wx))
+    .map(t => ({ ...t, id: c.wood.crown.get(t.ty * 65536 + t.wx), sides: undefined }));
+  drawLeaves(tctx, inside.concat(leaves), get, 0, 0, c);
+  drawKnots(tctx, c.seams, 0);
+  // Every tree that could reach these cells, clipped by the caller to them.
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const t of vis) { lo = Math.min(lo, t.tx); hi = Math.max(hi, t.tx); }
+  drawTreeWood(tctx, get, c.wood.trees.filter(t => t.tx >= lo - REACH_X && t.tx <= hi + REACH_X), c.px, c.py,
+    (tree, ty) => {
+      const x = c.px(tree.tx);
+      const y = c.py(ty);
+      const cell = { tx: tree.tx, ty, x, y, w: c.px(tree.tx + 1) - x, h: c.py(ty + 1) - y };
+      drawTrunk(tctx, cell, patchCell(tree.wx, ty), get, tree.bark, c.wood.broken.has(ty * 65536 + tree.wx));
+    });
   // Shapes stroke with whatever line ends the live layer has, so these match.
   if (_terrainCtx) tctx.lineCap = _terrainCtx.lineCap;
   drawDecor(tctx, world, vis.filter(t => t.baked), get);
@@ -1030,14 +1061,15 @@ export function paintStill(ctx, world, box, tilePx) {
   }
   const sheltered = (wx, ty) => isShelteredAir(world, wx, ty);
   const leaves = vis.filter(t => isLeaves(t.id));
-  const steps = leafSteps(leaves, get);
+  const c = { cctx: ctx, sheltered, tilePx, steps: leafSteps(leaves, get), seams: leafSeams(leaves, get) };
+  plantTreeArt(c, world, get, (tx) => at(tx - box.x0), (ty) => at(ty - box.y0), box.x0, box.y0, box.w, box.h);
   const water = vis.filter(t => isWetId(t.id));
   if (water.length) {
     drawCaveWalls(ctx, world, water, sheltered, get, tilePx);
     drawWaterTiles(ctx, water, get, 0);
   }
-  paintCells({ cctx: ctx, sheltered, tilePx, steps }, world, get, vis, leaves);
-  drawLeaves(ctx, leaves, get, 0, 1, steps);
+  paintCells(c, world, get, vis, leaves);
+  drawLeaves(ctx, leaves, get, 0, 1, c);
   drawDecor(ctx, world, vis.filter(t => isGlass(t.id) || oakOf(t.id) === BLOCK.LADDER || isDecor(t.id)
     || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape)), get);
   for (const t of vis) {
@@ -1227,7 +1259,7 @@ function drawWaterTiles(tctx, vis, get, now) {
 }
 
 /** Trunks are narrower than their tile and flare where they root. */
-function drawTrunk(tctx, t, cell, get, bark) {
+function drawTrunk(tctx, t, cell, get, bark, broken) {
   const { tx, ty, x, y, w, h } = t;
   const patch = getPatch(bark);
   if (!patch) {
@@ -1256,8 +1288,44 @@ function drawTrunk(tctx, t, cell, get, bark) {
       tctx.fill();
     }
   }
+  if (!broken) {
+    tctx.drawImage(patch, u0, v0, 128, 128, x, y, w, h);
+    return;
+  }
+  // Snapped off: a ragged end with pale splintered wood showing.
+  const wood = ART[woodUnder(bark)].tones;
+  const seed = treeHash(t.tx, ty);
+  // Long splinters one side, a torn step the other; which side goes by the place.
+  const turn = seed & 1;
+  const jag = [[0.07, 0.3], [0.17, 0.04], [0.25, 0.22], [0.33, 0.14], [0.47, 0.36], [0.6, 0.31], [0.68, 0.46], [0.8, 0.4], [0.93, 0.52]]
+    .map(([fx, fy], i) => [turn ? 1 - fx : fx, fy + ((seed >>> (i + 1)) & 3) * 0.025]);
+  if (turn) jag.reverse();
+  const edge = (drop) => { for (const [fx, fy] of jag) tctx.lineTo(x + fx * w, y + (fy + drop) * h); };
+  tctx.save();
+  tctx.beginPath();
+  tctx.moveTo(x, y + h);
+  tctx.lineTo(x, y + jag[0][1] * h);
+  edge(0);
+  tctx.lineTo(x + w, y + jag[jag.length - 1][1] * h);
+  tctx.lineTo(x + w, y + h);
+  tctx.closePath();
+  tctx.clip();
   tctx.drawImage(patch, u0, v0, 128, 128, x, y, w, h);
+  // The torn face: pale wood, darker down in the break.
+  tctx.beginPath();
+  tctx.moveTo(x + jag[0][0] * w, y + jag[0][1] * h);
+  edge(0);
+  for (const [fx, fy] of jag.slice().reverse()) tctx.lineTo(x + fx * w, y + (fy + 0.09 + (fx > 0.3 && fx < 0.7 ? 0.05 : 0)) * h);
+  tctx.closePath();
+  tctx.fillStyle = wood.light;
+  tctx.fill();
+  tctx.strokeStyle = wood.deep;
+  tctx.lineWidth = Math.max(1, h * 0.03);
+  tctx.stroke();
+  tctx.restore();
 }
+
+const woodUnder = (log) => Object.keys(LOG_OF).find(wood => LOG_OF[wood] === log) || 'oak';
 
 /** Where two clumps of leaves meet at a corner, a knot hides the notch. */
 function leafSteps(leaves, get) {
@@ -1275,18 +1343,81 @@ function leafSteps(leaves, get) {
   return steps;
 }
 
-/** One layer of leaves. Only the lit clumps sway; the silhouette behind stays put. */
-function drawLeaves(tctx, leaves, get, now, layer, steps) {
-  for (const [x, y, w, id] of steps) tctx.drawImage(mipFor(getLeafKnot(layer, id), w).img, x - w / 2, y - w / 2, w, w);
+/** Where two kinds of leaves meet, knots of each reach into the other, so the line between is not straight. */
+function leafSeams(leaves, get) {
+  const seams = [];
+  for (const { tx, ty, wx, x, y, w, h, id } of leaves) {
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const other = get(tx + dx, ty + dy);
+      if (other === id || !isLeaves(other)) continue;
+      const roll = treeHash(wx, ty, dx);
+      for (let i = 0; i < 3; i++) {
+        const mine = ((roll >>> i) & 1) === 1;
+        const along = (i + 0.5) / 3 + (((roll >>> (4 + i * 2)) & 3) - 1.5) * 0.05;
+        const into = 1 + (mine ? 0.04 : -0.04);
+        const size = w * (0.72 + ((roll >>> (12 + i * 2)) & 3) * 0.1);
+        seams.push([x + (dx ? into : along) * w, y + (dx ? along : into) * h, size, mine ? id : other]);
+      }
+    }
+  }
+  return seams;
+}
+
+function drawKnots(tctx, knots, layer) {
+  for (const [x, y, w, id] of knots) tctx.drawImage(mipFor(getLeafKnot(layer, id), w).img, x - w / 2, y - w / 2, w, w);
+}
+
+/** Which sides a clump has to show once it is turned left for right. */
+const mirrored = (mask) => (mask & (N | S)) | (mask & E ? WEST : 0) | (mask & WEST ? E : 0);
+
+/**
+ * One layer of leaves. Only the lit clumps sway; the silhouette behind stays
+ * put. Each is picked, shifted and sized by its place, so no stamp repeats.
+ * Only the still layer is mirrored: flipping live pictures cost every frame.
+ */
+function drawLeaves(tctx, leaves, get, now, layer, c) {
+  drawKnots(tctx, c.steps, layer);
+  // A trunk inside the crown counts as leaves, so the clumps beside it close on it.
+  const leaf = (tx, ty) => (c.wood.crown.has(ty * 65536 + wrapX(tx)) ? BLOCK.LEAVES : get(tx, ty));
   for (const t of leaves) {
     const { tx, ty, wx, x, y, w, h } = t;
-    if (t.sides === undefined) t.sides = neighbourMask(get, tx, ty, isLeaves);
-    const piece = getLeafPiece(layer, t.sides, mod(wx * 13 + ty * 7, 4), t.id);
+    if (t.sides === undefined) t.sides = neighbourMask(leaf, tx, ty, isLeaves);
+    const roll = treeHash(wx, ty);
+    const flip = layer ? 0 : roll & 1;
+    const sides = flip ? mirrored(t.sides) : t.sides;
+    const piece = getLeafPiece(layer, sides, (roll >>> 1) % (sides ? 4 : 6), t.id);
     const m = mipFor(piece, w);
-    const sway = layer ? Math.sin(now * 0.0013 + tx * 0.55 + ty * 0.35) * w * 0.028 : 0;
-    tctx.drawImage(m.img, x - w * LEAF_PAD + sway, y - h * LEAF_PAD,
-      w * (1 + LEAF_PAD * 2), h * (1 + LEAF_PAD * 2));
+    let cx = x + w / 2;
+    let cy = y + h / 2;
+    let size = 1 + LEAF_PAD * 2;
+    if (layer) {
+      cx += Math.sin(now * 0.0013 + wx * 0.55 + ty * 0.35) * w * 0.028 + (((roll >>> 4) & 7) / 7 - 0.5) * w * 0.19;
+      cy += (((roll >>> 7) & 7) / 7 - 0.5) * h * 0.17;
+      size *= 0.95 + ((roll >>> 10) & 7) * 0.014;
+      const part = c.wood.open.get(ty * 65536 + wx);
+      if (part) {
+        size *= part;
+        cy -= h * (1 - part) * 0.45;
+      }
+    }
+    if (flip) drawMirrored(tctx, m.img, cx, cy, w * size, h * size);
+    else tctx.drawImage(m.img, cx - (w * size) / 2, cy - (h * size) / 2, w * size, h * size);
   }
+  if (!layer) return;
+  for (const [fx, fy, big, id, roll] of c.puffs) {
+    const px = c.px(fx);
+    const py = c.py(fy);
+    const w = c.px(Math.floor(fx) + 1) - c.px(Math.floor(fx));
+    const sway = Math.sin(now * 0.0013 + (fx - Math.floor(fx) + wrapX(Math.floor(fx))) * 0.55 + fy * 0.35) * w * 0.028;
+    const size = w * big * (1 + LEAF_PAD * 2);
+    tctx.drawImage(mipFor(getLeafPiece(1, 0, roll % 6, id), w).img, px + sway - size / 2, py - size / 2, size, size);
+  }
+}
+
+function drawMirrored(tctx, img, cx, cy, w, h) {
+  tctx.scale(-1, 1);
+  tctx.drawImage(img, -cx - w / 2, cy - h / 2, w, h);
+  tctx.scale(-1, 1);
 }
 
 /** Glass, ladders and decorations: lit with the ground they stand on. */

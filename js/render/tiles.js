@@ -1125,6 +1125,19 @@ const LEAF_SHAPE = {
   [BLOCK.PALM_LEAVES]: [1.9, 0.42],
 };
 
+/** Where the lumps of a clump sit, a different arrangement for each variant. */
+const LEAF_SPOTS = [
+  [[0.3, 0.3, 0.33], [0.82, 0.62, 0.27], [0.34, 0.82, 0.24]],
+  [[0.7, 0.26, 0.31], [0.22, 0.6, 0.29], [0.68, 0.8, 0.22]],
+  [[0.48, 0.44, 0.36], [0.14, 0.16, 0.2], [0.84, 0.84, 0.21]],
+  [[0.26, 0.66, 0.29], [0.72, 0.46, 0.31], [0.44, 0.14, 0.22]],
+  [[0.6, 0.62, 0.3], [0.2, 0.3, 0.25], [0.86, 0.2, 0.2]],
+  [[0.36, 0.5, 0.27], [0.78, 0.82, 0.25], [0.66, 0.16, 0.26]],
+];
+
+/** The colors of a kind of leaves: backing, clump, sunny side, two greens, underside. */
+export const leafColors = (id) => LEAF_COLORS[id] || LEAF_COLORS[BLOCK.LEAVES];
+
 /**
  * @param {0|1} layer 0 dark backing silhouette, 1 lit clumps
  * @param {number} mask exposed sides
@@ -1191,7 +1204,7 @@ export function getLeafPiece(layer, mask, variant, id = BLOCK.LEAVES) {
     const keepX = (x) => Math.max(mask & WEST ? 0.2 : -0.05, Math.min(mask & E ? 0.8 : 1.05, x));
     const keepY = (y) => Math.max(mask & N ? 0.2 : -0.05, Math.min(mask & S ? 0.76 : 1.05, y));
     // Soft lumps give the crown volume; loose leaves over them break the outline.
-    const spots = [[0.3, 0.3, 0.33], [0.82, 0.62, 0.27], [0.34, 0.82, 0.24]];
+    const spots = LEAF_SPOTS[variant % LEAF_SPOTS.length];
     for (const [sx, sy, sr] of spots) {
       let x = keepX(sx + (rng() - 0.5) * 0.4) * P;
       let y = keepY(sy + (rng() - 0.5) * 0.3) * P;
