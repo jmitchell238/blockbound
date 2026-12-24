@@ -2351,9 +2351,14 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
   const aim = getMiningAim(p);
   // Just sat down, he is drawn sliding across from where he stood.
   const settle = p.sit ? Math.max(0, 1 - p.sit.t / 0.25) : 0;
+  // Into the boat he hops across from the bank, up and over.
+  const hop = p.boatHop;
+  const back = hop ? Math.max(0, 1 - hop.t / 0.3) : 0;
+  const hopX = hop ? hop.dx * back : 0;
+  const hopY = hop ? hop.dy * back - Math.sin(Math.PI * back) * 0.4 : 0;
   drawHero(ctx, p, {
-    x: (p.x + (p.sit ? p.sit.dx * settle * settle : 0) - cam.x) * ts + W / 2,
-    y: (p.y + (p.lift || 0) - cam.y) * ts + H / 2,
+    x: (p.x + (p.sit ? p.sit.dx * settle * settle : 0) + hopX - cam.x) * ts + W / 2,
+    y: (p.y + (p.lift || 0) + hopY - cam.y) * ts + H / 2,
     h,
     dt,
     // Hammering at a job borrows the digging swing.

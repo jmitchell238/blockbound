@@ -58,6 +58,7 @@ import {
 import { chooseTool, wearTool } from '../interact/autoTool.js';
 import { betterDig, needPickWords } from '../interact/digging.js';
 import { mount, getOff, rideTick, tooSmall, deepWater, rideSpot } from '../entities/riding.js';
+import { boatSpot, tappedWater, NEED_WATER, GET_CLOSER } from '../interact/boat.js';
 import { isChair, seatProblem, atChair, clearWay, chairBeside, sitDown, standUp, mustRise } from '../interact/sitting.js';
 import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
 import {
@@ -664,6 +665,7 @@ export function gameUpdate(dt) {
   }
 
   part('sitting', () => sitStep(s, dt), () => { standUp(player); s.sitGoal = null; });
+  part('launching the boat', () => boatStep(s, dt), () => { player.boatHop = null; s.boatGoal = null; });
 
   const jumped = !!(input.jumpPressed || input.jumpByHand || input.flyToggle);
   if (input.jumpPressed) {
@@ -1069,7 +1071,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
   // A new tap is a new idea: he no longer heads for a chair. Seated, he gets
   // up first, and a tap on himself is spent on that.
   if (input.tapPlace) {
-    s.sitGoal = null;
+    s.sitGoal = s.boatGoal = null;
     if (player.sit && tapWhileSeated(s, input.tapPlace.tx, input.tapPlace.ty)) input.tapPlace = null;
   }
 
@@ -1155,7 +1157,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         const r = queueUse(input, ptx, base ? base.y : pty);
         toast(ui, r === 'cancel' ? 'Canceled use' : r === 'full' ? 'Too many jobs' : 'Will use that');
       } else if (slot && slot.id === 'boat') {
-        handleUse(s, true);
+        boatTap(s, ptx, pty);
       } else if (player.inBoat) {
         handleUse(s, true);
       } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
@@ -1247,7 +1249,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     } else if (canInteractTap) {
       if (!openPortalAt(s, ptx, pty) && !openHouseAt(s, ptx, pty)) handleUse(s, true);
     } else if (slot && slot.id === 'boat') {
-      handleUse(s, true);
+      boatTap(s, ptx, pty);
     } else if (player.inBoat && (tid === BLOCK.AIR || tid === BLOCK.WATER || isSolid(world, ptx, pty))) {
       handleUse(s, true);
     } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
@@ -1326,6 +1328,8 @@ function promptStep(s) {
   const kids = ui.controlMode === 'kids';
   const hostileNear = isHostileNearPlayer(ents, player, 2.8);
 
+  const berth = slot && slot.id === 'boat' && !player.ride && !player.inBoat ? boatSpot(world, player) : null;
+
   // Context button for pure touch: Use / Eat / Hit / Boat
   ui.touchAct = null;
   const chat = talkTarget(s, hit);
@@ -1359,8 +1363,8 @@ function promptStep(s) {
       ui.touchAct = { kind: 'use', label: 'Cast' };
     } else if (player.inBoat) {
       ui.touchAct = { kind: 'use', label: 'Leave' };
-    } else if (slot && slot.id === 'boat') {
-      ui.touchAct = { kind: 'use', label: 'Sail' };
+    } else if (berth && berth.ok) {
+      ui.touchAct = { kind: 'use', label: 'Launch', boat: true };
     } else if (slot && slot.id === 'grapple_hook' && hookTarget(world, player, input.up)) {
       ui.touchAct = { kind: 'use', label: 'Hook' };
     } else if (slot && slot.id === 'heart_crystal') {
@@ -1385,7 +1389,8 @@ function promptStep(s) {
     // line sat permanently across the middle of the play area and repeated the
     // KIDS MODE chip word for word.
     // Queued jobs say nothing here: the line covered him and the block, and the marks show them.
-    ui.prompt = ui.touchAct ? ('Tap ' + ui.touchAct.label + ' button · or tap the world') : null;
+    ui.prompt = ui.touchAct ? ('Tap ' + ui.touchAct.label + ' button · or tap the world')
+      : berth ? (berth.why === NEED_WATER ? 'Tap water to launch the boat' : berth.why) : null;
   } else if (player.sit) {
     ui.prompt = touch ? 'Tap Get up, or tap away' : slot && isFood(slot.id) ? 'F · Eat' : 'F · Get up';
   } else if (player.ride) {
@@ -1411,6 +1416,7 @@ function promptStep(s) {
   } else if (touch) {
     ui.prompt = ui.touchAct
       ? ('Tap ' + ui.touchAct.label)
+      : berth ? berth.why
       : slot && slot.id === ROD ? 'Tap water to cast'
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
@@ -1421,7 +1427,7 @@ function promptStep(s) {
   } else {
     ui.prompt = ripeNear(world, player) ? 'F / Tap · Pick'
       : slot && slot.id === ROD ? 'F / Tap water · Cast'
-      : slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
+      : berth ? (berth.ok ? 'F / Tap water · Launch boat' : berth.why)
       : player.inBoat ? 'F · Leave boat'
       : slot && isFood(slot.id) ? 'F · Eat'
       : chairForUse(s) ? 'F / Tap · Sit'
@@ -1593,6 +1599,8 @@ function cropTap(s, tx, ty, slot) {
 
 /** Long enough to never expire in play, and finite so it survives a JSON save. */
 const BOAT_DROP_LIFE = 1e9;
+/** How long he is drawn hopping from where he stood into the boat. */
+const BOAT_HOP_SEC = 0.3;
 
 const menuOpen = (ui) => !!(ui.craftOpen || ui.bagOpen || ui.chestOpen || ui.creativeOpen
   || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.signEdit);
@@ -1680,7 +1688,7 @@ function dropBoatAtFeet(s) {
   toast(s.ui, 'Bag full - boat is on the ground');
 }
 
-export function handleUse(s, tapped) {
+export function handleUse(s, tapped, want) {
   if (s.fishing && !tapped) { pullLine(s); return; }
   // F and the big button: eat what is in hand, otherwise get up.
   if (s.player.sit && !tapped) {
@@ -1811,16 +1819,11 @@ export function handleUse(s, tapped) {
       return;
     }
   } else {
-    const boat = tryMountBoat(inv, player, world);
+    const holding = selectedSlot(inv) && selectedSlot(inv).id === 'boat';
+    const boat = launchBoat(s, want);
     if (boat) {
-      if (boat.ok) {
-        unlockMilestone(world.meta, stats, ui, 'first_boat');
-        toast(ui, boat.msg);
-        sfxPlace();
-      } else if (selectedSlot(inv) && selectedSlot(inv).id === 'boat') {
-        toast(ui, boat.reason);
-      }
-      if (boat.ok || (selectedSlot(inv) && selectedSlot(inv).id === 'boat')) return;
+      if (!boat.ok && holding) toast(ui, boat.reason);
+      if (boat.ok || holding) return;
     }
   }
 
@@ -2117,9 +2120,7 @@ function sitStep(s, dt) {
   const goal = s.sitGoal;
   if (!goal) return;
   if (!isChair(getTile(world, goal.x, goal.y)) || player.ride) { s.sitGoal = null; return; }
-  const queued = !!goal.order && (input.kidsQueue || []).includes(goal.order);
-  // Told to do something else on the way.
-  if (goal.order && (input.kidsQueue || []).some((a) => a !== goal.order)) { s.sitGoal = null; return; }
+  if (goal.order && orderDropped(s, goal, dt)) return;
   // With tap-to-walk the steering is its own: it drops the order when he takes over.
   if (!goal.order && byHand) { s.sitGoal = null; return; }
   if (menuOpen(ui)) return;
@@ -2128,11 +2129,8 @@ function sitStep(s, dt) {
     return;
   }
   goal.t += dt;
-  if (goal.order) {
-    // The order ends a moment before he has landed; a lost one is forgotten.
-    goal.gone = queued ? 0 : (goal.gone || 0) + dt;
-    if (goal.gone > 0.5) s.sitGoal = null;
-  } else if (goal.t > SIT_WALK_SEC) {
+  if (goal.order) return;
+  if (goal.t > SIT_WALK_SEC) {
     s.sitGoal = null;
     toast(ui, NO_WAY_TO_SEAT);
   } else {
@@ -2140,6 +2138,80 @@ function sitStep(s, dt) {
     input.right = dx > 0;
     input.left = dx < 0;
   }
+}
+
+/** Aboard, if it can be from here. Null when the boat is not in his hand. */
+function launchBoat(s, want) {
+  const { world, player, inv, ui, stats, input } = s;
+  const boat = tryMountBoat(inv, player, world, want);
+  if (!boat || !boat.ok) return boat;
+  // Anything still queued would steer the boat straight back ashore.
+  s.boatGoal = null;
+  clearKidsQueue(input);
+  standUp(player);
+  player.boatHop = { dx: wrapDeltaX(player.x, boat.from.x), dy: boat.from.y - player.y, t: 0 };
+  unlockMilestone(world.meta, stats, ui, 'first_boat');
+  toast(ui, boat.msg);
+  sfxPlace();
+  return boat;
+}
+
+/** A tap with the boat in hand. A tap on water picks that water. */
+function boatTap(s, x, y) {
+  const { world, player, ui, input } = s;
+  if (player.ride || player.inBoat) { handleUse(s, true); return; }
+  const dx = wrapDeltaX(player.x, x + 0.5);
+  const side = Math.sign(Math.round(wrapDeltaX(Math.floor(player.x) + 0.5, x + 0.5)));
+  const top = tappedWater(world, x, y);
+  const kids = ui.controlMode === 'kids';
+  if (top == null) {
+    // Dry ground: far off, little ones mean to walk there.
+    if (kids && Math.hypot(dx, player.y - 0.8 - (y + 0.5)) > 2.8) setMoveTarget(input, x, y);
+    else handleUse(s, true, { side });
+    return;
+  }
+  const water = { x: wrapX(x), top };
+  const boat = launchBoat(s, { side, water });
+  if (boat.ok) return;
+  if (boat.reason !== NEED_WATER) toast(ui, boat.reason);
+  else if (kids) {
+    clearKidsQueue(input);
+    setMoveTarget(input, x, top);
+    s.boatGoal = { ...water, order: input.kidsQueue[0] };
+  } else toast(ui, Math.abs(dx) > 2.8 ? GET_CLOSER : NEED_WATER);
+}
+
+/** Once a frame: ease the hop aboard, and launch once he has walked to the water. */
+function boatStep(s, dt) {
+  const { world, player, inv, ui, input } = s;
+  const hop = player.boatHop;
+  if (hop && ((hop.t += dt) >= BOAT_HOP_SEC || !player.inBoat)) player.boatHop = null;
+  const goal = s.boatGoal;
+  if (!goal) return;
+  const slot = selectedSlot(inv);
+  if (!slot || slot.id !== 'boat' || player.ride || player.inBoat || getTile(world, goal.x, goal.top) !== BLOCK.WATER) {
+    s.boatGoal = null;
+    return;
+  }
+  if (orderDropped(s, goal, dt) || menuOpen(ui)) return;
+  if (!player.onGround && !player.swimming) return;
+  const side = Math.sign(wrapDeltaX(player.x, goal.x + 0.5));
+  launchBoat(s, { side, water: goal });
+}
+
+/** He was told something else on the way, or the walk was given up: forget the goal. */
+function orderDropped(s, goal, dt) {
+  const queue = s.input.kidsQueue || [];
+  // The order ends a moment before he has landed; a lost one is forgotten.
+  goal.gone = queue.includes(goal.order) ? 0 : (goal.gone || 0) + dt;
+  const { input } = s;
+  // With the order gone the walking has stopped, so any steering now is his own.
+  const byHand = goal.gone > 0 && !!(input.left || input.right || input.up || input.down
+    || Math.abs(input.stickX || 0) > 0.25 || Math.abs(input.stickY || 0) > 0.25);
+  if (!byHand && queue.every((a) => a === goal.order) && goal.gone <= 0.5) return false;
+  if (s.boatGoal === goal) s.boatGoal = null;
+  if (s.sitGoal === goal) s.sitGoal = null;
+  return true;
 }
 
 /** A bed with nowhere to go from a tap on this tile, wherever he stands. */

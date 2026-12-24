@@ -340,7 +340,7 @@ function syncTouchActButton(session) {
   btn.classList.toggle('long-word', (act.label || '').length > 4);
   if (act.kind === 'eat') btn.classList.add('act-eat');
   else if (act.kind === 'attack') btn.classList.add('act-hit');
-  else if (act.label === 'Sail' || act.label === 'Leave') btn.classList.add('act-boat');
+  else if (act.boat || act.label === 'Leave') btn.classList.add('act-boat');
   else btn.classList.add('act-use');
 }
 

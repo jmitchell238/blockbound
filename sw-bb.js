@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockbound-1.9.164';
+const CACHE = 'blockbound-1.9.165';
 
 const ASSETS = [
   './',
@@ -126,6 +126,7 @@ const ASSETS = [
   './js/interact/meta.js',
   './js/interact/turn.js',
   './js/interact/sitting.js',
+  './js/interact/boat.js',
   './js/interact/use.js',
   './js/interact/stations.js',
   './js/interact/milestones.js',

@@ -6,6 +6,7 @@ import {
 import { getTile, setTile, isSolid, wrapX, wrapDeltaX, bedPair } from '../world/index.js';
 import { isDoorOpen } from './meta.js';
 import { HEART_HP } from './hearts.js';
+import { boatSpot } from './boat.js';
 
 export function isSolidWorld(world, meta, x, y) {
   const t = getTile(world, x, y);
@@ -149,17 +150,19 @@ export function tryBucket(inv, world, player, tx, ty) {
   return null;
 }
 
-export function tryMountBoat(inv, player, world) {
+/** Aboard from wherever boatSpot allows. `from` is where he was, for drawing the hop. */
+export function tryMountBoat(inv, player, world, want) {
   const slot = selectedSlot(inv);
   if (!slot || slot.id !== 'boat') return null;
-  const feet = getTile(world, Math.floor(player.x), Math.floor(player.y));
-  const below = getTile(world, Math.floor(player.x), Math.floor(player.y + 0.2));
-  if (feet === BLOCK.WATER || below === BLOCK.WATER) {
-    player.inBoat = true;
-    removeItem(inv, 'boat', 1);
-    return { ok: true, msg: 'Boarded boat — sail the seas!' };
-  }
-  return { ok: false, reason: 'Stand in water to launch boat' };
+  const spot = boatSpot(world, player, want);
+  if (!spot.ok) return { ok: false, reason: spot.why };
+  const from = { x: player.x, y: player.y };
+  Object.assign(player, {
+    x: spot.x, y: spot.y, vx: 0, vy: 0, fallVy: 0, fallDist: 0, coyote: 0,
+    onGround: false, flying: false, grapple: null, inBoat: true,
+  });
+  removeItem(inv, 'boat', 1);
+  return { ok: true, from, msg: 'Boarded boat — sail the seas!' };
 }
 
 /** Put the boat back in the bag; false when there is nowhere for it. */

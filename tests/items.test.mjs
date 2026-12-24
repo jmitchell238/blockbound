@@ -232,9 +232,27 @@ await section('Pictures at 40 px', async () => {
       });
       // Time and memory: every icon fresh at two sizes, then many sizes.
       const ids = M.MATERIALS.flatMap((m) => M.gearIds(m));
-      const from = performance.now();
-      for (const id of ids) for (const px of [64, 96]) pixels(Icons.getItemCanvas(id, px));
-      const each = (performance.now() - from) / (ids.length * 2);
+      // Each beside a fixed piece of drawing, so a busy computer slows both alike.
+      const yard = () => {
+        const c = Tiles.makeCanvas(96, 96);
+        const g = c.getContext('2d');
+        for (let i = 0; i < 400; i++) {
+          g.fillStyle = `hsl(${i % 360},60%,50%)`;
+          g.beginPath();
+          g.ellipse(48, 48, 10 + i % 37, 8 + i % 29, i, 0, 7);
+          g.fill();
+        }
+        pixels(c);
+      };
+      const timed = (f) => { const t = performance.now(); f(); return performance.now() - t; };
+      const middle = (list) => list.sort((x, y) => x - y)[list.length >> 1];
+      yard();
+      const ratios = [];
+      for (const id of ids) for (const px of [64, 96]) {
+        const near = Math.max(0.05, timed(yard));
+        ratios.push(timed(() => pixels(Icons.getItemCanvas(id, px))) / near);
+      }
+      const each = middle(ratios);
       for (let px = 49; px < 200; px++) for (const id of ids.slice(0, 6)) Icons.getItemCanvas(id, px);
       const same = Icons.getItemCanvas('iron_pick', 97) === Icons.getItemCanvas('iron_pick', 100);
       return { pairs, faint, shapes, items, ores: new Set(ores).size === ores.length, each, held: Icons.iconCacheSize(), same, count: pairs.length };
@@ -245,7 +263,7 @@ await section('Pictures at 40 px', async () => {
     got.shapes.sort((a, b) => b.share - a.share);
     ok(got.shapes[0].share < 0.06, `a material never changes the outline (most: ${got.shapes[0].name}, ${(got.shapes[0].share * 100).toFixed(1)}%)`);
     ok(got.items && got.ores, 'every ingot, gem and ore draws, no two ores alike');
-    ok(got.each < 8, `a new icon takes ${got.each.toFixed(2)} ms`);
+    ok(got.each < 1.2, `a new icon takes ${got.each.toFixed(2)} times a fixed drawing`);
     ok(got.held <= 160 && got.same, `the icon cache stays small (${got.held}) and nearby sizes share a picture`);
   } finally {
     await browser?.close();

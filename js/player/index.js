@@ -22,7 +22,7 @@ import { isShelteredAir } from '../world/shelter.js';
 import { STEP, isShaped, shapeTop, shapedNear, surfaceIn, bodyFits, easeStep } from '../world/shapes.js';
 
 /** How far the hull sits in the water, in tiles. */
-const BOAT_DRAFT = 0.2;
+export const BOAT_DRAFT = 0.2;
 
 export function makePlayer(spawnTileX, spawnTileY) {
   return {

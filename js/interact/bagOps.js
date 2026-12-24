@@ -220,7 +220,7 @@ const BLOCK_USES = {
   heart_crystal: 'Use it for one more heart',
   stick: 'Used to make tools',
   ...Object.fromEntries(INGOTS.map(m => [m.item, m.tools ? 'Used to make tools' : 'Used to make armor'])),
-  boat: 'Float across water',
+  boat: 'Use next to water, then sail',
   fish: 'Cook it at a campfire',
   bucket: 'Scoops up water',
   bucket_water: 'Pour water out',

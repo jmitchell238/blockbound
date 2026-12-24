@@ -224,8 +224,10 @@ await section('a boat', async () => {
   await give(0, 'boat', 1);
   // Past the news of the new recipe.
   await step(60);
-  await tapTile(3, 0, 5);
-  ok(await get(() => !window.__s().player.inBoat) && /Stand in water/.test(await toast()), 'on dry land he is told to stand in water');
+  // Two blocks of ground between him and the pool: too far.
+  await get(() => { window.__s().player.x = window.__at.x - 0.5; window.__run(5); });
+  await tapTile(-1, 1, 5);
+  ok(await get(() => !window.__s().player.inBoat) && /Get next to water/.test(await toast()), 'away from water he is told to get next to it');
   await get(() => { Object.assign(window.__s().player, { x: window.__at.x + 3.5, y: window.__at.floor + 0.6 }); window.__run(5); });
   await tapTile(4, 0, 30);
   ok(await get(() => window.__s().player.inBoat) && await count('boat') === 0, 'in the water, a tap with it gets him aboard');
