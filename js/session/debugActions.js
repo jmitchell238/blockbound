@@ -126,7 +126,8 @@ export function moveTo(s, x, y) {
   world.dirtyLight = true;
   flushLight(world);
   cam.x = player.x;
-  cam.y = clampCamY(player.y - 1.2, cam.zoom || 1);
+  cam.y = clampCamY(player.y - 1.2);
+  cam.trip = null;
 }
 
 export function goHome(s) {

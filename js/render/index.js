@@ -227,21 +227,19 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   // so iPad never sits on a blank sky with a "dead" game.
   let worldOk = false;
   try {
+    // The bedrock goes on below the world; this dark backs it, so that the sky
+    // never shows there even if the ground cannot be painted.
+    const end = (WORLD_H - cam.y) * ts + H / 2;
+    if (end < H) {
+      ctx.fillStyle = '#120f16';
+      ctx.fillRect(0, end - 1, W, H - end + 1);
+    }
+
     try {
       drawSeamlessTerrain(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY, sky, emitters, now, player);
     } catch (err) {
       console.warn('[blockbound] terrain', err);
       drawSimpleTerrainFallback(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY);
-    }
-
-    // Nothing lies below the bedrock: dark rock, not the sky behind it.
-    const end = (WORLD_H - cam.y) * ts + H / 2;
-    if (end < H) {
-      const deep = ctx.createLinearGradient(0, end - 1, 0, end + ts * 2);
-      deep.addColorStop(0, '#2b2530');
-      deep.addColorStop(1, '#120f16');
-      ctx.fillStyle = deep;
-      ctx.fillRect(0, end - 1, W, H - end + 1);
     }
 
     const deferred = [];
@@ -907,8 +905,9 @@ export function paintStaticLayer(c, world, get, from, flow) {
 
   const vis = [];
   let top = oy + rows;
+  // Below the world getTile answers bedrock, so the floor runs on out of sight.
   for (let ty = oy; ty < oy + rows; ty++) {
-    if (ty < 0 || ty >= WORLD_H) continue;
+    if (ty < 0) continue;
     const y = Y(ty);
     const h = Y(ty + 1) - y;
     for (let tx = ox; tx < ox + cols; tx++) {
@@ -1520,7 +1519,6 @@ const AMBIENT_OUTSIDE = { ambient: 0.05 };
 
 /** Kinds of light sample. */
 const L_SKY = 0;
-const L_BEDROCK = 1;
 const L_CAVE = 2;
 const L_INSIDE = 3;
 const L_OUTSIDE = 4;
@@ -1599,10 +1597,10 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       const fy = oty + (j + 0.5) / RES;
       const tileY = Math.floor(fy);
       if (tileY < 0) { kind[t] = L_SKY; continue; }
-      if (tileY >= WORLD_H) { kind[t] = L_BEDROCK; continue; }
       if (tileY !== asked) {
         asked = tileY;
-        inside = sheltered(wx, tileY);
+        // The rock below the world is solid ground: light dies away into it.
+        inside = tileY < WORLD_H && sheltered(wx, tileY);
         const at = getTile(world, wx, tileY);
         cave = inside && !isTerrainBlock(at) && !isCube(at);
         // A house, not a cave: at night only its own lamps light it.
@@ -1756,11 +1754,11 @@ function paintLight(L, otx, oty, day, night, player) {
       const t = j * bw + i;
       const p = t * 4;
       const what = kind[t];
-      if (what <= L_BEDROCK) {
+      if (what === L_SKY) {
         data[p] = 0;
         data[p + 1] = 0;
         data[p + 2] = 0;
-        data[p + 3] = what === L_BEDROCK ? 243 : 0; // clear sky: no shade
+        data[p + 3] = 0; // clear sky: no shade
         continue;
       }
       const fy = oty + (j + 0.5) / RES;

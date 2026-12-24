@@ -613,5 +613,12 @@ export function pollInput(input, mode, cam) {
   // (old bug: jump = space || jump → infinite bunny-hop after one press)
   input.jump = !!(held(input, 'jump') || input._touchJump || input._touchFlyUp);
   input.sprint = held(input, 'sprint');
+  // Steering by hand ends a look around, by keys and pads as by the stick.
+  const steering = input.left || input.right || input.up || input.down || input.jump
+    || Math.hypot(input.stickX || 0, input.stickY || 0) > 0.25;
+  if (steering && !input._panning) {
+    input.camUserPanned = false;
+    input.panFreelookT = 0;
+  }
   updateHoldMine(input);
 }

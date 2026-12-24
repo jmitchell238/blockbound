@@ -237,10 +237,14 @@ per-frame steering intent and a queue of mine/place/use jobs the character walks
 to and performs. The character does the work; a second tap cancels.
 
 The camera has two implementations in `js/systems/camera.js`. Kids mode uses a
-**box pull, never a re-centre** — children jump and place a block under
-themselves, and a centring camera yanks the view out from under that. The
-vertical dead zone is asymmetric: the downward edge is derived from the real HUD
-height so the character can never settle behind the hotbar.
+**box pull, never a re-centre** for walking and jumping — children jump and place
+a block under themselves, and a centring camera yanks the view out from under
+that. The vertical dead zone is asymmetric: the downward edge is derived from
+the real HUD height so the character can never settle behind the hotbar. Real
+travel up or down (flying, a long fall, ladder, swim, hook) is the exception, in
+both modes: the view keeps pace and, in kids, settles with him in the middle.
+The view may look half a screen past either end of the world, where
+`getTile` answers bedrock, so the floor is painted on downwards.
 
 ---
 
@@ -376,7 +380,8 @@ too.
 `npm test` runs `tests/all.mjs`, which runs every other `tests/*.mjs` file as
 its own process, four at a time, prints the output of any that fail, and exits
 non-zero if one does. `npm run test:unit` leaves out the browser test. GitHub
-Actions runs `npm test` on every push and pull request.
+Actions runs it on every push and pull request, in three parts side by side
+(`--part=i/3`).
 
 | File | What it covers |
 |---|---|

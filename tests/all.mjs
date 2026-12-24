@@ -1,6 +1,9 @@
 /**
  * Run every tests/*.mjs as its own process (tests/lib holds shared helpers). `--unit` leaves out the browser test.
  * Test file names may be given to run only those.
+ * `--part=i/n` runs every n-th file of the sorted list starting at the i-th, so
+ * the n parts together run each file once (the online run uses this).
+ * `--list` only prints the names.
  */
 import fs from 'fs';
 import path from 'path';
@@ -9,6 +12,12 @@ import { fileURLToPath } from 'url';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const self = path.basename(fileURLToPath(import.meta.url));
+// A misspelt option must not quietly run something else.
+const odd = process.argv.slice(2).find(a => a.startsWith('--') && !/^(--unit|--list|--jobs=\d+|--part=.*)$/.test(a));
+if (odd) {
+  console.log(`Unknown option: ${odd}`);
+  process.exit(1);
+}
 const unitOnly = process.argv.includes('--unit');
 // `--jobs=2` runs fewer at once, for a computer busy with other work.
 const LIMIT = Number((process.argv.find(a => a.startsWith('--jobs=')) || '').slice(7)) || 4;
@@ -16,13 +25,26 @@ const TIMEOUT_MS = 240000;
 
 const named = process.argv.slice(2).filter(a => !a.startsWith('--')).map(a => path.basename(a));
 const isNamed = (f, n) => f === n || f === `${n}.mjs` || f === `${n}.test.mjs`;
-const queue = fs.readdirSync(dir)
+let queue = fs.readdirSync(dir)
   .filter(f => f.endsWith('.mjs') && f !== self && !(unitOnly && f === 'browser.test.mjs'))
   .filter(f => !named.length || named.some(n => isNamed(f, n)))
   .sort();
 if (named.some(n => !queue.some(f => isNamed(f, n)))) {
   console.log(`No such test file among: ${named.join(', ')}`);
   process.exit(1);
+}
+const part = process.argv.find(a => a.startsWith('--part='));
+if (part) {
+  const [, i, n] = (/^--part=(\d+)\/(\d+)$/.exec(part) || []).map(Number);
+  if (!(i >= 1 && i <= n)) {
+    console.log(`Bad part, wanted --part=i/n with i from 1 to n: ${part}`);
+    process.exit(1);
+  }
+  queue = queue.filter((_, k) => k % n === i - 1);
+}
+if (process.argv.includes('--list')) {
+  console.log(queue.join('\n'));
+  process.exit(0);
 }
 const total = queue.length;
 const failures = [];

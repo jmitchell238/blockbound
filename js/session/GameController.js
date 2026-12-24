@@ -341,7 +341,8 @@ export function snapCameraToPlayer(s) {
   s.cam.x = Number.isFinite(p.x) ? p.x : 0;
   s.cam.y = Number.isFinite(p.y) ? p.y - 1.2 : SURFACE_Y;
   s.cam.zoom = (s.ui && s.ui.zoom) || 1;
-  s.cam.y = clampCamY(s.cam.y, s.cam.zoom);
+  s.cam.y = clampCamY(s.cam.y);
+  s.cam.trip = null;
   if (s.input) {
     s.input.camUserPanned = false;
     s.input._panning = false;
