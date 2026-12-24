@@ -778,6 +778,8 @@ label.backup-world { cursor: pointer; }
 /* Reset and Leave are only for inside a shrine; there, only they, Menu and Debug show. */
 .play-chrome-layer:not(.in-shrine) #btnLeaveShrine,
 .play-chrome-layer:not(.in-shrine) #btnResetRoom,
+.play-chrome-layer:not(.in-shrine) #btnShrineHelp,
+.play-chrome-layer.panel-open #btnShrineHelp,
 .play-chrome-layer.in-shrine .chrome-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom):not(#btnDebugMenu),
 .play-chrome-layer.in-shrine .touch-act-btn { display: none !important; }
 
@@ -1683,3 +1685,35 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
 .offline-home ol.one { list-style: none; padding-left: 0; }
 .offline-share { float: right; width: 34px; height: 40px; margin: 0 2px 4px 8px; color: #9ed0ff; }
 .offline-card .offline-home .offline-more { clear: both; margin-top: 8px; }
+
+/* ——— The shrine's help light: a firefly, in its own place in the top row ——— */
+.shrine-light {
+  position: fixed;
+  z-index: 210;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #17120e;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, rgba(96, 84, 24, 0.92), rgba(10, 24, 18, 0.92) 72%);
+  box-shadow: 0 0 14px rgba(255, 224, 90, 0.75);
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.shrine-light svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.shrine-light .halo { fill: rgba(255, 226, 80, 0.38); animation: shrine-glow 1.8s ease-in-out infinite; }
+.shrine-light .bug { animation: shrine-bob 2.4s ease-in-out infinite; }
+.shrine-light .wing { fill: rgba(214, 240, 255, 0.85); stroke: #1c2a22; stroke-width: 1.6; }
+.shrine-light .tail { fill: #ffe14a; stroke: #1c2a22; stroke-width: 2; }
+.shrine-light .back { fill: #6b4a2b; stroke: #1c2a22; stroke-width: 2; }
+.shrine-light .eye { fill: #fff; }
+.shrine-light .feeler { fill: none; stroke: #d9c08a; stroke-width: 2; stroke-linecap: round; }
+.shrine-light.asked { box-shadow: 0 0 8px rgba(255, 224, 90, 0.45); }
+.shrine-light .key { position: absolute; top: -5px; left: -5px; }
+@keyframes shrine-glow { 50% { opacity: 0.35; } }
+@keyframes shrine-bob { 50% { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .shrine-light .halo, .shrine-light .bug { animation: none; } }
+
+.shrine-door button { margin-top: 10px; min-height: 56px; font-size: 1.1rem; }

@@ -108,7 +108,7 @@ await section('Buttons in a shrine at every size', async () => {
       bad.push(...got.bad.map(b => `room ${i + 1}: ${b}`));
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/shrine${i + 1}-${w}x${h}.png` });
     }
-    ok(got.ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom' && !bad.length && got.size >= 43.5 && !errors.length,
+    ok(got.ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom btnShrineHelp' && !bad.length && got.size >= 43.5 && !errors.length,
       `${w}x${h}: ${got.count} buttons, ${got.size.toFixed(0)}px, clear (${bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
     await context.close();
   }

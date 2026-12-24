@@ -42,6 +42,7 @@ export function buildShrine(shrine) {
       start: null, exit: null, parts: [], pits: [], solved: data.solved || [],
       // Also for the debug menu: how crystals are turned and where logs end up.
       turned: data.turned || {}, moved: {}, tip: data.tip || '', shaft: null, tree: null,
+      hints: data.hints || [], show: data.show || [],
     };
     for (const [id, [x, y]] of Object.entries(data.moved || {})) room.moved[id] = { x: x0 + x, y: TOP + y };
     // A great tree painted on the back wall, waking round each flower.

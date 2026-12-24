@@ -184,7 +184,7 @@ await section('Without the staff no room is passed, and he is never in a wall', 
           }
           if (input._touchJump) input.jumpPressed = rng() < 0.3;
           frame();
-          if (s.shrine.room !== i || s.shrine.engine.open || s.shrine.atEnd) { passed++; break; }
+          if (s.shrine.room !== i || s.shrine.engine.open || s.shrine.ending) { passed++; break; }
           if (inSolid(s.world, s.player)) buried++;
           reach = Math.min(reach, Math.hypot(s.player.x - room.exit.x - 0.5, s.player.y - room.exit.y - 1));
         }

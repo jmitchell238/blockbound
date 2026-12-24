@@ -11,6 +11,7 @@ export async function section(name, fn) {
   console.log('\n' + name);
   try { await fn(); } catch (e) { ok(false, `${name}: ${e.stack || e.message}`); }
 }
+export const failures = () => failed;
 export function finish(name) {
   console.log(failed ? `\n${failed} ${name} checks failed` : `\nAll ${name} tests passed`);
   process.exit(failed ? 1 : 0);

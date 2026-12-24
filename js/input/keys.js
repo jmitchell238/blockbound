@@ -26,6 +26,7 @@ export const ACTIONS = [
   { id: 'pause', name: 'Pause, or close a window', key: 'p', alt: ['escape'] },
   { id: 'creative', name: 'Creative blocks', key: 'g', alt: ['v'] },
   { id: 'fly', name: 'Fly (creative)', key: 'z' },
+  { id: 'help', name: 'Help light (in a shrine)', key: 'l' },
   { id: 'zoomIn', name: 'Zoom in', key: '=' },
   { id: 'zoomOut', name: 'Zoom out', key: '-' },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(slot),
@@ -36,7 +37,7 @@ const RESERVED = ['escape', 'control', 'meta', 'alt', 'altgraph', 'capslock', 'c
   'f5', 'f11', 'f12', 'numlock', 'scrolllock', 'dead', 'unidentified', 'os'];
 
 /** Actions newer than the first saved key changes, and keys they may fall back on. */
-const NEWER = ['map', 'minimap', 'turn'];
+const NEWER = ['map', 'minimap', 'turn', 'help'];
 const SPARE = ['m', 'n', 'k', 'l', 'o', 'u', 'y', 't'];
 
 export function defaultKeys() {

@@ -225,6 +225,27 @@ await section('the shrine: in, reset, leave', async () => {
   await openDebug('shrines');
   await tap(opt('solveRoom'));
   ok(await comes(() => /Solved/.test(window.__s().ui.toast)), 'Solve this room solves it');
+  await openDebug('shrines');
+  await tap(opt('helpNow'));
+  await shutDebug();
+  await step(10);
+  await tap('#btnShrineHelp');
+  ok(await comes(() => window.__s().shrine.help.step === 1), 'the help light speaks');
+  await tap('#btnLeaveShrine');
+  // A finished shrine left part way through: the door asks.
+  for (const [id, room] of [['btnShrineNotNow', null], ['btnShrineGoOn', 3], ['btnShrineAgain', 0]]) {
+    await get(() => { window.__s().world.meta.shrines = { forest: { room: 3, done: 1 } }; });
+    await openDebug('shrines');
+    await tap(opt('enterShrine'));
+    await tap('#' + id);
+    await step(10);
+    ok(await get(() => window.__s().shrine?.room ?? null) === room, `the door's ${id}`);
+    if (room != null) await tap('#btnLeaveShrine');
+  }
+  await openDebug('shrines');
+  await tap(opt('enterShrine'));
+  await comes(() => !!window.__s().shrine);
+  await step(10);
   await shutDebug();
   await pause();
   await stage('canvas:pause:keep', pauseRect('keep'));

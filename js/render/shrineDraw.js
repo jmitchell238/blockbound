@@ -10,7 +10,7 @@ import { BLOCK } from '../content/blocks.js';
 import { getTile } from '../world/index.js';
 import { makeCanvas, seededRng } from './tiles.js';
 import { SX } from './scale.js';
-import { drawHUD, drawMoveMarker, drawKidsQueue, drawPill } from './index.js';
+import { drawHUD, drawMoveMarker, drawKidsQueue, drawPill, fitText } from './index.js';
 import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
 import { shrineButtons } from './hudLayout.js';
@@ -18,6 +18,8 @@ import { drawParticles } from '../particles/particles.js';
 import {
   clearLine, plantCells, sproutPoint, pressed, isOn, crystalDir, riding, LIGHTS,
 } from '../shrine/engine.js';
+import { words, pointAt } from '../shrine/help.js';
+import { SKIP_AFTER } from '../shrine/session.js';
 
 const OUT = '#1c2a22';
 const TAU = Math.PI * 2;
@@ -1220,6 +1222,11 @@ export function drawShrine(ctx, s) {
 
   drawParticles(ctx, s.particles, cam, ts);
 
+  // The third help: what to tap, or the way to where to stand.
+  if (sh.help.step === 3 && sh.help.t > 0 && !sh.ending) {
+    drawPointer(ctx, pointAt(sh.help, engine), p, X, Y, ts, t, glow);
+  }
+
   if (sh.beam) {
     // From the sun on the staff, which leans out in front of him.
     const { from } = sh.beam;
@@ -1236,7 +1243,8 @@ export function drawShrine(ctx, s) {
     glow(x, y, 0.22 + rng() * 0.22, still ? 0.6 : 0.4 + Math.sin(_clock * 1.7 + i * 3) * 0.35, '255,245,170', 'mote');
   }
 
-  if (!ui.hideHud) {
+  if (sh.ending) drawEnding(ctx, s, still);
+  else if (!ui.hideHud) {
     drawHUD(ctx, p, s.inv, world, cam, ui, { day: 1 });
     drawShrineHud(ctx, s, X, Y);
   }
@@ -1285,30 +1293,131 @@ function drawBeam(ctx, beam, X, Y, ts, glow) {
   ctx.restore();
 }
 
-/** The two suns, the room's name, the one line of help and the last door's sign. */
+/** A gold ring round a thing to tap, or a path of lights to a place to stand. */
+function drawPointer(ctx, at, p, X, Y, ts, t, glow) {
+  const beat = 1 + Math.sin(t * 5) * 0.09;
+  const ring = (x, y, rx, ry) => {
+    for (const [width, color] of [[0.3, OUT], [0.17, '#ffd23f'], [0.05, '#fffbe2']]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.lineWidth = width * ts;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  };
+  if (at.ring) {
+    glow(at.ring.x, at.ring.y, 3.2, 0.7);
+    ring(X(at.ring.x), Y(at.ring.y), 0.95 * ts * beat, 0.95 * ts * beat);
+    return;
+  }
+  const dx = at.spot.x - p.x;
+  const dy = at.spot.y - p.y;
+  const n = Math.floor(Math.hypot(dx, dy) / 0.7);
+  for (let i = 0; i < n; i++) {
+    const k = (i + (t * 1.6) % 1) / n;
+    const x = X(p.x + dx * k);
+    const y = Y(p.y + dy * k - 0.4);
+    oval(ctx, x, y, 0.15 * ts, 0.15 * ts, 0, '#ffe566', 0.06 * ts);
+  }
+  glow(at.spot.x, at.spot.y - 0.5, 3, 0.7);
+  ring(X(at.spot.x), Y(at.spot.y - 0.08), 0.75 * ts * beat, 0.26 * ts * beat);
+  // And an arrow bobbing over it.
+  const top = Y(at.spot.y - 2.1 + Math.sin(t * 4) * 0.15);
+  ctx.beginPath();
+  const x = X(at.spot.x);
+  for (const [ax, ay] of [[-0.2, -0.55], [0.2, -0.55], [0.2, -0.1], [0.45, -0.1], [0, 0.4], [-0.45, -0.1], [-0.2, -0.1]]) {
+    ctx.lineTo(x + ax * ts, top + ay * ts);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd23f';
+  ctx.fill();
+  ctx.lineWidth = 0.09 * ts;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+}
+
+/** `text` in as few lines as fit `maxW` at the current type. */
+export function wrap(ctx, text, maxW) {
+  const lines = [''];
+  for (const word of text.split(' ')) {
+    const last = lines.length - 1;
+    const longer = lines[last] ? lines[last] + ' ' + word : word;
+    if (lines[last] && ctx.measureText(longer).width > maxW) lines.push(word);
+    else lines[last] = longer;
+  }
+  return lines;
+}
+
+/**
+ * Where the light's words may go: under the pads on a tall screen; on a wide one
+ * under the top row, or `low`, at the bottom.
+ */
+export function helpBubble(ctx, text, low) {
+  const wide = W > H;
+  const w = wide ? Math.min(400, W - 260) : W - 24;
+  ctx.font = '800 17px system-ui';
+  const lines = wrap(ctx, text, w - 28);
+  const h = lines.length * 22 + 18;
+  const y = !wide ? H - h - 16 : low ? H - h - 10 : shrineButtons(W, H).help.y + shrineButtons(W, H).help.h + 8;
+  return { x: (W - w) / 2, y, w, h, lines };
+}
+
+function drawHelpWords(ctx, s, X, Y) {
+  const sh = s.shrine;
+  const { engine } = sh;
+  const room = sh.rooms[sh.room];
+  let text = words(sh.help, room);
+  if (!text) return;
+  if (!s.ui.showTouch) text = text.replace('Tap', 'Click').replace(' tap ', ' click ');
+  // Where it hides the least: above all not what it points at.
+  const at = pointAt(sh.help, engine);
+  const things = [[at.ring || at.spot, sh.help.step === 3 ? 10 : 0], [s.player, 4], [{ x: room.exit.x + 0.5, y: room.exit.y }, 1],
+    ...[...engine.sprouts, ...engine.crystals].map(q => [{ x: q.x + 0.5, y: q.y + 0.5 }, 3])];
+  const hides = (r) => things.reduce((sum, [q, much]) => sum
+    + (X(q.x) > r.x - 12 && X(q.x) < r.x + r.w + 12 && Y(q.y) > r.y - 12 && Y(q.y) < r.y + r.h + 12 ? much : 0), 0);
+  const top = helpBubble(ctx, text, false);
+  const low = helpBubble(ctx, text, true);
+  const r = hides(low) < hides(top) ? low : top;
+  ctx.save();
+  box(ctx, r.x, r.y, r.w, r.h, 14, 'rgba(6,14,10,0.9)');
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#ffd23f';
+  ctx.stroke();
+  ctx.font = '800 17px system-ui';
+  ctx.fillStyle = '#fff6cf';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  r.lines.forEach((line, i) => fitText(ctx, line, W / 2, r.y + 20 + i * 22, r.w - 20));
+  ctx.restore();
+}
+
+/** The two suns, the room's name, the one line of help and the light's words. */
 function drawShrineHud(ctx, s, X, Y) {
   const sh = s.shrine;
   const { engine } = sh;
   const room = sh.rooms[sh.room];
-  const { menu } = shrineButtons(W, H);
-  // Between the buttons, level with them on a tall screen.
+  const { menu, debug, help } = shrineButtons(W, H);
+  // Between the buttons, level with them on a tall screen, clear of the light.
   const cy = W > H ? menu.y + 15 : menu.y + menu.h / 2;
+  const cx = W > H ? W / 2 : (debug.x + debug.w + help.x) / 2;
   if (engine.staff) {
     ctx.save();
     ctx.lineJoin = 'round';
-    box(ctx, W / 2 - 35, cy - 16, 70, 32, 16, 'rgba(6,14,10,0.7)');
+    box(ctx, cx - 35, cy - 16, 70, 32, 16, 'rgba(6,14,10,0.7)');
     for (let i = 0; i < LIGHTS; i++) {
       const ready = i < LIGHTS - engine.lit.length;
-      sun(ctx, W / 2 - 15 + i * 30, cy, 12.5, ready ? '#ffd23f' : '#4d5a50', ready ? '#8a5a14' : '#232b25');
+      sun(ctx, cx - 15 + i * 30, cy, 12.5, ready ? '#ffd23f' : '#4d5a50', ready ? '#8a5a14' : '#232b25');
     }
     ctx.restore();
   }
   let y = (W > H ? cy + 20 : menu.y + menu.h + 6);
+  // Level with the light on a wide screen, the words stop short of it.
+  const widest = W > H && sh.help.ready ? 2 * (help.x - W / 2) - 8 : W - 40;
   const line = (text, size, alpha) => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     ctx.font = `800 ${size}px system-ui`;
-    drawPill(ctx, text, W / 2, y, size + 12, W - 40, 'rgba(6,14,10,0.78)');
+    drawPill(ctx, text, W / 2, y, size + 12, widest, 'rgba(6,14,10,0.78)');
     ctx.restore();
     y += size + 16;
   };
@@ -1318,11 +1427,138 @@ function drawShrineHud(ctx, s, X, Y) {
     const tip = room.tip || 'Tap a sprout to light it';
     line(s.ui.showTouch ? tip : tip.replace('Tap', 'Click').replace(' tap ', ' click '), 15, sh.hint * 2);
   }
-  if (sh.atEnd) {
-    ctx.font = '800 14px system-ui';
-    // Clear of the jump button, under the right thumb on a wide screen.
-    const right = s.ui.showTouch && W > H ? 230 : 96;
-    const x = Math.max(124, Math.min(W - right - 28, X(room.exit.x + 0.5)));
-    drawPill(ctx, 'The end of the shrine, for now', x, Y(room.exit.y + 1.9), 26, 240, 'rgba(6,14,10,0.82)', '#ffe9a0');
+  drawHelpWords(ctx, s, X, Y);
+}
+
+// ─── The ending ─────────────────────────────────────────────────────────────
+
+/** A time as a child would say it. */
+export function saidTime(t) {
+  const min = Math.floor(t / 60);
+  const sec = Math.floor(t % 60);
+  return min ? `${min} min ${sec} sec` : `${sec} sec`;
+}
+
+/** The heart piece: a cut stone the shape of a heart, with one broken side. */
+function paintHeart(g, lit) {
+  const shape = () => {
+    g.beginPath();
+    g.moveTo(0.5, 0.94);
+    g.bezierCurveTo(0.16, 0.7, 0.02, 0.52, 0.04, 0.32);
+    g.bezierCurveTo(0.08, 0.02, 0.42, 0.02, 0.5, 0.24);
+    g.bezierCurveTo(0.6, 0.04, 0.86, 0.04, 0.93, 0.24);
+    // Where the other pieces fit.
+    for (const [x, y] of [[0.8, 0.34], [0.95, 0.44], [0.78, 0.55], [0.84, 0.66]]) g.lineTo(x, y);
+    g.bezierCurveTo(0.74, 0.76, 0.62, 0.86, 0.5, 0.94);
+    g.closePath();
+  };
+  const facet = (points, color) => {
+    g.beginPath();
+    for (const [x, y] of points) g.lineTo(x, y);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+  };
+  const c = lit ? ['#4fc46a', '#8fe66f', '#2e9a52', '#d9ffa8', '#ffe566'] : ['#5b6d62', '#6b7d70', '#47564d', '#7d8e81', '#8a9488'];
+  shape();
+  g.fillStyle = c[0];
+  g.fill();
+  g.save();
+  g.clip();
+  facet([[0, 0], [0.5, 0.24], [0.3, 0.44], [0, 0.36]], c[1]);
+  facet([[0.5, 0.24], [1, 0], [1, 0.3], [0.68, 0.44]], c[1]);
+  facet([[0, 0.36], [0.3, 0.44], [0.5, 1], [0, 1]], c[2]);
+  facet([[0.68, 0.44], [1, 0.3], [1, 1], [0.5, 1]], c[2]);
+  facet([[0.5, 0.24], [0.68, 0.44], [0.5, 0.64], [0.3, 0.44]], c[3]);
+  facet([[0.5, 0.4], [0.57, 0.46], [0.5, 0.53], [0.43, 0.46]], c[4]);
+  g.strokeStyle = 'rgba(255,255,230,0.55)';
+  g.lineWidth = 0.014;
+  g.beginPath();
+  for (const [x1, y1, x2, y2] of [[0.3, 0.44, 0.5, 0.94], [0.68, 0.44, 0.5, 0.94], [0.3, 0.44, 0.04, 0.32], [0.68, 0.44, 0.93, 0.24], [0.5, 0.64, 0.5, 0.94]]) {
+    g.moveTo(x1, y1); g.lineTo(x2, y2);
   }
+  g.stroke();
+  oval(g, 0.22, 0.25, 0.09, 0.05, -0.6, lit ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.25)');
+  g.restore();
+  shape();
+  g.lineJoin = 'round';
+  g.lineWidth = 0.04;
+  g.strokeStyle = OUT;
+  g.stroke();
+}
+
+let _hearts = null;
+
+function hearts(size) {
+  const px = Math.ceil(size * SX);
+  if (_hearts?.px !== px) {
+    const make = (lit) => {
+      const c = makeCanvas(px, px);
+      const g = c.getContext('2d');
+      g.scale(px, px);
+      paintHeart(g, lit);
+      return c;
+    };
+    _hearts = { px, dim: make(false), lit: make(true) };
+  }
+  return _hearts;
+}
+
+/** The heart piece lights, and what he did is said. */
+function drawEnding(ctx, s, still) {
+  const { t, result } = s.shrine.ending;
+  const k = Math.max(0, Math.min(1, (t - 0.3) / 0.9));
+  const size = Math.min(132, H * 0.3);
+  const cx = W / 2;
+  const cy = Math.round(H * 0.34);
+  ctx.save();
+  ctx.fillStyle = `rgba(4,12,8,${Math.min(0.78, t * 2)})`;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 1.5);
+  glow.addColorStop(0, `rgba(255,232,130,${0.75 * k})`);
+  glow.addColorStop(0.45, `rgba(150,230,110,${0.3 * k})`);
+  glow.addColorStop(1, 'rgba(150,230,110,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - size * 1.5, cy - size * 1.5, size * 3, size * 3);
+  ctx.fillStyle = `rgba(255,240,170,${0.16 * k})`;
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12 + (still ? 0 : t * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, size * 1.25, a, a + 0.2);
+    ctx.fill();
+  }
+
+  // It swells a little as it takes the light.
+  const big = size * (1 + (still ? 0 : Math.sin(Math.min(1, k) * Math.PI) * 0.14));
+  const art = hearts(size);
+  ctx.drawImage(art.dim, cx - big / 2, cy - big / 2, big, big);
+  ctx.globalAlpha = k;
+  ctx.drawImage(art.lit, cx - big / 2, cy - big / 2, big, big);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const far = size * (0.55 + (i % 3) * 0.17);
+    const twinkle = still ? 1 : 0.6 + Math.sin(t * 5 + i * 2) * 0.4;
+    sun(ctx, cx + Math.cos(a) * far, cy + Math.sin(a) * far * 0.8, (3 + (i % 3) * 1.5) * twinkle, '#fff4b0', 'rgba(150,110,20,0.8)');
+  }
+  ctx.globalAlpha = 1;
+
+  let y = cy + size * 0.68;
+  const line = (text, px, ink, gap = 8) => {
+    ctx.font = `800 ${px}px system-ui`;
+    drawPill(ctx, text, cx, y, px + 16, W - 24, 'rgba(6,14,10,0.85)', ink);
+    y += px + 16 + gap;
+  };
+  line('You woke the Forest Shrine!', 24, '#fff6cf', 10);
+  if (result.full) line('Your time: ' + saidTime(result.time), 18, '#f2fff7');
+  if (result.newBest) line('New best time!', 20, '#ffd23f');
+  else if (result.best) line('Best time: ' + saidTime(result.best), 18, '#ffe9a0');
+  if (t >= SKIP_AFTER) {
+    ctx.font = '700 14px system-ui';
+    ctx.fillStyle = 'rgba(232,255,240,0.85)';
+    ctx.textAlign = 'center';
+    fitText(ctx, (s.ui.showTouch ? 'Tap' : 'Click') + ' to go home', cx, H - 18, W - 40);
+  }
+  ctx.restore();
 }

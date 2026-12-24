@@ -3,8 +3,11 @@
  * put back untouched. The only file that knows both sessions.
  *
  * The shrine's game has `noSave`, and `shrine`: { id, room, engine, outside, t,
- * rooms, update, leave, reset, goto, solve, draw } and what there is to show:
- * beam, banner, hint, closer.
+ * roomT, full, rooms, help, ending, update, leave, reset, goto, solve, helpNow,
+ * draw } and what there is to show: beam, banner, hint, closer.
+ *
+ * `t` is the time of play. Only a `full` run (from room 1 to the end, with no
+ * debug jump or solve) can set the best time.
  */
 import { WORLD_W, applyWorldSize } from '../core/worldSize.js';
 import { makePlayer, updatePlayer } from '../player/index.js';
@@ -27,8 +30,20 @@ import {
   pushable, liftOf, GROW_SECS,
 } from './engine.js';
 import { frameRoom } from './view.js';
+import { makeHelp, follow, ask, HELP_AFTER } from './help.js';
 
 const SHUT = 'Could not save your world, so the door stays shut';
+/** The scene at the end: how long, and how soon a tap may skip it. */
+export const ENDING_SECS = 4.5;
+export const SKIP_AFTER = 1;
+
+/**
+ * Where rewards hook in. `done(outside, result)` is called once he is home from
+ * a finished shrine, however he got out of the scene: result is
+ * { id, time, full, best, newBest, first }. A closed page never gets here, so
+ * what must not be lost goes by the record's `done`.
+ */
+export const shrineHooks = { done: null };
 
 export const inShrine = () => !!getSession()?.shrine;
 
@@ -37,7 +52,8 @@ function letGo(input) {
   clearKidsQueue(input);
   clearLatchedInput(input);
   Object.assign(input, {
-    pointerDown: false, placeTx: null, placeTy: null, stickX: 0, stickY: 0, pauseToggle: false,
+    pointerDown: false, placeTx: null, placeTy: null, stickX: 0, stickY: 0, pauseToggle: false, helpPressed: false,
+    tapPlace: null,
     _stickId: null, _worldId: null, _jumpId: null, _touchJump: false, _touchFlyUp: false, _touchFlyDown: false,
     _touchAttack: false, _kidsMining: false, _panning: false, camUserPanned: false, panFreelookT: 0,
     zoomAbsolute: null, zoomDelta: 0,
@@ -80,22 +96,23 @@ function showRoom(s, i) {
   const staff = sh.engine?.staff;
   sh.room = i;
   sh.engine = makeEngine(world, sh.rooms[i], SHRINES[sh.id].tool);
-  // The last door has nowhere to go yet.
-  sh.engine.shut = i === sh.rooms.length - 1;
   if (staff) sh.engine.staff = true;
   // A chest opened stays open for this visit.
   sh.engine.found = !!sh.found[sh.rooms[i].id];
-  Object.assign(sh, { beam: null, cheer: 0, banner: 3, hint: sh.rooms[i].tip ? 8 : 0, atEnd: false });
+  Object.assign(sh, {
+    beam: null, cheer: 0, banner: 3, hint: sh.rooms[i].tip ? 8 : 0, roomT: 0, help: makeHelp(),
+  });
   player.mining = null;
   toStart(s);
 }
 
-/** The room as it was, and him at its start. */
+/** The room as it was, and him at its start. The help light keeps its count. */
 function reset() {
   const s = getSession();
-  if (!s?.shrine) return false;
+  if (!s?.shrine || s.shrine.ending) return false;
   resetRoom(s.shrine.engine);
   s.shrine.beam = null;
+  Object.assign(s.shrine.help, { at: 0, t: 0 });
   toStart(s);
   return true;
 }
@@ -103,7 +120,8 @@ function reset() {
 /** Debug: jump to another room. Nothing is recorded. */
 function goto(i) {
   const s = getSession();
-  if (!s?.shrine?.rooms[i]) return false;
+  if (!s?.shrine?.rooms[i] || s.shrine.ending) return false;
+  s.shrine.full = false;
   showRoom(s, i);
   return true;
 }
@@ -111,7 +129,8 @@ function goto(i) {
 /** Debug: the plants grown as they would be, and him beside the door. */
 function solve() {
   const s = getSession();
-  if (!s?.shrine) return false;
+  if (!s?.shrine || s.shrine.ending) return false;
+  s.shrine.full = false;
   const { engine } = s.shrine;
   const room = s.shrine.rooms[s.shrine.room];
   resetRoom(engine);
@@ -130,6 +149,14 @@ function solve() {
   const inward = room.exit.x < room.x0 + room.w / 2 ? 1 : -1;
   Object.assign(s.player, { x: room.exit.x + 0.5 + inward * 2, y: room.exit.y + 0.99, vx: 0, vy: 0, lift: 0 });
   clearKidsQueue(s.input);
+  return true;
+}
+
+/** Debug: the help light, without the wait. */
+function helpNow() {
+  const sh = getSession()?.shrine;
+  if (!sh || sh.ending) return false;
+  sh.roomT = Math.max(sh.roomT, HELP_AFTER);
   return true;
 }
 
@@ -182,15 +209,16 @@ function nearest(s) {
 const NOT_KEPT = 'Could not save your progress. This device is full.';
 
 /**
- * Write how far he has got into the world outside and save it. Everything wraps
+ * Change the shrine's record in the world outside and save it. Everything wraps
  * by the width in force, so the outside one is put on while it is written.
+ * `change` gives the new record from the old, or null to leave it.
  */
-function record(s, room) {
+function write(s, change) {
   const { outside, id } = s.shrine;
   const meta = outside.world.meta;
-  const was = meta.shrines?.[id];
-  if (room <= (was?.room || 0)) return;
-  meta.shrines = { ...meta.shrines, [id]: { ...was, room } };
+  const next = change(meta.shrines?.[id]);
+  if (!next) return true;
+  meta.shrines = { ...meta.shrines, [id]: next };
   const inside = s.world.w;
   let ok = false;
   try {
@@ -205,18 +233,80 @@ function record(s, room) {
     s.shrine.warned = true;
     toast(s.ui, NOT_KEPT);
   }
+  return ok;
 }
 
-/** @returns {{ ok: boolean, why?: string }} */
-export function enterShrine(id, asked) {
+/** How far he has got. */
+const record = (s, room) => write(s, was => (room > (was?.room || 0) ? { ...was, room } : null));
+
+/**
+ * Through the last door. All is written before the scene starts, so nothing
+ * that happens during it can lose anything. `room` goes back to 0: the next
+ * visit starts at the beginning.
+ */
+function finish(s) {
+  const sh = s.shrine;
+  const time = Math.max(0.1, Math.round(sh.t * 10) / 10);
+  const result = { id: sh.id, time, full: sh.full, best: null, newBest: false, first: false };
+  const kept = write(s, (was) => {
+    result.first = !was?.done;
+    result.newBest = sh.full && !(was?.best <= time);
+    result.best = result.newBest ? time : was?.best || null;
+    return { ...was, room: 0, done: 1, ...(result.newBest ? { best: time } : {}) };
+  });
+  sh.ending = { t: 0, kept, result };
+  Object.assign(sh, { beam: null, banner: 0, hint: 0, cheer: 0 });
+  Object.assign(s.ui, { moveMarker: null, kidsQueue: [] });
+  clearKidsQueue(s.input);
+  const { exit } = sh.rooms[sh.room];
+  for (const color of ['#ffd23f', '#fff4b0', '#8fd45c']) spawnBurst(s.particles, exit.x + 0.5, exit.y, color, 14);
+  sfxHatch();
+}
+
+/** The scene plays itself; a tap goes home once it has been seen a moment. */
+function updateEnding(s, dt) {
+  const { input } = s;
+  const { ending } = s.shrine;
+  const tapped = !!(input.tapPlace || input.usePressed || input.jumpPressed);
+  input.tapPlace = null;
+  input.helpPressed = false;
+  clearLatchedInput(input);
+  const was = ending.t;
+  ending.t += dt;
+  // The heart piece lights.
+  if (was < 0.7 && ending.t >= 0.7) sfxPickup();
+  updateParticles(s.particles, dt);
+  if (ending.t >= ENDING_SECS || (tapped && was >= SKIP_AFTER)) leaveShrine();
+}
+
+/**
+ * What a visit has to ask first: a finished shrine left part way through a
+ * second go. { room } he got to, or null when the door just opens.
+ */
+export function doorChoice(id) {
+  const rec = getSession()?.world.meta?.shrines?.[id];
+  const room = rec?.done && rec.room;
+  return room > 0 && room < SHRINES[id]?.rooms.length ? { room } : null;
+}
+
+/**
+ * `asked` is the debug menu's room. `again` starts over, forgetting how far a
+ * second go had got (never `done` or `best`).
+ * @returns {{ ok: boolean, why?: string }}
+ */
+export function enterShrine(id, asked, { again = false } = {}) {
   const outside = getSession();
   const shrine = SHRINES[id];
+  const meta = outside?.world.meta;
   // Without a room asked for, he goes on from the one he got to.
-  const room = asked ?? Math.min(outside?.world.meta?.shrines?.[id]?.room || 0, (shrine?.rooms.length || 1) - 1);
+  const room = asked ?? (again ? 0 : Math.min(meta?.shrines?.[id]?.room || 0, (shrine?.rooms.length || 1) - 1));
   if (!outside || outside.noSave || outside.shrine || !shrine || !shrine.rooms[room]) {
     return { ok: false, why: 'The door will not open' };
   }
+  const before = meta.shrines;
+  if (again && before?.[id]) meta.shrines = { ...before, [id]: { ...before[id], room: 0 } };
   if (!saveSession(outside)) {
+    if (again) meta.shrines = before;
     toast(outside.ui, SHUT);
     return { ok: false, why: SHUT };
   }
@@ -235,7 +325,8 @@ export function enterShrine(id, asked) {
     s.noSave = true;
     s.shrine = {
       id, room, engine: null, outside, t: 0, rooms, closer: 1, found: {},
-      update: updateShrine, leave: leaveShrine, reset, goto, solve, draw: null,
+      full: asked == null && room === 0, ending: null, warned: false,
+      update: updateShrine, leave: leaveShrine, reset, goto, solve, helpNow, draw: null,
     };
     Object.assign(s.ui, {
       shrine: true, showMinimap: false, showCoords: false, controlMode: outside.ui.controlMode,
@@ -259,11 +350,19 @@ export function enterShrine(id, asked) {
 export function leaveShrine() {
   const s = getSession();
   if (!s?.shrine) return false;
-  const { outside } = s.shrine;
+  const { outside, ending } = s.shrine;
   // Before anything of the outside runs: everything wraps by this.
   applyWorldSize(outside.world.w);
   letGo(s.input);
   swapSession(outside);
+  if (ending) {
+    if (!ending.kept) toast(outside.ui, NOT_KEPT);
+    try {
+      shrineHooks.done?.(outside, ending.result);
+    } catch (e) {
+      console.warn('[blockbound] shrine rewards', e);
+    }
+  }
   return true;
 }
 
@@ -296,10 +395,26 @@ export function updateShrine(s, dt) {
   }
   if (s.paused) {
     clearLatchedInput(input);
+    input.helpPressed = false;
     return;
   }
-  sh.t += dt;
   zoomRoom(s);
+  if (sh.ending) return updateEnding(s, dt);
+  // Time out of sight is not time playing.
+  if (!globalThis.document?.hidden) {
+    sh.t += dt;
+    sh.roomT += dt;
+  }
+  if (!sh.help.ready && sh.roomT >= HELP_AFTER) {
+    sh.help.ready = true;
+    sfxPickup();
+  }
+  if (sh.help.t > 0) sh.help.t -= dt;
+  if (input.helpPressed) {
+    input.helpPressed = false;
+    // Its words take the place of the room's own.
+    if (ask(sh.help)) sh.hint = sh.banner = 0;
+  }
   if (sh.banner > 0) sh.banner -= dt;
   if (sh.hint > 0) sh.hint -= dt;
   if (sh.cheer > 0) sh.cheer -= dt;
@@ -360,13 +475,13 @@ export function updateShrine(s, dt) {
   // Riding, he is drawn where the root has got to.
   const low = liftOf(sh.engine, player);
   if (low != null) player.lift = low;
-  if (did.end && !sh.atEnd) sfxDoor();
-  sh.atEnd = !!did.end;
+  follow(sh.help, sh.engine, player);
 
   const room = sh.rooms[sh.room];
   const fx = Math.floor(player.x) % WORLD_W;
   const fy = Math.floor(player.y - 0.05);
   if (room.pits.some(p => p.x === fx && p.y === fy)) reset();
+  else if (did.through && sh.room === sh.rooms.length - 1) finish(s);
   else if (did.through) {
     showRoom(s, sh.room + 1);
     record(s, sh.room);

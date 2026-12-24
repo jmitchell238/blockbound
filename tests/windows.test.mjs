@@ -496,6 +496,13 @@ async function run(width, height, options) {
     await key('Escape');
     await click('#btnLeaveShrine');
     await check('out of the shrine', null);
+    // A finished shrine left part way through: the door asks.
+    await page.evaluate(() => { window.__s().world.meta.shrines = { forest: { room: 3, done: 1 } }; });
+    await go('#btnDebugMenu');
+    await click('#debugTabs [data-tab="shrines"]');
+    await click('[data-opt="enterShrine"]');
+    await check('at the shrine door', 'shrinePanel');
+    await click('#btnShrineNotNow');
   });
 
   for (const script of await page.coverage.stopJSCoverage()) {

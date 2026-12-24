@@ -41,6 +41,7 @@ export const DEBUG_OPTIONS = [
   button('shrines', 'Forest Shrine', 'enterShrine', 'Enter the shrine', { look: true, close: true }),
   ...['First Light', 'The Gap', 'Only Two', 'The Heavy Log', 'In the Shade', 'Crystals', 'Lift', 'The Great Tree'].map((name, i) => button('shrines', 'Forest Shrine', 'shrineRoom' + (i + 1), `Room ${i + 1}: ${name}`, { look: true, close: true })),
   button('shrines', 'Forest Shrine', 'solveRoom', 'Solve this room', { look: true, close: true }),
+  button('shrines', 'Forest Shrine', 'helpNow', 'Show the help light now', { look: true, close: true }),
 
   toggle('info', 'On screen', 'overlay', 'Info overlay', { look: true }),
   button('info', 'On screen', 'copyInfo', 'Copy as text', { look: true }),

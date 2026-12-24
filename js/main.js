@@ -19,6 +19,7 @@ import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
 import { placeChrome, faceButton, setWord, syncKeyBadges } from './ui/playChrome.js';
+import { doorAsking, closeShrineDoor } from './ui/shrineDoor.js';
 import { CHROME } from './render/hudLayout.js';
 import { makeControlsPage } from './ui/controlsPage.js';
 import { actionFor } from './input/keys.js';
@@ -310,7 +311,7 @@ function setScreen(name) {
       return;
     }
     // Turn shows only while there is something to turn.
-    el.classList.toggle('hidden', !isPlay || el.id === 'btnTurn');
+    el.classList.toggle('hidden', !isPlay || el.id === 'btnTurn' || el.id === 'btnShrineHelp');
   });
   // creative chrome only when playing creative
   if (!isPlay) syncCreativeChrome(null);
@@ -358,6 +359,15 @@ function syncTurnButton(session) {
     CHROME.flying = flying;
     placeChrome(cv);
   }
+}
+
+/** The help light: there once a shrine's room has held him a long while. */
+function syncHelpLight(session) {
+  const btn = document.getElementById('btnShrineHelp');
+  const sh = session && session.shrine;
+  const show = screenName === 'play' && !!(sh && sh.help.ready && !sh.ending && !session.paused && !session.ui.hideHud);
+  if (btn.classList.contains('hidden') === show) btn.classList.toggle('hidden', !show);
+  if (show) btn.classList.toggle('asked', sh.help.step > 0);
 }
 
 /** 'Back up this world' on the pause window, never in a shrine's room. */
@@ -1142,7 +1152,7 @@ function closeMenuPanels() {
 
 /** A panel with its own typing or buttons is up, so game keys wait. */
 function textPanelOpen() {
-  return ['signPanel', 'prefabsPanel', 'screenChars', 'cheatPanel', 'debugPanel', 'backupPanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
+  return ['signPanel', 'prefabsPanel', 'screenChars', 'cheatPanel', 'debugPanel', 'backupPanel', 'shrinePanel'].some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
 /** Keep the real search input over the box drawn in the Creative window. */
@@ -1181,7 +1191,7 @@ function syncChromeForPanels(session) {
   const ui = session && session.ui;
   const builds = !document.getElementById('prefabsPanel').classList.contains('hidden');
   // Look and the sign box are on the stage, which the buttons float above.
-  const open = builds || menuPanelOpen() || wardrobe.isOpen || backups.isOpen || !document.getElementById('signPanel').classList.contains('hidden') || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
+  const open = builds || menuPanelOpen() || doorAsking() || wardrobe.isOpen || backups.isOpen || !document.getElementById('signPanel').classList.contains('hidden') || !!(ui && (ui.craftOpen || ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen || ui.travel));
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
@@ -1444,7 +1454,7 @@ function frameBody(now) {
     });
     try {
       // The Cheats and Debug panels hold the game; Step still moves it one frame.
-      const gdt = s ? debugDt(s, menuPanelOpen() ? 0 : dt) : 0;
+      const gdt = s ? debugDt(s, menuPanelOpen() || doorAsking() ? 0 : dt) : 0;
       if (s && !wardrobe.isOpen && gdt > 0) gameUpdate(gdt);
     } catch (err) {
       if (caught('update', err) && s && s.ui) toast(s.ui, 'Something went wrong, but you can keep playing');
@@ -1453,6 +1463,7 @@ function frameBody(now) {
     safely('frame rate', () => watchFrameRate(frameMs, now, s));
     safely('use button', () => syncTouchActButton(s));
     safely('turn button', () => syncTurnButton(s));
+    safely('help light', () => syncHelpLight(s));
     safely('undo button', () => syncUndoBuildButton(s));
     safely('backup button', () => syncPauseBackup(s));
     inPanel('signPanel', syncSignPanel);
@@ -1799,6 +1810,15 @@ function wireUI() {
     const s = getSession();
     if (s && s.shrine) s.shrine.leave();
   });
+  // Its own button, so a finger on it never walks or shines.
+  bindPlayChrome('btnShrineHelp', () => {
+    appInput.helpPressed = true;
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || screenName !== 'play' || !doorAsking()) return;
+    closeShrineDoor();
+    e.stopImmediatePropagation();
+  }, true);
   bindPlayChrome('btnCraft', () => {
     const s = getSession();
     if (!s) {

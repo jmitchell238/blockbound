@@ -142,7 +142,8 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
 
 /**
  * Inside a shrine: Menu and Debug top left, Reset and Leave top right, where no
- * thumb rests.
+ * thumb rests. `help` is the help light's own place in the same row, over
+ * nothing but rock.
  */
 export function shrineButtons(W, H) {
   const { scale, left, top, right } = CHROME;
@@ -151,7 +152,8 @@ export function shrineButtons(W, H) {
   const box = (x) => ({ x, y: 4 + top, w: s, h: s });
   const menu = box(g + left);
   const leave = box(W - g - s - right);
-  return { menu, debug: box(menu.x + s + g), reset: box(leave.x - s - g), leave };
+  const reset = box(leave.x - s - g);
+  return { menu, debug: box(menu.x + s + g), reset, leave, help: box(reset.x - s - g) };
 }
 
 /** What HUD text must stay out of among the screen buttons at the bottom. */

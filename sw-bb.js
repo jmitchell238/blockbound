@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockbound-1.9.176';
+const CACHE = 'blockbound-1.9.177';
 
 const ASSETS = [
   './',
@@ -32,6 +32,8 @@ const ASSETS = [
   './js/shrine/session.js',
   './js/shrine/engine.js',
   './js/shrine/view.js',
+  './js/shrine/help.js',
+  './js/ui/shrineDoor.js',
   './js/render/shrineDraw.js',
   './js/ui/cheatPanel.js',
   './js/ui/debugMenu.js',

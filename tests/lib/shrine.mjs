@@ -134,7 +134,7 @@ export const tapCell = (s, x, y) => {
 /** One step of a written solution, the way a person would do it in this mode. */
 export function act(s, step, mode) {
   const room = s.shrine.room;
-  const through = () => s.shrine.room !== room || s.shrine.atEnd;
+  const through = () => s.shrine.room !== room || !!s.shrine.ending;
   if (step.light || step.dark) {
     const p = E.sproutById(s.shrine.engine, step.light || step.dark);
     input.tapPlace = { tx: p.x, ty: p.y };
@@ -235,6 +235,6 @@ export function solve(s, i, mode) {
     }
   }
   release();
-  const done = i < SHRINES.forest.rooms.length - 1 ? until(s, () => s.shrine.room === i + 1, 3) : until(s, () => s.shrine.atEnd, 2);
+  const done = i < SHRINES.forest.rooms.length - 1 ? until(s, () => s.shrine.room === i + 1, 3) : until(s, () => !!s.shrine.ending, 3);
   return done ? s.shrine.t - start : null;
 }

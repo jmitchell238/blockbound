@@ -102,7 +102,7 @@ export function makeEngine(world, room, tool) {
     doors: of('door').map(p => ({ id: p.id, x: p.x, y: p.y, open: false, needs: p.needs, tall: p.tall || 2 })),
     lifts: of('sprout').filter(p => p.grows === 'lift'), chest: of('chest')[0] || null, found: false,
     staff: false, lit: [], fed: new Set(), woke: new Set(), turn: {}, rays: [], grown: {}, high: {}, moving: new Set(),
-    t: 0, pushT: 0, open: false, shut: false,
+    t: 0, pushT: 0, open: false,
   };
   engine.staff = !engine.pedestal;
   resetRoom(engine);
@@ -578,7 +578,7 @@ function holdDoors(engine, body) {
 
 /**
  * Time passing, with `body` (the player) in the room, walking `ix` (-1, 0, 1).
- * @returns {{ took?: boolean, chest?: string, opened?: boolean, through?: boolean, end?: boolean, door?: boolean }}
+ * @returns {{ took?: boolean, chest?: string, opened?: boolean, through?: boolean, door?: boolean }}
  */
 export function stepEngine(engine, dt, body, ix = 0) {
   const out = {};
@@ -602,9 +602,7 @@ export function stepEngine(engine, dt, body, ix = 0) {
     out.chest = engine.chest.id;
   }
   const atDoor = Math.abs(body.x - (room.exit.x + 0.5)) < 3 && Math.abs(body.y - (room.exit.y + 1)) < 1.2;
-  // The last door stays shut until there is somewhere for it to go.
-  if (engine.shut) out.end = atDoor;
-  else if (atDoor && !engine.open) {
+  if (atDoor && !engine.open) {
     engine.open = true;
     setDoor(world, room, BLOCK.AIR);
     out.opened = true;

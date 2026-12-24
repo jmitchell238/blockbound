@@ -80,11 +80,12 @@ export function placeChrome(canvas) {
   const inside = shrineButtons(W, H);
   byId('btnResetRoom', inside.reset);
   byId('btnLeaveShrine', inside.leave);
+  byId('btnShrineHelp', inside.help);
   if (layer?.classList.contains('in-shrine')) byId('btnDebugMenu', inside.debug);
 }
 
 /** Which key each button answers to. */
-const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'creative', btnFly: 'fly', btnTurn: 'turn' };
+const BUTTON_ACTIONS = { btnBag: 'backpack', btnCraft: 'craft', btnCreative: 'creative', btnFly: 'fly', btnTurn: 'turn', btnShrineHelp: 'help' };
 
 /** Found once: this runs every frame. */
 const badges = new Map();

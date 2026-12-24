@@ -41,6 +41,7 @@ import { bedSpot } from '../interact/decor.js';
 import { setTurned } from '../interact/meta.js';
 import { ensureAutoCopy } from './worldCopies.js';
 import { enterShrine } from '../shrine/session.js';
+import { openShrineDoor } from '../ui/shrineDoor.js';
 import { getSession } from './GameController.js';
 import { moveTo, standSpot, setTimeOfDay, showAllMap, unlockAllRecipes } from './debugActions.js';
 
@@ -56,7 +57,8 @@ const GET = {};
 /* ---------- Info and Show ---------- */
 
 RUN.enterShrine = () => {
-  const r = enterShrine('forest');
+  const r = openShrineDoor('forest');
+  if (r.asked) return '';
   return r.ok ? 'In the shrine' : r.why;
 };
 for (let i = 0; i < 8; i++) {
@@ -67,6 +69,7 @@ for (let i = 0; i < 8; i++) {
   };
 }
 RUN.solveRoom = (s) => (s.shrine?.solve() ? 'Solved: go to the door' : 'Only in a shrine');
+RUN.helpNow = (s) => (s.shrine?.helpNow() ? 'The help light is on' : 'Only in a shrine');
 RUN.overlay = (s, v) => { show(s).info = !!v; draws(s); return v ? 'Info is on the screen' : 'Info is off'; };
 GET.overlay = (s) => !!(s.dbg && s.dbg.show && s.dbg.show.info);
 for (const [id, name] of SHOW_LAYERS) {

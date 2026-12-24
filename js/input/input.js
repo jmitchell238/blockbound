@@ -55,6 +55,7 @@ export function makeInput() {
     craftToggle: false,
     modeToggle: false, // unused for mine/place; kept for compat
     usePressed: false,
+    helpPressed: false,
     pauseToggle: false,
     bagToggle: false,
     attackPressed: false,
@@ -163,7 +164,7 @@ export function held(input, action) {
 const PRESS = {
   craft: 'craftToggle', use: 'usePressed', pause: 'pauseToggle', backpack: 'bagToggle',
   creative: 'creativeToggle', fly: 'flyToggle', jump: 'jumpPressed', eat: 'eatPressed',
-  sort: 'sortPressed', turn: 'turnPressed', map: 'mapToggle', minimap: 'minimapToggle', hud: 'hudToggle',
+  sort: 'sortPressed', turn: 'turnPressed', map: 'mapToggle', minimap: 'minimapToggle', hud: 'hudToggle', help: 'helpPressed',
 };
 
 function typing(el) {

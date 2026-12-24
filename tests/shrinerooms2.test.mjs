@@ -67,7 +67,7 @@ for (const mode of MODES) {
   await section(`Every room, one after another (${mode})`, () => {
     const s = enter(mode, 0);
     const done = SOLUTIONS.length === ROOMS && SOLUTIONS.every((_, i) => solve(s, i, mode) != null);
-    ok(done && s.shrine.room === ROOMS - 1 && s.shrine.atEnd && !s.shrine.engine.open, 'to the last door, which stays shut');
+    ok(done && s.shrine.room === ROOMS - 1 && s.shrine.ending && s.shrine.engine.open, 'and through the last door');
     S.leaveShrine();
   });
 }
@@ -79,7 +79,7 @@ await section('The debug menu\'s "Solve this room" leaves each door open and him
     wait(s, 0.3);
     const { engine } = s.shrine;
     const room = s.shrine.rooms[i];
-    ok(engine.doors.every(d => d.open) && (engine.open || s.shrine.atEnd) && !inSolid(s.world, s.player)
+    ok(engine.doors.every(d => d.open) && engine.open && !inSolid(s.world, s.player)
       && Math.abs(s.player.x - room.exit.x) < 3, `room ${i + 1}`);
   }
 });

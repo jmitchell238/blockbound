@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.176" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.177" />
   <script>
     (function () {
-      var BUILD = '1.9.176';
+      var BUILD = '1.9.177';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -286,6 +286,12 @@
   <link rel="modulepreload" href="js/session/debugActions.js" />
   <link rel="modulepreload" href="js/session/index.js" />
   <link rel="modulepreload" href="js/session/newThings.js" />
+  <link rel="modulepreload" href="js/shrine/engine.js" />
+  <link rel="modulepreload" href="js/shrine/help.js" />
+  <link rel="modulepreload" href="js/shrine/rooms.js" />
+  <link rel="modulepreload" href="js/shrine/session.js" />
+  <link rel="modulepreload" href="js/shrine/shrines.js" />
+  <link rel="modulepreload" href="js/shrine/view.js" />
   <link rel="modulepreload" href="js/systems/autosave.js" />
   <link rel="modulepreload" href="js/systems/camera.js" />
   <link rel="modulepreload" href="js/systems/install.js" />
@@ -304,6 +310,7 @@
   <link rel="modulepreload" href="js/ui/offlinePanel.js" />
   <link rel="modulepreload" href="js/ui/playChrome.js" />
   <link rel="modulepreload" href="js/ui/scrollHint.js" />
+  <link rel="modulepreload" href="js/ui/shrineDoor.js" />
   <link rel="modulepreload" href="js/ui/swipe.js" />
   <link rel="modulepreload" href="js/ui/toast.js" />
   <link rel="modulepreload" href="js/world/additions.js" />
@@ -649,6 +656,20 @@
       </div>
     </div>
 
+    <!-- AT A SHRINE'S DOOR (overlay, filled by js/ui/shrineDoor.js) -->
+    <div class="screen menu-screen hidden" id="shrinePanel">
+      <div class="menu-card sign-card">
+        <header class="menu-head">
+          <button id="btnShrineNotNow" class="secondary menu-exit" type="button">✕ Close</button>
+          <h2 class="menu-title" id="shrineDoorTitle">Shrine</h2>
+        </header>
+        <div class="menu-body shrine-door">
+          <button id="btnShrineGoOn" class="primary" type="button">Go on</button>
+          <button id="btnShrineAgain" class="secondary" type="button">Start again</button>
+        </div>
+      </div>
+    </div>
+
     <!-- CHEATS PANEL (overlay, on the play screen) -->
     <div class="screen prefabs-panel hidden" id="cheatPanel">
       <div class="menu-card prefabs-card cheat-card">
@@ -701,6 +722,7 @@
     <div id="cheatsChrome"></div>
     <button id="btnResetRoom" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Start this room again"><i class="pic pic-glyph" aria-hidden="true">🔄</i><span class="lbl">Reset</span><kbd class="key"></kbd></button>
     <button id="btnLeaveShrine" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Leave the shrine"><i class="pic pic-glyph" aria-hidden="true">🚪</i><span class="lbl">Leave</span><kbd class="key"></kbd></button>
+    <button id="btnShrineHelp" class="shrine-light play-chrome hidden" type="button" title="Help"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="halo" cx="24" cy="29" r="17"/><g class="bug"><ellipse class="wing" cx="14" cy="16" rx="10" ry="6" transform="rotate(32 14 16)"/><ellipse class="wing" cx="34" cy="16" rx="10" ry="6" transform="rotate(-32 34 16)"/><ellipse class="tail" cx="24" cy="31" rx="9" ry="10"/><ellipse class="back" cx="24" cy="20" rx="8" ry="7"/><circle class="eye" cx="21" cy="18" r="2"/><circle class="eye" cx="27" cy="18" r="2"/><path class="feeler" d="M21 13q-2-6-7-6M27 13q2-6 7-6"/></g></svg><kbd class="key"></kbd></button>
     <button id="btnUndoLastBuild" class="icon-btn chrome-btn play-chrome undo-build-btn hidden" type="button" title="Undo the last build"><i class="pic pic-undo" aria-hidden="true"></i><span class="lbl">Undo</span><kbd class="key"></kbd></button>
     <button id="btnTurn" class="icon-btn chrome-btn play-chrome turn-btn hidden" type="button" title="Turn it to face the other way"><svg class="turn-ico" viewBox="0 0 32 32" aria-hidden="true"><path class="edge" d="M7.5 20a9 9 0 1 1 15.4 4.4"/><path class="edge" d="M27 18.5v8.5h-8.5z"/><path class="line" d="M7.5 20a9 9 0 1 1 15.4 4.4"/><path class="head" d="M27 18.5v8.5h-8.5z"/></svg><span class="lbl">Turn</span><kbd class="key"></kbd></button>
     <button id="btnTouchAct" class="touch-act-btn play-chrome hidden" type="button" title="Action"><i class="pic" aria-hidden="true"></i><span class="lbl">Use</span><kbd class="key"></kbd></button>
@@ -710,6 +732,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.176"></script>
+  <script type="module" src="js/main.js?v=1.9.177"></script>
 </body>
 </html>

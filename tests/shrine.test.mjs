@@ -1,5 +1,5 @@
 /** The shrine groundwork: rooms become a world, and going in and out leaves no trace. */
-import { load, ok, section, disk, full, BLOCK, W, Save, GC, Inv, input, run, release } from './lib/arena.mjs';
+import { load, ok, section, failures, disk, full, BLOCK, W, Save, GC, Inv, input, run, release } from './lib/arena.mjs';
 
 const Size = await load('js/core/worldSize.js');
 const { BLOCK_META } = await load('js/content/blocks.js');
@@ -485,7 +485,7 @@ await section('Debug: any room, and solve this one', async () => {
     run(inside, 0.2);
     const { engine, rooms } = inside.shrine;
     ok(engine.lit.join() === rooms[i].solved.join() && engine.doors.every(d => d.open)
-      && (i === rooms.length - 1 ? inside.shrine.atEnd && !engine.open : engine.open), 'solved, and beside the door');
+      && engine.open, 'solved, and beside the door');
   }
   ok(!s.world.meta.shrines, 'jumping about records nothing');
   S.leaveShrine();
@@ -625,4 +625,6 @@ for (const [shape, name] of SHAPES) {
     await context.close();
   });
 }
+// The browser's counter ends the file, so it must hear of the failures above.
+P.ok(!failures(), `no failures above (${failures()})`);
 await P.finish('shrine');

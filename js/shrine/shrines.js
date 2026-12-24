@@ -4,6 +4,10 @@
  * letter in `key` is an open cell with that part on it. A door stands on its
  * letter and the cell above (one cell with `tall: 1`). `parts` are placed by
  * number instead, with a lift's column in `at`.
+ *
+ * `hints` is what the help light says: a nudge, a plainer one, then the first
+ * step. `show` is what it points at, in order (shrine/help.js): a part, or a
+ * cell to stand in. Each after the first has its own words.
  */
 import { WALL } from '../content/walls.js';
 
@@ -20,6 +24,12 @@ export const SHRINES = {
       {
         id: 'first-light',
         name: 'First Light',
+        hints: ['A magic stick is waiting for you.', 'Get the sun staff. Then find a little green sprout.', 'Walk to the sun staff.'],
+        show: [
+          { part: 'staff' },
+          { part: 'vine', say: 'Tap the sprout in the ring.' },
+          { stand: [12, 4], say: 'Climb up the vine.' },
+        ],
         art: [
           '##################',
           '#................#',
@@ -44,6 +54,11 @@ export const SHRINES = {
       {
         id: 'the-gap',
         name: 'The Gap',
+        hints: ['Can a plant help you over the big hole?', 'Grow a bridge and cross it. Then look at the root in your way.', 'Tap the sprout in the ring to grow a bridge.'],
+        show: [
+          { part: 'bridge' },
+          { part: 'gate', off: true, say: 'Tap the root in the ring to make it shrink.' },
+        ],
         art: [
           '####################',
           '#.............######',
@@ -67,6 +82,14 @@ export const SHRINES = {
       {
         id: 'only-two',
         name: 'Only Two',
+        hints: ['You have two lights, and three plants need them.', 'Cross first. Then you can use an old light again.', 'Tap the sprout in the ring to grow a bridge.'],
+        show: [
+          { part: 'low' },
+          { stand: [3, 11], say: 'Walk to the glowing spot.' },
+          { part: 'vine', say: 'Tap the sprout in the ring to grow a vine.' },
+          { stand: [16, 4], say: 'Climb up the vine.' },
+          { part: 'high', say: 'Tap the sprout in the ring. Make one more bridge.' },
+        ],
         art: [
           '###################',
           '#.................#',
@@ -95,6 +118,11 @@ export const SHRINES = {
       {
         id: 'heavy-log',
         name: 'The Heavy Log',
+        hints: ['That heavy log can help you with the door.', 'Make a bridge. Then push the log onto the flat button.', 'Tap the sprout in the ring to grow a bridge.'],
+        show: [
+          { part: 'bridge' },
+          { stand: [14, 6], say: 'Walk into the log and keep going.' },
+        ],
         tip: 'Walk into the log to push it',
         art: [
           '####################',
@@ -121,6 +149,11 @@ export const SHRINES = {
       {
         id: 'in-the-shade',
         name: 'In the Shade',
+        hints: ['Look up! A sun flower is hiding past the leaves.', 'Light only goes through the gap. Stand in the sunshine.', 'Walk to the glowing spot.'],
+        show: [
+          { stand: [8, 10] },
+          { part: 'sun', say: 'Now tap the sun flower in the ring.' },
+        ],
         tip: 'Where does the light come through?',
         art: [
           '####################',
@@ -147,6 +180,12 @@ export const SHRINES = {
       {
         id: 'crystals',
         name: 'Crystals',
+        hints: ['The sun flower is in a little room. How can light get in?', 'Put light in the crystal. Tap it again to turn it.', 'Tap the crystal in the ring.'],
+        show: [
+          { part: 'crystal' },
+          { part: 'crystal', turn: 1, say: 'Tap the crystal again to turn it.' },
+          { part: 'bridge', say: 'Tap the sprout in the ring to grow a bridge.' },
+        ],
         tip: 'Tap the crystal again to turn it',
         art: [
           '####################',
@@ -174,6 +213,14 @@ export const SHRINES = {
       {
         id: 'lift',
         name: 'Lift',
+        hints: ['Roots can lift things up. Who needs a ride?', 'The log rides up one root. You ride the other one.', 'Walk to the glowing spot. Push the log along.'],
+        show: [
+          { stand: [10, 9] },
+          { part: 'raise-log', say: 'Tap the knot in the ring. Up goes the log!' },
+          { stand: [5, 9], say: 'Walk to the glowing spot.' },
+          { part: 'raise-me', say: 'Tap the knot in the ring. Up you go!' },
+          { log: 12, stand: [12, 4], say: 'Push the log onto the button.' },
+        ],
         tip: 'Light a knot and its root lifts',
         art: [
           '#################',
@@ -206,6 +253,18 @@ export const SHRINES = {
       {
         id: 'great-tree',
         name: 'The Great Tree',
+        hints: ['The big tree is asleep. Can you wake all three flowers?', 'A flower that wakes gives your light back. Start low.', 'Tap the sun flower in the ring.'],
+        show: [
+          { part: 'root-flower' },
+          { stand: [1, 10], say: 'Walk to the glowing spot.' },
+          { part: 'raise-me', say: 'Tap the knot in the ring to ride up.' },
+          { part: 'branch-flower', say: 'Tap the next flower in the ring.' },
+          { part: 'bridge', say: 'Tap the sprout in the ring to grow a bridge.' },
+          { log: 14, stand: [13, 5], say: 'Walk across and push the log.' },
+          { part: 'crystal', say: 'Tap the crystal in the ring.' },
+          { part: 'crystal', turn: 1, say: 'Tap the crystal again to turn it.' },
+          { stand: [1, 10], say: 'Walk to the glowing spot.' },
+        ],
         tip: 'Wake all three sun flowers',
         art: [
           '####################',

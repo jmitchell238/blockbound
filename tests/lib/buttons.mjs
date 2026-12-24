@@ -101,7 +101,7 @@ export function watchButtons() {
     const dialog = document.querySelector('.ward-dialog:not(.hidden)');
     if (dialog && shown(dialog)) return need('.ward-dialog .menu-exit', 'question box');
     for (const [id, exit] of [['backupPanel', '#btnBackupClose'], ['signPanel', '#btnSignCancel'], ['cheatPanel', '#btnCheatPanelBack'],
-      ['debugPanel', '#btnDebugClose'], ['prefabsPanel', '#btnClosePrefabs']]) if (up(id)) return need(exit, id);
+      ['debugPanel', '#btnDebugClose'], ['prefabsPanel', '#btnClosePrefabs'], ['shrinePanel', '#btnShrineNotNow']]) if (up(id)) return need(exit, id);
     if (up('screenChars')) return need('#screenChars .ward-done, #screenChars .ward-cancel, #screenChars .menu-exit', 'characters');
     const screen = [...document.querySelectorAll('.menu-screen[data-screen]')].find(shown);
     if (screen) {
@@ -222,9 +222,9 @@ export function presser(t, { seen, pressed, trouble } = tally()) {
   /** Which file presses a button written in index.html: 'menus', 'play' or 'tools'. */
   const written = (owner) => {
     const html = read('index.html');
-    const boxes = { playChrome: 'play', cheatPanel: 'play', prefabsPanel: 'play', signPanel: 'play', debugPanel: 'tools' };
+    const boxes = { playChrome: 'play', cheatPanel: 'play', prefabsPanel: 'play', signPanel: 'play', debugPanel: 'tools', shrinePanel: 'tools' };
     // Buttons that do not go with the box they are in.
-    const own = { btnPauseBackup: 'play', btnResetRoom: 'tools', btnLeaveShrine: 'tools' };
+    const own = { btnPauseBackup: 'play', btnResetRoom: 'tools', btnLeaveShrine: 'tools', btnShrineHelp: 'tools' };
     const out = [];
     let box = '';
     for (const m of html.matchAll(/<div[^>]*\bid="(\w+)"|<button\b([^>]*)>/g)) {
