@@ -39,10 +39,11 @@ function fixed() {
   };
 }
 
-export async function start({ width = 844, height = 390, creative = false } = {}) {
+export async function start({ width = 844, height = 390, creative = false, watch } = {}) {
   const { context, page, errors } = await open(touchDevice(width, height), {
     creative,
     before: async (p) => {
+      if (watch) await p.addInitScript(watch);
       await p.addInitScript(fixed);
       await p.addInitScript(handFrames);
     },

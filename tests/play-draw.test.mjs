@@ -74,7 +74,11 @@ await section('lava and magma glow', async () => {
     await drawn(name.toLowerCase(), area, (name) => window.__set(3, 2, window.__m.B[name]),
       () => window.__set(3, 2, window.__m.B.AIR), name, 300);
     await get((name) => window.__set(3, 2, window.__m.B[name]), name);
-    await drawn(`${name.toLowerCase()} as its glow pulses`, area, () => { window.__now += 1900; }, () => { window.__now -= 1900; }, null, 60);
+    // The pulse takes 3.9 s. Half of it later can look the same (on the way up, then
+    // down); a quarter later cannot too, so one of the two always differs.
+    const pulse = [];
+    for (const ms of [980, 1960]) pulse.push(await changed(area, (ms) => { window.__now += ms; }, (ms) => { window.__now -= ms; }, ms));
+    ok(Math.max(...pulse) >= 60, `${name.toLowerCase()} glows and dims (${pulse.join(', ')} pixels)`);
     await get(() => window.__set(3, 2, window.__m.B.AIR));
   }
   await clean('lava and magma');

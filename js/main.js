@@ -755,7 +755,9 @@ function renderWorldList() {
       updateWorldActionButtons();
     };
     card.addEventListener('click', selectThis);
-    card.addEventListener('dblclick', () => {
+    card.addEventListener('dblclick', (e) => {
+      // A tap just before, in the same place, makes a tap on Edit count as a second one.
+      if (e.target.closest('button')) return;
       selectedListId = w.id;
       playSelectedWorld();
     });
