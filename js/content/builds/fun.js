@@ -90,7 +90,7 @@ function pool(b) {
   ], { y: BLOCK.YELLOW_WOOL, o: BLOCK.ORANGE_WOOL, k: BLOCK.BLACK_WOOL });
   b.set(1, -1, BLOCK.CHEST); b.set(3, -1, BLOCK.CHAIR); b.set(4, -1, BLOCK.TABLE); b.set(5, -2, BLOCK.BANNER); b.lamp(3, -3);
   // loungers and umbrellas
-  lounger(b, 9);
+  lounger(b, 10);
   lounger(b, 31);
   for (const x of [33, 35]) b.col(x, -3, -1, BLOCK.WELL_POST);
   b.awning(31, 37, -4, BLOCK.RED_WOOL);
@@ -281,6 +281,8 @@ function jumpCourse(b) {
   for (let y = -4; y <= 0; y++) b.row(45, 51, y, y % 2 ? BLOCK.YELLOW_TILE : BLOCK.WHITE_TILE);
   b.row(45, 51, 1, BLOCK.STONE);
   b.ladder(52, -5, -1);
+  // a finish board between the banners
+  b.walls(47, 50, -9, -8, WALL.MAPLE);
   // a finish arch with banners and a golden cup
   for (const x of [46, 51]) b.col(x, -9, -8, BLOCK.RED_TILE);
   b.walls(46, 46, -7, -5, WALL.MAPLE); b.walls(51, 51, -7, -5, WALL.MAPLE);

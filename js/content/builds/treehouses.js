@@ -226,12 +226,12 @@ function giant(b) {
   // lookout on top of the middle tree
   deck(b, 19, 34, -19);
   b.ladder(19, -20, -10);
-  for (const x of [22, 32]) { b.col(x, -22, -20, BLOCK.FENCE); }
+  for (const x of [22, 32]) b.col(x, -22, -20, BLOCK.WELL_POST);
   b.gable(20, 34, -23, 'jade', 4);
   b.set(25, -20, BLOCK.CHEST);
   b.flag(27, -27, BLOCK.RED_WOOL);
-  b.set(22, -22, BLOCK.PAPER_LANTERN);
-  b.set(32, -22, BLOCK.PAPER_LANTERN);
+  b.set(23, -22, BLOCK.PAPER_LANTERN);
+  b.set(31, -22, BLOCK.PAPER_LANTERN);
 
   // den
   b.window(7, 8, -12, -11);
@@ -309,6 +309,7 @@ function blossom(b) {
   b.ladder(12, -12, -8);
   for (const x of [11, 12, 13, 14]) { b.air(x, -12); b.air(x, -13); }
   b.ladder(12, -12, -8);
+  b.walls(14, 14, -10, -9, WALL.CHERRY);
   brace(b, 10, -7, -1, BLOCK.CHERRY_WOOD);
   brace(b, 15, -11, 1, BLOCK.CHERRY_WOOD);
   roots(b, 11, 13);

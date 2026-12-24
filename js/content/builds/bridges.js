@@ -105,7 +105,7 @@ function gardenPath(b) {
   // the arch of blossom in the middle
   for (const x of [12, 18]) b.col(x, -4, -1, BLOCK.WELL_POST);
   b.row(11, 19, -5, inWood(BLOCK.PLANKS, 'cherry')); b.row(11, 19, -6, pink); b.row(12, 18, -7, pink); b.row(14, 16, -8, pink);
-  b.set(11, -4, pink); b.set(19, -4, pink); b.set(10, -5, pink); b.set(20, -5, pink);
+  b.set(11, -4, pink); b.set(19, -4, pink);
   b.lantern(14, -4); b.lantern(16, -4);
   // clipped hedges, round and square, with flowers between
   for (const x of [0, 7, 23, 28]) {

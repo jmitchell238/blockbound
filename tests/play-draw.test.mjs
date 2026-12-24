@@ -88,8 +88,9 @@ await section('a heart crystal in the ground', async () => {
   const area = await box(3, 1);
   await drawn('the crystal', area, () => window.__set(3, 1, window.__m.B.HEART_CRYSTAL), () => window.__set(3, 1, window.__m.B.AIR), null, 100);
   await get(() => window.__set(3, 1, window.__m.B.HEART_CRYSTAL));
+  // It pulses, so at its dimmest fewer pixels show it.
   await drawn('its glow, beyond its own tile', await box(2, 2, 1, 2), () => window.__set(3, 1, window.__m.B.AIR),
-    () => window.__set(3, 1, window.__m.B.HEART_CRYSTAL), null, 100);
+    () => window.__set(3, 1, window.__m.B.HEART_CRYSTAL), null, 30);
   await get(() => window.__set(3, 1, window.__m.B.AIR));
   await clean('heart crystal');
 });

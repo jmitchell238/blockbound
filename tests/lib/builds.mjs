@@ -32,6 +32,7 @@ const B = await load('js/content/blocks.js');
 const { BLOCK, BLOCK_META, isDecor, isLog, isLeaves, isPlatform, isWalkThrough, isBed, oakOf } = B;
 const { PREFABS, getPrefab } = await load('js/content/prefabs.js');
 const P = await load('js/world/prefab.js');
+const { roomWall } = await load('js/content/walls.js');
 const H = await load('js/world/house.js');
 const M = await load('js/interact/meta.js');
 const D = await load('js/interact/decor.js');
@@ -684,7 +685,7 @@ function darkSpots(world, b) {
   const out = [];
   for (let y = b.y0; y < Math.min(GROUND, b.y0 + b.h); y++) {
     for (let x = b.x0; x < b.x0 + b.w; x++) {
-      if (W.getTile(world, x, y) === BLOCK.AIR && !W.getWall(world, x, y) && Shelter.isShelteredAir(world, x, y)) out.push(`${x - b.x0},${y - b.y0}`);
+      if (W.getTile(world, x, y) === BLOCK.AIR && !roomWall(W.getWall(world, x, y)) && Shelter.isShelteredAir(world, x, y)) out.push(`${x - b.x0},${y - b.y0}`);
     }
   }
   return out;
@@ -708,18 +709,116 @@ function loose(world, pf, b) {
   return cellsOf(pf, b).filter(c => W.getTile(world, c.x, c.y) !== BLOCK.AIR && !B.isThin(W.getTile(world, c.x, c.y)) && !seen.has(c.x + ',' + c.y)).map(c => `${c.x - b.x0},${c.y - b.y0}`);
 }
 
+/** Dark spots that are meant, by build: how many, and why. */
+const DARK_OK = { stable: 1 /* the mouth of the horse's head is a gap in the picture */ };
+
 await section('Pictures in blocks: no dark boxes, no loose blocks', () => {
   const dark = [], off = [];
-  for (const pf of MINE.filter(p => SHOWN.includes(p.group))) {
+  for (const pf of MINE) {
     const { world, b } = built.get(pf.id);
     const d = darkSpots(world, b);
-    if (d.length) dark.push(`${pf.id} ${d.length} from ${d[0]}`);
+    if (d.length > (DARK_OK[pf.id] || 0)) dark.push(`${pf.id} ${d.length} from ${d[0]}`);
     if (pf.group !== 'Big Statues') continue;
     const l = loose(world, pf, b);
     if (l.length) off.push(`${pf.id} ${l.length} from ${l[0]}`);
   }
   rule(dark, 'nothing open is painted as a cave');
   rule(off, 'every block of a statue rests on blocks down to the ground');
+});
+
+const isFence = (id) => oakOf(id) === BLOCK.FENCE;
+/** Builds whose lone fence under a block is not a post, and why. */
+const STICK_OK = {
+  farmhouse: 'the pole of the scarecrow',
+  'crop-field': 'the pole of the scarecrow',
+};
+
+/**
+ * A fence on its own, above ground, with something resting on it: a thin stick
+ * where a post belongs. Fences side by side are a rail or a raised gate, and
+ * under ground they are bars.
+ */
+function thinPosts(world, b) {
+  const out = [];
+  for (let y = b.y0; y < Math.min(GROUND, b.y0 + b.h); y++) {
+    for (let x = b.x0; x < b.x0 + b.w; x++) {
+      const over = W.getTile(world, x, y - 1);
+      if (!isFence(W.getTile(world, x, y)) || over === BLOCK.AIR || isFence(over)) continue;
+      // Looked at where it meets its load: rails are joined end to end there.
+      if (!isFence(W.getTile(world, x - 1, y)) && !isFence(W.getTile(world, x + 1, y))) out.push(`${x - b.x0},${y - b.y0}`);
+    }
+  }
+  return out;
+}
+
+/** Ladders with nothing to lean on: no block beside and no wall behind, all the way up. */
+function freeLadders(world, b) {
+  const out = [];
+  const leans = (x, y) => !!roomWall(W.getWall(world, x, y)) || [-1, 1].some(d => W.isSolid(world, x + d, y) && !isWalkThrough(W.getTile(world, x + d, y)));
+  for (let x = b.x0; x < b.x0 + b.w; x++) {
+    for (let y = b.y0; y < b.y0 + b.h; y++) {
+      if (!isLadder(W.getTile(world, x, y)) || isLadder(W.getTile(world, x, y - 1))) continue;
+      let held = false, wet = false;
+      for (let r = y; isLadder(W.getTile(world, x, r)); r++) {
+        if (leans(x, r)) held = true;
+        else if ([-1, 1].some(d => W.getTile(world, x + d, r) === BLOCK.WATER)) wet = true;
+      }
+      if (!held || wet) out.push(`${x - b.x0},${y - b.y0}`);
+    }
+  }
+  return out;
+}
+
+/** Clumps of leaves with no trunk, nothing under them and nothing over them. */
+function floatingLeaves(world, b) {
+  const out = [], seen = new Set();
+  for (let y0 = b.y0; y0 < b.y0 + b.h; y0++) {
+    for (let x0 = b.x0; x0 < b.x0 + b.w; x0++) {
+      if (!isLeaves(W.getTile(world, x0, y0)) || seen.has(x0 + ',' + y0)) continue;
+      const clump = [[x0, y0]];
+      seen.add(x0 + ',' + y0);
+      let held = false;
+      for (let i = 0; i < clump.length; i++) {
+        const [x, y] = clump[i];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const id = W.getTile(world, x + dx, y + dy);
+          if (isLeaves(id)) {
+            const k = (x + dx) + ',' + (y + dy);
+            if (!seen.has(k)) { seen.add(k); clump.push([x + dx, y + dy]); }
+          } else if (isLog(id) || (dy && id !== BLOCK.AIR)) held = true;
+        }
+      }
+      if (!held) out.push(`${x0 - b.x0},${y0 - b.y0}`);
+    }
+  }
+  return out;
+}
+
+await section('Posts, ladders and leaves', () => {
+  const stick = [], ladder = [], tuft = [];
+  for (const pf of MINE) {
+    const { world, b } = built.get(pf.id);
+    const s = STICK_OK[pf.id] ? [] : thinPosts(world, b);
+    const l = freeLadders(world, b), t = floatingLeaves(world, b);
+    if (s.length) stick.push(`${pf.id} ${s.length} at ${s[0]}`);
+    if (l.length) ladder.push(`${pf.id} ${l.length} at ${l[0]}`);
+    if (t.length) tuft.push(`${pf.id} ${t.length} at ${t[0]}`);
+  }
+  rule(stick, 'nothing is held up by a thin stick');
+  rule(ladder, 'every ladder leans on something, and against the edge if it is in water');
+  rule(tuft, 'no leaves float free');
+});
+
+if (part === 0) await section('(and those can fail)', () => {
+  const world = flat();
+  const put = (x, y, id) => W.setTile(world, x, y, id);
+  put(502, GROUND - 1, BLOCK.FENCE); put(502, GROUND - 2, BLOCK.PLANKS);
+  put(506, GROUND - 1, BLOCK.LADDER); put(506, GROUND - 2, BLOCK.LADDER);
+  put(510, GROUND - 4, BLOCK.LEAVES); put(511, GROUND - 4, BLOCK.LEAVES); put(512, GROUND - 4, BLOCK.PLANKS);
+  const b = { x0: 500, y0: GROUND - 6, w: 20, h: 6 };
+  ok(thinPosts(world, b).join() === '2,5', 'a plank on a lone fence is reported');
+  ok(freeLadders(world, b).join() === '6,4', 'a ladder in the open is reported');
+  ok(floatingLeaves(world, b).join() === '10,2', 'leaves held only by their side are reported');
 });
 
 if (part === 0) await section('(those rules can fail)', () => {

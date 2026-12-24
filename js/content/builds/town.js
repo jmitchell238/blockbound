@@ -177,6 +177,8 @@ function library(b) {
   b.set(13, -7, BLOCK.CHAIR); b.set(14, -7, BLOCK.TABLE); b.set(14, -8, BLOCK.CANDLE); b.set(15, -7, BLOCK.CHAIR);
   b.pot(17, -7, BLOCK.LEAVES); b.set(16, -9, BLOCK.PICTURE);
   b.window(14, 15, -9, -8);
+  // shade behind the porch columns
+  for (const x of [1, 21]) b.walls(x, x, -10, -1, WALL.SAND);
   b.lamp(3, -9); b.lamp(13, -9); b.lamp(19, -9);
   pavement(b, 0, 22);
 }
@@ -202,6 +204,7 @@ function chapel(b) {
   // open belfry with a golden bell, spire and cross
   for (const x of [19, 27]) b.col(x, -17, -15, BLOCK.PILLAR);
   b.row(19, 27, -18, W);
+  b.window(20, 26, -17, -15);
   b.stamp(22, -17, ['.y.', 'yyy', 'y.y'], { y: BLOCK.YELLOW_TILE });
   const top = b.spire(20, 26, -19, 'slate');
   b.set(23, top - 1, BLOCK.YELLOW_TILE); b.set(23, top - 2, BLOCK.YELLOW_TILE);
@@ -248,8 +251,10 @@ function fireStation(b) {
   b.ladder(3, -11, -1);
   b.crown(0, 8, -15, W);
   b.flag(4, -17, BLOCK.RED_WOOL);
+  b.set(5, -16, W);
   b.row(8, 16, -10, R);
   b.teeth(9, 15, -11, R);
+  b.set(8, -11, R);
   // the open garage with a hose reel and the red truck
   b.row(15, 28, -6, W);
   b.row(16, 28, -7, R);
@@ -297,6 +302,8 @@ function inn(b) {
   b.gable(0, 4, -9, 'spruce');
   b.gable(22, 26, -9, 'spruce');
   b.gable(4, 22, -13, 'spruce', 6);
+  // the nooks under the eaves
+  b.set(4, -10, BLOCK.SPRUCE_PLANKS); b.set(22, -10, BLOCK.SPRUCE_PLANKS);
   b.stamp(11, -18, ['.yy.', 'yy..', 'yy..', 'yy..', '.yy.'], { y: BLOCK.YELLOW_TILE });
   b.chimney(7, -21, -16, BLOCK.STONE, BLOCK.HALF_STONE);
   for (const x of [5, 9, 13, 21]) b.walls(x, x, -4, -1, WALL.TIMBER);
@@ -318,14 +325,13 @@ function inn(b) {
   bedroom(20, -5, BLOCK.BED);
   bedroom(6, -9, BLOCK.SOFT_BED);
   bedroom(14, -9, BLOCK.BED);
-  for (const x of [3, 4, 22, 23]) b.set(x, -13, BLOCK.LEAVES);
   pavement(b, 1, 25);
   b.set(0, -4, BLOCK.PAPER_LANTERN); b.set(26, -4, BLOCK.PAPER_LANTERN);
 }
 
 /** One open stall: two posts, a striped canopy, a counter and its goods. */
 function stall(b, x, color, name, goods) {
-  for (const c of [x, x + 8]) b.col(c, -4, -1, BLOCK.FENCE);
+  for (const c of [x, x + 8]) b.col(c, -4, -1, BLOCK.WELL_POST);
   b.awning(x - 1, x + 9, -5, color);
   b.awning(x, x + 8, -6, color);
   b.awning(x + 2, x + 6, -7, color);
@@ -347,7 +353,7 @@ function market(b) {
   stall(b, 26, BLOCK.GREEN_WOOL, 'Vegetables', ['carrot', 'wheat', 'pumpkin', 'carrot']);
   // bolts of cloth and crates of produce beside their stalls
   b.stamp(21, -2, ['p', 'y'], { p: BLOCK.PURPLE_WOOL, y: BLOCK.YELLOW_WOOL });
-  b.set(10, -1, BLOCK.ORANGE_WOOL); b.set(36, -1, BLOCK.ORANGE_WOOL);
+  b.set(9, -1, BLOCK.ORANGE_WOOL); b.set(35, -1, BLOCK.ORANGE_WOOL);
   b.row(9, 12, 0, PAVE); b.row(22, 25, 0, PAVE);
   pavement(b, 0, 34);
 }
@@ -371,6 +377,9 @@ function townGate(b) {
   b.set(9, -4, BLOCK.ARCH_STONE); b.set(19, -4, BLOCK.ARCH_STONE);
   for (let x = 10; x <= 18; x++) b.set(x, -4, BLOCK.FENCE);
   b.crown(9, 19, -11, S);
+  // under the shield, and a stone back to the way through
+  b.set(12, -12, S); b.set(16, -12, S);
+  b.walls(9, 19, -4, -1, WALL.STONE);
   // pointed roofs and flags on the towers
   for (const x of [0, 20]) {
     b.row(x - 1, x + 9, -15, S);
@@ -389,7 +398,6 @@ function townGate(b) {
   b.set(12, -6, BLOCK.TABLE); b.set(13, -6, BLOCK.CHAIR); b.set(16, -6, BLOCK.WORKBENCH);
   b.set(14, -8, BLOCK.BANNER); b.lamp(10, -8); b.lamp(18, -8);
   b.set(5, -11, BLOCK.CHEST); b.set(23, -11, BLOCK.CHEST);
-  b.wall(14, -3, WALL.STONE);
   b.sign(14, -3, 'Welcome');
   b.lantern(11, -3); b.lantern(17, -3);
   pavement(b, 0, 28);

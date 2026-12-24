@@ -33,6 +33,7 @@ function watchtower(b) {
   for (let x = 0; x <= 8; x++) if (x !== 2) b.set(x, -13, BLOCK.FENCE);
   for (let x = 0; x <= 8; x++) { if (x !== 2) b.air(x, -14); b.air(x, -15); }
   b.gable(-2, 10, -16, 'brick');
+  b.window(0, 8, -15, -13);
   b.flag(4, -23, BLOCK.BLUE_WOOL);
   b.set(0, -11, BLOCK.HALF_STONE); b.set(8, -11, BLOCK.HALF_STONE);
   b.set(0, -15, BLOCK.PAPER_LANTERN); b.set(8, -15, BLOCK.PAPER_LANTERN);
@@ -65,8 +66,12 @@ function fort(b) {
     for (let x = a; x <= z; x++) { if (x !== lad) { b.set(x, -8, BLOCK.FENCE); b.air(x, -9); } }
     for (const x of [a, z]) b.col(x, -10, -8, log);
     b.gable(a - 1, z + 1, -11, 'pine');
+    // the lookout hut: planks behind, with a window
+    b.walls(a + 1, z - 1, -10, -8, WALL.WOOD);
+    b.window(a + 2, z - 2, -10, -9);
     b.flag((a + z) >> 1, -16, BLOCK.RED_WOOL);
   }
+  b.wall(2, -5, WALL.WOOD); b.wall(30, -5, WALL.WOOD);
   // the captain's house
   b.shell(10, 22, 0, 4, { side: BLOCK.SPRUCE_PLANKS, base: P, top: BLOCK.SPRUCE_PLANKS, back: WALL.PINE });
   b.door(10, 0, 'spruce', WALL.PINE);

@@ -49,6 +49,7 @@ function vault(b) {
   b.shell(3, 21, 0, 6, { side: S, base: S, top: S, back: WALL.SAND });
   b.door(3, 0, 'cherry', WALL.SAND); b.door(21, 0, 'cherry', WALL.SAND);
   for (const x of [1, 23]) b.col(x, -7, -1, P);
+  b.walls(2, 2, -7, -1, WALL.SAND); b.walls(22, 22, -7, -1, WALL.SAND);
   for (const x of [1, 23]) { b.air(x, -1); b.air(x, -2); b.door(x, 0, 'cherry'); }
   b.row(0, 24, -8, S);
   b.steps(0, 24, -9, BLOCK.WHITE_TILE, 3, 2);
@@ -138,7 +139,7 @@ function mine(b) {
     'wwwwwwwwwww',
   ], { k: BLOCK.BLACK_WOOL, o: BLOCK.ORANGE_WOOL, w: BLOCK.YELLOW_WOOL });
   b.set(5, -1, BLOCK.TABLE); b.set(6, -1, BLOCK.CHAIR); b.set(13, -1, BLOCK.CHEST); b.lamp(5, -3); b.lamp(13, -3); b.set(12, -3, BLOCK.PICTURE);
-  b.post(0, -1); b.sign(1, -1, 'Mine');
+  b.post(0, -1); b.sign(-1, -1, 'Mine');
   b.walls(16, 22, -1, -1, WALL.FENCE_SPRUCE);
   // the tunnel, on a floor of sleepers, and the tool room past it
   b.shell(0, 26, 9, 4, { side: BLOCK.STONE, base: L, top: L, back: WALL.STONE });

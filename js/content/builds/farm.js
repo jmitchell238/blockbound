@@ -52,7 +52,9 @@ function barn(b) {
   for (const y of [-7, -11]) b.window(24, 25, y, y);
   // bales waiting outside
   b.stamp(-4, -2, ['.h.', 'hhh'], { h: HAY });
-  b.set(29, -1, HAY);
+  // the way between barn and silo
+  b.walls(22, 22, -9, -1, WALL.MAPLE);
+  b.set(30, -1, HAY);
 }
 
 function stable(b) {
@@ -96,10 +98,10 @@ function stable(b) {
   b.walls(26, 33, -1, -1, WALL.FENCE_PINE);
   b.walls(35, 37, -1, -1, WALL.FENCE_PINE);
   b.col(33, -2, -1, fence); b.col(35, -2, -1, fence); b.col(37, -2, -1, fence);
-  b.set(28, -1, STRAW); b.set(29, -1, STRAW);
+  b.set(29, -1, STRAW); b.set(30, -1, STRAW);
   b.set(32, -1, BLOCK.HALF_STONE);
   b.tree(40, 4);
-  b.set(-2, -1, HAY); b.set(-3, -1, HAY); b.set(-2, -2, HAY);
+  b.set(-3, -1, HAY); b.set(-4, -1, HAY); b.set(-3, -2, HAY);
 }
 
 function coop(b) {
@@ -163,6 +165,8 @@ function windmill(b) {
   b.gable(7, 15, -17, 'spruce');
   b.ladder(8, -9, -1);
   sails(b, 11, -18, 8);
+  for (const [a, z, y] of [[8, 8, -14], [7, 8, -13], [6, 6, -12], [5, 6, -11], [4, 6, -10],
+    [16, 16, -10], [16, 17, -9], [17, 18, -8]]) b.walls(a, z, y, y, WALL.PLASTER);
   b.window(12, 13, -3, -2); b.window(11, 11, -7, -6); b.window(11, 11, -11, -10, WALL.MOON);
   // millstones and sacks of flour
   b.set(11, -1, BLOCK.HALF_STONE); b.set(12, -1, BLOCK.HALF_STONE); b.set(14, -1, BLOCK.WHITE_WOOL);
@@ -252,11 +256,12 @@ function orchard(b) {
   fruitTree(b, 38, 4, BLOCK.LEAVES, BLOCK.PURPLE_WOOL);
   // a ladder for picking, baskets of fruit, and a picnic in the middle
   b.ladder(12, -5, -1);
-  b.set(2, -1, BLOCK.CHEST); b.pot(7, -1, 'apple'); b.pot(16, -1, 'apple'); b.pot(32, -1, 'berries');
-  b.row(18, 24, -1, BLOCK.RUG);
+  b.pot(7, -1, 'apple'); b.pot(16, -1, 'apple'); b.pot(32, -1, 'berries');
+  b.row(18, 23, -1, BLOCK.RUG);
+  b.set(24, -1, BLOCK.CHEST);
   b.set(20, -1, BLOCK.CHAIR); b.set(21, -1, BLOCK.TABLE); b.set(22, -1, BLOCK.CHAIR);
   b.pot(21, -2, 'apple');
-  b.sign(25, -1, 'Orchard');
+  b.sign(17, -1, 'Orchard');
   b.fence(-2, 0, -1); b.fence(41, 43, -1);
   b.flowers(8, 10, -1); b.flowers(34, 35, -1, FLOWERS);
 }
@@ -270,7 +275,7 @@ function flowerGarden(b) {
   b.row(0, 36, 0, BLOCK.SANDSTONE);
   // rose arches at both ends
   for (const x of [0, 33]) {
-    for (const c of [x, x + 3]) b.col(c, -3, -1, BLOCK.FENCE);
+    for (const c of [x, x + 3]) b.col(c, -3, -1, BLOCK.WELL_POST);
     b.row(x, x + 3, -4, pink);
     b.row(x + 1, x + 2, -5, pink);
     b.set(x, -4, BLOCK.LEAVES); b.set(x + 3, -4, BLOCK.LEAVES);
@@ -280,7 +285,7 @@ function flowerGarden(b) {
   bed(25, 27, BLOCK.DAISY); bed(28, 31, BLOCK.BLUEBELL);
   // the gazebo: a bench under a purple roof
   b.row(13, 23, 0, BLOCK.WHITE_TILE);
-  for (const x of [13, 23]) b.col(x, -4, -1, BLOCK.FENCE);
+  for (const x of [13, 23]) b.col(x, -4, -1, BLOCK.WELL_POST);
   b.row(12, 24, -5, BLOCK.WHITE_TILE);
   b.steps(12, 24, -6, BLOCK.PURPLE_TILE, 4, 2);
   b.set(18, -10, BLOCK.PILLAR); b.set(18, -11, BLOCK.YELLOW_WOOL);

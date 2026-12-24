@@ -93,7 +93,7 @@ function cabin(b) {
   // pines and a woodpile
   b.tree(-5, 6, BLOCK.PINE_LEAVES, BLOCK.PINE_WOOD, true);
   b.tree(26, 6, BLOCK.SPRUCE_LEAVES, log, true);
-  b.row(21, 23, -1, inWood(BLOCK.HALF_WOOD, 'pine'));
+  b.row(23, 25, -1, inWood(BLOCK.HALF_WOOD, 'pine'));
   b.set(-1, -1, BLOCK.MUSHROOM);
   b.post(0, -1);
 }
@@ -158,7 +158,7 @@ function farmhouse(b) {
   b.bed(5, -6); b.set(7, -6, BLOCK.RUG); b.bed(8, -6); b.set(12, -6, BLOCK.CHEST); b.pot(14, -6, BLOCK.DAISY);
   b.set(6, -8, BLOCK.PICTURE); b.lamp(10, -8); b.lamp(14, -8);
   // veranda
-  b.col(-2, -3, -1, BLOCK.FENCE);
+  b.col(-2, -3, -1, BLOCK.WELL_POST);
   b.row(-2, 0, -4, BLOCK.PLATFORM);
   b.row(-3, 0, 0, BLOCK.PLANKS);
   b.set(-1, -1, BLOCK.CHAIR);
@@ -175,7 +175,7 @@ function farmhouse(b) {
 function beach(b) {
   const P = BLOCK.PLANKS;
   // stilts and the deck they carry
-  for (const x of [3, 9, 15, 21]) b.col(x, -4, -1, BLOCK.FENCE);
+  for (const x of [3, 9, 15, 21]) b.col(x, -4, -1, BLOCK.WELL_POST);
   b.row(2, 24, -5, P);
   // a ladder up from the sand at each end
   b.ladder(1, -6, -1);
@@ -192,7 +192,7 @@ function beach(b) {
   b.set(12, -8, BLOCK.PICTURE); b.lamp(7, -8); b.lamp(17, -8);
   for (const x of [3, 4, 5, 19]) { b.set(x, -6, BLOCK.FENCE); b.air(x, -7); }
   // a striped sun umbrella at the end of the deck, clear of the roof
-  b.col(23, -8, -6, BLOCK.FENCE);
+  b.col(23, -8, -6, BLOCK.WELL_POST);
   b.set(21, -9, BLOCK.RED_WOOL); b.set(22, -9, BLOCK.WHITE_WOOL); b.set(23, -9, BLOCK.RED_WOOL);
   b.set(24, -9, BLOCK.WHITE_WOOL); b.set(25, -9, BLOCK.RED_WOOL);
   b.set(22, -10, BLOCK.RED_WOOL); b.set(23, -10, BLOCK.WHITE_WOOL); b.set(24, -10, BLOCK.RED_WOOL);
@@ -243,7 +243,7 @@ function modern(b) {
   for (let x = 1; x <= 8; x++) { b.set(x, -6, BLOCK.FENCE); b.air(x, -7); }
   b.set(3, -6, BLOCK.CHAIR); b.set(4, -6, BLOCK.TABLE); b.pot(2, -6, BLOCK.LEAVES); b.pot(7, -6, BLOCK.PINE_LEAVES);
   // rooftop plants
-  for (const x of [11, 14, 20, 23]) b.set(x, -11, BLOCK.LEAVES);
+  for (const x of [11, 14, 20, 23]) b.pot(x, -11, BLOCK.LEAVES);
   // the pool
   b.row(27, 34, 0, BLOCK.WATER); b.row(27, 34, 1, BLOCK.WATER);
   b.row(26, 35, 2, BLOCK.BLUE_TILE);
@@ -316,6 +316,7 @@ function manor(b) {
   b.gable(0, 11, -11, 'slate', 5);
   b.gable(21, 32, -11, 'slate', 5);
   b.gable(9, 23, -16, 'brick', 7);
+  b.set(9, -14, BLOCK.SLATE_TILES); b.set(23, -14, BLOCK.SLATE_TILES);
   b.chimney(4, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
   b.chimney(28, -18, -12, BLOCK.STONE, BLOCK.HALF_STONE);
   b.set(15, -18, BLOCK.YELLOW_GLASS); b.set(16, -18, BLOCK.YELLOW_GLASS); b.set(17, -18, BLOCK.YELLOW_GLASS);
