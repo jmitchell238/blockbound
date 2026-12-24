@@ -183,6 +183,8 @@ export function serializeMeta(meta) {
     duskHint: meta.duskHint ? 1 : undefined,
     guide: meta.guide ? { ...meta.guide, done: [...meta.guide.done] } : undefined,
     beenDeep: meta.beenDeep ? 1 : undefined,
+    // He has been told what a chair is for.
+    sat: meta.sat ? 1 : undefined,
     // Only newer land has this; saplings there grow the tree that suits the place.
     land: meta.land || undefined,
     known: meta.known ? Object.assign({}, meta.known) : undefined,
@@ -220,6 +222,7 @@ export function deserializeMeta(data) {
   if (data.duskHint) meta.duskHint = 1;
   if (data.guide) meta.guide = { ...data.guide, done: [...(data.guide.done || [])] };
   if (data.beenDeep) meta.beenDeep = 1;
+  if (data.sat) meta.sat = 1;
   if (data.land) meta.land = data.land;
   const villagers = packVillagers(data.villagers);
   if (villagers) meta.villagers = villagers;

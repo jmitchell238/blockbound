@@ -104,7 +104,8 @@ for (const mode of ['classic', 'kids']) {
   ok(T.isFacingLeft(world, x0 + 2, y) && W.getTile(world, x0 + 2, y) === BLOCK.CHAIR && !inv.hotbar[0],
     `${mode}: it turns where it stands, nothing dug or spent`);
   // Held: the next one goes down the way chosen, until another kind is held.
-  clear(); stand(); hold(BLOCK.BED); frame();
+  // Having sat on the turned chair, he faces its way.
+  clear(); stand(); player.facing = 1; hold(BLOCK.BED); frame();
   ok(ui.turnShow, `${mode}: holding a bed brings up Turn`);
   press();
   tap(x0 + 2, y);

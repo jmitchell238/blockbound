@@ -125,6 +125,7 @@ const ASSETS = [
   './js/interact/index.js',
   './js/interact/meta.js',
   './js/interact/turn.js',
+  './js/interact/sitting.js',
   './js/interact/use.js',
   './js/interact/stations.js',
   './js/interact/milestones.js',

@@ -13,10 +13,10 @@ const MAX_DT = 0.05;       // a backgrounded tab must not fast-forward him
 const LAND_TIME = 0.26;
 const FADE = {
   jump: 0.11, apex: 0.14, fall: 0.18, skid: 0.08, climb: 0.12, swim: 0.2, tread: 0.2,
-  fly: 0.22, row: 0.2,
+  fly: 0.22, row: 0.2, sit: 0.28,
 };
 /** Cycles per second for loops that are not driven by distance. */
-const RATE = { idle: 1 / 5, crouch: 1 / 4, tread: 1.1, fly: 0.7, hurt: 1.6 };
+const RATE = { idle: 1 / 5, crouch: 1 / 4, tread: 1.1, fly: 0.7, hurt: 1.6, sit: 1 / 7 };
 
 /** Heights per tile: matches the h the renderer is told to pass. */
 export const heroHeightTiles = (p) => (p.h || 1.55) * 1.12;
@@ -86,7 +86,7 @@ export function animate(p, dt, opts = {}) {
     s.fade = s.last ? 0 : 1;
     s.fadeTime = FADE[want] || 0.12;
     // Arms held high in a fall need a beat longer to come down.
-    if (s.clip === 'fall' || s.clip === 'jump') s.fadeTime = 0.18;
+    if (s.clip === 'fall' || s.clip === 'jump' || s.clip === 'sit') s.fadeTime = 0.18;
     // Walk and run share a footfall rhythm; anything else starts its cycle,
     // with a walk beginning mid-stance so the first step comes out naturally.
     if (!(stepping(want) && stepping(s.clip))) {
@@ -126,7 +126,12 @@ export function animate(p, dt, opts = {}) {
 
   const holding = !!opts.holding && !p.inBoat && s.clip !== 'climb' && s.clip !== 'swim';
   s.carry = clamp(s.carry + (holding ? step : -step) / 0.14, 0, 1);
-  if (s.carry > 0) addCarry(pose, s.carry, opts.itemKind);
+  if (s.carry > 0) {
+    const far = pose.faA;
+    addCarry(pose, s.carry, opts.itemKind);
+    // Sat down, the far hand stays in his lap.
+    if (s.clip === 'sit') pose.faA = far;
+  }
 
   const attacking = (p.attackT || 0) > 0;
   const mining = opts.aim != null;
@@ -165,7 +170,7 @@ export function animate(p, dt, opts = {}) {
   }
   if (s.actionW > 0 && s.actionPose) {
     const w = s.actionW * s.actionW * (3 - 2 * s.actionW);
-    applyUpper(pose, s.actionPose, w, speed < 0.2 && p.onGround && !p.crouching && !p.ride);
+    applyUpper(pose, s.actionPose, w, speed < 0.2 && p.onGround && !p.crouching && !p.ride && !p.sit);
   }
 
   s.hurt = clamp(s.hurt + ((p.invuln || 0) > 0.15 ? step / 0.09 : -step / 0.18), 0, 1);

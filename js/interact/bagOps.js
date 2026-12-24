@@ -190,7 +190,7 @@ const BLOCK_USES = {
   [BLOCK.SIGN]: 'Write words on it',
   [BLOCK.HOUSE_SIGN]: 'Put it in a room, then tap it',
   [BLOCK.TABLE]: 'Walk past it or stand on it',
-  [BLOCK.CHAIR]: 'A seat for your table',
+  [BLOCK.CHAIR]: 'Tap to sit',
   [BLOCK.SHELF]: 'Hangs on a wall',
   [BLOCK.PLANT_POT]: 'Tap it with a seed or plant',
   [BLOCK.BANNER]: 'Hang it from above or on a wall',

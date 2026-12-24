@@ -38,14 +38,15 @@ const pulse = (p, at, half) => {
 };
 
 export const LOOPING = ['idle', 'walk', 'run', 'crouch', 'crouchWalk', 'climb',
-  'swim', 'tread', 'fly', 'row', 'ride', 'mine'];
+  'swim', 'tread', 'fly', 'row', 'ride', 'sit', 'mine'];
 export const CLIPS = ['idle', 'walk', 'run', 'skid', 'jump', 'apex', 'fall', 'land',
-  'crouch', 'crouchWalk', 'climb', 'swim', 'tread', 'fly', 'row', 'ride', 'mine', 'attack', 'hurt'];
+  'crouch', 'crouchWalk', 'climb', 'swim', 'tread', 'fly', 'row', 'ride', 'sit', 'mine', 'attack', 'hurt'];
 
 /** Full-body clip for a player. Actions (mine, attack) layer on top of this. */
 export function selectClip(p) {
   if (p.inBoat) return 'row';
   if (p.ride) return 'ride';
+  if (p.sit) return 'sit';
   if (p.swimming) return Math.abs(p.vx || 0) > 0.8 ? 'swim' : 'tread';
   if (p.flying) return 'fly';
   if (p.climbing) return 'climb';
@@ -106,6 +107,8 @@ export function basePose() {
     nfX: -0.032, nfY: 0, nfA: 0, ffX: 0.038, ffY: 0, ffA: 0,
     naA: -0.12, naB: 0.45, faA: 0.16, faB: 0.4,
     blink: 0, look: 0, mouth: 0, squint: 0, squash: 1, shrug: 0, headX: 0, toolA: -0.3, high: 0,
+    // 0 on his feet, 1 sat down: what hangs behind him lies on the seat.
+    sat: 0,
   };
 }
 
@@ -440,6 +443,27 @@ export function samplePose(clip, phase, params = {}) {
       P.naA = 0.6; P.naB = 0.75;
       P.faA = 0.75; P.faB = 0.7;
       P.blink = pulse(p, 0.7, 0.03);
+      return P;
+    }
+
+    case 'sit': {
+      // Bottom on the seat (SEAT_TOP), back against the chair, hands in his lap.
+      const breath = Math.sin(TAU * p * 2);
+      // Now and then his feet swing, one and then the other.
+      const swing = pulse(p, 0.7, 0.2) * Math.sin(TAU * (p - 0.5) * 5);
+      P.sat = 1;
+      P.rootY = 0.05 - breath * 0.002;
+      P.rootX = 0.03;
+      P.lean = -0.035 + breath * 0.012;
+      P.headTilt = s * 0.03 + 0.01;
+      P.shrug = breath * 0.004;
+      P.nfX = 0.187 + 0.035 * Math.max(0, swing); P.nfY = -0.055 - 0.012 * Math.max(0, swing);
+      P.ffX = 0.197 + 0.035 * Math.max(0, -swing); P.ffY = -0.055 - 0.012 * Math.max(0, -swing);
+      P.nfA = -0.08; P.ffA = -0.08;
+      P.naA = 0.08; P.naB = 1.2 + breath * 0.02;
+      P.faA = 0.22; P.faB = 1.0;
+      P.blink = pulse(p, 0.3, 0.02) + pulse(p, 0.86, 0.02);
+      P.look = pulse(p, 0.5, 0.14) * 0.6;
       return P;
     }
 

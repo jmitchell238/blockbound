@@ -66,7 +66,9 @@ function shape(J, sway, { down, flare }) {
       pts.push([leg.knee.x + w, leg.knee.y], [leg.knee.x - w, leg.knee.y], [leg.knee.x, leg.knee.y + 0.04]);
     }
     for (const sign of [1, -1]) {
-      const p = [x + nx * sign + sway.x, y + ny * sign + sway.y * 0.5];
+      // Sat down, the cloth lies close along the top of the thigh.
+      const k2 = thigh && sign < 0 ? 1 - 0.65 * ((J.pose && J.pose.sat) || 0) : 1;
+      const p = [x + nx * sign * k2 + sway.x, y + ny * sign * k2 + sway.y * 0.5];
       pts.push(p);
       ends.push(p);
     }

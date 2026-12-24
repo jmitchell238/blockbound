@@ -222,7 +222,12 @@ function drawOnBack(ctx, J, { v, color }) {
     const aloft = J.clip === 'fly' || J.clip === 'jump' || J.clip === 'apex' || J.clip === 'fall';
     drawWings(ctx, color, aloft ? Math.abs(Math.sin(performance.now() / 110)) : 0);
   } else if (v === PACK) drawPack(ctx, color);
-  else drawCape(ctx, color, BLOW[J.clip] || 0, swing(J, J.lean, 0.8));
+  else {
+    // Sat down, its hem is drawn up to lie on the seat instead of hanging through it.
+    const sat = (J.pose && J.pose.sat) || 0;
+    const sway = swing(J, J.lean, 0.8);
+    drawCape(ctx, color, BLOW[J.clip] || 0, { x: sway.x + 0.04 * sat, y: sway.y - 0.24 * sat });
+  }
   ctx.restore();
 }
 
@@ -1395,7 +1400,7 @@ export function drawHero(ctx, player, { x, y, h, dt = 1 / 60, aim = null, item =
   ctx.translate(x, y);
   ctx.scale(h, h);
 
-  if (player.onGround && !player.inBoat && !player.ride && !player.swimming && !player.flying) {
+  if (player.onGround && !player.inBoat && !player.ride && !player.swimming && !player.flying && !player.sit) {
     ctx.fillStyle = 'rgba(30,18,10,0.22)';
     ctx.beginPath();
     ctx.ellipse(0, 0, 0.2, 0.033, 0, 0, TAU);

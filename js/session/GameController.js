@@ -58,6 +58,7 @@ import {
 import { chooseTool, wearTool } from '../interact/autoTool.js';
 import { betterDig, needPickWords } from '../interact/digging.js';
 import { mount, getOff, rideTick, tooSmall, deepWater, rideSpot } from '../entities/riding.js';
+import { isChair, seatProblem, atChair, clearWay, chairBeside, sitDown, standUp, mustRise } from '../interact/sitting.js';
 import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
@@ -661,6 +662,8 @@ export function gameUpdate(dt) {
     ui.hoverTy = input.tapPlace.ty;
   }
 
+  part('sitting', () => sitStep(s, dt), () => { standUp(player); s.sitGoal = null; });
+
   const jumped = !!(input.jumpPressed || input.jumpByHand || input.flyToggle);
   if (input.jumpPressed) {
     // Creative: double-tap JUMP toggles fly
@@ -1062,6 +1065,13 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     if (result.fall) toast(ui, (!player.noWear && wearArmour(inv)) || 'Ouch — fall damage!');
   }
 
+  // A new tap is a new idea: he no longer heads for a chair. Seated, he gets
+  // up first, and a tap on himself is spent on that.
+  if (input.tapPlace) {
+    s.sitGoal = null;
+    if (player.sit && tapWhileSeated(s, input.tapPlace.tx, input.tapPlace.ty)) input.tapPlace = null;
+  }
+
   // TAP place (short press) — HOLD digs via mineTx
   if (input.tapPlace) {
     const ptx = input.tapPlace.tx;
@@ -1128,6 +1138,8 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       // Handled: planted, picked, or said how it is getting on.
     } else if (!mobAtTap && !player.inBoat && wallTap(s, ptx, pty, slot)) {
       // Handled: a wall went up, came down, or was queued.
+    } else if (!mobAtTap && !animal && !player.inBoat && seatTap(s, ptx, pty, slot)) {
+      // Handled: sat down, is on his way, or was told why not.
     } else if (!mobAtTap && !animal && slot && slot.id === 'grapple_hook' && blocksWay(world, ptx, pty)
         && !(tileMeta && tileMeta.interact)) {
       // With the hook in hand a tap on a block means hook, never dig.
@@ -1317,7 +1329,9 @@ function promptStep(s) {
   ui.touchAct = null;
   const chat = talkTarget(s, hit);
   if (touch || kids) {
-    if (player.ride) {
+    if (player.sit) {
+      ui.touchAct = slot && isFood(slot.id) ? { kind: 'eat', label: 'Eat' } : { kind: 'use', label: 'Get up' };
+    } else if (player.ride) {
       ui.touchAct = { kind: 'use', label: 'Get off' };
     } else if (s.fishing) {
       ui.touchAct = s.fishing.state === 'bite' ? { kind: 'eat', label: 'Pull!' } : { kind: 'use', label: 'Reel in' };
@@ -1354,6 +1368,8 @@ function promptStep(s) {
       ui.touchAct = { kind: 'use', label: 'Launch' };
     } else if (slot && isFood(slot.id)) {
       ui.touchAct = { kind: 'eat', label: 'Eat' };
+    } else if (chairForUse(s)) {
+      ui.touchAct = { kind: 'use', label: 'Sit' };
     } else if (hostileNear && !ui.showTouch) { // touch has its own HIT button
       ui.touchAct = { kind: 'attack', label: 'Hit' };
     }
@@ -1369,6 +1385,8 @@ function promptStep(s) {
     // KIDS MODE chip word for word.
     // Queued jobs say nothing here: the line covered him and the block, and the marks show them.
     ui.prompt = ui.touchAct ? ('Tap ' + ui.touchAct.label + ' button · or tap the world') : null;
+  } else if (player.sit) {
+    ui.prompt = touch ? 'Tap Get up, or tap away' : slot && isFood(slot.id) ? 'F · Eat' : 'F · Get up';
   } else if (player.ride) {
     ui.prompt = touch ? 'Tap Get off to climb down' : 'F · Get off';
   } else if (chat) {
@@ -1405,6 +1423,7 @@ function promptStep(s) {
       : slot && slot.id === 'boat' ? 'F · Launch boat (in water)'
       : player.inBoat ? 'F · Leave boat'
       : slot && isFood(slot.id) ? 'F · Eat'
+      : chairForUse(s) ? 'F / Tap · Sit'
       : slot && isWallItem(slot.id) ? 'Tap to put up a wall · tap it again to take it down'
       : slot && isSeed(slot.id) ? 'Tap grass or dirt to plant'
       : slot && (slot.id === 'bucket' || slot.id === 'bucket_water') ? 'Tap to use bucket'
@@ -1662,6 +1681,13 @@ function dropBoatAtFeet(s) {
 
 export function handleUse(s, tapped) {
   if (s.fishing && !tapped) { pullLine(s); return; }
+  // F and the big button: eat what is in hand, otherwise get up.
+  if (s.player.sit && !tapped) {
+    const held = selectedSlot(s.inv);
+    if (held && isFood(held.id)) eatSelected(s);
+    else standUp(s.player);
+    return;
+  }
   // F and the big button get off; a tap on a thing still uses it.
   if (s.player.ride && !tapped) { getOff(s.world, s.player); return; }
   const { world, player, inv, ui, stats } = s;
@@ -1795,6 +1821,12 @@ export function handleUse(s, tapped) {
       }
       if (boat.ok || (selectedSlot(inv) && selectedSlot(inv).id === 'boat')) return;
     }
+  }
+
+  const chair = !tapped && chairForUse(s);
+  if (chair) {
+    goSit(s, chair.x, chair.y);
+    return;
   }
 
   if (!tapped && selectedSlot(inv) && selectedSlot(inv).id === 'grapple_hook') {
@@ -1993,6 +2025,122 @@ const TURN_FAR = 12;
 const mineQueued = (input, x, y) => (input.kidsQueue || [])
   .some((a) => a.kind === 'mine' && wrapX(a.tx) === wrapX(x) && a.ty === y);
 
+/** Seconds of walking straight at a chair before it is given up (no tap-to-walk). */
+const SIT_WALK_SEC = 3;
+const NO_WAY_TO_SEAT = 'Can’t get to that chair';
+
+function sitNow(s, x, y) {
+  const { world, player, ui, input } = s;
+  s.sitGoal = null;
+  input.moveTarget = null;
+  input.left = input.right = false;
+  clearKidsQueue(input);
+  sitDown(world, player, x, y);
+  const diff = getDifficulty(s.difficultyId);
+  // Said once in a world, and only where there is anything to rest from.
+  if (!world.meta.sat && !(diff.creative || diff.invincible)) {
+    world.meta.sat = 1;
+    toast(ui, 'Resting: energy and hearts come back faster');
+  }
+}
+
+/** Sit on the chair at (x, y): at once when beside it, else walk over first. */
+function goSit(s, x, y) {
+  const { world, player, ui, input } = s;
+  x = wrapX(x);
+  s.sitGoal = null;
+  if (player.ride) { toast(ui, 'Get off the donkey to sit'); return; }
+  const why = seatProblem(world, player, x, y);
+  if (why) { toast(ui, why); return; }
+  if (atChair(player, x, y)) { sitNow(s, x, y); return; }
+  if (ui.controlMode === 'kids') {
+    clearKidsQueue(input);
+    setMoveTarget(input, x, y);
+    s.sitGoal = { x, y, t: 0, order: input.kidsQueue[0] };
+  } else if (Math.hypot(wrapDeltaX(player.x, x + 0.5), player.y - 0.8 - (y + 0.5)) > 2.8) {
+    toast(ui, 'Walk closer to sit');
+  } else if (!clearWay(world, player, x, y)) {
+    toast(ui, NO_WAY_TO_SEAT);
+  } else s.sitGoal = { x, y, t: 0 };
+}
+
+/** The chair F or the big button sits him on: none while what he holds has its own use. */
+function chairForUse(s) {
+  const slot = selectedSlot(s.inv);
+  const id = slot && slot.id;
+  if (s.player.ride || s.player.inBoat || (id && (isFood(id) || isArmour(id) || isSpawnEgg(id)
+    || id === 'grapple_hook' || id === 'heart_crystal' || id === 'firework' || id === 'boat'))) return null;
+  return chairBeside(s.world, s.player);
+}
+
+/** A tap on a chair with nothing to put down in hand. */
+function seatTap(s, x, y, slot) {
+  if (!isChair(getTile(s.world, x, y)) || (slot && isBlockItem(slot.id))) return false;
+  goSit(s, x, y);
+  return true;
+}
+
+/** True when the tap was only about getting up; otherwise it goes on as usual. */
+function tapWhileSeated(s, x, y) {
+  const { world, player, inv, ui, ents } = s;
+  const seat = player.sit;
+  const him = wrapX(x) === seat.x && (y === seat.y || y === seat.y - 1);
+  const slot = selectedSlot(inv);
+  const tid = getTile(world, x, y);
+  // A tap that eats leaves him in his chair.
+  if (slot && isFood(slot.id) && !findMobAtTile(ents, player, x, y) && !findAnimalAtTile(ents, x, y, inv, world.meta.clock)
+      && (him || ((tid === BLOCK.AIR || tid === BLOCK.WATER)
+        && (ui.controlMode !== 'kids' || Math.hypot(wrapDeltaX(player.x, x + 0.5), player.y - 0.8 - (y + 0.5)) < 1.5)))) {
+    eatSelected(s);
+    return true;
+  }
+  standUp(player);
+  return him;
+}
+
+/** Once a frame: get up if need be, or carry on to the chair he was sent to. */
+function sitStep(s, dt) {
+  const { world, player, input, ui } = s;
+  // Keys do not move him behind a window.
+  const byHand = !menuOpen(ui) && !!(input.left || input.right || input.up || input.down || input.jump || input.jumpPressed
+    || input.flyToggle || Math.abs(input.stickX || 0) > 0.25 || Math.abs(input.stickY || 0) > 0.25);
+  if (player.sit) {
+    const busy = byHand || input._touchAttack || (input.kidsQueue || []).length || (s.craftQ && s.craftQ.steer);
+    if (busy || mustRise(world, player)) standUp(player);
+    else {
+      player.sit.t += dt;
+      player.facing = player.sit.left ? -1 : 1;
+      player.vx = 0;
+    }
+  }
+  const goal = s.sitGoal;
+  if (!goal) return;
+  if (!isChair(getTile(world, goal.x, goal.y)) || player.ride) { s.sitGoal = null; return; }
+  const queued = !!goal.order && (input.kidsQueue || []).includes(goal.order);
+  // Told to do something else on the way.
+  if (goal.order && (input.kidsQueue || []).some((a) => a !== goal.order)) { s.sitGoal = null; return; }
+  // With tap-to-walk the steering is its own: it drops the order when he takes over.
+  if (!goal.order && byHand) { s.sitGoal = null; return; }
+  if (menuOpen(ui)) return;
+  if (atChair(player, goal.x, goal.y) && !seatProblem(world, player, goal.x, goal.y)) {
+    sitNow(s, goal.x, goal.y);
+    return;
+  }
+  goal.t += dt;
+  if (goal.order) {
+    // The order ends a moment before he has landed; a lost one is forgotten.
+    goal.gone = queued ? 0 : (goal.gone || 0) + dt;
+    if (goal.gone > 0.5) s.sitGoal = null;
+  } else if (goal.t > SIT_WALK_SEC) {
+    s.sitGoal = null;
+    toast(ui, NO_WAY_TO_SEAT);
+  } else {
+    const dx = wrapDeltaX(player.x, goal.x + 0.5);
+    input.right = dx > 0;
+    input.left = dx < 0;
+  }
+}
+
 /** A bed with nowhere to go from a tap on this tile, wherever he stands. */
 const noBedRoom = (world, id, x, y, turn) => isBed(id) && !bedSpot(world, Math.floor(x), Math.floor(y), turn);
 
@@ -2105,7 +2253,9 @@ export function turnStep(s, dt = 0) {
   ui.turnGhosts = ghosts;
   // A wide bed is marked round both halves.
   const wide = target && bedPair(world, target.x, target.y);
-  ui.turnMark = wide ? { x: wide.left ? wide.fx : wide.x, y: target.y, w: 2 } : target;
+  // No frame round the chair he is sitting on.
+  const seat = player.sit && target && target.x === player.sit.x && target.y === player.sit.y;
+  ui.turnMark = wide ? { x: wide.left ? wide.fx : wide.x, y: target.y, w: 2 } : seat ? null : target;
 }
 
 /** Use a Heart Crystal from any slot, saying what happened. */

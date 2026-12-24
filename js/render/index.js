@@ -308,9 +308,10 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
     }
   } catch (_) {}
 
-  // Hover outline
+  // Hover outline, but not round the chair he is sitting on.
   try {
-    if (ui && ui.hoverTx != null && ui.hoverTy != null) {
+    const seat = player && player.sit;
+    if (ui && ui.hoverTx != null && ui.hoverTy != null && !(seat && ui.hoverTx === seat.x && ui.hoverTy === seat.y)) {
       const htx = nearestViewX(cam.x, ui.hoverTx);
       const hsx = (htx - cam.x) * ts + W / 2;
       const hsy = (ui.hoverTy - cam.y) * ts + H / 2;
@@ -2350,8 +2351,10 @@ export function drawPlayer(ctx, p, cam, ts, inv, frozen) {
   _heroAt = now;
   const h = p.h * ts * 1.12;
   const aim = getMiningAim(p);
+  // Just sat down, he is drawn sliding across from where he stood.
+  const settle = p.sit ? Math.max(0, 1 - p.sit.t / 0.25) : 0;
   drawHero(ctx, p, {
-    x: (p.x - cam.x) * ts + W / 2,
+    x: (p.x + (p.sit ? p.sit.dx * settle * settle : 0) - cam.x) * ts + W / 2,
     y: (p.y + (p.lift || 0) - cam.y) * ts + H / 2,
     h,
     dt,

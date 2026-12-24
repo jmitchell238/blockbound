@@ -8,6 +8,9 @@ import {
   getDifficulty, hungerDrainPerSec, starveHpPerSec, canSprint,
 } from '../core/difficulty.js';
 
+/** Health and energy a second while resting in a chair (3 and 5 standing). */
+const SEAT_HEAL = 8;
+const SEAT_REST = 15;
 /** What one prick takes, and how long before the next. */
 const PRICK = 4;
 const PRICK_WAIT = 1.5;
@@ -84,7 +87,7 @@ export function updateSurvival(s, dt) {
     player.burning = Math.max(0, (player.burning || 0) - dt);
     if (player.hunger > 50 && player.hp < player.maxHp && Math.abs(player.vx) < 0.1
       && !(player.burning > 0)) {
-      player.hp = Math.min(player.maxHp, player.hp + dt * 3);
+      player.hp = Math.min(player.maxHp, player.hp + dt * (player.sit ? SEAT_HEAL : 3));
     }
   }
 
@@ -96,7 +99,7 @@ export function updateSurvival(s, dt) {
   if (moving) {
     player.energy = Math.max(0, player.energy - dt * (sprinting ? 3.2 : 1.4));
   } else {
-    player.energy = Math.min(player.maxEnergy, player.energy + dt * 5);
+    player.energy = Math.min(player.maxEnergy, player.energy + dt * (player.sit ? SEAT_REST : 5));
   }
   if (player.energy < 8) {
     player.vx *= 0.92;
@@ -116,6 +119,7 @@ export function respawn(s) {
   player.hunger = Math.max(40, player.hunger);
   player.inBoat = false;
   player.grapple = null;
+  player.sit = null;
   getOff(world, player);   // the donkey waits, safe
   s.fishing = ui.fishing = null;
   player.sprinting = false;

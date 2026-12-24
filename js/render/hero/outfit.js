@@ -25,7 +25,9 @@ export function drawSkirt(ctx, C, J, kind, sway, lx) {
     const x = leg.hip.x + ax * down, y = leg.hip.y + ay * down;
     const nx = -ay / d * flare, ny = ax / d * flare;
     // The hem trails a little behind him.
-    pts.push([x + nx + sway.x, y + ny + sway.y * 0.5], [x - nx + sway.x, y - ny + sway.y * 0.5]);
+    // Sat down, the cloth lies close along the top of the thigh.
+    const up = 1 - 0.55 * ((J.pose && J.pose.sat) || 0);
+    pts.push([x + nx + sway.x, y + ny + sway.y * 0.5], [x - nx * up + sway.x, y - ny * up + sway.y * 0.5]);
     if (!low || y > low) low = y;
   }
   const edge = hull(pts);
