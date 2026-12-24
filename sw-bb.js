@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockden-1.9.180';
+const CACHE = 'blockden-1.9.181';
 
 const ASSETS = [
   './',
@@ -90,6 +90,11 @@ const ASSETS = [
   './js/entities/redpandaPlain.js',
   './js/entities/spawn.js',
   './js/entities/makeWay.js',
+  './js/entities/bramble.js',
+  './js/entities/brambleDraw.js',
+  './js/entities/brambleFight.js',
+  './js/interact/keepsakes.js',
+  './js/render/keepsakeArt.js',
   './js/content/spawneggs.js',
   './js/render/spawnEggArt.js',
   './js/render/eastArt.js',

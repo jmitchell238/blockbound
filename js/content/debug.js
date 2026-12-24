@@ -43,6 +43,10 @@ export const DEBUG_OPTIONS = [
   button('shrines', 'Forest Shrine', 'solveRoom', 'Solve this room', { look: true, close: true }),
   button('shrines', 'Forest Shrine', 'helpNow', 'Show the help light now', { look: true, close: true }),
 
+  button('shrines', 'Old Bramble', 'brambleWake', 'Wake Old Bramble here', { close: true }),
+  button('shrines', 'Old Bramble', 'brambleAway', 'Send Old Bramble away', { close: true }),
+  button('shrines', 'Old Bramble', 'forestHeart', 'Give / take the Forest Heart'),
+
   toggle('info', 'On screen', 'overlay', 'Info overlay', { look: true }),
   button('info', 'On screen', 'copyInfo', 'Copy as text', { look: true }),
 

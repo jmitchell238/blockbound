@@ -23,6 +23,7 @@ import { isTool, isWeapon, isArmour } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
+  CHROME, bossBarRect,
 } from './hudLayout.js';
 import { guideLayout } from './guideLayout.js';
 import { rarityOf } from '../content/rarity.js';
@@ -339,6 +340,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   try { drawPortalLights(ctx, world, cam, ts, sky, now, !!(ui && ui.reducedMotion)); } catch (_) {}
 
   try { if (ents) { drawFish(ctx, ents, cam, ts); drawEntities(ctx, ents, cam, ts); } } catch (_) {}
+  safely('the guardian', () => ui && ui.boss && ui.boss.draw(ctx, cam, ts));
   try { if (particles) drawParticles(ctx, particles, cam, ts); } catch (_) {}
   safely('fireworks', () => drawFireworks(ctx, cam, ts, ui && ui.fireworks));
 
@@ -398,6 +400,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   } catch (err) {
     console.warn('[blockbound] HUD', err);
   }
+  safely('the health bar', () => { if (ui.boss && !ui.hideHud) ui.boss.bar(ctx, CHROME.row); });
   drawWindows(ctx, world, player, inv, ui);
 }
 
@@ -429,7 +432,8 @@ function drawWindows(ctx, world, player, inv, ui) {
   win('awardsOpen', () => drawAwardsPanel(ctx, world.meta, ui, drawItemIcon));
   win('mapOpen', () => drawBigMap(ctx, world, ui, player, ui.folk));
   safely('map picture', () => { if (!ui.mapOpen) releaseBigMap(); });
-  safely('tour card', () => { if (!ui.hideHud) drawGuide(ctx, ui); });
+  // The guardian's health takes the top of the screen while the fight lasts.
+  safely('tour card', () => { if (!ui.hideHud && !ui.boss?.fighting) drawGuide(ctx, ui); });
   if (ui.bagOpen || ui.creativeOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen) {
     win(null, () => {
       drawInvDragGhost(ctx, ui);
@@ -2582,8 +2586,9 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     // Beside the minimap when there is room, under it on a tall screen.
     const wide = W > H;
     // A notch can push the guide card down to where the toast goes.
-    const under = wide && ui.guideCard ? guideLayout(W, H).card : null;
-    drawPill(ctx, ui.toast, W / 2, wide ? Math.max(56, under ? under.y + under.h + 2 : 0) : 104, 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
+    const boss = ui.boss?.fighting ? bossBarRect(W, H, { cheats: CHROME.row }) : null;
+    const under = boss || (wide && ui.guideCard ? guideLayout(W, H).card : null);
+    drawPill(ctx, ui.toast, W / 2, Math.max(wide ? 56 : 104, under ? under.y + under.h + 2 : 0), 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
     ctx.globalAlpha = 1;
   }
 }

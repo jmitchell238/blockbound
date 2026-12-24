@@ -12,11 +12,11 @@ export function windowRect(W, H) {
   return rect((W - w) / 2, (H - h) / 2, w, h);
 }
 
-/** Window, tab buttons, close button and the area below them. */
-export function menuFrame(W, H, tabCount = 2) {
+/** Window, tab buttons, close button and the area below them. `keep` leaves room for the keepsake. */
+export function menuFrame(W, H, tabCount = 2, keep = false) {
   const win = windowRect(W, H);
   const gap = 4;
-  const tabW = Math.min(124, (win.w - 24 - 40 - gap * tabCount) / tabCount);
+  const tabW = Math.min(124, (win.w - 24 - 40 - (keep ? 40 : 0) - gap * tabCount) / tabCount);
   const tabs = [];
   for (let i = 0; i < tabCount; i++) tabs.push(rect(win.x + 12 + i * (tabW + gap), win.y + 8, tabW, 36));
   return {
@@ -24,6 +24,8 @@ export function menuFrame(W, H, tabCount = 2) {
     win,
     tabs,
     close: rect(win.x + win.w - 46, win.y + 8, 36, 36),
+    // Beside the close button: the Forest Heart, once he has it.
+    keepsake: rect(win.x + win.w - 86, win.y + 8, 36, 36),
     body: rect(win.x + 12, win.y + 52, win.w - 24, win.h - 60),
   };
 }

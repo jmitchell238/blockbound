@@ -41,6 +41,8 @@ import { bedSpot } from '../interact/decor.js';
 import { setTurned } from '../interact/meta.js';
 import { ensureAutoCopy } from './worldCopies.js';
 import { enterShrine } from '../shrine/session.js';
+import { wakeBramble, dismiss as sendBramble } from '../entities/brambleFight.js';
+import { forestHeart, giveForestHeart, takeForestHeart, lockedMilestones } from '../interact/keepsakes.js';
 import { openShrineDoor } from '../ui/shrineDoor.js';
 import { getSession } from './GameController.js';
 import { moveTo, standSpot, setTimeOfDay, showAllMap, unlockAllRecipes } from './debugActions.js';
@@ -106,6 +108,26 @@ export function infoLines(s, frame) {
 }
 
 RUN.copyInfo = (s) => infoLines(s, s.dbg && s.dbg.frame).join('\n');
+
+/* ---------- Old Bramble ---------- */
+
+RUN.brambleWake = (s) => {
+  const r = wakeBramble(s);
+  return r.ok ? 'Old Bramble is awake' : r.why;
+};
+RUN.brambleAway = (s) => {
+  if (!s.bramble) return 'It is not here';
+  sendBramble(s);
+  return 'Old Bramble is gone';
+};
+RUN.forestHeart = (s) => {
+  if (forestHeart(s.world.meta)) {
+    takeForestHeart(s.world.meta);
+    return 'The Forest Heart is taken back';
+  }
+  giveForestHeart(s.world.meta);
+  return 'You have the Forest Heart';
+};
 
 /* ---------- Time and weather ---------- */
 
@@ -388,6 +410,7 @@ RUN.removeAll = (s) => {
   const n = ents.animals.length + ents.critters.length + ents.hostiles.length + (ents.fish || []).length;
   ents.animals.length = ents.critters.length = ents.hostiles.length = 0;
   if (ents.fish) ents.fish.length = 0;
+  if (s.bramble) sendBramble(s);
   return 'Removed ' + n + ' creatures';
 };
 RUN.freeze = (s, v) => { dbg(s).freeze = !!v; return v ? 'Creatures hold still' : 'Creatures move again'; };
@@ -494,7 +517,7 @@ RUN.awardsAll = (s) => {
   return 'Every milestone is unlocked';
 };
 RUN.awardsNone = (s) => {
-  s.world.meta.milestones = Object.create(null);
+  s.world.meta.milestones = lockedMilestones(s.world.meta);
   s.stats.milestones = 0;
   return 'Milestones locked. Ones he plainly has come back';
 };
@@ -653,7 +676,7 @@ RUN.st_new = (s) => {
   player.maxHp = 100;
   vitals(s, 100, 100);
   player.spawnX = player.spawnY = null;
-  world.meta.milestones = Object.create(null);
+  world.meta.milestones = lockedMilestones(world.meta);
   s.stats.milestones = 0;
   seedKnown(world.meta, inv, false);
   if (!creative(s)) world.meta.guide = newGuide();

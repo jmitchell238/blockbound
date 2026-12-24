@@ -141,6 +141,30 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
 }
 
 /**
+ * A guardian's name and health, at the top: between Menu and the minimap (and
+ * any cheat buttons), or under them when there is no room between.
+ */
+export function bossBarRect(W, H, { cheats = 0 } = {}) {
+  const { top, right } = CHROME;
+  const { menu, undo, gap } = chromeLayout(W, H, { cheats });
+  const h = 36;
+  const left = menu.x + menu.w + gap;
+  // The minimap takes 112 units of the top right; the cheat row stands beside it.
+  let end = W - 112 - gap - right;
+  // Undo stands after the cheat buttons, shown or not.
+  if (undo.y < 4 + top + h) end = Math.min(end, undo.x - gap);
+  let y = 4 + top;
+  let from = left;
+  if (end - left < 150) {
+    y = Math.max(menu.y + menu.h + 26, undo.y < menu.y + menu.h ? undo.y + undo.h + 6 : 0);
+    from = gap;
+    end = W - gap;
+  }
+  const w = Math.min(300, end - from);
+  return { x: Math.max(from, Math.min(end - w, (W - w) / 2)), y, w, h };
+}
+
+/**
  * Inside a shrine: Menu and Debug top left, Reset and Leave top right, where no
  * thumb rests. `help` is the help light's own place in the same row, over
  * nothing but rock.

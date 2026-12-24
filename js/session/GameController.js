@@ -1,6 +1,7 @@
 import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
 import { cleanLook } from '../interact/look.js';
+import { forestHeart } from '../interact/keepsakes.js';
 import { chosenLook } from '../save/characters.js';
 import { bodySolid, blocksWay, isPlacedLog, forgetPlacedLog } from '../world/trees.js';
 import { isShaped, feetInside } from '../world/shapes.js';
@@ -818,6 +819,7 @@ export function gameUpdate(dt) {
       });
     });
   }
+  if (s.bramble && !still) part('the guardian', () => s.bramble.step(dt), () => { s.bramble = s.ui.boss = null; });
   for (const hh of hostHits) {
     if (player.godMode || player.safe) break;
     player.hp -= cutDamage(inv.worn, hh.dmg);
@@ -1095,8 +1097,11 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       return; // Consume the tap; don't continue to other handlers
     }
 
-    // With the line out, a tap anywhere is the pull.
-    if (s.fishing && !findMobAtTile(ents, player, ptx, pty)) {
+    // Old Bramble is big: a tap anywhere on it is a swing at it.
+    if (s.bramble?.tapped(ptx, pty)) {
+      swingAt(s, s.bramble.b);
+    } else if (s.fishing && !findMobAtTile(ents, player, ptx, pty)) {
+      // With the line out, a tap anywhere is the pull.
       pullLine(s);
     } else {
     const slot = selectedSlot(inv);
@@ -2522,6 +2527,8 @@ export function gameRender(ctx) {
   if (!s.ui.bagOpen) s.ui.lookOpen = false;
   s.ui.look = s.player.look;
   s.ui.folk = s.folk;
+  s.ui.keep = forestHeart(s.world.meta);
+  if (!s.ui.bagOpen) s.ui.keepLook = false;
   checkFlags(s.ui);
   s.ui.drawn = null;
   // A shrine paints itself, so nothing outside the room is ever painted.
@@ -4167,6 +4174,12 @@ function menuPointer(x, y, phase, opts) {
       syncEquippedTool(inv);
       return true;
     }
+    if (h.kind === 'keepsake') {
+      ui.keepLook = !ui.keepLook;
+      ui.invPick = null;
+      return true;
+    }
+    ui.keepLook = false;
     if (h.kind === 'look') {
       // main.js puts the wardrobe over the game.
       ui.lookOpen = true;
@@ -4391,7 +4404,8 @@ const TOO_FAR_HIT = 'Too far to hit';
 /** Longest he walks to reach what was tapped: a step over, never a chase. */
 const HUNT_SEC = 2;
 
-const meleeTo = (s, e) => meleeCheck(s.world, s.player, getMeleeWeapon(s.inv), e, !e.hostile);
+const meleeTo = (s, e) => (e === s.bramble?.b ? s.bramble.reach()
+  : meleeCheck(s.world, s.player, getMeleeWeapon(s.inv), e, !e.hostile));
 
 function faceTo(player, e) {
   const dx = wrapDeltaX(player.x, e.x);
@@ -4444,7 +4458,8 @@ function huntStep(s, dt) {
   const { e } = goal;
   const steering = !!(input.left || input.right) && !(input.kidsQueue || []).includes(goal.order);
   if (menuOpen(ui)) return;
-  if (steering || ![ents.hostiles, ents.critters, ents.animals].some(l => l && l.includes(e)) || e.tame || e.fed) {
+  const there = e === s.bramble?.b || [ents.hostiles, ents.critters, ents.animals].some(l => l && l.includes(e));
+  if (steering || !there || e.tame || e.fed) {
     s.huntGoal = null;
     return;
   }
@@ -4468,6 +4483,7 @@ export function doPlayerAttack(s) {
   const diff = getDifficulty(s.difficultyId);
   const result = tryMeleeAttack(player, inv, ents, world, diff.playerDamageMul);
   sfxMine();
+  s.bramble?.struck();
   if (result.hits > 0) {
     const col = result.fist ? '#ffcc88' : '#fff';
     spawnBurst(s.particles, player.x + player.facing * 0.8, player.y - 0.7, col, result.fist ? 8 : 6);

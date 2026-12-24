@@ -201,6 +201,23 @@ await section('the debug menu: items and saved states', async () => {
   await clean('items and saves');
 });
 
+await section('Old Bramble, from the debug menu', async () => {
+  await fresh();
+  await openDebug('shrines');
+  await tap(opt('brambleWake'));
+  ok(await comes(() => !!window.__s().bramble), 'Wake Old Bramble here wakes it');
+  await openDebug('shrines');
+  await tap(opt('brambleAway'));
+  ok(await comes(() => !window.__s().bramble), 'Send Old Bramble away sends it');
+  await openDebug('shrines');
+  await tap(opt('forestHeart'));
+  ok(await comes(() => !!window.__s().world.meta.milestones.keep_forest_heart), 'Give the Forest Heart gives it');
+  await tap(opt('forestHeart'));
+  ok(await comes(() => !window.__s().world.meta.milestones.keep_forest_heart), 'and takes it back');
+  await shutDebug();
+  await clean('Old Bramble');
+});
+
 await section('the shrine: in, reset, leave', async () => {
   await fresh();
   const room = () => get(() => !!window.__s().shrine);

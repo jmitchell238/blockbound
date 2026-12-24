@@ -122,6 +122,7 @@ export function respawn(s) {
   player.sit = null;
   getOff(world, player);   // the donkey waits, safe
   s.fishing = ui.fishing = null;
+  s.bramble?.fallen();
   player.sprinting = false;
   const sp = findSpawn(world, player);
   player.x = sp.x + 0.5;

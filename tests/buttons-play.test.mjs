@@ -119,6 +119,12 @@ await section('the backpack', async () => {
   ok(await ui('craftOpen') && !(await ui('bagOpen')), 'the Craft tab goes over to craft');
   await draw({ kind: 'wtab', tab: 'bag' });
   ok(await ui('bagOpen'), 'and the Bag tab comes back');
+  await get(() => { window.__s().world.meta.milestones.keep_forest_heart = 'dim'; });
+  await step(3);
+  await draw({ kind: 'keepsake' });
+  ok(await get(() => window.__s().ui.keepLook === true), 'a tap on the Forest Heart looks at it');
+  await get(() => { delete window.__s().world.meta.milestones.keep_forest_heart; });
+  await step(3);
   await draw({ kind: 'close' });
   ok(!(await ui('bagOpen')), 'Close shuts it');
   await clean('backpack');

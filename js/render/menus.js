@@ -19,6 +19,8 @@ import { nextStep, shortName } from '../interact/unlocks.js';
 import { TONES } from './woodTones.js';
 import { itemInfo } from '../interact/bagOps.js';
 import { chestPanelLayout } from './chestLayout.js';
+import { drawForestHeart } from './keepsakeArt.js';
+import { KEEPSAKES } from '../interact/keepsakes.js';
 import { menuFrame, craftLayout, woodRects, bagLayout, creativeLayout } from './menuLayout.js';
 import { drawQueueCells } from './queueDraw.js';
 import { drawFoldGrid, familyMark } from './foldGrid.js';
@@ -148,7 +150,7 @@ function frame(ctx, ui, f, current, hits) {
   ui.panelRect = { x: f.win.x, y: f.win.y, w: f.win.w, h: f.win.h };
   const tabs = [['bag', 'Backpack'], ['craft', 'Craft']];
   if (ui.creative) tabs.push(['creative', 'Creative']);
-  const rects = menuFrame(W, H, tabs.length).tabs;
+  const rects = menuFrame(W, H, tabs.length, !!ui.keep).tabs;
   tabs.forEach(([id, label], i) => {
     button(ctx, rects[i], label, id === current ? 'green' : 'slate', 14);
     hits.push({ kind: 'wtab', tab: id, ...rects[i] });
@@ -197,6 +199,14 @@ export function drawBagPanel(ctx, inv, ui) {
   slots(ctx, ui, L.bagSlots, inv.bag, 'bag', ui.bagHit);
 
   const slot = lookedAt(ui, inv);
+  // The keepsake is in no slot: it cannot be moved, only looked at.
+  if (ui.keep) {
+    const r = L.keepsake;
+    well(ctx, r.x, r.y, r.w, '#1b2436', ui.keepLook ? GREEN : GOLD);
+    drawForestHeart(ctx, r.x + 3, r.y + 3, r.w - 6, ui.keep === 'lit');
+    ui.bagHit.push({ kind: 'keepsake', ...r });
+  }
+  if (ui.invPick) ui.keepLook = false;
   slots(ctx, ui, L.wornSlots, inv.worn, 'worn', ui.bagHit);
   // An empty slot shows the shape of what goes in it.
   for (const r of L.wornSlots) {
@@ -213,7 +223,13 @@ export function drawBagPanel(ctx, inv, ui) {
   box(ctx, info, 8, '#0a1a13');
   const held = heldCount(ui, inv);
   const cx = info.x + info.w / 2;
-  if (slot) {
+  if (ui.keep && ui.keepLook) {
+    const k = KEEPSAKES[ui.keep];
+    drawForestHeart(ctx, info.x + 8, info.y + 8, 40, ui.keep === 'lit');
+    words(ctx, k.name, info.x + 56, info.y + 23, info.w - 64, 14, GOLD);
+    words(ctx, k.lines[0], info.x + 56, info.y + 43, info.w - 64, 12, SOFT, 'left', 600);
+    words(ctx, k.lines[1], info.x + 10, info.y + 66, info.w - 20, 12, SOFT, 'left', 600);
+  } else if (slot) {
     drawItemIcon(ctx, info.x + 10, info.y + 10, 36, slot.id);
     words(ctx, itemName(slot.id) + (slot.count > 1 ? ' ×' + slot.count : ''), info.x + 56, info.y + 23, info.w - 64, 14, rarityOf(slot.id).color);
     drawRarity(ctx, slot.id, info.x + 14, info.y + 42);
@@ -737,7 +753,7 @@ export function drawMenuToast(ctx, ui) {
   // In the empty part of the title bar, or above the window on a tall screen.
   if (W > H) {
     const left = r.x + (ui.creative ? 402 : 274);
-    const right = r.x + r.w - (ui.chestOpen ? 138 : 54); // the chest's Half button
+    const right = r.x + r.w - (ui.chestOpen ? 138 : ui.keep ? 94 : 54); // the chest's Half button, the keepsake
     drawPill(ctx, ui.toast, (left + right) / 2, r.y + 10, 30, right - left, '#1f5a2c');
   } else {
     drawPill(ctx, ui.toast, r.x + r.w / 2, r.y >= 40 ? r.y - 36 : r.y + 10, 30, r.w - 24, '#1f5a2c');
