@@ -126,6 +126,9 @@ export const BLOCK = {
   // The foot of a wide bed (ids 282 up; the other woods' are in TIMBER). Only
   // ever written beside its head, never carried. The head keeps the bed's id.
   SOFT_BED_FOOT: 289, GOLD_BED_FOOT: 290,
+
+  // Inside a shrine only, like 196-200.
+  SHRINE_LOG: 291, SHRINE_CRYSTAL: 292,
 };
 
 /**
@@ -446,6 +449,8 @@ for (const [id, name, color, more] of [
   [BLOCK.SHRINE_VINE, 'Shrine Vine', '#5fbf4a', { solid: false, thin: true, climb: true }],
   [BLOCK.ROOT, 'Root', '#9a6b3a', { solid: true }],
   [BLOCK.SHRINE_LEAVES, 'Shrine Leaves', '#2f7a38', { solid: true }],
+  [BLOCK.SHRINE_LOG, 'Shrine Log', '#8d5d34', { solid: true }],
+  [BLOCK.SHRINE_CRYSTAL, 'Shrine Crystal', '#9fe6f0', { solid: true }],
 ]) BLOCK_META[id] = { name, color, mine: 99, drops: null, ...more };
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);

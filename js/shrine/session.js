@@ -19,9 +19,12 @@ import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor } from '../audio/audio.j
 import { toast } from '../ui/toast.js';
 import { getSession, swapSession, _finishSession, clearLatchedInput } from '../session/GameController.js';
 import { SHRINES } from './shrines.js';
+import { BLOCK } from '../content/blocks.js';
+import { setTile } from '../world/index.js';
 import { buildShrine } from './rooms.js';
 import {
-  makeEngine, resetRoom, stepEngine, tapSprout, sproutAt, sproutPoint, plantCells, beam, clearLine, GROW_SECS,
+  makeEngine, resetRoom, stepEngine, tapSprout, tapCrystal, targetAt, sproutPoint, plantCells, beam, clearLine,
+  pushable, GROW_SECS,
 } from './engine.js';
 import { frameRoom } from './view.js';
 
@@ -80,7 +83,7 @@ function showRoom(s, i) {
   // The last door has nowhere to go yet.
   sh.engine.shut = i === sh.rooms.length - 1;
   if (staff) sh.engine.staff = true;
-  Object.assign(sh, { beam: null, banner: 3, hint: 0, atEnd: false });
+  Object.assign(sh, { beam: null, banner: 3, hint: sh.rooms[i].tip ? 8 : 0, atEnd: false });
   player.mining = null;
   toStart(s);
 }
@@ -112,6 +115,14 @@ function solve() {
   resetRoom(engine);
   engine.staff = true;
   engine.lit = [...room.solved];
+  Object.assign(engine.turn, room.turned);
+  for (const b of engine.blocks) {
+    const to = room.moved[b.id];
+    if (!to) continue;
+    setTile(s.world, b.x, b.y, BLOCK.AIR);
+    setTile(s.world, to.x, to.y, BLOCK.SHRINE_LOG);
+    Object.assign(b, to, { from: to, slid: 1 });
+  }
   for (let i = 0; i < 40; i++) stepEngine(engine, GROW_SECS, null);
   const inward = room.exit.x < room.x0 + room.w / 2 ? 1 : -1;
   Object.assign(s.player, { x: room.exit.x + 0.5 + inward * 2, y: room.exit.y + 0.99, vx: 0, vy: 0 });
@@ -122,32 +133,40 @@ function solve() {
 /** Where the light leaves from: the head of the staff. */
 export const staffEye = (p) => ({ x: p.x, y: p.y - 1.1 });
 
-/** The staff on sprout `p`: light it, take the light back, or show what is in the way. */
+/** What the staff is aimed at on a part, and the cells that never hide it. */
+const aimAt = (p) => (p.type === 'crystal' ? { to: { x: p.x + 0.5, y: p.y + 0.5 }, own: [p] }
+  : { to: sproutPoint(p), own: plantCells(p) });
+
+/** The staff on a sprout or crystal: use it, or show what is in the way. */
 function cast(s, p) {
   const { engine } = s.shrine;
   const { player } = s;
   const from = staffEye(player);
-  const to = sproutPoint(p);
-  const did = tapSprout(engine, p.id, from);
-  const end = did === 'blocked' ? beam(s.world, from, to, plantCells(p)) : to;
+  const { to, own } = aimAt(p);
+  const did = (p.type === 'crystal' ? tapCrystal : tapSprout)(engine, p.id, from);
+  const end = did === 'blocked' ? beam(s.world, from, to, own) : to;
   player.facing = to.x < player.x ? -1 : 1;
   s.shrine.beam = { from, to: { x: end.x, y: end.y }, t: 0, did };
   s.shrine.hint = 0;
-  if (did === 'lit') sfxPickup();
+  if (did === 'lit' || did === 'turned') sfxPickup();
   else if (did === 'dark') sfxPlace();
   else sfxMine();
 }
 
-/** For the keyboard: the nearest sprout he can see, or the nearest at all. */
+/**
+ * For the keyboard: the nearest sprout or crystal he can see, or the nearest at
+ * all. One right above or below him counts as close, however high it is.
+ */
 function nearest(s) {
   const { engine } = s.shrine;
   const from = staffEye(s.player);
   const far = (p) => {
-    const at = sproutPoint(p);
-    const seen = engine.lit.includes(p.id) || clearLine(s.world, from, at, plantCells(p));
-    return Math.hypot(at.x - from.x, at.y - from.y) + (seen ? 0 : 1000);
+    const { to, own } = aimAt(p);
+    const seen = engine.lit.includes(p.id) || clearLine(s.world, from, to, own);
+    const across = Math.abs(to.x - from.x);
+    return (across < 1 ? across : Math.hypot(across, to.y - from.y)) + (seen ? 0 : 1000);
   };
-  return [...engine.sprouts].sort((a, b) => far(a) - far(b))[0];
+  return [...engine.sprouts, ...engine.crystals].sort((a, b) => far(a) - far(b))[0];
 }
 
 const NOT_KEPT = 'Could not save your progress. This device is full.';
@@ -238,6 +257,12 @@ export function leaveShrine() {
   return true;
 }
 
+/** Which way he is being walked, as updatePlayer reads it. */
+function walking(input) {
+  if (Math.abs(input.stickX) > 0.2) return Math.sign(input.stickX);
+  return (input.right ? 1 : 0) - (input.left ? 1 : 0);
+}
+
 /** Pinch and wheel only ever come closer: the whole room is the farthest view. */
 function zoomRoom(s) {
   const { input, cam } = s;
@@ -285,7 +310,7 @@ export function updateShrine(s, dt) {
   input.jump = jump;
   input.placeTx = input.placeTy = null;
   if (sh.engine.staff) {
-    const p = tap && sproutAt(sh.engine, tap.tx, tap.ty);
+    const p = tap && targetAt(sh.engine, tap.tx, tap.ty);
     if (p) {
       cast(s, p);
       tap = null;
@@ -296,14 +321,20 @@ export function updateShrine(s, dt) {
     applyKidsNav(player, world, input, dt);
   }
   input.mineTx = input.mineTy = null;
+  const ix = walking(input);
+  // Pushing beats hopping up: only a jump by hand climbs a log that can move.
+  if (pushable(sh.engine, player, ix, 0.35)) {
+    player.autoJump = false;
+    input.jump = input.jumpByHand;
+  }
   updatePlayer(player, world, input, dt);
 
-  const did = stepEngine(sh.engine, dt, player);
+  const did = stepEngine(sh.engine, dt, player, ix);
   if (did.took) {
     sfxPickup();
     sh.hint = 6;
   }
-  if (did.opened) sfxDoor();
+  if (did.opened || did.door) sfxDoor();
   if (did.end && !sh.atEnd) sfxDoor();
   sh.atEnd = !!did.end;
 

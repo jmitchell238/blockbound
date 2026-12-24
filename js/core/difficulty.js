@@ -159,6 +159,7 @@ export function creativeCatalog() {
     BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, BLOCK.SAPLING,
     ...Object.values(SAPLING_OF),
     BLOCK.SHRINE_WALL, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_LEAVES,
+    BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL,
   ]);
   /** @type {Array<number|string>} */
   const out = [];

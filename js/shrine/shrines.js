@@ -1,7 +1,8 @@
 /**
  * The shrines, as data. In a room's art: `#` wall, `.` open, `S` start, `E`
  * the exit door (two high), `%` leaves, `~` pit floor (sends you back). A
- * letter in `key` is an open cell with that part on it.
+ * letter in `key` is an open cell with that part on it. A door stands on its
+ * letter and the cell above.
  */
 import { WALL } from '../content/walls.js';
 
@@ -12,7 +13,8 @@ export const SHRINES = {
     physics: {},
     light: 15,
     wall: WALL.STONE,
-    // `solved` names the lights left on at the end, for the debug menu.
+    // For the debug menu: `solved` names the lights left on at the end, `turned`
+    // each crystal's direction, `moved` where each log ends up.
     rooms: [
       {
         id: 'first-light',
@@ -88,6 +90,85 @@ export const SHRINES = {
           c: { type: 'sprout', id: 'high', grows: 'root', dir: 'right', len: 12 },
         },
         solved: ['vine', 'high'],
+      },
+      {
+        id: 'heavy-log',
+        name: 'The Heavy Log',
+        tip: 'Walk into the log to push it',
+        art: [
+          '####################',
+          '#..............#...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#S.............#...#',
+          '##................E#',
+          '#...L..........d..E#',
+          '#.####b......p######',
+          '#.####.......#######',
+          '#~####~~~~~~~#######',
+          '####################',
+        ],
+        key: {
+          L: { type: 'block', id: 'log' },
+          b: { type: 'sprout', id: 'bridge', grows: 'root', dir: 'right', len: 7 },
+          p: { type: 'button', id: 'plate', opens: 'inner' },
+          d: { type: 'door', id: 'inner' },
+        },
+        solved: ['bridge'],
+        moved: { log: [13, 7] },
+      },
+      {
+        id: 'in-the-shade',
+        name: 'In the Shade',
+        tip: 'Where does the light come through?',
+        art: [
+          '####################',
+          '#............f.#...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#%%%%%%%%%..%%%#...#',
+          '#%%%%%%%%..%%%%#...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#.................E#',
+          '#.S............d..E#',
+          '####################',
+          '####################',
+        ],
+        key: {
+          f: { type: 'sprout', id: 'sun', grows: 'flower', dir: 'up', len: 0, opens: 'inner' },
+          d: { type: 'door', id: 'inner' },
+        },
+        shaft: { from: 'sun', x: 7.9, y: 11 },
+        solved: ['sun'],
+      },
+      {
+        id: 'crystals',
+        name: 'Crystals',
+        tip: 'Tap the crystal again to turn it',
+        art: [
+          '####################',
+          '#..........#####...#',
+          '#..c.........f##...#',
+          '#..........#####...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#..............#...#',
+          '#.................E#',
+          '#.S............d..E#',
+          '#####b......########',
+          '#####~~~~~~~########',
+          '####################',
+        ],
+        key: {
+          c: { type: 'crystal', id: 'crystal', dirs: ['down', 'right'] },
+          f: { type: 'sprout', id: 'sun', grows: 'flower', dir: 'up', len: 0, opens: 'inner' },
+          b: { type: 'sprout', id: 'bridge', grows: 'root', dir: 'right', len: 7 },
+          d: { type: 'door', id: 'inner' },
+        },
+        solved: ['crystal', 'bridge'],
+        turned: { crystal: 1 },
       },
     ],
   },

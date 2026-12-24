@@ -40,7 +40,12 @@ export function buildShrine(shrine) {
     const room = {
       id: data.id, name: data.name, x0, y0: TOP, w, h: data.art.length,
       start: null, exit: null, parts: [], pits: [], solved: data.solved || [],
+      // Also for the debug menu: how crystals are turned and where logs end up.
+      turned: data.turned || {}, moved: {}, tip: data.tip || '', shaft: null,
     };
+    for (const [id, [x, y]] of Object.entries(data.moved || {})) room.moved[id] = { x: x0 + x, y: TOP + y };
+    // A shaft of sunlight, painted from a part down to the floor.
+    if (data.shaft) room.shaft = { from: data.shaft.from, x: x0 + data.shaft.x, y: TOP + data.shaft.y };
     if (TOP + room.h >= WORLD_H) throw new Error(data.id + ' is too tall');
     data.art.forEach((row, j) => {
       if (row.length !== w) throw new Error(`${data.id}: row ${j} is ${row.length} wide, not ${w}`);

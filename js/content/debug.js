@@ -39,7 +39,7 @@ const slider = (tab, group, id, label, min, max, more) => item(tab, group, 'slid
 export const DEBUG_OPTIONS = [
   // A look: the world is saved on the way in, and nothing in it changes.
   button('shrines', 'Forest Shrine', 'enterShrine', 'Enter the shrine', { look: true, close: true }),
-  ...['First Light', 'The Gap', 'Only Two'].map((name, i) => button('shrines', 'Forest Shrine', 'shrineRoom' + (i + 1), `Room ${i + 1}: ${name}`, { look: true, close: true })),
+  ...['First Light', 'The Gap', 'Only Two', 'The Heavy Log', 'In the Shade', 'Crystals'].map((name, i) => button('shrines', 'Forest Shrine', 'shrineRoom' + (i + 1), `Room ${i + 1}: ${name}`, { look: true, close: true })),
   button('shrines', 'Forest Shrine', 'solveRoom', 'Solve this room', { look: true, close: true }),
 
   toggle('info', 'On screen', 'overlay', 'Info overlay', { look: true }),

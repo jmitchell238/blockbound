@@ -22,7 +22,7 @@ const { mount } = await load('js/entities/riding.js');
 const kept = new Map();
 Copies.setCopyStore({ get: async k => kept.get(k), set: async (k, v) => { kept.set(k, v); }, del: async k => { kept.delete(k); } });
 
-const NEW = ['SHRINE_WALL', 'SHRINE_DOOR', 'SHRINE_VINE', 'ROOT', 'SHRINE_LEAVES'].map(k => BLOCK[k]);
+const NEW = ['SHRINE_WALL', 'SHRINE_DOOR', 'SHRINE_VINE', 'ROOT', 'SHRINE_LEAVES', 'SHRINE_LOG', 'SHRINE_CRYSTAL'].map(k => BLOCK[k]);
 const DOOR_SAYS = 'Could not save your world, so the door stays shut';
 
 /** A shrine made up for the builder: every letter the rooms may use. */
@@ -140,11 +140,12 @@ await section('Saves of size 256 are refused by deserializeWorld', () => {
 
 await section('Shrine blocks are in no list and cannot be dug', () => {
   const lists = [...creativeCatalog(), ...T.allItems(), ...RECIPES.flatMap(r => [r.out[0], ...r.in.map(i => i[0])])];
-  ok(NEW.every(id => Number.isInteger(id) && id > 195 && id < 256) && new Set(NEW).size === NEW.length, 'new ids after the old ones');
+  ok(NEW.every(id => Number.isInteger(id) && id > 195) && new Set(NEW).size === NEW.length, 'new ids after the old ones');
   ok(NEW.every(id => !lists.includes(id)), 'not in creative, give or craft');
   ok(NEW.every(id => BLOCK_META[id].mine === 99 && BLOCK_META[id].drops === null), 'mine 99, no drops');
   ok(BLOCK_META[BLOCK.SHRINE_VINE].climb && BLOCK_META[BLOCK.ROOT].solid && BLOCK_META[BLOCK.SHRINE_LEAVES].solid
-    && BLOCK_META[BLOCK.SHRINE_WALL].solid && BLOCK_META[BLOCK.SHRINE_DOOR].solid, 'vine climbs, the rest are solid');
+    && BLOCK_META[BLOCK.SHRINE_WALL].solid && BLOCK_META[BLOCK.SHRINE_DOOR].solid && BLOCK_META[BLOCK.SHRINE_LOG].solid
+    && BLOCK_META[BLOCK.SHRINE_CRYSTAL].solid, 'vine climbs, the rest are solid');
 });
 
 // ── Task 2: in and out without a trace ──────────────────────────────────────
@@ -477,13 +478,14 @@ await section('Debug: any room, and solve this one', async () => {
   await T.runDebug(s, 'shrineRoom2', true);
   const inside = GC.getSession();
   ok(inside.shrine?.room === 1, 'in at room 2');
-  for (const i of [2, 0, 1]) {
+  for (const i of [2, 0, 3, 4, 5, 1]) {
     await T.runDebug(inside, 'shrineRoom' + (i + 1), true);
     ok(inside.shrine.room === i, 'to room ' + (i + 1));
     await T.runDebug(inside, 'solveRoom', true);
     run(inside, 0.2);
     const { engine, rooms } = inside.shrine;
-    ok(engine.lit.join() === rooms[i].solved.join() && (i === 2 ? inside.shrine.atEnd && !engine.open : engine.open), 'solved, and beside the door');
+    ok(engine.lit.join() === rooms[i].solved.join() && engine.doors.every(d => d.open)
+      && (i === rooms.length - 1 ? inside.shrine.atEnd && !engine.open : engine.open), 'solved, and beside the door');
   }
   ok(!s.world.meta.shrines, 'jumping about records nothing');
   S.leaveShrine();

@@ -216,7 +216,7 @@ await section('the shrine: in, reset, leave', async () => {
   ok(Math.abs((await at()).x - start0.x) < 1.5, 'Reset starts the room again');
   await tap('#btnLeaveShrine');
   ok(await comes(() => !window.__s().shrine) && !(await room()), 'Leave comes out');
-  for (const i of [1, 2, 3]) {
+  for (const i of [1, 2, 3, 4, 5, 6]) {
     await openDebug('shrines');
     await tap(opt('shrineRoom' + i));
     ok(await comes(() => !!window.__s().shrine), `Room ${i} can be gone to`);

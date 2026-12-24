@@ -287,7 +287,7 @@ export function playInPage(set) {
     },
     shrine(s) {
       if (s.shrine) return null;
-      const r = m.shrine.enterShrine('forest', int(3));
+      const r = m.shrine.enterShrine('forest', int(6));
       return 'into the shrine ' + r.ok;
     },
   };

@@ -1,67 +1,16 @@
 /** The Sun Staff and Forest rooms 1-3: the rules, and each room played through real input. */
-import { load, ok, section, finish, BLOCK, W, Save, GC, input, release } from './lib/arena.mjs';
+import { ok, section, finish, BLOCK, W, input, release } from './lib/arena.mjs';
+import {
+  E, S, SHRINES, buildShrine, seededRng, DT, rel, picture, inSolid, standing, settle, openSpot, seen, leap,
+  outsideWorld, enter, frame, until, col, row, tapCell, act, said, solve, SOLUTIONS,
+} from './lib/shrine.mjs';
 
-const E = await load('js/shrine/engine.js');
-const S = await load('js/shrine/session.js');
-const { SHRINES } = await load('js/shrine/shrines.js');
-const { buildShrine } = await load('js/shrine/rooms.js');
-const { seededRng } = await load('js/render/tiles.js');
-const { makePlayer, updatePlayer } = await load('js/player/index.js');
-const { bodySolid } = await load('js/world/trees.js');
-const { makeInput } = await load('js/input/input.js');
-
-const ROOMS = SHRINES.forest.rooms.length;
-const DT = 1 / 30;
-const PLANTS = [BLOCK.SHRINE_VINE, BLOCK.ROOT];
-const rel = (room, x, y) => ({ x: room.x0 + x, y: room.y0 + y });
-
-/** The tiles of one room, door and all. */
-const picture = (world, room) => {
-  const out = [];
-  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) out.push(W.getTile(world, room.x0 + x, room.y0 + y));
-  return out.join(',');
-};
-/** Is any of his body inside something solid? */
-const inSolid = (world, p) => {
-  for (let y = Math.floor(p.y - p.h + 0.02); y <= Math.floor(p.y - 0.02); y++) {
-    for (let x = Math.floor(p.x - p.w / 2 + 0.02); x <= Math.floor(p.x + p.w / 2 - 0.02); x++) {
-      if (bodySolid(world, x, y)) return true;
-    }
-  }
-  return false;
-};
-/** Exactly the lit plants stand, each as far as it can go. */
-const standing = (world, engine) => {
-  const want = new Map();
-  for (const grows of ['vine', 'root']) {
-    for (const p of engine.sprouts) {
-      if (p.grows !== grows || !engine.lit.includes(p.id)) continue;
-      E.plantCells(p).slice(0, engine.grown[p.id]).forEach(c => want.set(c.x + ',' + c.y, grows === 'vine' ? BLOCK.SHRINE_VINE : BLOCK.ROOT));
-    }
-  }
-  const room = engine.room;
-  for (let y = room.y0; y < room.y0 + room.h; y++) {
-    for (let x = room.x0; x < room.x0 + room.w; x++) {
-      const id = W.getTile(world, x, y);
-      if (PLANTS.includes(id) !== want.has(x + ',' + y) || (PLANTS.includes(id) && want.get(x + ',' + y) !== id)) return false;
-    }
-  }
-  return engine.sprouts.every(p => (engine.lit.includes(p.id) ? engine.grown[p.id] > 0 : engine.grown[p.id] === 0));
-};
-const settle = (engine, body) => { for (let i = 0; i < 60; i++) E.stepEngine(engine, E.GROW_SECS, body); };
-/** Somewhere open in the room. */
-const openSpot = (world, room, rng) => {
-  for (;;) {
-    const x = room.x0 + 1 + rng() * (room.w - 2);
-    const y = room.y0 + 2 + rng() * (room.h - 3);
-    const p = { x, y, w: 0.55, h: 1.55, vx: 0, vy: 0 };
-    if (!inSolid(world, p)) return p;
-  }
-};
+/** Rooms 4 up are in shrinerooms2.test.mjs. */
+const ROOMS = 3;
 
 await section('The rooms are what they say', () => {
   const { world, rooms } = buildShrine(SHRINES.forest);
-  ok(rooms.map(r => r.name).join('|') === 'First Light|The Gap|Only Two', 'three rooms, in order');
+  ok(rooms.slice(0, ROOMS).map(r => r.name).join('|') === 'First Light|The Gap|Only Two', 'the first three, in order');
   ok(rooms.every(r => r.solved.every(id => r.parts.some(p => p.id === id))), 'each names its solved lights');
   const [a, b, c] = rooms;
   ok(a.pedestal !== null && a.parts.some(p => p.type === 'staff') && !b.parts.some(p => p.type === 'staff'), 'the staff is found in room 1');
@@ -73,7 +22,7 @@ await section('The rooms are what they say', () => {
 
 await section('Lights and plants, through random play', () => {
   const { world, rooms } = buildShrine(SHRINES.forest);
-  for (const room of rooms) {
+  for (const room of rooms.slice(0, ROOMS)) {
     const fresh = [];
     let bad = { three: 0, oldest: 0, stand: 0, reset: 0, solid: 0, changed: 0 };
     let lit = 0;
@@ -157,21 +106,6 @@ await section('Walls, leaves and roots stop the light', () => {
   ok(E.tapSprout(engine, 'vine', rel(room, 13.5, 3.9)) === 'dark' && !engine.lit.length, 'and taken back from anywhere');
 });
 
-/** Every spot the eye can be at over these columns, standing or jumping. */
-function seen(world, engine, id, cols, floor) {
-  const p = E.sproutById(engine, id);
-  let from = null;
-  for (let x = cols[0]; x <= cols[1]; x += 0.05) {
-    for (let up = 0; up <= 2.3; up += 0.05) {
-      const feet = floor - up;
-      const body = { x: engine.room.x0 + x, y: engine.room.y0 + feet, w: 0.55, h: 1.55 };
-      if (inSolid(world, body)) continue;
-      if (E.clearLine(world, { x: body.x, y: body.y - 1.1 }, E.sproutPoint(p), E.plantCells(p))) from = from || [x.toFixed(2), feet.toFixed(2)];
-    }
-  }
-  return from;
-}
-
 await section('Room 3: the high sprout is seen only from the island', () => {
   const { world, rooms } = buildShrine(SHRINES.forest);
   const engine = E.makeEngine(world, rooms[2], 'sun');
@@ -186,32 +120,6 @@ await section('Room 3: the high sprout is seen only from the island', () => {
   const room = rooms[2];
   ok(E.clearLine(world, rel(room, 3.5, 10.9), E.sproutPoint(E.sproutById(engine, 'vine'))), 'the vine sprout shows from the start');
 });
-
-/** The farthest and highest he can get by running and jumping from anywhere on a floor. */
-function leap(world, room, fromCol, floorRow, dir) {
-  const keys = makeInput();
-  let far = fromCol;
-  let high = floorRow;
-  for (let take = 0; take <= 3; take += 0.1) {
-    for (const hold of [0.05, 0.3, 2]) {
-      const p = makePlayer(room.x0, room.y0);
-      p.noFall = true;
-      p.x = room.x0 + fromCol + 0.5 - dir * take;
-      p.y = room.y0 + floorRow;
-      p.onGround = true;
-      let landedAt = null;
-      for (let t = 0; t < 2.5; t += DT) {
-        Object.assign(keys, { right: dir > 0, left: dir < 0, sprint: true, jump: (p.x - room.x0 - fromCol - 0.5) * dir >= -0.05 && (landedAt ??= t) + hold > t });
-        updatePlayer(p, world, keys, DT);
-        // Feet on something at least this high is as far as it counts.
-        const row = p.y - room.y0;
-        if (row <= floorRow + 0.01) far = dir > 0 ? Math.max(far, p.x - room.x0) : Math.min(far, p.x - room.x0);
-        if (p.onGround) high = Math.min(high, row);
-      }
-    }
-  }
-  return { far, high };
-}
 
 await section('No pit can be jumped, and no ledge climbed by jumping', () => {
   const { world, rooms } = buildShrine(SHRINES.forest);
@@ -230,101 +138,7 @@ await section('No pit can be jumped, and no ledge climbed by jumping', () => {
   ok(got.far > 8, `room 3: from the island top only to column ${got.far.toFixed(1)}, the ledge ends at 4`);
 });
 
-// ── Played through real input ───────────────────────────────────────────────
-
-Save.createWorldEntry({ name: 'Shrine', worldSizeId: 'tour', difficultyId: 'normal' });
-await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 7, input });
-
-function enter(mode, i) {
-  if (S.inShrine()) S.leaveShrine();
-  release();
-  Save.setControlMode(mode);
-  S.enterShrine('forest', i);
-  const s = GC.getSession();
-  return s;
-}
-const frame = () => GC.gameUpdate(DT);
-function until(s, done, secs, each) {
-  for (let t = 0; t < secs; t += DT) {
-    each?.();
-    frame();
-    if (done()) return true;
-  }
-  return false;
-}
-const col = (s) => s.player.x - s.shrine.rooms[s.shrine.room].x0;
-const row = (s) => s.player.y - s.shrine.rooms[s.shrine.room].y0;
-const tapCell = (s, x, y) => {
-  const c = rel(s.shrine.rooms[s.shrine.room], x, y);
-  input.tapPlace = { tx: c.x, ty: c.y };
-};
-
-/** One step of a written solution, the way a person would do it in this mode. */
-function act(s, step, mode) {
-  const room = s.shrine.room;
-  const through = () => s.shrine.room !== room || s.shrine.atEnd;
-  if (step.light || step.dark) {
-    const p = E.sproutById(s.shrine.engine, step.light || step.dark);
-    input.tapPlace = { tx: p.x, ty: p.y };
-    frame();
-    const done = until(s, () => s.shrine.engine.lit.includes(p.id) === !!step.light, 0.2);
-    until(s, () => false, 1.8);
-    return done;
-  }
-  if (step.walk != null) {
-    const there = () => through() || (Math.abs(col(s) - step.walk - 0.5) < 0.45 && s.player.onGround);
-    if (mode === 'kids') {
-      tapCell(s, step.walk, Math.floor(row(s) - 0.5));
-      return until(s, there, 8);
-    }
-    const done = until(s, there, 8, () => { input.stickX = Math.sign(step.walk + 0.5 - col(s)) * 0.8; });
-    input.stickX = 0;
-    until(s, () => false, 0.2);
-    return done;
-  }
-  // Up a vine to the floor at `top`, ending in column `to`.
-  const { vine, top, to } = step.climb;
-  const there = () => through() || (Math.abs(row(s) - top) < 0.05 && s.player.onGround && Math.abs(col(s) - to - 0.5) < 0.6);
-  if (mode === 'kids') {
-    // A child who is not there yet taps again.
-    for (let i = 0; i < 3; i++) {
-      tapCell(s, to, top - 1);
-      if (until(s, there, 6)) return true;
-    }
-    return false;
-  }
-  until(s, () => Math.abs(col(s) - vine - 0.5) < 0.15, 6, () => { input.stickX = Math.sign(vine + 0.5 - col(s)) * 0.6; });
-  input.stickX = 0;
-  until(s, () => row(s) < top - 0.3, 6, () => { input.stickY = -1; });
-  const done = until(s, there, 4, () => {
-    input.stickY = row(s) > top - 0.2 ? -1 : 0;
-    input.stickX = Math.sign(to + 0.5 - col(s)) * 0.6;
-  });
-  input.stickX = input.stickY = 0;
-  return done;
-}
-
-const SOLUTIONS = [
-  [{ walk: 5 }, { walk: 8 }, { light: 'vine' }, { climb: { vine: 10, top: 5, to: 12 } }, { walk: 16 }],
-  [{ walk: 3 }, { light: 'bridge' }, { dark: 'gate' }, { walk: 18 }],
-  [{ walk: 3 }, { light: 'low' }, { light: 'vine' }, { climb: { vine: 15, top: 5, to: 16 } }, { light: 'high' }, { walk: 2 }],
-];
-const said = (step) => (step.walk != null ? 'walk to ' + step.walk : step.light ? 'light ' + step.light
-  : step.dark ? 'darken ' + step.dark : 'climb to ' + step.climb.to);
-
-/** True when the room is finished by its written steps. */
-function solve(s, i, mode) {
-  const start = s.shrine.t;
-  for (const step of SOLUTIONS[i]) {
-    if (!act(s, step, mode)) {
-      console.log(`    stuck at "${said(step)}": column ${col(s).toFixed(2)}, row ${row(s).toFixed(2)}, lit ${s.shrine.engine.lit}`);
-      return null;
-    }
-  }
-  release();
-  const done = i < ROOMS - 1 ? until(s, () => s.shrine.room === i + 1, 3) : until(s, () => s.shrine.atEnd, 2);
-  return done ? s.shrine.t - start : null;
-}
+await outsideWorld();
 
 for (const mode of ['kids', 'classic']) {
   await section(`Each room is solved (${mode})`, () => {
@@ -336,8 +150,8 @@ for (const mode of ['kids', 'classic']) {
   });
   await section(`All three, one after another (${mode})`, () => {
     const s = enter(mode, 0);
-    const done = SOLUTIONS.every((_, i) => solve(s, i, mode) != null);
-    ok(done && s.shrine.room === 2 && s.shrine.atEnd && !s.shrine.engine.open, 'to the last door, which stays shut');
+    const done = SOLUTIONS.slice(0, ROOMS).every((_, i) => solve(s, i, mode) != null);
+    ok(done && s.shrine.room === ROOMS, 'and on to room 4');
     S.leaveShrine();
   });
 }

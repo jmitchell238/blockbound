@@ -14,7 +14,9 @@ import { drawHUD, drawMoveMarker, drawKidsQueue, drawPill } from './index.js';
 import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
 import { shrineButtons } from './hudLayout.js';
-import { clearLine, plantCells, sproutPoint, LIGHTS } from '../shrine/engine.js';
+import {
+  clearLine, plantCells, sproutPoint, pressed, isOn, crystalDir, LIGHTS,
+} from '../shrine/engine.js';
 
 const OUT = '#1c2a22';
 const TAU = Math.PI * 2;
@@ -311,6 +313,119 @@ const doorSprite = (px, open) => sprite('door' + open, px, 2.2, 3, (g) => {
   leaf(g, 0.2, 1.25, 0.3, 2.3, '#3f9440');
 });
 
+/** A heavy round of log, one tile, seen end on. */
+const logSprite = (px) => sprite('log', px, 1.2, 1.2, (g) => {
+  g.translate(0.1, 0.1);
+  box(g, 0.01, 0.02, 0.98, 0.97, 0.34, '#6e4526', 0.08);
+  // Ridged bark round the outside.
+  g.strokeStyle = '#4a2d18'; g.lineWidth = 0.05;
+  g.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12 + 0.2;
+    g.moveTo(0.5 + Math.cos(a) * 0.4, 0.5 + Math.sin(a) * 0.4);
+    g.lineTo(0.5 + Math.cos(a + 0.1) * 0.49, 0.5 + Math.sin(a + 0.1) * 0.49);
+  }
+  g.stroke();
+  oval(g, 0.5, 0.5, 0.37, 0.37, 0, '#e3b977', 0.05);
+  g.strokeStyle = '#a8743f'; g.lineWidth = 0.035;
+  for (const r of [0.26, 0.15, 0.05]) {
+    g.beginPath();
+    g.ellipse(0.51, 0.51, r, r * 0.94, 0.4, 0, TAU);
+    g.stroke();
+  }
+  g.beginPath(); g.moveTo(0.52, 0.48); g.lineTo(0.72, 0.24); g.stroke();
+  g.strokeStyle = 'rgba(255,245,200,0.7)'; g.lineWidth = 0.05;
+  g.beginPath(); g.arc(0.5, 0.5, 0.31, 3.5, 4.6); g.stroke();
+  leaf(g, 0.18, 0.1, 0.28, -2.4, '#62bd45');
+});
+
+/** The mark shared by a plate and the gate it opens. */
+function mark(g, x, y, r, kind) {
+  if (kind === 'sprout') { sun(g, x, y, r * 1.25, '#ffd23f', '#8a5a14'); return; }
+  oval(g, x, y, r, r, 0, '#f08c3c', 0.05);
+  oval(g, x, y, r * 0.45, r * 0.45, 0, '#ffd9a0', 0.035);
+}
+
+/** A round stone plate on the floor, standing proud until something is on it. */
+const plateSprite = (px, down) => sprite('plate' + down, px, 1.4, 0.8, (g) => {
+  const top = down ? 0.53 : 0.2;
+  box(g, 0.1, 0.6, 1.2, 0.18, 0.06, '#5d6a52', 0.06);
+  if (!down) box(g, 0.3, top + 0.1, 0.8, 0.34, 0.05, '#97a583', 0.05);
+  box(g, 0.14, top, 1.12, 0.18, 0.08, down ? '#f6c27a' : '#f08c3c', 0.06);
+  g.fillStyle = 'rgba(255,255,225,0.65)';
+  g.fillRect(0.26, top + 0.035, 0.88, 0.045);
+});
+
+/** A stone gate two tiles high, unlike the arch of the way out. */
+const gateSprite = (px, kind) => sprite('gate' + kind, px, 1.2, 2.1, (g) => {
+  g.translate(0.1, 0.05);
+  box(g, 0.02, 0, 0.96, 2, 0.08, '#7d8b6e', 0.08);
+  for (const x of [0.2, 0.5, 0.8]) {
+    box(g, x - 0.09, 0.08, 0.18, 1.86, 0.06, '#a3b08c', 0.045);
+    g.fillStyle = 'rgba(255,255,225,0.35)';
+    g.fillRect(x - 0.05, 0.14, 0.035, 1.72);
+  }
+  for (const y of [0.3, 1.55]) box(g, 0, y, 1, 0.2, 0.05, '#5a4a32', 0.055);
+  oval(g, 0.5, 1, 0.34, 0.34, 0, '#c3cca6', 0.06);
+  mark(g, 0.5, 1, 0.2, kind);
+});
+
+/** The stone slot over an open gate, so it is seen where the gate will drop. */
+const lintelSprite = (px, kind) => sprite('lintel' + kind, px, 1.2, 0.6, (g) => {
+  g.translate(0.1, 0.05);
+  box(g, -0.04, 0, 1.08, 0.3, 0.07, '#7d8b6e', 0.07);
+  for (const x of [0.2, 0.5, 0.8]) box(g, x - 0.09, 0.28, 0.18, 0.12, 0.04, '#a3b08c', 0.04);
+  mark(g, 0.5, 0.15, 0.09, kind);
+});
+
+/** A sun flower: a shut bud until the light is on it. Its head is where the light goes. */
+const flowerSprite = (px, lit) => sprite('flower' + lit, px, 2, 2, (g) => {
+  g.translate(1, 1);
+  g.strokeStyle = OUT; g.lineWidth = 0.17;
+  g.beginPath(); g.moveTo(0, 0.5); g.quadraticCurveTo(-0.1, 0.25, 0, 0); g.stroke();
+  g.strokeStyle = lit ? '#6fbf45' : '#6f7f52'; g.lineWidth = 0.09; g.stroke();
+  leaf(g, -0.04, 0.34, 0.34, -2.8, lit ? '#62bd45' : '#7d8f55', 0.045);
+  leaf(g, -0.04, 0.34, 0.34, -0.35, lit ? '#62bd45' : '#7d8f55', 0.045);
+  if (lit) {
+    for (let i = 0; i < 10; i++) leaf(g, 0, -0.04, 0.48, i * TAU / 10, i % 2 ? '#ffc62e' : '#ffe15a', 0.04);
+    oval(g, 0, -0.04, 0.2, 0.2, 0, '#8a5a20', 0.055);
+    oval(g, -0.05, -0.09, 0.06, 0.06, 0, '#ffe9a0');
+  } else {
+    for (const a of [-2.1, -1.04]) leaf(g, 0, 0.1, 0.34, a, '#8a9c5c', 0.045);
+    oval(g, 0, -0.08, 0.16, 0.22, 0, '#c9a532', 0.055);
+    leaf(g, 0, 0.14, 0.34, -1.57, '#7d8f55', 0.045);
+  }
+});
+
+const AIM = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+
+/**
+ * A crystal on a round stone, with a long point the way it sends light and a
+ * small dot for each other way it can turn. `dirs` is "down,right" and so on.
+ */
+const crystalSprite = (px, dirs, dir, lit) => sprite('crystal' + dirs + dir + lit, px, 2.2, 2.2, (g) => {
+  g.translate(1.1, 1.1);
+  oval(g, 0, 0, 0.52, 0.52, 0, '#97a583', 0.08);
+  oval(g, 0, 0, 0.4, 0.4, 0, '#5d6a52', 0.04);
+  for (const d of dirs.split(',')) {
+    if (d !== dir) oval(g, Math.cos(AIM[d]) * 0.66, Math.sin(AIM[d]) * 0.66, 0.09, 0.09, 0, '#cfe8e0', 0.045);
+  }
+  g.save();
+  g.rotate(AIM[dir]);
+  const shape = (points, fill, line) => {
+    g.beginPath();
+    for (const [x, y] of points) g.lineTo(x, y);
+    g.closePath();
+    g.fillStyle = fill; g.fill();
+    if (line) { g.lineWidth = line; g.strokeStyle = OUT; g.stroke(); }
+  };
+  const body = lit ? '#fff0a0' : '#9fe6f0';
+  shape([[-0.34, 0], [-0.14, -0.28], [0.34, -0.22], [0.9, 0], [0.34, 0.22], [-0.14, 0.28]], body, 0.07);
+  shape([[-0.14, -0.28], [0.34, -0.22], [0.9, 0], [0.1, -0.03]], lit ? '#fffdea' : '#e4fbff');
+  shape([[-0.34, 0], [0.1, -0.03], [0.9, 0], [0.34, 0.22], [-0.14, 0.28]], lit ? '#ffd23f' : '#5cbfd8');
+  g.restore();
+});
+
 const mistSprite = (px) => sprite('mist', px, 4, 1.4, (g) => {
   for (const [x, y, rx, ry, a] of [[1.2, 0.8, 1.2, 0.5, 0.2], [2.4, 0.65, 1.3, 0.55, 0.22], [3, 0.9, 0.95, 0.42, 0.18]]) {
     g.save();
@@ -348,7 +463,9 @@ function rock() {
   return _rock;
 }
 
-const DYNAMIC = new Set([BLOCK.AIR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_DOOR]);
+const DYNAMIC = new Set([
+  BLOCK.AIR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL,
+]);
 
 /** Carved mossy masonry behind everything that is open. */
 function backWall(g, room, open, rng) {
@@ -418,6 +535,39 @@ function sunbeams(g, room, rng) {
   g.restore();
 }
 
+/** The shaft of sun from a part, through a gap, to a bright pool on the floor. */
+function shaft(g, room) {
+  const part = room.parts.find(p => p.id === room.shaft.from);
+  const ax = part.x - room.x0 + 0.5;
+  const ay = part.y - room.y0 + 0.5;
+  const bx = room.shaft.x - room.x0;
+  const by = room.shaft.y - room.y0;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const [wide, alpha] of [[0.75, 0.14], [0.45, 0.14], [0.18, 0.12]]) {
+    g.fillStyle = `rgba(255,232,130,${alpha})`;
+    g.beginPath();
+    g.moveTo(ax - wide * 0.6, ay);
+    g.lineTo(ax + wide * 0.6, ay);
+    g.lineTo(bx + wide, by);
+    g.lineTo(bx - wide, by);
+    g.fill();
+  }
+  g.restore();
+}
+
+/** Where the shaft lands: drawn over the stones, so the floor itself is lit. */
+function pool(g, room) {
+  const x = room.shaft.x - room.x0;
+  const y = room.shaft.y - room.y0;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const [rx, ry, alpha] of [[1.1, 0.42, 0.22], [0.75, 0.26, 0.3], [0.42, 0.13, 0.4]]) {
+    oval(g, x, y, rx, ry, 0, `rgba(255,230,120,${alpha})`);
+  }
+  g.restore();
+}
+
 /** Paint the room, in tiles, its top left at (0, 0). */
 function paintRoom(g, world, room) {
   const rng = seededRng(room.x0 * 31 + room.w);
@@ -436,7 +586,9 @@ function paintRoom(g, world, room) {
   for (const c of open) g.rect(c.x - 0.01, c.y - 0.01, 1.02, 1.02);
   g.clip();
   backWall(g, room, open, rng);
-  sunbeams(g, room, rng);
+  // Where a shaft of light is the clue, it is the only one.
+  if (room.shaft) shaft(g, room);
+  else sunbeams(g, room, rng);
   // Stones stand out from the wall: shade under ceilings and beside walls.
   for (const { x, y } of open) {
     for (const [dx, dy, x0, y0, x1, y1] of [[0, -1, 0, 0, 0, 0.75], [-1, 0, 0, 0, 0.5, 0], [1, 0, 1, 0, 0.5, 0]]) {
@@ -564,6 +716,8 @@ function paintRoom(g, world, room) {
     }
   }
 
+  if (room.shaft) pool(g, room);
+
   // Leaves hanging from the ceilings: short, so none looks like something to climb.
   for (const { x, y } of open) {
     if (!isWall(x, y - 1) || !air(x, y) || rng() > 0.55) continue;
@@ -637,12 +791,14 @@ export function drawShrine(ctx, s) {
   ctx.drawImage(rock(), 0, 0, W, H);
   put(roomPicture(world, room, px), room.x0 - 1, room.y0 - 1, room.w + 2, room.h + 2);
 
-  // Mist lying in the pits.
-  if (room.pits.length) {
-    const xs = room.pits.map(q => q.x);
-    const lo = Math.min(...xs);
-    const hi = Math.max(...xs) + 1;
-    const y = room.pits[0].y;
+  // Mist lying in the pits, each run of columns on its own.
+  const runs = [];
+  for (const q of room.pits) {
+    const run = runs.at(-1);
+    if (run && q.x === run.hi && q.y === run.y) run.hi++;
+    else runs.push({ lo: q.x, hi: q.x + 1, y: q.y });
+  }
+  for (const { lo, hi, y } of runs) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(X(lo), Y(y - 2), (hi - lo) * ts, 3 * ts);
@@ -658,6 +814,46 @@ export function drawShrine(ctx, s) {
   const foot = room.exit.y + 1;
   if (engine.open) glow(ex + 0.5, foot - 1.2, 4.6, 0.55);
   put(doorSprite(px, engine.open), ex - 0.6, foot - 3, 2.2, 3);
+
+  // Gates, sliding up out of the way and dropping back.
+  for (const d of engine.doors) {
+    const opener = room.parts.find(q => q.opens === d.id);
+    const kind = opener?.type || 'button';
+    d.shown = still || d.shown == null ? +!d.open : d.shown + Math.max(-dt * 5, Math.min(dt * 5, +!d.open - d.shown));
+    if (d.shown > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(X(d.x - 0.2), Y(d.y - 1), 1.4 * ts, 2 * ts);
+      ctx.clip();
+      put(gateSprite(px, kind), d.x - 0.1, d.y - 1.05 - (1 - d.shown) * 2, 1.2, 2.1);
+      ctx.restore();
+    }
+    if (d.shown < 1) put(lintelSprite(px, kind), d.x - 0.1, d.y - 1.05, 1.2, 0.6);
+  }
+
+  for (const b of engine.buttons) put(plateSprite(px, pressed(engine, b, p)), b.x - 0.2, b.y + 0.22, 1.4, 0.8);
+
+  for (const b of engine.blocks) {
+    const k = still ? 1 : b.slid;
+    put(logSprite(px), b.from.x + (b.x - b.from.x) * k - 0.1, b.from.y + (b.y - b.from.y) * k - 0.1, 1.2, 1.2);
+  }
+
+  // The light a crystal sends on, whole, from its middle to where it ends.
+  for (const r of engine.rays) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const wob = still ? 1 : 1 + Math.sin(_clock * 4) * 0.08;
+    for (const [width, color] of [[0.4, 'rgba(255,200,60,0.28)'], [0.18, 'rgba(255,224,100,0.7)'], [0.06, '#fffbe2']]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * ts * wob;
+      ctx.beginPath();
+      ctx.moveTo(X(r.from.x), Y(r.from.y));
+      ctx.lineTo(X(r.to.x), Y(r.to.y));
+      ctx.stroke();
+    }
+    ctx.restore();
+    glow(r.to.x, r.to.y, 1.3, 0.7);
+  }
 
   // Plants, from the tiles, so what is seen is what can be stood on.
   for (const plant of engine.sprouts) {
@@ -686,14 +882,28 @@ export function drawShrine(ctx, s) {
     }
   }
 
-  // Sprouts, and a soft glow on those the staff can reach from here.
+  // Sprouts, flowers and crystals, with a soft glow on those the staff can reach.
   const eye = { x: p.x, y: p.y - 1.1 };
+  const reach = (at, own) => {
+    if (!engine.staff || !clearLine(world, eye, at, own)) return;
+    glow(at.x, at.y, 2.4, still ? 0.55 : 0.45 + Math.sin(_clock * 3) * 0.2, '255,240,150', 'can');
+  };
+  for (const c of engine.crystals) {
+    const at = { x: c.x + 0.5, y: c.y + 0.5 };
+    const lit = engine.lit.includes(c.id);
+    if (!lit) reach(at, [c]);
+    else glow(at.x, at.y, 2.6, 0.8);
+    put(crystalSprite(px, c.dirs.join(), crystalDir(engine, c), lit), c.x - 0.6, c.y - 0.6, 2.2, 2.2);
+  }
   for (const plant of engine.sprouts) {
-    const lit = engine.lit.includes(plant.id);
+    const lit = isOn(engine, plant.id);
     const at = sproutPoint(plant);
-    const can = engine.staff && !lit && clearLine(world, eye, at, plantCells(plant));
-    if (can) glow(at.x, at.y, 2.4, still ? 0.55 : 0.45 + Math.sin(_clock * 3) * 0.2, '255,240,150', 'can');
-    if (lit) glow(at.x, at.y, 2, 0.7);
+    if (!lit) reach(at, plantCells(plant));
+    else glow(at.x, at.y, plant.grows === 'flower' ? 2.8 : 2, 0.7);
+    if (plant.grows === 'flower') {
+      put(flowerSprite(px, lit), at.x - 1, at.y - 1, 2, 2);
+      continue;
+    }
     const from = plant.grows === 'root' && plant.dir === 'right' ? -1 : plant.grows === 'root' && plant.dir === 'left' ? 1 : 0;
     const sway = lit && !still ? Math.sin(_clock * 2 + plant.x) * 0.03 : 0;
     // A bud under a grown bridge would be walked through: it lies on top of it.
@@ -812,10 +1022,15 @@ function drawShrineHud(ctx, s, X, Y) {
     y += size + 16;
   };
   if (sh.banner > 0) line(`${sh.room + 1}. ${room.name}`, 16, sh.banner * 2);
-  if (sh.hint > 0) line((s.ui.showTouch ? 'Tap' : 'Click') + ' a sprout to light it', 15, sh.hint * 2);
+  if (sh.hint > 0) {
+    const tip = room.tip || 'Tap a sprout to light it';
+    line(s.ui.showTouch ? tip : tip.replace('Tap', 'Click').replace(' tap ', ' click '), 15, sh.hint * 2);
+  }
   if (sh.atEnd) {
     ctx.font = '800 14px system-ui';
-    const x = Math.max(96, Math.min(W - 96, X(room.exit.x + 0.5)));
+    // Clear of the jump button, under the right thumb on a wide screen.
+    const right = s.ui.showTouch && W > H ? 230 : 96;
+    const x = Math.max(96, Math.min(W - right, X(room.exit.x + 0.5)));
     drawPill(ctx, 'More rooms are coming', x, Y(room.exit.y - 3.2), 26, 184, 'rgba(6,14,10,0.82)', '#ffe9a0');
   }
 }
