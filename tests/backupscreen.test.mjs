@@ -3,6 +3,7 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { leaveWorld } from './lib/leave.mjs';
 import { GAME_NAME } from '../js/core/constants.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,7 +70,7 @@ async function makeWorld(page, name) {
 /** The Menu button ignores a second press within 350 ms, faster than a person. */
 async function menu(page) {
   await page.waitForTimeout(400);
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
 }
 const panelText = (page) => page.locator('#backupPanel .menu-card').innerText();
 const ready = (page) => page.waitForSelector('#backupPanel .backup-big');

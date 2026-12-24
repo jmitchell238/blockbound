@@ -163,7 +163,7 @@ await section('A finger that leaves where it began', async () => {
   await hand.down(1, await tile(2, 0));
   await hand.move(1, await middle(page, '#btnMenu'));
   await hand.up(1);
-  ok((await state()).playing, 'a finger from the world, lifted on Menu, stays in the world');
+  ok((await state()).playing && await page.evaluate(() => !window.__s().paused), 'a finger from the world, lifted on Menu, stays in the world and does not pause');
   await atRest('lifted on a button');
   await clean('lifting elsewhere');
 });
@@ -259,7 +259,7 @@ const pc = await game({ viewport: { width: 1000, height: 640 } });
       ok((await state()).mining, `held on the ground, he digs (then let go ${where})`);
       await at(await to());
       await mouseUp();
-      ok((await state()).playing, 'still in the world');
+      ok((await state()).playing && await page.evaluate(() => !window.__s().paused), 'still in the world, not paused');
       await atRest('let go ' + where);
     }
     await fresh();

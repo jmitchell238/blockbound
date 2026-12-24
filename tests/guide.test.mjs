@@ -158,9 +158,9 @@ ok(s.ui.awardsOpen, 'opens');
 s.input.pauseToggle = true; frames(1);
 ok(!s.ui.awardsOpen && !s.paused, 'Esc closes it');
 s.input.pauseToggle = true; frames(1);
-const pl = L.pauseLayout(C.W, C.H);
-ok(s.paused && !GC.pauseTap(...mid(pl.keep)), 'Keep playing is not Achievements');
-ok(GC.pauseTap(...mid(pl.awards)) && s.ui.awardsOpen && !s.paused, 'opened from the pause window');
+ok(s.paused, 'Esc again pauses');
+GC.openAwards();
+ok(s.ui.awardsOpen && !s.paused, 'opened from the pause window');
 
 console.log('Layout');
 const hits = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;

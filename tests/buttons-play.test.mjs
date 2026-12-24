@@ -7,6 +7,7 @@
 import { section, finish } from './lib/gamePage.mjs';
 import { start, arena, ok } from './lib/play.mjs';
 import { presser, tally, watchButtons } from './lib/buttons.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const count = tally();
 
@@ -68,7 +69,7 @@ await section('save and leave, and cheats and debug switched on', async () => {
   await fresh();
   await give('wool', 4);
   await get(() => { window.__m.save.setCheatsEnabled(true); window.__m.save.setDebugEnabled(true); });
-  await tap('#btnMenu');
+  await leaveWorld(tap);
   ok(await page.isVisible('#screenWorlds') && await get(() => !window.__s()), 'Menu saves and leaves');
   await tap('#btnPlayWorld');
   await page.waitForFunction(() => !!window.__s(), null, { polling: 30 });
@@ -450,17 +451,16 @@ await section('dying and coming back', async () => {
 // ------------------------------------------------------------------ pause, achievements, map
 
 const paused = () => get(() => !!window.__s().paused);
-const pauseRect = (part) => `() => { const m = window.__m; return m.lay.pauseLayout(m.C.W, m.C.H).${part}; }`;
 const pause = async () => { await page.keyboard.press('Escape'); await step(3); };
 
 await section('the pause window and Achievements', async () => {
   await fresh();
   await pause();
   ok(await paused(), 'Esc pauses');
-  await stage('canvas:pause:keep', pauseRect('keep'));
+  await tap('#btnPauseKeep');
   ok(!(await paused()), 'Keep playing plays on');
   await pause();
-  await stage('canvas:pause:awards', pauseRect('awards'));
+  await tap('#btnPauseAwards');
   ok(await ui('awardsOpen') && !(await paused()), 'Achievements opens');
   await step(3);
   if ((await drawn('awardsHit', 'scroll')).length) {
@@ -484,7 +484,7 @@ await section('the pause window and Achievements', async () => {
   await page.waitForSelector('#backupPanel .backup-big');
   await tap('#btnBackupClose');
   ok(!(await page.isVisible('#backupPanel')) && await paused(), 'and so does Back');
-  await stage('canvas:pause:keep', pauseRect('keep'));
+  await tap('#btnPauseKeep');
   await clean('pause');
 });
 
@@ -748,12 +748,12 @@ await section('the main windows on a phone', async () => {
   await p.page.keyboard.press('Escape');
   await p.t.step(3);
   await p.b.check('phone pause');
-  await p.b.stage('canvas:pause:awards', pauseRect('awards'));
+  await p.b.tap('#btnPauseAwards');
   await p.b.draw({ kind: 'close' });
   await p.b.stage('canvas:play:minimap', '() => window.__m.mapView.minimapTapRect(window.__m.C.W)', 5);
   await p.b.draw({ kind: 'close' });
   await pget(() => { window.__m.save.setCheatsEnabled(true); window.__m.save.setDebugEnabled(true); });
-  await p.b.tap('#btnMenu');
+  await leaveWorld(p.b.tap);
   await p.b.tap('#btnPlayWorld');
   await p.page.waitForFunction(() => !!window.__s(), null, { polling: 30 });
   await p.t.step(10);

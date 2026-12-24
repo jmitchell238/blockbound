@@ -4,6 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { leaveWorld } from './lib/leave.mjs';
 import { offlineState, percent } from '../js/systems/offline.js';
 import { deviceKind, HOME_STEPS, afterSteps } from '../js/systems/install.js';
 import { GAME_VERSION } from '../js/core/constants.js';
@@ -153,7 +154,7 @@ await section('Download fetches what is missing, asks to keep it, and leaves wor
     if (navigator.storage) navigator.storage.persist = async () => { window.__asked++; return false; };
   });
   await newWorld(page);
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.click('#btnWorldsBack');
   const worlds = await worldKeys(page);
   const files = assetsOf(server.dir).filter(f => f.startsWith('./js/content/'));

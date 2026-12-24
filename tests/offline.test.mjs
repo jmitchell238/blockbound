@@ -5,6 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { assetsOf, build, device, finish, newWorld, ok, playSavedWorld, saved, section, site, until, visit } from './lib/offlineSite.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const V = '9.0.001';
 const dir = build(V);
@@ -86,7 +87,7 @@ await section('a whole game is played, saved and found again with no connection'
     for (let k = 0; k < 40 && !(await placed()); k++) await page.waitForTimeout(50);
   }
   ok(await placed(), 'places a block offline');
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.waitForSelector('#screenWorlds:not(.hidden)');
   await page.close();
 
@@ -102,7 +103,7 @@ await section('everything the game asks for is in the saved list', async () => {
   const page = await visit(phone, server);
   await saved(page, server, V);
   await newWorld(page);
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.waitForSelector('#screenWorlds:not(.hidden)');
   const listed = new Set(assetsOf(dir).map(a => a.slice(2) || 'index.html'));
   const asked = [...new Set(phone.requests.map(u => new URL(u)))].filter(u => u.protocol.startsWith('http'));

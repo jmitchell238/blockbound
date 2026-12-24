@@ -6,6 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { assetsOf, build, cacheOf, device, finish, newWorld, ok, playSavedWorld, poll, running, saved, section, site, visit, worldKeys } from './lib/offlineSite.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const OLD = '1.9.178';
 const NEW = '9.0.001';
@@ -54,7 +55,7 @@ async function player(dir, version) {
   await saved(page, server, version);
   await seed(page, OTHERS);
   await newWorld(page);
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.waitForSelector('#screenWorlds:not(.hidden)');
   const worlds = await worldKeys(page);
   await page.close();
@@ -96,7 +97,7 @@ await section('updating from 1.9.178: the old worker leaves the new copy alone u
   });
   ok(status.version === OLD && status.complete, `it reports its own copy, complete (${JSON.stringify(status)})`);
   ok(await count(page, cacheOf(next)) === files && await count(page, cacheOf(old)) === files, 'and touches neither copy');
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.click('#btnWorldsBack');
   await running(page, NEW);
   await poll(page, v => caches.keys().then(k => !k.includes(v)), cacheOf(old));

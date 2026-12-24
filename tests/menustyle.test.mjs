@@ -3,6 +3,7 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { leaveWorld } from './lib/leave.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
@@ -118,7 +119,7 @@ await section('In a browser: typing, Esc, and button sizes', async () => {
     await page.keyboard.press('Escape');
     await page.waitForSelector('#blockSearch', { state: 'hidden' });
     ok(!(await state()).creative, 'second Esc closes the window');
-    await page.click('#btnMenu');
+    await leaveWorld(s => page.click(s));
     ok((await small()).length === 0, 'world list buttons are 44px');
     ok(errors.length === 0, 'no page errors ' + errors.join('; '));
   } finally {

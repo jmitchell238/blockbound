@@ -6,12 +6,13 @@
 import { section, finish } from './lib/gamePage.mjs';
 import { start, arena, ok } from './lib/play.mjs';
 import { presser, tally, watchButtons } from './lib/buttons.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const t = await start({ watch: watchButtons });
 const count = tally();
 const b = presser(t, count);
 const { page, step, clean } = t;
-const { tap, stage } = b;
+const { tap } = b;
 const get = (fn, arg) => page.evaluate(fn, arg);
 const toast = () => get(() => window.__s().ui.toast);
 const has = (id) => get((id) => window.__m.inv.countItem(window.__s().inv, id), id);
@@ -20,18 +21,17 @@ const give = (id, n) => get(([id, n]) => window.__m.inv.addItem(window.__s().inv
 const comes = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 15000, polling: 30 }).then(() => true, () => false);
 const fresh = async () => { await arena(page); await step(5); };
 const panelShut = (id) => get((id) => document.getElementById(id).classList.contains('hidden'), id);
-const pauseRect = (part) => `() => { const m = window.__m; return m.lay.pauseLayout(m.C.W, m.C.H).${part}; }`;
 const pause = async () => { await page.keyboard.press('Escape'); await step(3); };
 
 await get(async () => {
   const load = (p) => import('/js/' + p);
   Object.assign(window.__m, {
-    save: await load('save/save.js'), lay: await load('render/guideLayout.js'), ex: await load('interact/explored.js'),
+    save: await load('save/save.js'), ex: await load('interact/explored.js'),
   });
   window.__m.save.setDebugEnabled(true);
 });
 // Out and in again, so the Debug button is there.
-await tap('#btnMenu');
+await leaveWorld(tap);
 await tap('#btnPlayWorld');
 await page.waitForFunction(() => !!window.__s(), null, { polling: 30 });
 await step(10);
@@ -265,8 +265,16 @@ await section('the shrine: in, reset, leave', async () => {
   await step(10);
   await shutDebug();
   await pause();
-  await stage('canvas:pause:keep', pauseRect('keep'));
-  await tap('#btnMenu');
+  await tap('#btnPauseKeep');
+  await pause();
+  await tap('#btnPauseShrine');
+  ok(await get(() => !window.__s().shrine && !window.__s().paused), 'Leave the shrine, from the pause window');
+  await openDebug('shrines');
+  await tap(opt('enterShrine'));
+  await comes(() => !!window.__s().shrine);
+  await step(10);
+  await shutDebug();
+  await leaveWorld(tap);
   ok(await page.isVisible('#screenWorlds') && await get(() => !window.__s()), 'Menu out of a shrine saves and leaves');
   await clean('shrine');
 });

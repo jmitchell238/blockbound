@@ -20,7 +20,7 @@ import { spawnBurst, updateParticles } from '../particles/particles.js';
 import { save } from '../save/save.js';
 import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor, sfxHatch } from '../audio/audio.js';
 import { toast } from '../ui/toast.js';
-import { getSession, swapSession, _finishSession, clearLatchedInput } from '../session/GameController.js';
+import { getSession, swapSession, _finishSession, clearLatchedInput, pressPause } from '../session/GameController.js';
 import { SHRINES } from './shrines.js';
 import { BLOCK } from '../content/blocks.js';
 import { setTile } from '../world/index.js';
@@ -391,7 +391,7 @@ export function updateShrine(s, dt) {
   if (ui.toastT > 0) ui.toastT -= dt;
   if (input.pauseToggle) {
     input.pauseToggle = false;
-    s.paused = !s.paused;
+    pressPause();
   }
   if (s.paused) {
     clearLatchedInput(input);

@@ -341,7 +341,7 @@ export function playInPage(set) {
     }],
     [6, async function panel() {
       if (!playing()) return;
-      const id = one(['btnBag', 'btnCraft', 'btnCreative', 'btnFly', 'btnTurn', 'btnTouchAct', 'btnUndoLastBuild', 'cheatBtnmenu', 'btnDebugMenu', 'btnPauseBackup', 'btnLeaveShrine', 'btnResetRoom']);
+      const id = one(['btnBag', 'btnCraft', 'btnCreative', 'btnFly', 'btnTurn', 'btnTouchAct', 'btnUndoLastBuild', 'cheatBtnmenu', 'btnDebugMenu', 'btnPauseKeep', 'btnPauseAwards', 'btnPauseBackup', 'btnPauseShrine', 'btnPauseLeave', 'btnLeaveShrine', 'btnResetRoom']);
       const el = document.getElementById(id);
       if (!window.__buttons.hittable(el)) return;
       step(12); note_(`button ${id}`);
@@ -351,8 +351,7 @@ export function playInPage(set) {
       if (!playing()) return;
       const s = session(); if (window.__buttons.openWindow(s)) return;
       if (rand() < 0.5) { note_('tap the small map'); press('m'); release('m'); } else if (s.paused) {
-        const r = m.guide.pauseLayout(m.C.W, m.C.H).awards; const p = client(r.x + r.w / 2, r.y + r.h / 2);
-        note_('tap Achievements'); const f = down(p.x, p.y); up(f);
+        note_('tap Achievements'); click(document.getElementById('btnPauseAwards'));
       }
     }],
     [2, async function typing() {
@@ -447,9 +446,10 @@ export function playInPage(set) {
           const id = down(p.x, p.y); step(1); up(id);
           continue;
         }
-        if (s.paused) { const p = client(m.C.W / 2, m.C.H / 2); const id = down(p.x, p.y); step(1); up(id); continue; }
+        // Out: Menu, then Save and leave, in a shrine too.
+        if (s.paused) { click(document.getElementById('btnPauseLeave')); step(1); continue; }
         if (s.ui.travel) continue;
-        click(document.getElementById(s.shrine ? 'btnLeaveShrine' : 'btnMenu'));
+        click(document.getElementById('btnMenu'));
         continue;
       }
       const screen = shownScreen();
@@ -525,7 +525,9 @@ export function playInPage(set) {
     for (let i = 0; i < 6 && playing(); i++) {
       step(12);
       const btn = document.getElementById('btnMenu');
-      if (window.__buttons.hittable(btn)) click(btn);
+      const save = document.getElementById('btnPauseLeave');
+      if (window.__buttons.hittable(save)) click(save);
+      else if (!session().paused && window.__buttons.hittable(btn)) click(btn);
       else {
         const why = await goHome();
         if (why) return why;

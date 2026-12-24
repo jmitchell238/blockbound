@@ -3,6 +3,7 @@
  * in the middle of play, and without touching worlds or other apps of the site.
  */
 import { build, cacheOf, device, finish, newWorld, ok, playSavedWorld, poll, running, saved, section, site, visit, worldKeys } from './lib/offlineSite.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const OLD = '1.9.162';
 const A = '9.0.001';
@@ -40,7 +41,7 @@ async function player(dir, version) {
   // Added once the game is there: 1.9.162 cleared other apps as it was first saved.
   await hub(phone);
   await newWorld(page);
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.waitForSelector('#screenWorlds:not(.hidden)');
   const worlds = await worldKeys(page);
   await page.close();
@@ -125,7 +126,7 @@ await section('an update never reloads in the middle of play', async () => {
   await poll(page, v => caches.keys().then(k => !k.includes('blockden-' + v)), A);
   await page.evaluate(() => new Promise(r => setTimeout(r, 1000)));
   ok(await page.evaluate(() => window.__stillHere === true && !!window.__t.s), 'still playing the same page');
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.click('#btnWorldsBack');
   await running(page, B);
   ok(true, 'back at the title it restarts into the new release');

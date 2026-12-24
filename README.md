@@ -28,6 +28,7 @@ Not affiliated with Majic Jungle Software, Noodlecake or The Blockheads.
 | Craft | C | Craft |
 | Sort the backpack | R | Sort |
 | Close a window, pause | Esc (or P) | ✕, Menu |
+| Leave the world (saves) | Esc, then Save and leave | Menu, then Save and leave |
 | Map on / off, hide everything | M, F1 | Options |
 | Hotbar | 1–8 or wheel; middle-click picks a block | Tap a slot or slide along |
 | Zoom | Ctrl + wheel, or - / = | Pinch |

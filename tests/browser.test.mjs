@@ -10,6 +10,7 @@ import http from 'http';
 import { AsyncLocalStorage } from 'async_hooks';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { leaveWorld } from './lib/leave.mjs';
 import { computeBacking, MAX_PIXELS } from '../js/render/scale.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -208,7 +209,7 @@ scenario('Desktop: keyboard and mouse', async () => {
     ok(true, 'clicking places the selected block');
 
     // The menu button saves; reload is a cold start from storage.
-    await page.click('#btnMenu');
+    await leaveWorld(s => page.click(s));
     await page.waitForSelector('#screenWorlds:not(.hidden)');
     await page.reload();
     await hook(page);

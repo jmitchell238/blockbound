@@ -646,7 +646,7 @@ ok(gcSrc.includes("lastPtr !== 'mouse'"), 'showTouch follows the device last use
     'pause no longer toasts what the overlay already says');
   ok(!gcSrc5.includes("'Esc to resume · ☰ for menu'"),
     'pause subtitle is no longer keyboard-only');
-  ok(/Tap anywhere to keep playing/.test(gcSrc5),
+  ok(/Tap anywhere to keep playing/.test(fs.readFileSync(path.join(root, 'js/main.js'), 'utf8')),
     'pause subtitle names a touch action');
 
   const mainSrc5 = fs.readFileSync(path.join(root, 'js/main.js'), 'utf8');
@@ -975,7 +975,8 @@ console.log('\nAuto-jump');
 console.log('\nPause vs open panels');
 {
   const gc = fs.readFileSync(path.join(root, 'js/session/GameController.js'), 'utf8');
-  const pause = gc.slice(gc.indexOf('// Pause.'), gc.indexOf('// Zoom'));
+  const pause = gc.slice(gc.indexOf('export function pressPause'), gc.indexOf('/** Zoom'))
+    + gc.slice(gc.indexOf('if (input.pauseToggle)'), gc.indexOf('// Zoom'));
 
   ok(/closeOpenPanel\(ui\)/.test(pause), 'Esc closes an open panel instead of pausing over it');
   ok(/else s\.paused = !s\.paused/.test(pause), 'Esc still pauses when nothing is open');

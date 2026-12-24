@@ -1,5 +1,5 @@
 /**
- * Where the guide card, the achievement banner, the pause panel and the
+ * Where the guide card, the achievement banner, and the
  * Achievements window sit. Pure, so drawing, taps and tests read one set.
  */
 import { CHROME, chromeLayout } from './hudLayout.js';
@@ -41,19 +41,6 @@ export function guideLayout(W, H, ask) {
 export function bannerRect(W, H) {
   const w = Math.min(310, W - 16);
   return rect((W - w) / 2, W > H ? 58 : 90, w, 48);
-}
-
-export function pauseLayout(W, H) {
-  // Held upright, the Bag, Craft and Use buttons stand below the middle.
-  const top = W > H ? H / 2 - 125 : Math.max(56, H / 2 - 240);
-  const panel = rect(W / 2 - 160, top, 320, 250);
-  return {
-    panel,
-    keep: rect(panel.x + 40, panel.y + 54, panel.w - 80, 48),
-    awards: rect(panel.x + 40, panel.y + 112, panel.w - 80, 40),
-    // A real button is laid here (main.js), not drawn on the canvas.
-    backup: rect(panel.x + 40, panel.y + 162, panel.w - 80, 44),
-  };
 }
 
 export function awardsLayout(W, H, count) {

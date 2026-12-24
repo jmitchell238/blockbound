@@ -678,14 +678,39 @@ label.backup-world { cursor: pointer; }
 .backup-words small { font-size: 0.78rem; color: var(--muted); }
 /* Not display:none, so every browser will open the picker from it. */
 .backup-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-#stage .pause-backup {
+/*
+ * The Paused window, over the game. Only its buttons take the pointer: a press
+ * anywhere else goes through to the canvas, which plays on.
+ */
+.pause-screen {
   position: absolute;
+  inset: 0;
   z-index: 3;
-  margin: 0;
-  padding: 0;
-  line-height: 1.1;
-  font-size: calc(15 * var(--u, 1px));
+  display: grid;
+  place-items: center;
+  line-height: normal;
+  pointer-events: none;
 }
+.pause-card {
+  zoom: var(--card-zoom, 1);
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 24px));
+  padding: 10px 24px 8px;
+  /* The same panel as the other menus. */
+  background: #12301f;
+  border: 3px solid #081710;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px #3f7a54, 0 4px 0 rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+.pause-card h2 { margin: 0 0 2px; font-size: 1.6rem; color: var(--text); }
+.pause-card button {
+  min-height: 48px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  pointer-events: auto;
+}
+.pause-card p { margin: 10px 0 0; font-size: 0.8rem; font-weight: 600; color: #c4e6d2; }
 
 /* Edit world panel */
 .edit-card {
@@ -783,7 +808,7 @@ label.backup-world { cursor: pointer; }
 .play-chrome-layer.in-shrine .chrome-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom):not(#btnDebugMenu),
 .play-chrome-layer.in-shrine .touch-act-btn { display: none !important; }
 
-.play-chrome-layer.paused .icon-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom),
+.play-chrome-layer.paused .icon-btn:not(#btnMenu),
 .play-chrome-layer.paused .touch-act-btn,
 .play-chrome-layer.panel-open .icon-btn,
 .play-chrome-layer.panel-open .touch-act-btn {
@@ -906,6 +931,16 @@ label.backup-world { cursor: pointer; }
   pointer-events: none;
 }
 body.has-keys .play-chrome .key:not(:empty) { display: block; }
+
+/* Paused: Menu stays, held down, and a second press lets it up. */
+.play-chrome-layer.paused #btnMenu {
+  transform: translateY(calc(var(--btn) * 0.055));
+  filter: brightness(0.85);
+  box-shadow:
+    inset 0 0 0 max(3px, calc(var(--btn) * 0.055)) #ffe28a,
+    inset 0 3px 8px rgba(0, 0, 0, 0.35),
+    0 1px 0 2px #17120e;
+}
 
 .craft-btn { --rim: #b9ec84; --top: #7ccb52; --bottom: #3f8f33; --plate: #286326; --lip: #173d18; }
 .bag-btn { --rim: #edc78c; --top: #c99557; --bottom: #8b5a2f; --plate: #5f3b1e; --lip: #3a2312; }

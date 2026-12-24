@@ -4,6 +4,7 @@
  * panels and single creatures.
  */
 import { open, touchDevice, handFrames, ok, section, finish, SHOTS } from './lib/gamePage.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const { context, page, errors, go } = await open(touchDevice(640, 400), {
   before: (p) => p.addInitScript(handFrames),
@@ -328,7 +329,7 @@ await section('One broken thing does not stop the rest', async () => {
 
 /** Out to the world list and straight back in. */
 async function replay() {
-  await page.tap('#btnMenu');
+  await leaveWorld(async (s) => { await page.tap(s); await step(3); });
   await step(3);
   await go('#btnPlayWorld');
   for (let i = 0; i < 200 && !(await page.evaluate(() => document.body.classList.contains('is-playing') && !!window.__s())); i++) await step(1);

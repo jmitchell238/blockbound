@@ -1,5 +1,6 @@
 /** Screen buttons: where they are at every size, and what taps on them do, in Chrome. */
 import { SHOTS, touchDevice, open, until, frames, ok, section, finish } from './lib/gamePage.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 /** Every screen button shown at once, against each other and everything drawn. */
 function placement(page) {
@@ -181,7 +182,7 @@ await section('Taps on the buttons', async () => {
   ok(await page.isVisible('#prefabsPanel'), 'Build opens the builds list');
   await go('#btnClosePrefabs');
   await page.waitForTimeout(400);
-  await go('#btnMenu');
+  await leaveWorld(go);
   await page.waitForSelector('#screenWorlds:not(.hidden)');
   ok(errors.length === 0, `Menu leaves to the world list (${errors.join(' | ') || 'no errors'})`);
   await context.close();

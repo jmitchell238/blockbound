@@ -83,8 +83,7 @@ export function watchButtons() {
     if (s && document.body.classList.contains('is-playing')) {
       const win = openWindow(s);
       if (win) for (const h of s.ui[win[1]]) keys.push(canvasKey(win[0].replace('Open', ''), h));
-      else if (s.paused) keys.push('canvas:pause:keep', ...(s.shrine ? [] : ['canvas:pause:awards']));
-      else {
+      else if (!s.paused) {
         for (const h of s.ui.queueHit || []) keys.push(canvasKey('play', h));
         const g = s.ui.guideCard;
         if (g && !s.ui.hideHud) keys.push(...(g.ask ? ['canvas:guide:yes', 'canvas:guide:no'] : g.done ? [] : ['canvas:guide:close']));
@@ -115,10 +114,7 @@ export function watchButtons() {
       const close = s.ui[win[1]].find(h => h.kind === 'close');
       return close && onCanvas(close) ? null : win[0] + ': no close button to tap';
     }
-    if (s.paused) {
-      const C = window.__m.C;
-      return onCanvas({ x: C.W / 2 - 5, y: C.H / 2 - 5, w: 10, h: 10 }) ? null : 'paused: a tap would not reach the game';
-    }
+    if (s.paused) return need('#btnPauseKeep', 'paused');
     // The swirl between portals ends by itself; the portal test waits for that.
     if (s.ui.travel) return null;
     return need(s.shrine ? '#btnLeaveShrine' : '#btnMenu', 'playing');
@@ -202,7 +198,7 @@ export function presser(t, { seen, pressed, trouble } = tally()) {
     await step(frames);
     await check(at.key);
   };
-  /** A drawn button that is not in a list: the pause window, the tour card, the small map. */
+  /** A drawn button that is not in a list: the tour card, the small map. */
   const stage = async (key, rect, frames = 3) => {
     await later();
     await look();
@@ -222,9 +218,9 @@ export function presser(t, { seen, pressed, trouble } = tally()) {
   /** Which file presses a button written in index.html: 'menus', 'play' or 'tools'. */
   const written = (owner) => {
     const html = read('index.html');
-    const boxes = { playChrome: 'play', cheatPanel: 'play', prefabsPanel: 'play', signPanel: 'play', debugPanel: 'tools', shrinePanel: 'tools' };
+    const boxes = { playChrome: 'play', cheatPanel: 'play', prefabsPanel: 'play', signPanel: 'play', debugPanel: 'tools', shrinePanel: 'tools', pausePanel: 'play' };
     // Buttons that do not go with the box they are in.
-    const own = { btnPauseBackup: 'play', btnResetRoom: 'tools', btnLeaveShrine: 'tools', btnShrineHelp: 'tools' };
+    const own = { btnPauseShrine: 'tools', btnResetRoom: 'tools', btnLeaveShrine: 'tools', btnShrineHelp: 'tools' };
     const out = [];
     let box = '';
     for (const m of html.matchAll(/<div[^>]*\bid="(\w+)"|<button\b([^>]*)>/g)) {

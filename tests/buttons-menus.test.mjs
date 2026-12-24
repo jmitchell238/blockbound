@@ -6,6 +6,7 @@
 import { section, finish, hook } from './lib/gamePage.mjs';
 import { start, setup, ok } from './lib/play.mjs';
 import { presser, tally, watchButtons } from './lib/buttons.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const t = await start({ watch: watchButtons });
 const { page, context, step } = t;
@@ -37,7 +38,7 @@ const again = async () => {
 // ------------------------------------------------------------------ title and options
 
 await section('the title and How to Play', async () => {
-  await tap('#btnMenu');
+  await leaveWorld(tap);
   await tap('#btnWorldsBack');
   ok(await shown('#screenTitle'), 'Back from the world list is the title');
   await tap('#btnHow');
@@ -289,7 +290,7 @@ await section('characters: the dressing room', async () => {
 // ------------------------------------------------------------------ worlds
 
 const made = () => page.waitForFunction(() => window.__s() && document.body.classList.contains('is-playing'), null, { polling: 30 });
-const leave = async () => { await step(5); await tap('#btnMenu'); };
+const leave = async () => { await step(5); await leaveWorld(tap); };
 
 await section('making a world', async () => {
   await tap('#btnSingleplayer');
@@ -471,7 +472,7 @@ await section('the menus on a phone', async () => {
   const p = await start({ watch: watchButtons, width: 390, height: 844 });
   const c = presser(p, count);
   const up = (sel) => p.page.isVisible(sel);
-  await c.tap('#btnMenu');
+  await leaveWorld(c.tap);
   await c.tap('.world-card-edit');
   ok(await up('#screenEdit'), 'phone: edit');
   await c.tap('#btnEditBack');

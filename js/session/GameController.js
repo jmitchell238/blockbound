@@ -14,7 +14,6 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
-import { windowBox, button, words } from '../render/menus.js';
 import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
@@ -49,7 +48,7 @@ import { makeQueue, addJob, cancelJob, endQueue, stepQueue, ITEM_SECS } from '..
 import { seedKnown, learnFromInventory, unlockMessage, progress } from '../interact/unlocks.js';
 import { newGuide, startGuide, guideTick, currentStep, stepRecipe, guideHow, cap, DONE_SECS } from '../interact/guide.js';
 import { watchAwards, grantOwned } from '../interact/milestones.js';
-import { guideLayout, pauseLayout } from '../render/guideLayout.js';
+import { guideLayout } from '../render/guideLayout.js';
 import { SLOP, CARRY_HOLD_MS, swipeDown, swipeMove, swipeUp, swipeStep, swipeTick, stopSwipe } from '../ui/swipe.js';
 import { FAMILIES, familyOfItem } from '../content/families.js';
 import { isShelteredAir } from '../world/shelter.js';
@@ -465,6 +464,20 @@ export function debugDt(s, dt) {
   return d.hold ? 0 : d.slow ? dt * 0.25 : dt;
 }
 
+/**
+ * Esc, P and the Menu button. An open window is closed first: pausing on top of
+ * one hid it behind the overlay and stranded whatever was being carried in it.
+ */
+export function pressPause() {
+  const s = session;
+  if (!s) return;
+  const { ui } = s;
+  // No toast: the Paused window already says it, louder.
+  if (!s.shrine && (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen)) windowPart(s, () => closeOpenPanel(ui));
+  else s.paused = !s.paused;
+  if (s.paused && !s.shrine) saveSession(s);
+}
+
 /** Zoom — wheel (delta) or iPad pinch (absolute). */
 export function applyZoom({ input, ui, cam }) {
   if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
@@ -488,14 +501,9 @@ export function gameUpdate(dt) {
 
   if (ui.toastT > 0) ui.toastT -= dt;
 
-  // Pause. Esc closes an open panel first: pausing on top of one hid the panel
-  // behind the overlay and stranded whatever the player was carrying in it.
   if (input.pauseToggle) {
     input.pauseToggle = false;
-    // No toast: the full-screen overlay already says it, louder.
-    if (ui.creativeOpen || ui.bagOpen || ui.chestOpen || ui.craftOpen || ui.portalOpen || ui.folkOpen || ui.awardsOpen || ui.mapOpen) windowPart(s, () => closeOpenPanel(ui));
-    else s.paused = !s.paused;
-    if (s.paused) saveSession(s);
+    pressPause();
   }
   if (s.paused || ui.travel || menuOpen(ui)) stopFishing(s);
   // None over an open window.
@@ -2541,21 +2549,10 @@ export function gameRender(ctx) {
       checkStuck(s.ui);
     }
   }
+  // The Paused window itself is page buttons over this (main.js).
   if (s.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
-    // The same panel and button as the game windows. A tap anywhere resumes,
-    // so the button needs no hit box of its own.
-    const P = pauseLayout(W, H);
-    const panel = P.panel;
-    windowBox(ctx, panel);
-    words(ctx, 'Paused', W / 2, panel.y + 38, panel.w - 24, 26, '#f2fff7', 'center', 800);
-    button(ctx, P.keep, 'Keep playing', 'green', 18);
-    if (!s.shrine) button(ctx, P.awards, 'Achievements', 'slate', 15);
-    // Name something the player can actually do. Children on an iPad have no
-    // Esc key, and the old line offered nothing else.
-    words(ctx, s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing',
-      W / 2, panel.y + 230, panel.w - 24, 13, '#c4e6d2', 'center', 600);
   }
 }
 
@@ -3389,24 +3386,6 @@ function openAwardsNow() {
   session.ui.awardsScroll = 0;
   session.ui.awardsPress = null;
   session.paused = false;
-}
-
-/** A tap while paused. Returns true when it opened the Achievements window. */
-export function pauseTap(x, y) {
-  try {
-    return pauseTapNow(x, y);
-  } catch (err) {
-    caught('pause window', err);
-    return false;
-  }
-}
-
-function pauseTapNow(x, y) {
-  if (session && session.shrine) return false;
-  const r = pauseLayout(W, H).awards;
-  if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
-  openAwards();
-  return true;
 }
 
 /** A tap on the guide card. False leaves it to the world underneath. */

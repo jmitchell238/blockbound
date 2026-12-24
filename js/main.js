@@ -43,14 +43,13 @@ import {
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
 import {
-  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pauseTap, guideTap, mapTap,
+  enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pressPause, guideTap, mapTap,
   debugDt, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
   commitSignText, pendingSignEdit,
 } from './session/index.js';
 import { makeBackupPanel } from './ui/backupPanel.js';
 import { backedUpWhen } from './save/backup.js';
 import { worldForBackup, activeWorldId, sessionSaveText } from './save/save.js';
-import { pauseLayout } from './render/guideLayout.js';
 
 import { saveOnLeave } from './systems/autosave.js';
 
@@ -293,7 +292,7 @@ function setScreen(name) {
   screenName = name;
   if (backups) backups.close();
   if (offlinePanel && name !== 'offline') offlinePanel.close();
-  syncPauseBackup(null);
+  syncPauseWindow(null);
   const isPlay = name === 'play';
   document.body.classList.toggle('is-playing', isPlay);
   if (!isPlay) syncBlockSearch(null);
@@ -371,18 +370,51 @@ function syncHelpLight(session) {
   if (show) btn.classList.toggle('asked', sh.help.step > 0);
 }
 
-/** 'Back up this world' on the pause window, never in a shrine's room. */
-function syncPauseBackup(s) {
-  const btn = document.getElementById('btnPauseBackup');
-  const show = !!(screenName === 'play' && s && s.paused && !s.shrine && !s.noSave && !backups.isOpen && !wardrobe.isOpen);
-  btn.classList.toggle('hidden', !show);
-  if (!show) return;
-  const r = pauseLayout(W, H).backup;
-  const at = `left:${r.x / W * 100}%;top:${r.y / H * 100}%;width:${r.w / W * 100}%;height:${r.h / H * 100}%`;
-  if (btn.dataset.at !== at) {
-    btn.dataset.at = at;
-    btn.style.cssText = at;
+/**
+ * The Paused window: what Menu, Esc and P all open. Its buttons are page
+ * buttons; a press anywhere else reaches the canvas and plays on.
+ */
+function syncPauseWindow(s) {
+  const panel = document.getElementById('pausePanel');
+  const show = !!(screenName === 'play' && s && s.paused && !textPanelOpen() && !doorAsking() && !wardrobe.isOpen);
+  panel.classList.toggle('hidden', !show);
+  if (!show) {
+    // Or a hidden button goes on answering Space and Enter.
+    if (panel.contains(document.activeElement)) document.activeElement.blur();
+    return;
   }
+  const inside = !!s.shrine;
+  document.getElementById('btnPauseAwards').classList.toggle('hidden', inside);
+  document.getElementById('btnPauseBackup').classList.toggle('hidden', inside || !!s.noSave);
+  document.getElementById('btnPauseShrine').classList.toggle('hidden', !inside);
+  // A child on an iPad has no Esc key to be told about.
+  const hint = s.ui.showTouch ? 'Tap anywhere to keep playing' : 'Click or press Esc to keep playing';
+  const el = document.getElementById('pauseHint');
+  if (el.textContent !== hint) el.textContent = hint;
+}
+
+/** Save the world, put it away and show the list of worlds. */
+function leaveWorld() {
+  // Out of a shrine first, so the save is the real world's.
+  const inside = getSession();
+  safely('leaving the shrine', () => { if (inside && inside.shrine) inside.shrine.leave(); });
+  // Saved and put away. Left open behind the list, it was written over
+  // whichever world was picked there next.
+  safely('leaving the world', enterMenu);
+  showWorlds();
+}
+
+/** What Esc does to a page panel over the game. False when none is up. */
+function closeOverlay() {
+  const up = (id) => !document.getElementById(id).classList.contains('hidden');
+  if (doorAsking()) closeShrineDoor();
+  else if (menuPanelOpen()) closeMenuPanels();
+  else if (up('prefabsPanel')) {
+    closePrefabsPanel();
+    cancelPrefabPlacement();
+  } else if (up('signPanel')) closeSignPanel(null);
+  else return false;
+  return true;
 }
 
 /** The open world exactly as it is now, without saving over anything. */
@@ -1027,19 +1059,9 @@ function ensureListeners() {
     e.stopImmediatePropagation();
     toggleDebugMenu();
   }, true);
+  // Esc shuts a panel over the game, and goes no further.
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || screenName !== 'play' || !menuPanelOpen()) return;
-    closeMenuPanels();
-    e.stopImmediatePropagation();
-  }, true);
-
-  // Esc shuts the builds list too.
-  window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || screenName !== 'play') return;
-    const panel = document.getElementById('prefabsPanel');
-    if (!panel || panel.classList.contains('hidden')) return;
-    closePrefabsPanel();
-    cancelPrefabPlacement();
+    if (e.key !== 'Escape' || screenName !== 'play' || !closeOverlay()) return;
     e.stopImmediatePropagation();
   }, true);
 
@@ -1059,10 +1081,9 @@ function ensureListeners() {
   cv.addEventListener('pointerdown', e => {
     if (screenName !== 'play') return;
     const s = getSession();
-    // Paused: any tap resumes, except on the Achievements button.
+    // Paused: a press anywhere but the window's buttons plays on.
     if (s && s.paused) {
-      const at = eventToStage(e);
-      if (!pauseTap(at.x, at.y)) s.paused = false;
+      s.paused = false;
       e.preventDefault();
       e.stopPropagation();
       blockWorldInput();
@@ -1196,8 +1217,10 @@ function syncChromeForPanels(session) {
   const layer = document.getElementById('playChrome');
   if (layer) {
     layer.classList.toggle('panel-open', open);
-    // The pause window is drawn on the canvas, under these buttons.
-    layer.classList.toggle('paused', !!(session && session.paused));
+    // Only Menu stays over the Paused window, held down.
+    const paused = !!(session && session.paused);
+    layer.classList.toggle('paused', paused);
+    document.getElementById('btnMenu').setAttribute('aria-pressed', String(paused));
     const inside = !!(session && session.shrine);
     if (layer.classList.contains('in-shrine') !== inside) {
       layer.classList.toggle('in-shrine', inside);
@@ -1457,6 +1480,11 @@ function frameBody(now) {
       // The Cheats and Debug panels hold the game; Step still moves it one frame.
       const gdt = s ? debugDt(s, menuPanelOpen() || doorAsking() ? 0 : dt) : 0;
       if (s && !wardrobe.isOpen && gdt > 0) gameUpdate(gdt);
+      // Held by the debug menu, the game still answers Esc.
+      else if (s && s.dbg && s.dbg.hold && s.input.pauseToggle && !wardrobe.isOpen) {
+        s.input.pauseToggle = false;
+        pressPause();
+      }
     } catch (err) {
       if (caught('update', err) && s && s.ui) toast(s.ui, 'Something went wrong, but you can keep playing');
       if (s && !s.shrine) tickAutosave(s, dt);
@@ -1466,7 +1494,7 @@ function frameBody(now) {
     safely('turn button', () => syncTurnButton(s));
     safely('help light', () => syncHelpLight(s));
     safely('undo button', () => syncUndoBuildButton(s));
-    safely('backup button', () => syncPauseBackup(s));
+    safely('pause window', () => syncPauseWindow(s));
     inPanel('signPanel', syncSignPanel);
     try { syncChromeForPanels(s); } catch (err) {
       // Never leave the buttons, and with them Menu, hidden.
@@ -1494,7 +1522,7 @@ function frameBody(now) {
           ctx.textAlign = 'center';
           ctx.fillText('Something went wrong drawing', W / 2, H / 2 - 12);
           ctx.font = '600 14px system-ui';
-          ctx.fillText('Tap Menu (top left), then pick your world again', W / 2, H / 2 + 16);
+          ctx.fillText('Tap Menu (top left), then Save and leave', W / 2, H / 2 + 16);
         } catch (_) {}
       }
     }
@@ -1583,7 +1611,18 @@ function wireUI() {
   document.getElementById('btnEditBackup').addEventListener('click', () => {
     backups.backup(() => [storedWorld(editingWorldId)]);
   });
-  document.getElementById('btnPauseBackup').addEventListener('click', () => backups.backup(playingWorld));
+  const pausePanel = document.getElementById('pausePanel');
+  const paused = (id, act) => document.getElementById(id).addEventListener('click', () => {
+    const s = getSession();
+    if (s) act(s);
+  });
+  paused('btnPauseKeep', (s) => { s.paused = false; });
+  paused('btnPauseAwards', () => openAwards());
+  paused('btnPauseBackup', () => backups.backup(playingWorld));
+  paused('btnPauseShrine', (s) => { if (s.shrine) s.shrine.leave(); });
+  paused('btnPauseLeave', () => leaveWorld());
+  // A clicked button must not keep the focus, and with it Space and Enter.
+  pausePanel.addEventListener('mousedown', e => e.preventDefault());
   // Ahead of the game's keys, which would swallow these.
   window.addEventListener('keydown', e => {
     if (backups.isOpen) {
@@ -1592,7 +1631,7 @@ function wireUI() {
       backups.close();
     } else {
       const s = screenName === 'play' ? getSession() : null;
-      const onIt = document.activeElement?.id === 'btnPauseBackup' && (e.key === 'Enter' || e.key === ' ');
+      const onIt = pausePanel.contains(document.activeElement) && (e.key === 'Enter' || e.key === ' ');
       if (!s || !s.paused || !(e.key === 'Tab' || onIt)) return;
     }
     e.stopImmediatePropagation();
@@ -1795,14 +1834,12 @@ function wireUI() {
     s.ui.toastT = 1.6;
   }
 
+  // The same thing Esc does: shut what is open, or else open the Paused window.
   bindPlayChrome('btnMenu', () => {
-    // Out of a shrine first, so the save is the real world's.
-    const inside = getSession();
-    safely('leaving the shrine', () => { if (inside && inside.shrine) inside.shrine.leave(); });
-    // Saved and put away. Left open behind the list, it was written over
-    // whichever world was picked there next.
-    safely('leaving the world', enterMenu);
-    showWorlds();
+    const s = getSession();
+    // No game to pause: still the way out.
+    if (!s) return leaveWorld();
+    if (!closeOverlay() && !backups.isOpen && !wardrobe.isOpen) pressPause();
   });
   bindPlayChrome('btnResetRoom', () => {
     const s = getSession();
@@ -1816,11 +1853,6 @@ function wireUI() {
   bindPlayChrome('btnShrineHelp', () => {
     appInput.helpPressed = true;
   });
-  window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || screenName !== 'play' || !doorAsking()) return;
-    closeShrineDoor();
-    e.stopImmediatePropagation();
-  }, true);
   bindPlayChrome('btnCraft', () => {
     const s = getSession();
     if (!s) {

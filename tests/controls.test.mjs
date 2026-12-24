@@ -2,6 +2,7 @@
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { SHOTS, open, hook, until, frames, ui, ok, section, finish } from './lib/gamePage.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
@@ -200,7 +201,7 @@ await section('Keys in the game', async () => {
 
 await section('Options > Controls', async () => {
   const { context, page, errors } = await open({ viewport: { width: 640, height: 400 } });
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.click('#btnWorldsBack');
   await page.click('#btnOptions');
   await page.click('#btnKeys');
@@ -244,7 +245,7 @@ await section('Options > Controls', async () => {
   await page.keyboard.press('c');
   await frames(page);
   ok(await page.textContent('#btnBag .key') === 'C', 'the button shows the new letter');
-  await page.click('#btnMenu');
+  await leaveWorld(s => page.click(s));
   await page.click('#btnWorldsBack');
   await page.click('#btnOptions');
   await page.click('#btnKeys');

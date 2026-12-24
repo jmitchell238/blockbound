@@ -4,6 +4,7 @@
  */
 import { section, finish } from './lib/gamePage.mjs';
 import { start, setup, arena, ok } from './lib/play.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const t = await start();
 const { page, step, tapTile, tapSlot, press, button, run, clean } = t;
@@ -296,7 +297,7 @@ await section('what was done is still there next time', async () => {
   await animal('friend', 'redpanda', 3, { tame: true, name: 'Mochi' });
   await animal('woolly', 'sheep', -3, { tame: true });
   await give(2, 'wool', 7);
-  await button('#btnMenu', 3);
+  await leaveWorld(s => button(s, 3));
   ok(await page.isVisible('#screenWorlds') && await get(() => !window.__s()), 'the menu button saves and goes to the world list');
   await page.reload();
   await page.evaluate(async () => {

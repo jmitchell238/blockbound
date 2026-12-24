@@ -8,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { open, touchDevice, handFrames, ok, section, finish } from './lib/gamePage.mjs';
+import { leaveWorld } from './lib/leave.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(new URL('../' + rel, import.meta.url));
@@ -116,7 +117,7 @@ async function run(width, height, options) {
 
   await section(`${size} menus before and between worlds`, async () => {
     await check('the play screen', null);
-    await click('#btnMenu');
+    await leaveWorld(click);
     await check('world list', 'screenWorlds');
     await click('.world-card-edit');
     await check('edit world', 'screenEdit');
@@ -415,12 +416,7 @@ async function run(width, height, options) {
     await wait(() => !!document.querySelector('#backupPanel .backup-big'));
     await check('back up from the pause window', 'backupPanel');
     await click('#btnBackupClose');
-    await page.evaluate(async () => {
-      const { pauseLayout } = await import('/js/render/guideLayout.js');
-      const { W, H } = window.__m.C;
-      window.__s().ui.awardsHit = [{ kind: 'paused', ...pauseLayout(W, H).awards }];
-    });
-    await press('awardsHit', { kind: 'paused' });
+    await click('#btnPauseAwards');
     await check('awards', 'awardsOpen');
     await reset();
     await page.evaluate(async () => {
