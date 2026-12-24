@@ -6,7 +6,7 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, BLOCK_META, WOODS, LOG_OF, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
+import { BLOCK, WOODS, LOG_OF, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
 import { WALL, WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { paintEastWall } from './eastArt.js';
@@ -1482,8 +1482,4 @@ export function paintFace(id) {
     }
   }
   return c;
-}
-
-export function hasPainter(id) {
-  return !!BLOCK_META[id];
 }

@@ -7,7 +7,7 @@
  */
 import { BLOCK, BENCHES } from '../content/blocks.js';
 import { TOOLS, isTool } from '../content/tools.js';
-import { itemName, ingredientName } from '../content/items.js';
+import { ingredientName } from '../content/items.js';
 import { getTile, wrapDeltaX, wrapX } from '../world/index.js';
 import { bodySolid, blocksWay } from '../world/trees.js';
 import { addItem, canStack } from '../inventory/inventory.js';

@@ -353,7 +353,7 @@ await section('Inside: empty hands, nothing drains, no cheat, no dig or build', 
 });
 
 await section('Moving about, and a pit sends you back', async () => {
-  const s = await makeWorld('normal', 'tour');
+  await makeWorld('normal', 'tour');
   setMode('classic');
   S.enterShrine('forest', 1);
   const inside = GC.getSession();

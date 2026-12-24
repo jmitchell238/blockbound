@@ -11,7 +11,6 @@ const { makeMob } = await load('js/entities/mobs.js');
 const { isExplored, exploredOf } = await load('js/interact/explored.js');
 const { getRenderLight, getLight } = W;
 const { plant, cropStage } = await load('js/interact/farming.js');
-const { cropFor } = await load('js/content/crops.js').then(m => ({ cropFor: m.cropFor }));
 
 const s = await world('normal');
 const on = (...ids) => { Save.setCheatsEnabled(true); for (const id of ids) Save.setCheat(id, true); run(s, 0.05); };

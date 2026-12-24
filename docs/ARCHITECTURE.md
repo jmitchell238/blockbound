@@ -394,7 +394,16 @@ Actions runs it on every push and pull request, in three parts side by side
 | other `*.test.mjs` | one file per newer area (for example the hero and prop art) |
 
 Each file is plain Node with a small `ok(cond, msg)` helper and no framework.
-The one dev dependency is `playwright-core`, for the browser test.
+The dev dependencies are `playwright-core`, for the browser tests, and `eslint`
+with `globals`, for `npm run lint`.
+
+`npm run lint` (its own online job) looks only for bugs, above all a name used
+before its line or never defined; `imports.test.mjs` checks that every imported
+name exists. Online, each part runs its tests through `scripts/coverage.mjs`,
+and a last job joins them and fails below `scripts/coverage-floor.json`. To
+record the figures per file there, so a failure names what lost coverage,
+download a run's `coverage-part-*` artifacts into one folder and run
+`node scripts/coverage.mjs --merge=<folder> --write-floor` on the same commit.
 
 There are three kinds of check:
 

@@ -3,7 +3,7 @@
  * window that opens shut again.
  */
 import { section, finish } from './lib/gamePage.mjs';
-import { sweep, ok } from './lib/sweep.mjs';
+import { sweep } from './lib/sweep.mjs';
 import { blockList } from './lib/sweepBlocks.mjs';
 
 const t = await sweep();
@@ -14,7 +14,7 @@ await section('the list', async () => { list = await blockList(page); });
 
 await section('tapped and used', async () => {
   const got = await page.evaluate((ids) => {
-    const { blocks, B, safety } = window.__m;
+    const { blocks, safety } = window.__m;
     const s = window.__s();
     const bad = { open: [], shut: [], errors: [] };
     let opened = 0;

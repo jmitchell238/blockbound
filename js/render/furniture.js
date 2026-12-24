@@ -7,7 +7,7 @@
  * never darkened, because they are the light.
  */
 import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, isBed, footOf, STAINED } from '../content/blocks.js';
-import { WOOD, TONES, inTone } from './woodTones.js';
+import { WOOD, inTone } from './woodTones.js';
 import { CROP_PAINTERS } from './crops.js';
 import { DECOR_PAINTERS } from './decorArt.js';
 import { paintPortalFrame } from './portalArt.js';

@@ -153,7 +153,6 @@ console.log('Old saves');
 
 console.log('Rain, roofs and light');
 {
-  const world = room();
   const thin = IDS.filter(isThin);
   ok(thin.length === 10 && thin.every(id => !H.isRoofSolidId(id) && W.isLightTransparent(id)), 'furniture makes no roof or shade');
   ok(H.isRoofSolidId(BLOCK.RED_WOOL) && H.isRoofSolidId(BLOCK.RED_TILE) && H.isRoofSolidId(BLOCK.PILLAR), 'wool, tile and pillar do');

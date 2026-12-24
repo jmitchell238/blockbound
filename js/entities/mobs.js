@@ -1,10 +1,10 @@
 import { villageAt } from '../world/villages.js';
 import {
-  WORLD_H, SKY_LIMIT, GRAVITY, TILE, W, H,
+  WORLD_H, SKY_LIMIT, GRAVITY, TILE,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, isPlatform, isCrop, isFence, isGate, isThin, isGlass, isLeaves, isLog, oakOf } from '../content/blocks.js';
-import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
+import { TOOLS, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop, isDoorTileOpen } from '../world/index.js';
 import { bodySolid } from '../world/trees.js';

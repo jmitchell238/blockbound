@@ -5,7 +5,7 @@
  */
 import { load, ok, section, finish, world, run, release, arena, input, STEP, BLOCK, W, Save, GC } from './lib/arena.mjs';
 
-const { MOB, makeMob, spawnCritter, tryMeleeAttack, meleeCheck, hasLineOfSight } = await load('js/entities/mobs.js');
+const { MOB, makeMob, tryMeleeAttack, meleeCheck, hasLineOfSight } = await load('js/entities/mobs.js');
 const { makeAnimal, ANIMALS } = await load('js/entities/animals.js');
 const { TOOLS } = await load('js/content/tools.js');
 const { WALL_TYPES, wallKind } = await load('js/content/walls.js');
@@ -46,7 +46,7 @@ function fresh(weapon = 'hand', m = 'classic') {
 }
 /** `dx` along from his column, `up` rows above the floor's top row of stone. */
 const set = (dx, up, id) => W.setTile(s.world, X + dx, floor - up, id);
-const tile = (dx, up) => W.getTile(s.world, X + dx, floor - up);
+
 
 /** One of `kind`, its middle `dx` from the middle of his column, feet `feet` above the floor. */
 function put(kind, dx, feet = 0, more) {

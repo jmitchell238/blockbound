@@ -722,30 +722,6 @@ export function addImportedWorld({ meta, save: text, players = [] }) {
   return { ok: true, id };
 }
 
-/** Clear active payload without deleting meta (unused). */
-export function clearWorldSave() {
-  if (!activeWorldId) {
-    save.hasWorld = false;
-    save.world = null;
-    save.player = null;
-    save.inv = null;
-    save.ents = null;
-    return;
-  }
-  removeWorldPayload(activeWorldId);
-  const meta = getWorldMeta(activeWorldId);
-  if (meta) {
-    meta.hasData = false;
-    writeLibrary();
-  }
-  save._payload = emptyPayload();
-  save.world = null;
-  save.player = null;
-  save.inv = null;
-  save.ents = null;
-  save.hasWorld = false;
-}
-
 /** Which slot each world being played belongs to. */
 const slotOf = new WeakMap();
 

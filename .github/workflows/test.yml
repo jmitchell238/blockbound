@@ -8,6 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  # Bugs a browser would only meet when the line runs: names used too early or never defined.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -24,4 +37,37 @@ jobs:
           cache: npm
       - run: npm ci
       # The browser tests drive the Chrome already installed on the runner image.
-      - run: npm test -- --part=${{ matrix.part }}/3
+      # Runs this part's tests once, noting what code they ran (see scripts/coverage.mjs).
+      - run: node scripts/coverage.mjs --part=${{ matrix.part }}/3 --out="$RUNNER_TEMP/coverage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/coverage/part-*.json
+          retention-days: 3
+          # A second attempt of one part replaces what the first one left.
+          overwrite: true
+
+  # Fails when the three parts together run less than scripts/coverage-floor.json asks.
+  coverage:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-part-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/parts
+      - run: node scripts/coverage.mjs --merge="$RUNNER_TEMP/parts" --out="$RUNNER_TEMP/report"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-report
+          path: ${{ runner.temp }}/report
+          retention-days: 7
+          if-no-files-found: ignore
+          overwrite: true

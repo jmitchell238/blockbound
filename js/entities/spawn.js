@@ -10,7 +10,7 @@ import { blocksWay } from '../world/trees.js';
 import { isShaped, surfaceIn, bodyFits } from '../world/shapes.js';
 import { ANIMALS, makeAnimal } from './animals.js';
 import { MOB, makeMob } from './mobs.js';
-import { FISH, fits, makeFish } from './fish.js';
+import { fits, makeFish } from './fish.js';
 
 /** Hatched animals (not yet friends) a world keeps, and hatched mobs about at once. */
 export const HATCH_LIMIT = 40;

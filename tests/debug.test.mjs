@@ -1,5 +1,5 @@
 /** The debug menu: every option by its effect, and the safety copies. */
-import { load, ok, section, finish, disk, full, BLOCK, W, Save, GC, Inv, input, world, run, arena, release } from './lib/arena.mjs';
+import { load, ok, section, finish, disk, full, BLOCK, W, Save, GC, Inv, world, run, arena } from './lib/arena.mjs';
 
 const Copies = await load('js/save/copies.js');
 const WC = await load('js/session/worldCopies.js');

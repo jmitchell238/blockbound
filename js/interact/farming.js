@@ -62,11 +62,6 @@ export function cropStage(world, x, y) {
 
 export const isRipe = (world, x, y) => cropStage(world, x, y) === STAGES - 1;
 
-function clearCrop(world, x, y) {
-  setTile(world, x, y, BLOCK.AIR);
-  delete world.meta.crops[tileKey(x, y)];
-}
-
 /** What a picked ripe crop, plus `extra` of its own seed, comes to. */
 const yieldOf = (crop, extra) => crop.gives.map(([id, n]) => [id, id === crop.seed ? n + extra : n]);
 

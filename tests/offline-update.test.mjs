@@ -75,7 +75,7 @@ for (const [dir, version, label] of [[old, OLD, "today's worker (1.9.162)"], [a,
   });
 
   await section(`an interrupted update leaves the copy saved by ${label} working`, async () => {
-    const { phone, worlds } = await player(dir, version);
+    const { phone } = await player(dir, version);
     server.dir = b;
     server.fail.add('art/cover.jpg');
     server.log.length = 0;

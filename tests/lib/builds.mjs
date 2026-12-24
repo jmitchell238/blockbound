@@ -28,7 +28,6 @@ globalThis.localStorage ||= { getItem: k => store[k] ?? null, setItem: (k, v) =>
 
 const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
-const C = await load('js/core/constants.js');
 const B = await load('js/content/blocks.js');
 const { BLOCK, BLOCK_META, isDecor, isLog, isLeaves, isPlatform, isWalkThrough, isBed, oakOf } = B;
 const { PREFABS, getPrefab } = await load('js/content/prefabs.js');

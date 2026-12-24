@@ -5,9 +5,12 @@
   "description": "Blockheads-inspired 2D sandbox (ES modules)",
   "scripts": {
     "test": "node tests/all.mjs",
-    "test:unit": "node tests/all.mjs --unit"
+    "test:unit": "node tests/all.mjs --unit",
+    "lint": "eslint js scripts tests sw.js sw-bb.js eslint.config.js"
   },
   "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "playwright-core": "^1.66.1"
   }
 }

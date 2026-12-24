@@ -12,7 +12,7 @@ globalThis.Path2D ||= class { constructor() { return new Proxy(this, { get: (t, 
 
 const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
-const { BLOCK, isFence } = await load('js/content/blocks.js');
+const { BLOCK } = await load('js/content/blocks.js');
 const E = await load('js/entities/state.js');
 const A = await load('js/entities/animals.js');
 const R = await load('js/entities/riding.js');
@@ -243,7 +243,7 @@ console.log('\nthrough a portal in the game');
   const Po = await load('js/interact/portals.js');
   const In = await load('js/input/input.js');
   const s = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 123, input: In.makeInput() });
-  const { world, ui, input, player } = s;
+  const { world, ui, player } = s;
   const home = Po.listPortals(world)[0];
   const farX = W.wrapX(home.x + 700), farY = 20;
   const room = (top) => {

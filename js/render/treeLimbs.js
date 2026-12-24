@@ -82,7 +82,6 @@ export function findTrees(world, get, x0, y0, cols, rows) {
       while (up < REACH_UP && leaf(tx, ty - 1 - up)) up++;
       if (!up && lone && get(tx, ty - 1) === BLOCK.AIR) broken.add(cellKey(wx, ty));
 
-      let inside = 0;
       for (let y = ty; y <= bottom; y++) {
         const left = leaf(tx - 1, y);
         const right = leaf(tx + 1, y);

@@ -30,9 +30,9 @@ import {
   makePlayer, updatePlayer, playerAABB, tryPlace, findSpawn, isAttachableBlock,
 } from '../player/index.js';
 import {
-  makeInventory, addItem, removeItem, selectedSlot, selectHotbar,
+  makeInventory, addItem, selectedSlot, selectHotbar,
   syncEquippedTool, deserializeInv,
-  moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon, getHeldTool,
+  moveOrSwap, stowToBag, transferSlot, HOTBAR_SIZE, getMeleeWeapon,
   countItem, consumePlaced, wearSelectedTool, pickToHotbar, takeSelected,
 } from '../inventory/inventory.js';
 import {
@@ -69,7 +69,7 @@ import {
 import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/particles.js';
 import { makeInput, pollInput, tileAt } from '../input/input.js';
 import { isTurnable, isSlopeKind, autoLeft, turnPlaced } from '../interact/turn.js';
-import { renderWorld, skyColors } from '../render/index.js';
+import { renderWorld } from '../render/index.js';
 import {
   sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
 } from '../audio/audio.js';
@@ -99,7 +99,7 @@ import { updateWeather } from '../systems/weather.js';
 import { updateWorldServices, tickAutosave, saveSession, spillDecor } from '../systems/autosave.js';
 import { tickLiquids } from '../world/liquid.js';
 import {
-  applyKidsNav, setMoveTarget, clearMoveTarget, clearKidsQueue,
+  applyKidsNav, setMoveTarget, clearKidsQueue,
   queueMine, queuePlace, queueUse, kidsQueueMarkers,
 } from '../systems/nav.js';
 import { placePrefab, undoPrefab, liftClear, isBuilt } from '../world/prefab.js';
@@ -1592,7 +1592,7 @@ function stopFishing(s) {
 /** False when the tap was not about water. */
 function castAt(s, plan) {
   if (!plan) return false;
-  const { world, player, inv, ui, input } = s;
+  const { player, inv, ui, input } = s;
   if (!plan.ok) { toast(ui, plan.why); return true; }
   clearKidsQueue(input);
   input.moveTarget = null;
@@ -1893,7 +1893,7 @@ function rideDonkey(s, a) {
 }
 
 function animalTap(s, a) {
-  const { player, ui, input, inv, world } = s;
+  const { player, ui, inv, world } = s;
   const gentle = a.tame || animalVerb(a, inv, world.meta.clock) === 'Feed';
   if (!gentle) {
     // Hunting takes a weapon: a stray tap must not cost a child the sheep.
@@ -2158,7 +2158,7 @@ function boatTap(s, x, y) {
 
 /** Once a frame: ease the hop aboard, and launch once he has walked to the water. */
 function boatStep(s, dt) {
-  const { world, player, inv, ui, input } = s;
+  const { world, player, inv, ui } = s;
   const hop = player.boatHop;
   if (hop && ((hop.t += dt) >= BOAT_HOP_SEC || !player.inBoat)) player.boatHop = null;
   const goal = s.boatGoal;

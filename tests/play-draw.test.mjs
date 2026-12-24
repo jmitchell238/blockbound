@@ -35,7 +35,7 @@ await section('fish of every kind', async () => {
 
 await section('saplings of every wood and every crop, at every stage', async () => {
   const ids = await get(() => {
-    const { blocks, W } = window.__m;
+    const { blocks } = window.__m;
     window.__set(2, 0, window.__m.B.DIRT);
     const crops = ['CARROT_CROP', 'WHEAT_CROP', 'BERRY_CROP', 'PUMPKIN_CROP'].map(n => [n, window.__m.B[n]]);
     return [...crops, ...blocks.WOODS.map(w => [w + ' sapling', blocks.SAPLING_OF[w]])];

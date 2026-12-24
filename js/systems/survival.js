@@ -37,7 +37,7 @@ function prick(s, dt) {
 
 /** Hunger, energy, passive regen, death/respawn — scaled by difficulty. */
 export function updateSurvival(s, dt) {
-  const { world, player, ui } = s;
+  const { player, ui } = s;
   const diff = getDifficulty(s.difficultyId);
 
   // Creative / invincible: keep vitals topped up, no death

@@ -9,7 +9,7 @@ import { CROPS } from '../content/crops.js';
 import { VILLAGERS } from '../content/villagers.js';
 import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
-import { WORLD_H, SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
+import { SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
 import {
   EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves, faceLeft, wideBed,
 } from './eastVillage.js';

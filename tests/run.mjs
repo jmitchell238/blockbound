@@ -64,7 +64,7 @@ const tex = fs.readFileSync(path.join(root, 'js/textures/textures.js'), 'utf8');
 ok(tex.includes('loadTextures') && tex.includes('bakeCube'), 'texture loader + cube bake');
 const ren = fs.readFileSync(path.join(root, 'js/render/index.js'), 'utf8');
 ok(ren.includes('getCubeTex') || ren.includes('drawImage'), 'renderer uses images');
-ok(ren.includes('drawClouds') && ren.includes('blockAO'), 'clouds + AO');
+ok(ren.includes('drawClouds'), 'clouds');
 ok(!ren.includes('getSession'), 'render has no session coupling');
 
 const playerJs = fs.readFileSync(path.join(root, 'js/player/index.js'), 'utf8');
@@ -244,7 +244,6 @@ const surf = caveWorld.surface[cx];
 ok(surf > 5 && surf < BB.WORLD_H - 20, 'surface in reasonable band');
 
 // Clear a sky column at surface air → not sheltered
-const skyY = Math.max(SKY_LIMIT_SAFE(BB, surf - 3), 2);
 // ensure open to sky above surface air cell
 for (let y = 0; y <= surf; y++) {
   if (BB.getTile(caveWorld, cx, y) !== BB.BLOCK.AIR) BB.setTile(caveWorld, cx, y, BB.BLOCK.AIR);
@@ -396,9 +395,6 @@ ok(!renSrc.includes('🌧 Raining') && !renSrc.includes("'Explore'"), 'no weathe
 // Shelter module present
 ok(fs.existsSync(path.join(root, 'js/world/shelter.js')), 'shelter module exists');
 
-function SKY_LIMIT_SAFE(BB, y) {
-  return Math.max(BB.SKY_LIMIT || 2, y);
-}
 function hexToRgbTest(hex) {
   const n = parseInt(hex.slice(1), 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
@@ -1436,10 +1432,8 @@ console.log('\nPrefab tests');
   ok(BB.getTile(testWorld, ft.x, ft.y) === ft.id, 'placed tile matches returned id');
 
   // Test space doesn't overwrite
-  const before = BB.getTile(testWorld, 101, 40);
   const placed2 = PrefabLogic.placePrefab(testWorld, hut, 101, 40);
   ok(placed2.ok, 'second placement succeeds');
-  // A space in the pattern should leave an existing tile untouched (if it was hit by a space)
 
   // Test bedrock rejection
   BB.applyWorldSize(1024);
@@ -1922,7 +1916,7 @@ console.log('\nPrefab tests');
 // ── Big builds: castle and manor ─────────────────────────────────────────────
 {
   const Prefabs = await import(pathToFileURL(path.join(root, 'js/content/prefabs.js')).href);
-  const { BLOCK, BLOCK_META } = await import(pathToFileURL(path.join(root, 'js/content/blocks.js')).href);
+  const { BLOCK } = await import(pathToFileURL(path.join(root, 'js/content/blocks.js')).href);
   const Wld = await import(pathToFileURL(path.join(root, 'js/world/index.js')).href);
   const M = await import(pathToFileURL(path.join(root, 'js/interact/meta.js')).href);
   const PL = await import(pathToFileURL(path.join(root, 'js/world/prefab.js')).href);

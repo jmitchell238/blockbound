@@ -17,7 +17,7 @@ globalThis.window = globalThis;
 globalThis.Path2D ||= class { constructor() { return new Proxy(this, { get: (t, k) => t[k] || (() => {}) }); } };
 
 const W = await load('js/world/index.js');
-const { BLOCK, BLOCK_META, oakOf, isBed } = await load('js/content/blocks.js');
+const { BLOCK, BLOCK_META, oakOf } = await load('js/content/blocks.js');
 const T = await load('js/interact/turn.js');
 const M = await load('js/interact/meta.js');
 const In = await load('js/input/input.js');

@@ -5,7 +5,7 @@ const NOT_ITEMS = { hand: 'bare hands, never carried' };
 
 export async function itemList(page) {
   const got = await page.evaluate(async (named) => {
-    const { tools, items, diff, B } = window.__m;
+    const { tools, items, diff } = window.__m;
     const load = (p) => import('/js/' + p);
     const eggs = (await load('content/spawneggs.js')).SPAWN_EGG_IDS;
     const walls = (await load('content/walls.js')).WALL_ITEMS;

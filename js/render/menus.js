@@ -12,7 +12,7 @@ import { itemName, ingredientName } from '../content/items.js';
 import { CREATIVE_TABS, filterCatalog } from '../content/catalog.js';
 import { rarityOf } from '../content/rarity.js';
 import { creativeCatalog } from '../core/difficulty.js';
-import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countItem, countFor } from '../inventory/inventory.js';
+import { HOTBAR_SIZE, BAG_SIZE, bagUsed, countFor } from '../inventory/inventory.js';
 import { craftView, recipeFor, chestCount, materialBatches, canFit, missingFor } from '../interact/crafting.js';
 import { STATION_NAMES } from '../interact/stations.js';
 import { nextStep, shortName } from '../interact/unlocks.js';

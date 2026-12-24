@@ -1,9 +1,9 @@
 /** Crafting from the player's pockets plus nearby chests, and the recipe list behind the menu. Pure. */
-import { BLOCK, BENCHES, WOODS, benchLevel, oakOf } from '../content/blocks.js';
+import { BLOCK, BENCHES, WOODS, oakOf } from '../content/blocks.js';
 import { RECIPES, BENCH_UPGRADES } from '../content/recipes.js';
 import { TOOLS, isTool } from '../content/tools.js';
 import { getTile, setTile, wrapDeltaX, wrapX } from '../world/index.js';
-import { addItem, removeItem, countItem, countFor, removeFor, takes, takeOrder } from '../inventory/inventory.js';
+import { addItem, countFor, removeFor, takes, takeOrder } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
 import { recipeUnlocked, unlockedRecipes, familyOf } from './unlocks.js';

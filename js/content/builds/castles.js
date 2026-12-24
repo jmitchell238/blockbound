@@ -1,5 +1,5 @@
 /** Castles and towers. */
-import { BLOCK, WALL, inWood, entry } from './kit.js';
+import { BLOCK, WALL, entry } from './kit.js';
 
 const G = 'Castles & Towers';
 

@@ -30,10 +30,6 @@ export function wrapX(x) {
   return ((x % WORLD_W) + WORLD_W) % WORLD_W;
 }
 
-export function clampY(y) {
-  return Math.max(0, Math.min(WORLD_H - 1, y));
-}
-
 export function makeWorld(seed) {
   const tiles = new Uint16Array(WORLD_W * WORLD_H); // block ids
   const light = new Uint8Array(WORLD_W * WORLD_H);
@@ -170,13 +166,6 @@ export function isSolid(world, x, y) {
   return !!(m && m.solid);
 }
 
-/** Platforms only block from above (one-way). */
-export function blocksFromAbove(world, x, y) {
-  const t = getTile(world, x, y);
-  if (isPlatform(t)) return true;
-  return isSolid(world, x, y);
-}
-
 /**
  * Sand and snow fall only where something disturbed them.
  *
@@ -300,11 +289,6 @@ export function biomeNameAt(world, x) {
 export function isClimbable(world, x, y) {
   const t = getTile(world, x, y);
   return !!(BLOCK_META[t] && BLOCK_META[t].climb);
-}
-
-export function isHazard(world, x, y) {
-  const t = getTile(world, x, y);
-  return !!(BLOCK_META[t] && BLOCK_META[t].hazard);
 }
 
 /** Ground, ore, water and the molten floor, column by column from x0 to x1. */

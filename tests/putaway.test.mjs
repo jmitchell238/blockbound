@@ -19,7 +19,7 @@ globalThis.localStorage ||= {
   getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; },
 };
 
-const { BLOCK, BLOCK_META } = await load('js/content/blocks.js');
+const { BLOCK } = await load('js/content/blocks.js');
 const { isTool, TOOLS, TOOL_BLOCKS } = await load('js/content/tools.js');
 const I = await load('js/inventory/inventory.js');
 const Ops = await load('js/interact/bagOps.js');

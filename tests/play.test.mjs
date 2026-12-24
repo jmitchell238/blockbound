@@ -6,7 +6,7 @@ import { section, finish } from './lib/gamePage.mjs';
 import { start, setup, arena, ok } from './lib/play.mjs';
 
 const t = await start();
-const { page, step, tapTile, tapStage, tapSlot, press, button, run, clean } = t;
+const { page, step, tapTile, tapSlot, press, button, run, clean } = t;
 
 const get = (fn, arg) => page.evaluate(fn, arg);
 const toast = () => get(() => window.__s().ui.toast);

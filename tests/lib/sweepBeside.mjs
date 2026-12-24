@@ -1,5 +1,5 @@
 /** Half of the neighbour sweep, so the two halves run side by side. */
-import { section, finish } from './gamePage.mjs';
+import { section } from './gamePage.mjs';
 import { sweep } from './sweep.mjs';
 import { blockList } from './sweepBlocks.mjs';
 

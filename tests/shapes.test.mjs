@@ -120,7 +120,6 @@ function simulate(g, s, frames, { shapes = false, ride = false, watch } = {}) {
     p.onGround = true;
     g.R.mount(world, p, d);
   }
-  const home = [42, walker(g, world, 42).y + 1 - 0.99 | 0];
   const folk = [];
   for (const x of [50, 80]) folk.push({ kind: 'farmer', resident: { kind: 'farmer', sx: x, sy: FLOOR - 4 }, x: x + 0.5, y: Math.round(walker(g, world, x).y + 0.01), vx: 0, facing: 1, h: 1.55, w: 0.6, onGround: true, path: [], wait: 1 });
   const input = driver(s * 13 + 5);

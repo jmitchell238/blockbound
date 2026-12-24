@@ -15,8 +15,6 @@ export function unlockMilestone(meta, stats, ui, id) {
   return true;
 }
 
-export const earnedCount = (meta) => Object.keys(MILESTONES).filter(id => meta.milestones && meta.milestones[id]).length;
-
 /**
  * Things that can be read straight off the world. Also run once on load, with no
  * `ui`, so an old world is given what it has plainly done.

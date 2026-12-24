@@ -19,7 +19,6 @@ const { RECIPES } = await load('js/content/recipes.js');
 const { WALL, WALL_TYPES, WALL_ITEMS } = await load('js/content/walls.js');
 const I = await load('js/inventory/inventory.js');
 const U = await load('js/interact/unlocks.js');
-const M = await load('js/interact/meta.js');
 const St = await load('js/interact/stations.js');
 const Cr = await load('js/interact/crafting.js');
 const W = await load('js/interact/walls.js');

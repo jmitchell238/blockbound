@@ -8,7 +8,6 @@ import {
 import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset } from './core/worldSize.js';
 import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.js';
 import { randomSeed, parseSeed } from './core/seed.js';
-import { BLOCK } from './content/blocks.js';
 import {
   renderCheatSettings, openCheatPanel, closeCheatPanel, cheatPanelOpen, cheatPanelBack, setCheatHost, runCheat, pinButton, glyph,
 } from './ui/cheatPanel.js';
@@ -19,7 +18,7 @@ import { makeInput, bindInput } from './input/input.js';
 import { loadTextures } from './textures/textures.js';
 import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
-import { placeChrome, faceButton, setWord, syncKeyBadges, ICONS } from './ui/playChrome.js';
+import { placeChrome, faceButton, setWord, syncKeyBadges } from './ui/playChrome.js';
 import { CHROME } from './render/hudLayout.js';
 import { makeControlsPage } from './ui/controlsPage.js';
 import { actionFor } from './input/keys.js';

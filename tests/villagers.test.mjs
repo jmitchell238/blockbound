@@ -409,7 +409,6 @@ console.log('Counting the days');
     set: (o, k, v) => { if (k === 'font') font = v; else o[k] = v; return true; },
   });
   const draw = () => { said = []; drawFolkPanel(ctx, s.world, s.ui, s.inv); return said; };
-  const E = await load('js/content/eastFolk.js');
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const rectOf = (q) => ({ x: q.x, y: q.y - q.px * 0.8, w: q.w, h: q.px });
   const keep = s.ui.folkOpen;

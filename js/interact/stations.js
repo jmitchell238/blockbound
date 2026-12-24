@@ -1,8 +1,6 @@
 import { BLOCK, BENCHES, isDecor } from '../content/blocks.js';
-import { RECIPES } from '../content/recipes.js';
 import { familyOf } from './unlocks.js';
 import { isTool, isFood } from '../content/tools.js';
-import { countItem } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 
 export const CRAFT_TABS = [
@@ -32,17 +30,6 @@ export function stationAvailable(world, px, py, station) {
   return false;
 }
 
-export function availableRecipesAt(inv, world, px, py) {
-  return allRecipesForUi(world, px, py)
-    .filter(row => row.stationOk)
-    .map(row => row.recipe);
-}
-
-/** @deprecated alias — use availableRecipesAt */
-export function availableRecipes(inv, world, px, py) {
-  return availableRecipesAt(inv, world, px, py);
-}
-
 const HOME = ['workbench', 'furnace', 'chest', 'bed', 'soft_bed', 'gold_bed', 'campfire', 'torch', 'lantern', 'portal', 'house_sign', 'lamp_post', 'trampoline'];
 
 export function recipeTabId(r) {
@@ -52,27 +39,6 @@ export function recipeTabId(r) {
   if (isDecor(r.out[0])) return 'decor';
   if (isFood(r.out[0])) return 'food';
   return 'blocks';
-}
-
-export function allRecipesForUi(world, px, py) {
-  return RECIPES.filter(r => !r.hidden).map(r => (
-    { recipe: r, stationOk: stationAvailable(world, px, py, r.station) }
-  ));
-}
-
-export function recipesInTab(tabId, world, px, py) {
-  const all = allRecipesForUi(world, px, py);
-  if (tabId === 'all') return all;
-  return all.filter(row => recipeTabId(row.recipe) === tabId);
-}
-
-export function missingMaterials(inv, recipe) {
-  const miss = [];
-  for (const [id, n] of recipe.in) {
-    const have = countItem(inv, id);
-    if (have < n) miss.push({ id, need: n, have });
-  }
-  return miss;
 }
 
 export function stationHint(station) {

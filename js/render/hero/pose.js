@@ -479,7 +479,6 @@ export function samplePose(clip, phase, params = {}) {
     default:
       return P;
   }
-  return P;
 }
 
 /** Knees soak up a landing. t is 0..1 across the squash; k how hard it was. */

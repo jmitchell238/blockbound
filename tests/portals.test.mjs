@@ -31,7 +31,7 @@ const Pl = await load('js/player/index.js');
 const Pf = await load('js/world/prefab.js');
 const E = await load('js/entities/mobs.js');
 const L = await load('js/render/portalLayout.js');
-const { getPrefab, PREFABS } = await load('js/content/prefabs.js');
+const { PREFABS } = await load('js/content/prefabs.js');
 const { applyWorldSize } = await load('js/core/worldSize.js');
 
 /** An empty world with a stone floor at row 40. */

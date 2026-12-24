@@ -14,7 +14,7 @@ const T = await load('js/session/debugTools.js');
 const S = await load('js/core/worldSize.js');
 const E = await load('js/interact/explored.js');
 const { isLeaves, isLog, isGravityBlock, BLOCK_META } = await load('js/content/blocks.js');
-const { worldDataKey, WORLD_H, MAGMA_Y } = await load('js/core/constants.js');
+const { worldDataKey, MAGMA_Y } = await load('js/core/constants.js');
 
 const kept = new Map();
 let broken = null;
@@ -204,7 +204,6 @@ await section('The second opinion refuses what the rules forbid', async () => {
 
 const KEY = () => worldDataKey(Save.activeWorldId);
 const stored = () => disk[KEY()];
-const slot = () => kept.get(Save.activeWorldId + '|new');
 
 /** A saved world made with no additions, as though by an older version. */
 async function oldWorld(seed, { size = 'standard', recorded = false, change } = {}) {

@@ -22,7 +22,6 @@ globalThis.localStorage = {
 };
 
 const { BLOCK } = await load('js/content/blocks.js');
-const Wld = await load('js/world/index.js');
 const Save = await load('js/save/save.js');
 const GC = await load('js/session/GameController.js');
 const A = await load('js/systems/autosave.js');

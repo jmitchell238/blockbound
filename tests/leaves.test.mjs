@@ -21,7 +21,6 @@ const needOf = (r) => r.in.find(([id]) => id === LEAVES)[1];
 const empty = () => Inv.makeInventory();
 const tally = (slots) => slots.reduce((t, s) => { if (s) t[s.id] = (t[s.id] || 0) + s.count; return t; }, {});
 const carried = (inv) => tally(inv.hotbar.concat(inv.bag));
-const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** The other things a recipe takes, plenty of each, in the bag. */
 function others(inv, r) {

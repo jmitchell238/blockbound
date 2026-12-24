@@ -10,7 +10,6 @@ export {
   tryEat, tryEatBest, trySleep, duskReminder, tryBucket, tryMountBoat, tryDismountBoat, stowBoat,
 } from './use.js';
 export {
-  CRAFT_TABS, stationAvailable, availableRecipesAt, availableRecipes,
-  recipeTabId, allRecipesForUi, recipesInTab, missingMaterials, stationHint,
+  CRAFT_TABS, stationAvailable, recipeTabId, stationHint,
 } from './stations.js';
 export { unlockMilestone } from './milestones.js';

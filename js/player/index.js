@@ -5,7 +5,7 @@ import {
   COYOTE, JUMP_BUFFER, REACH, TILE,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, faced, isLog } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, isLog } from '../content/blocks.js';
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key, trunkGives, notePlacedLog } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';

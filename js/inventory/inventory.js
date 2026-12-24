@@ -261,16 +261,8 @@ export function bagUsed(inv) {
   return n;
 }
 
-export function bagFree(inv) {
-  return BAG_SIZE - bagUsed(inv);
-}
-
 export function stowToBag(inv, hotbarIndex) {
   return transferSlot(inv.hotbar, hotbarIndex, inv.bag);
-}
-
-export function takeFromBag(inv, bagIndex) {
-  return transferSlot(inv.bag, bagIndex, inv.hotbar);
 }
 
 export function serializeInv(inv) {
@@ -304,11 +296,6 @@ export function deserializeInv(data) {
   inv.selected = data.selected | 0;
   inv.tool = data.tool || 'hand';
   return inv;
-}
-
-/** @deprecated Prefer applyStarterKit from core/difficulty.js */
-export function starterKit(inv) {
-  addItem(inv, BLOCK.TORCH, 4);
 }
 
 /** 'pick', 'axe', 'shovel' or 'sword'. */

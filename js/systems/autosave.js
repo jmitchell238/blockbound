@@ -15,7 +15,7 @@ export function spillDecor(s, changed) {
 }
 
 export function updateWorldServices(s, dt) {
-  const { world, player, inv, stats, ents } = s;
+  const { world } = s;
 
   safely('particles', () => updateParticles(s.particles, dt));
   s.timeOfDay = (s.timeOfDay + dt * (s.timeRate ?? 1) / DAY_LEN) % 1;

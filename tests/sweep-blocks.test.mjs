@@ -4,7 +4,7 @@
  * doubled or left behind.
  */
 import { section, finish } from './lib/gamePage.mjs';
-import { sweep, ok } from './lib/sweep.mjs';
+import { sweep } from './lib/sweep.mjs';
 import { blockList } from './lib/sweepBlocks.mjs';
 
 const t = await sweep();
@@ -18,7 +18,7 @@ await section('the list', async () => {
 
 await section('put down and drawn, both ways of playing, and turned', async () => {
   const bad = await page.evaluate((ids) => {
-    const { W, turn, parts } = window.__m;
+    const { turn } = window.__m;
     const s = window.__s();
     const { tx, ty } = window.__target;
     const bad = { place: [], icon: [], draw: [], modes: [], turned: [], errors: [] };

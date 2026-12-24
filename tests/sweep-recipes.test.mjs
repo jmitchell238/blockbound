@@ -52,7 +52,7 @@ await section('the list', async () => {
 
 await section('made in the window, and not made when short', async () => {
   const got = await page.evaluate((named) => {
-    const { recipes, items, blocks, inv: I, tools, W, B, G, safety } = window.__m;
+    const { recipes, inv: I, tools, W, B, G } = window.__m;
     const s = window.__s();
     const at = window.__at;
     const bad = { made: [], exact: [], short: [], station: [], wood: [], errors: [] };

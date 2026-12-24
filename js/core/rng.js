@@ -17,17 +17,6 @@ export function hash2(x, y, seed) {
   return (n >>> 0) / 4294967296;
 }
 
-/** Value noise 1D for heightmap (smooth). */
-export function valueNoise1D(x, seed, scale) {
-  const sx = x / scale;
-  const i = Math.floor(sx);
-  const f = sx - i;
-  const u = f * f * (3 - 2 * f);
-  const a = hash2(i, 0, seed);
-  const b = hash2(i + 1, 0, seed);
-  return a * (1 - u) + b * u;
-}
-
 /** 2D value noise for caves. */
 export function valueNoise2D(x, y, seed, scale) {
   const sx = x / scale;

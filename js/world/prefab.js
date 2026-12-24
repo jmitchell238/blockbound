@@ -124,7 +124,6 @@ function recorder(world) {
   const write = (x, y, id, wall) => {
     x = wrapX(x);
     if (y < 0 || y >= WORLD_H - 1 || locked(x, y)) return false;
-    const key = tileKey(x, y);
     // Built over half a bed: the other half goes too, noted so Undo brings both back.
     const bed = bedPair(world, x, y);
     if (bed) {
@@ -299,7 +298,7 @@ export function placePrefab(world, prefab, tx, ty, opts) {
   const growDir = opts && opts.growDir;
   const site = siteFor(world, prefab, tx, ty, growDir);
   const bounds = prefabBounds(prefab, tx, site.ty, growDir);
-  const { x0, y0, w, h } = bounds;
+  const { x0, y0, h } = bounds;
   if (y0 < SKY_LIMIT) return { ok: false, reason: 'No room this high up. Try lower ground.' };
   if (y0 + h > WORLD_H - 3) return { ok: false, reason: 'No room this deep down. Try higher up.' };
 

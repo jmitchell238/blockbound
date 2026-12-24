@@ -2,7 +2,7 @@
  * A town: every house the same height downstairs with a sandstone pavement and
  * a lamp, so they stand well side by side, and each its own color and emblem.
  */
-import { BLOCK, WALL, inWood, entry } from './kit.js';
+import { BLOCK, WALL, entry } from './kit.js';
 
 const G = 'Town';
 const PAVE = BLOCK.SANDSTONE;

@@ -8,7 +8,6 @@ import { LINE, OUT, R, TAU, ell, headLine, headShape, paint } from './ink.js';
 export const MESSY = 0, NEAT = 1, CURLY = 2, CURLS = 3, LONG = 4, PONY = 5, BRAIDS = 6, BUN = 7, BUZZ = 8;
 export const SPIKY = 9, SWEEP = 10, SHAGGY = 11, MOHAWK = 12, AFRO = 13;
 export const BOB = 14, PIGTAILS = 15, SIDE_BRAID = 16, HALF_UP = 17, BUNS = 18, SHORT_CURLS = 19;
-const CURLED = [CURLY, CURLS, AFRO, SHORT_CURLS];
 
 /** Round blobs as one mass: stroked first, then filled over the inner lines. */
 function puffs(list, path = new Path2D()) {

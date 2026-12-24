@@ -2,7 +2,7 @@ import {
   W, H, TILE, WORLD_H, SURFACE_Y,
 } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { getDifficulty, creativeCatalog } from '../core/difficulty.js';
+import { getDifficulty } from '../core/difficulty.js';
 import { decorVariant } from './decorArt.js';
 import { drawRoundPad, padArtReady } from './pads.js';
 import {
@@ -12,15 +12,15 @@ import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isBedFoot, isWalkThrough, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
+import { isBed, isBedFoot, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
 import { ART } from './woodTones.js';
 import { findTrees, drawTreeWood, hangingLeaves, treeHash, REACH_X } from './treeLimbs.js';
 import { recipeKind } from '../content/recipes.js';
 import { cropStage } from '../interact/farming.js';
 import { drawRipeTwinkle, drawTufts } from './crops.js';
-import { FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
-import { itemName, isBlockItem, tileKey } from '../content/items.js';
+import { isTool, isWeapon, isArmour } from '../content/tools.js';
+import { tileKey } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
 } from './hudLayout.js';
@@ -29,18 +29,18 @@ import { rarityOf } from '../content/rarity.js';
 import { ORES } from '../content/materials.js';
 import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
-  wrapX, wrapDeltaX, getTile, getWall, getLight, getRenderLight, sampleLight, lightToBrightness, isSolid, bedPair,
+  wrapX, wrapDeltaX, getTile, getWall, getRenderLight, sampleLight, lightToBrightness, isSolid, bedPair,
 } from '../world/index.js';
 import {
-  isRoofSolidId, isCaveOpenTile, isShelteredAir, caveAirColor,
-  inferCaveWallId, caveWallColor, wallNoise2D, normalizeWallId,
+  isCaveOpenTile, isShelteredAir,
+  inferCaveWallId, caveWallColor, wallNoise2D,
 } from '../world/shelter.js';
 // re-export for tests / tooling
 export {
   isRoofSolidId, isCaveOpenTile, isShelteredAir, caveAirColor,
   inferCaveWallId, caveWallColor, wallNoise2D, normalizeWallId,
 } from '../world/shelter.js';
-import { textures, getCubeTex, getTileTex, getSoftTex, getItemIcon } from '../textures/textures.js';
+import { textures, getCubeTex, getTileTex, getItemIcon } from '../textures/textures.js';
 import { drawEntities, drawCreature } from '../entities/draw.js';
 import { drawFish, drawFishingLine } from '../entities/fishDraw.js';
 import { drawParticles } from '../particles/particles.js';
@@ -150,11 +150,6 @@ export function mixHex(a, b, t) {
   const A = hexToRgb(a);
   const B = hexToRgb(b);
   return rgbToHex(A.r + (B.r - A.r) * t, A.g + (B.g - A.g) * t, A.b + (B.b - A.b) * t);
-}
-
-export function shadeHex(hex, mul) {
-  const c = hexToRgb(hex);
-  return rgbToHex(c.r * mul, c.g * mul, c.b * mul);
 }
 
 export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particles, ents) {
@@ -606,16 +601,6 @@ export function drawKidsQueue(ctx, queue, cam, ts) {
   }
   ctx.restore();
   ctx.textBaseline = 'alphabetic';
-}
-
-/** Soft ambient occlusion — very light so it doesn't outline every tile. */
-export function blockAO(world, x, y) {
-  let s = 0;
-  if (isSolid(world, x - 1, y)) s += 0.012;
-  if (isSolid(world, x + 1, y)) s += 0.012;
-  if (isSolid(world, x, y - 1)) s += 0.01;
-  if (isSolid(world, x, y + 1)) s += 0.015;
-  return Math.min(0.05, s);
 }
 
 /**

@@ -19,7 +19,6 @@ globalThis.localStorage ||= {
 
 const W = await load('js/world/index.js');
 const S = await load('js/core/worldSize.js');
-const C = await load('js/core/constants.js');
 const { BLOCK, BLOCK_META, isPlatform, isLeaves, oakOf } = await load('js/content/blocks.js');
 const V = await load('js/world/villages.js');
 const H = await load('js/world/house.js');

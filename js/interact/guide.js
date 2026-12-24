@@ -1,5 +1,4 @@
 /** The first-day guide: what the steps are, when each is done and what to say. Pure. */
-import { BLOCK } from '../content/blocks.js';
 import { keyLabel } from '../input/keys.js';
 import { progress, TASKS } from './unlocks.js';
 

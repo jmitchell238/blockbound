@@ -45,7 +45,6 @@ const openDebug = async (tab) => {
   if (tab) await tap(`#debugTabs [data-tab="${tab}"]`, 1);
 };
 const opt = (id) => `#debugBody [data-opt="${id}"]`;
-const dbg = (fn, arg) => comes(fn, arg);
 const shutDebug = async () => { while (!(await panelShut('debugPanel'))) await tap('#btnDebugClose'); };
 
 await section('the debug menu', async () => {
