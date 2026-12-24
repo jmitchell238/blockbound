@@ -215,6 +215,25 @@ await section('Old Bramble, from the debug menu', async () => {
   await tap(opt('forestHeart'));
   ok(await comes(() => !window.__s().world.meta.milestones.keep_forest_heart), 'and takes it back');
   await shutDebug();
+  const was = await get(() => ({ x: window.__s().player.x, y: window.__s().player.y }));
+  await openDebug('shrines');
+  await tap(opt('gotoStone'));
+  ok(await comes(() => /Forest Stone/.test(window.__s().ui.toast)), 'Go to the Forest Stone goes there');
+  await get(() => { window.__s().world.meta.milestones.keep_forest_stone_found = 1; window.__s().player.x += 200; });
+  await openDebug('shrines');
+  await tap(opt('forgetStone'));
+  ok(await comes(() => !window.__s().world.meta.milestones.keep_forest_stone_found), 'Forget it was found forgets');
+  await shutDebug();
+  // Its window, with the Creative button.
+  await get(async (was) => {
+    const s = window.__s();
+    Object.assign(s.player, was);
+    s.ui.creative = true;
+    (await import('/js/ui/stoneDoor.js')).openStone(s);
+  }, was);
+  await tap('#btnShrineSkip');
+  ok(await comes(() => window.__s().world.meta.milestones.keep_forest_heart === 'dim'), 'Skip the fight gives the Forest Heart');
+  await get(() => { window.__s().ui.creative = false; delete window.__s().world.meta.milestones.keep_forest_heart; });
   await clean('Old Bramble');
 });
 

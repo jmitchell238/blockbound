@@ -3,7 +3,7 @@
  * zoomed far out, per few tiles. Unexplored is left clear. Pure: no DOM.
  */
 import { WORLD_H } from '../core/constants.js';
-import { BLOCK, BLOCK_META, PORTAL_CELLS, WOODS, TIMBER, LOG_OF } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, PORTAL_CELLS, STONE_CELLS, WOODS, TIMBER, LOG_OF } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { tileKey } from '../content/items.js';
@@ -49,6 +49,7 @@ const COLORS = (() => {
   set(0x3b3d46, BLOCK.BEDROCK);
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
+  for (let i = 0; i < STONE_CELLS; i++) set(0x9ad07a, BLOCK.FOREST_STONE + i);
   return c;
 })();
 

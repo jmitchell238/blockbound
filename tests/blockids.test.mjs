@@ -35,7 +35,7 @@ const { makeEntityState } = await load('js/entities/state.js');
 
 // Pretend blocks that exist only in this test. Cut to a byte they would be
 // 44 (a portal cell) and 220 (nothing at all).
-const ROCK = 300;
+const ROCK = 556;
 const LAMP = 1500;
 BLOCK_META[ROCK] = { name: 'Test Rock', solid: true, mine: 0.3, drops: ROCK, color: '#808080' };
 BLOCK_META[LAMP] = { name: 'Test Lamp', solid: false, mine: 0.2, drops: LAMP, color: '#ffcc44', light: 13 };

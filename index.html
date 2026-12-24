@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.182" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.183" />
   <script>
     (function () {
-      var BUILD = '1.9.182';
+      var BUILD = '1.9.183';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -208,6 +208,7 @@
   <link rel="modulepreload" href="js/interact/explored.js" />
   <link rel="modulepreload" href="js/interact/farming.js" />
   <link rel="modulepreload" href="js/interact/fishing.js" />
+  <link rel="modulepreload" href="js/interact/forestStone.js" />
   <link rel="modulepreload" href="js/interact/grapple.js" />
   <link rel="modulepreload" href="js/interact/guide.js" />
   <link rel="modulepreload" href="js/interact/hearts.js" />
@@ -276,6 +277,7 @@
   <link rel="modulepreload" href="js/render/shapeArt.js" />
   <link rel="modulepreload" href="js/render/sky.js" />
   <link rel="modulepreload" href="js/render/spawnEggArt.js" />
+  <link rel="modulepreload" href="js/render/stoneArt.js" />
   <link rel="modulepreload" href="js/render/tiles.js" />
   <link rel="modulepreload" href="js/render/titleScene.js" />
   <link rel="modulepreload" href="js/render/treeLimbs.js" />
@@ -313,6 +315,7 @@
   <link rel="modulepreload" href="js/ui/playChrome.js" />
   <link rel="modulepreload" href="js/ui/scrollHint.js" />
   <link rel="modulepreload" href="js/ui/shrineDoor.js" />
+  <link rel="modulepreload" href="js/ui/stoneDoor.js" />
   <link rel="modulepreload" href="js/ui/swipe.js" />
   <link rel="modulepreload" href="js/ui/toast.js" />
   <link rel="modulepreload" href="js/world/additions.js" />
@@ -390,6 +393,7 @@
           <li>Walk at a <b>one-block step</b> and you hop up on your own — no jump needed. Turn <b>Auto-jump</b> off in Options if you'd rather jump yourself.</li>
           <li>In <b>water</b> you swim: hold <b>JUMP / up</b> to rise, and let go to sink.</li>
           <li>Deep down, a hard <b>Magma</b> crust caps the molten <b>Lava</b>. Mine the crust and you fall in — you'll sink and burn, so swim straight back out. Pour <b>water</b> on lava to freeze it into <b>stone</b>, mine that, and work your way down to <b>bedrock</b>.</li>
+          <li><b>Forest Stone</b>: each world has one mossy standing stone, with a thin light over it at night. Touch it (tap it, or press F) when you are ready.</li>
           <li><b>Big map</b>: tap the small map (or press <b>M</b>) to see everywhere you have been. Drag to look around, pinch or <b>+</b> and <b>-</b> to zoom, <b>Me</b> to find yourself.</li>
           <li>Worlds <b>loop left/right</b>; the <b>sky</b> is the ceiling.</li>
           <li><b>Play</b> opens your world list — name worlds, pick a <b>seed</b>, difficulty, and size.</li>
@@ -676,8 +680,10 @@
           <h2 class="menu-title" id="shrineDoorTitle">Shrine</h2>
         </header>
         <div class="menu-body shrine-door">
+          <p id="shrineDoorWords" class="shrine-words hidden"></p>
           <button id="btnShrineGoOn" class="primary" type="button">Go on</button>
           <button id="btnShrineAgain" class="secondary" type="button">Start again</button>
+          <button id="btnShrineSkip" class="secondary hidden" type="button">Skip the fight</button>
         </div>
       </div>
     </div>
@@ -744,6 +750,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.182"></script>
+  <script type="module" src="js/main.js?v=1.9.183"></script>
 </body>
 </html>

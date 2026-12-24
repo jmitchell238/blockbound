@@ -14,7 +14,10 @@ import { getMeleeWeapon, selectedSlot, wearSelectedTool } from '../inventory/inv
 import { isTool } from '../content/tools.js';
 import { cutDamage, wearArmour } from '../interact/wear.js';
 import { giveForestHeart } from '../interact/keepsakes.js';
-import { wrapDeltaX } from '../world/index.js';
+import { wrapDeltaX, wrapX, getTile, getWall } from '../world/index.js';
+import { isBuilt } from '../world/prefab.js';
+import { isForestStone } from '../content/blocks.js';
+import { SKY_LIMIT } from '../core/constants.js';
 import { W, H } from '../core/constants.js';
 import { beep, sfxHurt } from '../audio/audio.js';
 import { spawnBurst } from '../particles/particles.js';
@@ -147,17 +150,50 @@ export function dismiss(s) {
 
 /** How far off it is put when called up, nearest first. */
 const AHEAD = [6, 5, 7, 4];
+/** Beside the stone, no farther than this from its middle. */
+const BESIDE_MAX = 9;
 
-/** Old Bramble wakes a few steps from him. `{ok, why}`. */
-export function wakeBramble(s, rng = Math.random) {
-  const { world, player } = s;
-  let at = null;
-  for (const side of [player.facing || 1, -(player.facing || 1)]) {
-    for (const d of AHEAD) {
-      at = at || spotNear(world, player.x + side * d, player.y, 0, 4);
+/** Anything somebody made in this column: a wall, or a block at or over `low`. */
+function madeAt(world, x, low) {
+  for (let y = SKY_LIMIT; y <= low; y++) {
+    if ((y > low - 5 && getWall(world, x, y)) || (!isForestStone(getTile(world, x, y)) && isBuilt(world, x, y))) return true;
+  }
+  return false;
+}
+
+/**
+ * A place for it beside `near` (the foot of the Forest Stone): out in the open,
+ * with nothing made between the two, over it, or under its feet. Or null.
+ */
+function spotBeside(world, near, first) {
+  for (const side of [first, -first]) {
+    for (let d = 2; d <= BESIDE_MAX + 1; d++) {
+      // Its body reaches a column past its middle: all of that must be clear.
+      if (madeAt(world, wrapX(Math.floor(near.x) + side * d), Math.floor(near.y))) break;
+      if (d < 4) continue;
+      const at = spotNear(world, near.x + side * (d - 1), near.y, 0, 4);
+      if (at && !madeAt(world, wrapX(Math.floor(at.x) + side), Math.floor(at.y))
+        && !madeAt(world, wrapX(Math.floor(at.x)), Math.floor(at.y))) return at;
     }
   }
-  at = at || spotNear(world, player.x, player.y, 10, 5);
+  return null;
+}
+
+/** Old Bramble wakes a few steps from him, or beside `near`. `{ok, why}`. */
+export function wakeBramble(s, rng = Math.random, near = null) {
+  const { world, player } = s;
+  let at = null;
+  if (near) {
+    at = spotBeside(world, near, Math.sign(wrapDeltaX(near.x, player.x)) || 1);
+    if (!at) return { ok: false, why: 'There is no room for Old Bramble by the stone' };
+  } else {
+    for (const side of [player.facing || 1, -(player.facing || 1)]) {
+      for (const d of AHEAD) {
+        at = at || spotNear(world, player.x + side * d, player.y, 0, 4);
+      }
+    }
+    at = at || spotNear(world, player.x, player.y, 10, 5);
+  }
   if (!at) return { ok: false, why: 'No room for it here. Try open ground' };
   const b = makeBramble(at, profileOf(s).hp);
   b.hostile = true;

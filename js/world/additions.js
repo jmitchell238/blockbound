@@ -13,7 +13,10 @@
  *       `art` is rows of characters, top first; `key` says which block each one
  *       is (a space leaves the cell alone). The lowest `sink` rows go into the
  *       ground. `biomes` limits the countries. A `must` site that found no room
- *       reads as null from siteSpot(), and its owner uses a fallback.
+ *       reads as null from siteSpot(), and its owner uses a fallback. It is
+ *       looked for again each time the world is opened, unless turned down.
+ *       With `stands` it stands on the ground (sink 0) and takes only air and
+ *       small plants; see placeStanding for `prefer`, `away` and `unique`.
  *
  * Ids are permanent: a world remembers them in meta.added as { n, at }.
  */
@@ -22,8 +25,21 @@ import { ORES } from '../content/materials.js';
 import { WORLD_H, MAGMA_Y } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { CELL, isExplored, unpackExplored } from '../interact/explored.js';
+import { getTile } from './index.js';
+import { isTreeTrunk } from './trees.js';
 
-export const ADDITIONS = [];
+const STONE_ART = ['abc', 'def', 'ghi'];
+
+export const ADDITIONS = [
+  {
+    id: 'forest-stone', kind: 'site', where: 'surface', must: true, stands: true, unique: true, sink: 0, count: 1,
+    art: STONE_ART,
+    key: Object.fromEntries([...STONE_ART.join('')].map((c, i) => [c, BLOCK.FOREST_STONE + i])),
+    // Forest and Autumn Forest; the other green lands; desert and snow only when there is nothing else.
+    prefer: [[0, 5], [3, 4, 6], [1, 2]],
+    away: 60,
+  },
+];
 
 /**
  * [columns, rows] kept clear round each kind of sign that someone was there.
@@ -36,8 +52,12 @@ export const MARGINS = {
   partly: { seen: [48, 24], made: [64, 32], openVein: [5, 5], openSite: [16, 5] },
 };
 
-export const missingAdditions = (meta, rows) => rows.filter(
-  r => !(meta.added && Object.prototype.hasOwnProperty.call(meta.added, r.id)));
+export const missingAdditions = (meta, rows) => rows.filter((r) => {
+  if (!(meta.added && Object.prototype.hasOwnProperty.call(meta.added, r.id))) return true;
+  const was = meta.added[r.id];
+  // A must row that found no room is tried again.
+  return !!r.must && was?.n === 0 && !was.no;
+});
 
 /** Top left corner of a placed site, or null when there was no room for it. */
 export const siteSpot = (world, id) => world.meta.added?.[id]?.at?.[0] || null;
@@ -172,6 +192,31 @@ function keepOut(world, saved, fresh) {
     for (const a of list || []) at(a.x, a.y);
   }
 
+  /**
+   * For a thing that stands on the ground and found nowhere untouched: ground
+   * he has seen may be used, but the whole margin is still kept from anything
+   * made. With no explored map in play, digging is told by the hole it left
+   * near the top (world making's caves start deeper), and built logs count.
+   */
+  const again = () => {
+    const near = made.slice();
+    for (let y = 0, i = 0; y < WORLD_H; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        const d = y - surface[x];
+        if (open[i] && d <= DUG) near[i] = 1;
+        else if (isLog(tiles[i]) && !grownLog(world, x, y)) near[i] = 1;
+      }
+    }
+    for (const key in meta.placedLogs || {}) {
+      const [x, y] = key.split(',').map(Number);
+      near[mod(x, w) + Math.max(0, Math.min(WORLD_H - 1, y)) * w] = 1;
+    }
+    const out = new Uint8Array(size);
+    spread(near, out, w, m.made);
+    if (!full) spread(open, out, w, m.openSite);
+    return out;
+  };
+
   const all = new Uint8Array(size);
   if (map) keepSeen(map, all, w, m.seen);
   spread(made, all, w, m.made);
@@ -183,7 +228,18 @@ function keepOut(world, saved, fresh) {
     site = all.slice();
     spread(open, site, w, m.openSite);
   }
-  return { full, vein, site };
+  return { full, vein, site, again };
+}
+
+/** How far below the ground an opening still counts as somebody's digging. */
+const DUG = 6;
+
+/** A log of a tree that grew: the shape of a trunk, with leaves at its head. */
+function grownLog(world, x, y) {
+  let top = y;
+  while (isLog(getTile(world, x, top - 1))) top--;
+  const crowned = [-1, 0, 1].some(dx => isLeaves(getTile(world, x + dx, top - 1)) || isLeaves(getTile(world, x + dx, top)));
+  return crowned && isTreeTrunk(world, x, y);
 }
 
 /** The same numbers for the same world and addition, whenever it is asked. */
@@ -320,6 +376,61 @@ function placeSite(world, row, rng, keep, full) {
 }
 
 /**
+ * A site that stands on the ground. `prefer` ranks the countries, the last rank
+ * being the last resort; within a rank it keeps `away` columns from the start
+ * when it can and is one of the nearest, so that it can be found. A `unique`
+ * one already in the tiles is only noted: an older copy of the game may have
+ * saved the world without its record.
+ */
+function placeStanding(world, row, rng, keep) {
+  const { w, tiles, surface, biome } = world;
+  const wide = row.art[0].length;
+  const high = row.art.length;
+  if (row.unique) {
+    const i = tiles.indexOf(row.key[row.art[0][0]]);
+    if (i >= 0) return { n: 1, at: [[i % w, Math.floor(i / w)]] };
+  }
+  const rank = (x) => {
+    const at = row.prefer.findIndex(list => list.includes(biome[x]));
+    return at < 0 ? row.prefer.length - 1 : at;
+  };
+  const look = (mask, bare) => {
+    const spots = [];
+    for (let x = 0; x < w; x++) {
+      const y0 = surface[x] - high + 1;
+      if (!fits(world, row, x, y0, mask)) continue;
+      // On ground he knows, not even a flower of his is taken.
+      if (bare && row.art.some((line, dy) => [...line].some((c, dx) => tiles[mod(x + dx, w) + (y0 + dy) * w] !== BLOCK.AIR))) continue;
+      const middle = mod(x + (wide >> 1), w);
+      const gap = Math.abs(middle - (w >> 1));
+      spots.push({ x, y0, rank: rank(middle), gap: Math.min(gap, w - gap) });
+    }
+    return spots;
+  };
+  const last = row.prefer.length - 1;
+  const first = look(keep.site, false);
+  let second = null;
+  const later = () => (second ||= look(keep.again(), true));
+  let pool = first.filter(s => s.rank < last);
+  if (!pool.length) pool = later().filter(s => s.rank < last);
+  if (!pool.length) pool = first.length ? first : later();
+  if (!pool.length) return { n: 0, at: [] };
+  const best = Math.min(...pool.map(s => s.rank));
+  pool = pool.filter(s => s.rank === best);
+  const far = pool.filter(s => s.gap > row.away);
+  if (far.length) pool = far;
+  const near = pool.reduce((n, s) => Math.min(n, s.gap), w);
+  pool = pool.filter(s => s.gap <= near + 100);
+  const { x, y0 } = pool[Math.floor(rng() * pool.length)];
+  row.art.forEach((line, dy) => {
+    for (let dx = 0; dx < line.length; dx++) {
+      if (line[dx] !== ' ') tiles[mod(x + dx, w) + (y0 + dy) * w] = row.key[line[dx]];
+    }
+  });
+  return { n: 1, at: [[x, y0]] };
+}
+
+/**
  * Put `rows` into the world's tiles and note them in meta.added. Returns
  * { id: { n, at? } }. Light is the caller's to redo.
  */
@@ -330,6 +441,7 @@ export function applyAdditions(world, rows, { saved, fresh } = {}) {
   for (const row of rows) {
     const rng = rngFor(world.seed, row.id);
     results[row.id] = row.kind === 'vein' ? placeVein(world, row, rng, keep.vein, precious)
+      : row.stands ? placeStanding(world, row, rng, keep)
       : placeSite(world, row, rng, keep.site, keep.full);
   }
   world.meta.added = { ...world.meta.added, ...results };

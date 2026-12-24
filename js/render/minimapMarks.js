@@ -7,6 +7,8 @@
  */
 import { wrapDeltaX } from '../world/index.js';
 import { isWholePortal } from '../interact/portals.js';
+import { stoneFound } from '../interact/keepsakes.js';
+import { stoneSpot } from '../interact/forestStone.js';
 
 /** Every kind of place, one row each: its picture and where the world keeps it. */
 export const MINI_KINDS = [
@@ -22,6 +24,14 @@ export const MINI_KINDS = [
     kind: 'village', fill: '#ff9a4a',
     shape: [[0, -5], [5.5, 0], [3.5, 0], [3.5, 4.5], [-3.5, 4.5], [-3.5, 0], [-5.5, 0]],
     find: (world) => (world.meta.villages || []).filter(v => v.found).map(v => ({ x: v.cx + 0.5, y: v.g - 7 })),
+  },
+  {
+    kind: 'stone', fill: '#9be07a',
+    shape: [[-4, 5], [-3.5, -2], [-1.5, -5], [1.5, -5], [3.5, -2], [4, 5]],
+    find: (world) => {
+      const at = stoneFound(world.meta) && stoneSpot(world);
+      return at ? [{ x: at.x + 1.5, y: at.y + 1.5 }] : [];
+    },
   },
 ];
 

@@ -107,7 +107,7 @@ function drawTalk(ctx, ui, inv, hits) {
   const trades = tradesOf(resident, open.day);
   const win = frame(ctx, ui, 108 + trades.length * (rowH + 8) + 6, resident.name ? resident.name + ' the ' + v.job : residentName(v.kind), hits);
   const lines = resident.wear != null ? EAST_LINES : v.lines;
-  const say = resident.bad != null ? 'My house needs ' + resident.need + '.' : lines[open.line % lines.length];
+  const say = resident.bad != null ? 'My house needs ' + resident.need + '.' : open.say || lines[open.line % lines.length];
   const bubble = { x: win.x + 12, y: win.y + 50, w: win.w - 24, h: 46 };
   box(ctx, bubble, 12, '#f2fff7');
   words(ctx, say, bubble.x + bubble.w / 2, bubble.y + 29, bubble.w - 20, 15, '#12301f', 'center', 700);

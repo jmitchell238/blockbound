@@ -6,6 +6,8 @@ import { WORLD_H } from '../core/constants.js';
 import { CHROME } from './hudLayout.js';
 import { villagerOf } from '../content/villagers.js';
 import { isWholePortal } from '../interact/portals.js';
+import { stoneFound } from '../interact/keepsakes.js';
+import { stoneSpot } from '../interact/forestStone.js';
 
 const rect = (x, y, w, h) => ({ x, y, w, h });
 const mod = (n, m) => ((n % m) + m) % m;
@@ -175,6 +177,8 @@ export function mapMarks(world, player, walkers) {
   for (const v of meta.villages || []) {
     if (v.found) out.push({ kind: 'village', x: v.cx + 0.5, y: v.g - 3, name: v.name });
   }
+  const stone = stoneFound(meta) && stoneSpot(world);
+  if (stone) out.push({ kind: 'stone', x: stone.x + 1.5, y: stone.y + 1.5, name: 'Forest Stone' });
   for (const r of (meta.villagers && meta.villagers.list) || []) {
     const w = (walkers || []).find(q => q.resident === r);
     out.push({

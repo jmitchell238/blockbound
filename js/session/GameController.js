@@ -1,7 +1,8 @@
 import { isArmour } from '../content/tools.js';
 import { putOn, takeOff, wrongPiece, cutDamage, wearArmour } from '../interact/wear.js';
 import { cleanLook } from '../interact/look.js';
-import { forestHeart } from '../interact/keepsakes.js';
+import { forestHeart, lightForestHeart, stoneFound, findStone } from '../interact/keepsakes.js';
+import { stoneHooks, stoneSpot, canSeeStone, stoneWords } from '../interact/forestStone.js';
 import { chosenLook } from '../save/characters.js';
 import { bodySolid, blocksWay, isPlacedLog, forgetPlacedLog } from '../world/trees.js';
 import { isShaped, feetInside } from '../world/shapes.js';
@@ -14,7 +15,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
-import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, oakOf, inWood, woodOf, isForestStone } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
@@ -24,7 +25,7 @@ import { WALL_TYPES, wallKind, isWallItem } from '../content/walls.js';
 import { planWallTap, applyWall, wallInReach } from '../interact/walls.js';
 import {
   generateWorldAsync, deserializeWorld, getTile, getWall, setTile, flushLight, scheduleGravityNear, bedPair,
-  wrapDeltaX, wrapX, isSolid, isClimbable,
+  wrapDeltaX, wrapX, isSolid, isClimbable, isFixed,
 } from '../world/index.js';
 import {
   makePlayer, updatePlayer, playerAABB, tryPlace, findSpawn, isAttachableBlock,
@@ -408,6 +409,9 @@ export async function enterPlay(continueSave, extra) {
     sanitizePlayerInWorld(session.world, session.player);
     snapCameraToPlayer(session);
     exploreStep(session);
+    // A Forest Shrine finished while the heart was still dim.
+    const woken = session.world.meta?.shrines?.forest?.done && forestHeart(session.world.meta) === 'dim'
+      && lightForestHeart(session.world.meta);
     // Local light around spawn so deep caves aren't pure black on load
     try {
       if (session.world) {
@@ -426,6 +430,7 @@ export async function enterPlay(continueSave, extra) {
     } else if (session.ui.creative) {
       toast(session.ui, 'Creative · flying · dig / place by tapping');
     }
+    if (woken) toast(session.ui, 'The Forest Heart shines!');
   }
   return session;
 }
@@ -915,7 +920,8 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
   }
   if (kidsNavResult && kidsNavResult.used) {
     const { tx, ty } = kidsNavResult.used;
-    if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
+    if (isForestStone(getTile(world, tx, ty))) touchStone(s);
+    else if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
     else if (!openPortalAt(s, tx, ty) && !openHouseAt(s, tx, ty)) handleUse(s, true);
   }
 
@@ -1150,6 +1156,8 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       // Handled: hatched (beside whatever is there), or he is on his way over.
     } else if (animal && animalTap(s, animal)) {
       // Handled: fed, gave something, or he is on his way over.
+    } else if (!mobAtTap && !animal && !player.inBoat && isForestStone(tid)) {
+      stoneTap(s, ptx, pty);
     } else if (!mobAtTap && !animal && !canInteractTap && slot && slot.id === ROD && !player.ride
         && castAt(s, planCast(world, player, ptx, pty))) {
       // Handled: cast, or told why not.
@@ -1215,9 +1223,10 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
           && BLOCK_META[tid].mine > 0 && BLOCK_META[tid].mine < 50) {
         // Stage dig on solid blocks (tap again to cancel). A tap never digs what
         // somebody built: that takes a hold.
-        const r = isBuilt(world, ptx, pty) && !mineQueued(input, ptx, pty)
+        const r = isFixed(world, ptx, pty) ? 'fixed' : isBuilt(world, ptx, pty) && !mineQueued(input, ptx, pty)
           ? 'built' : queueMine(input, world, ptx, pty);
-        if (r === 'built') {
+        if (r === 'fixed') toast(ui, 'The Forest Stone stands on this');
+        else if (r === 'built') {
           if (ui.turnTarget) toast(ui, 'Press Turn · hold it to dig it up');
           else if (!isTurnable(tid)) toast(ui, 'Hold it to dig it up');
         } else if (r === 'set') {
@@ -1344,6 +1353,7 @@ function promptStep(s) {
       else if (hit.kind === 'craft') label = 'Craft';
       else if (hit.kind === 'portal') label = 'Travel';
       else if (hit.kind === 'house') label = 'Check';
+      else if (hit.kind === 'foreststone') label = 'Touch';
       ui.touchAct = { kind: 'use', label };
     } else if (ripeNear(world, player)) {
       ui.touchAct = { kind: 'use', label: 'Pick' };
@@ -1400,6 +1410,7 @@ function promptStep(s) {
         : hit.kind === 'craft' ? 'F / Tap · Craft'
         : hit.kind === 'portal' ? 'F / Tap · Portal'
         : hit.kind === 'house' ? 'F / Tap · Check the house'
+        : hit.kind === 'foreststone' ? 'F / Tap · Touch the stone'
         : 'F / Tap · Use'));
   } else if (!touch && slot && isSpawnEgg(slot.id) && !ripeNear(world, player)) {
     ui.prompt = 'F / Tap · Hatch';
@@ -1704,6 +1715,10 @@ export function handleUse(s, tapped, want) {
     openHouseAt(s, hit.x, hit.y);
     return;
   }
+  if (hit && hit.kind === 'foreststone') {
+    touchStone(s);
+    return;
+  }
   if (hit && hit.kind === 'door') {
     const open = toggleDoor(world.meta, hit.x, hit.y);
     sfxDoor();
@@ -1865,6 +1880,25 @@ function doAnimal(s, a) {
   if (r.ok) sfxPickup();
   if (r.msg) toast(s.ui, r.msg);
   return true;
+}
+
+/** While the guardian is up, the stone only says so. */
+function touchStone(s) {
+  if (s.bramble?.fighting) toast(s.ui, 'Old Bramble is awake!');
+  else stoneHooks.touch?.(s);
+}
+
+/** A tap on the Forest Stone: touched when near, and in Kids mode a walk over first. */
+function stoneTap(s, tx, ty) {
+  const { world, player, input, ui } = s;
+  const spot = stoneSpot(world);
+  if (!spot) return;
+  if (Math.abs(wrapDeltaX(player.x, spot.x + 1.5)) <= 3 && Math.abs(player.y - 1 - (spot.y + 1.5)) <= 2.5) touchStone(s);
+  else if (ui.controlMode === 'kids') {
+    // To the foot of its middle, wherever on it the finger fell.
+    const r = queueUse(input, wrapX(spot.x + 1), spot.y + 2);
+    toast(ui, r === 'cancel' ? 'Canceled' : r === 'full' ? 'Too many jobs' : 'Will go to the stone');
+  } else toast(ui, 'Too far away');
 }
 
 /** A tap on an animal: at once when close, and in Kids mode a walk over first. */
@@ -2491,7 +2525,7 @@ function updateHotbar(s) {
     const { tx, ty } = input.pickTile;
     input.pickTile = null;
     const id = getTile(world, tx, ty);
-    if (!menu && id !== BLOCK.AIR) {
+    if (!menu && id !== BLOCK.AIR && !isForestStone(id)) {
       const drops = BLOCK_META[id] && BLOCK_META[id].drops;
       const item = isCrop(id) ? CROPS[id].seed
         : oakOf(id) === BLOCK.DOOR_TOP ? inWood(BLOCK.DOOR, woodOf(id)) : isBedFoot(id) ? headOf(id) : id === BLOCK.LAMP_TOP ? BLOCK.LAMP_POST : isPortal(id) ? BLOCK.PORTAL : id;
@@ -3155,6 +3189,11 @@ function tickFolk(s, dt) {
     }
   }
   s._morning = morning;
+  const stone = !stoneFound(meta) && stoneSpot(world);
+  if (stone && canSeeStone(stone, player)) {
+    findStone(meta);
+    toast(ui, 'You found the Forest Stone!');
+  }
   const news = tendHouses(world, s.folkTend, dt);
   if (news) toast(ui, news.text);
   syncWalkers(world, folk);
@@ -3191,11 +3230,13 @@ function openTalk(s, walker) {
   walker.facing = wrapDeltaX(walker.x, s.player.x) < 0 ? -1 : 1;
   s._said = (s._said | 0) + 1;
   closeWindows(ui);
+  // Now and then a villager tells of the stone.
+  const tale = s._said % 3 === 2 ? stoneWords(s.world, s.player) : null;
   ui.folkPress = null;
   ui.folkHit = [];
   ui.folkOpen = { type: 'talk', kind: walker.kind, resident: walker.resident, line: s._said,
     // The wares stay as they were when the chat opened.
-    day: s.world.meta.day || 0 };
+    day: s.world.meta.day || 0, say: tale };
 }
 
 function openHouseAt(s, x, y) {

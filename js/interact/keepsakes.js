@@ -42,10 +42,25 @@ export function takeForestHeart(meta) {
   if (meta.milestones) delete meta.milestones[FOREST_HEART];
 }
 
+/** Kept here for the same reason: he has been near enough to see the Forest Stone. */
+const STONE_FOUND = 'keep_forest_stone_found';
+
+export const stoneFound = (meta) => !!(meta && meta.milestones && meta.milestones[STONE_FOUND]);
+
+export function findStone(meta) {
+  if (!meta.milestones) meta.milestones = Object.create(null);
+  meta.milestones[STONE_FOUND] = 1;
+}
+
+export function forgetStone(meta) {
+  if (meta.milestones) delete meta.milestones[STONE_FOUND];
+}
+
 /** The milestones locked again, with what is kept left alone. */
 export function lockedMilestones(meta) {
   const out = Object.create(null);
-  const heart = meta.milestones && meta.milestones[FOREST_HEART];
-  if (heart) out[FOREST_HEART] = heart;
+  for (const key of [FOREST_HEART, STONE_FOUND]) {
+    if (meta.milestones && meta.milestones[key]) out[key] = meta.milestones[key];
+  }
   return out;
 }

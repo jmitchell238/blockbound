@@ -1,8 +1,8 @@
 /** Decoration rules: what holds a piece up, falling vines and plant pots. Pure. */
-import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves, oakOf, isBed, isBedFoot } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isPlatform, isThin, isWalkThrough, isLeaves, oakOf, isBed, isBedFoot, isForestStone } from '../content/blocks.js';
 import { SEED_ITEMS } from '../content/crops.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, setTile, isSolid, wrapX, wrapDeltaX, bedPair } from '../world/index.js';
+import { getTile, getWall, setTile, isSolid, wrapX, wrapDeltaX, bedPair, isFixed } from '../world/index.js';
 import { isShaped } from '../world/shapes.js';
 
 /** A vine hangs from a full block, a platform, leaves or more vine. */
@@ -108,7 +108,8 @@ export function dropUnsupported(world, changed) {
         queue.push({ x: bed.x, y }, { x: bed.fx, y });
         continue;
       }
-      if (!isThin(id) || oakOf(id) === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
+      // Fixed things never fall; trying would be refused, and tried for ever.
+      if (!isThin(id) || isForestStone(id) || isFixed(world, x, y) || oakOf(id) === BLOCK.HOUSE_SIGN || stillHeld(world, id, x, y)) continue;
       const items = BLOCK_META[id].drops != null ? [BLOCK_META[id].drops] : [];
       if (id === BLOCK.PLANT_POT && potItem(world, x, y)) {
         items.push(potItem(world, x, y));

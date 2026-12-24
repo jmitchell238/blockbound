@@ -131,6 +131,10 @@ export function drawMark(ctx, kind, x, y, facing = 1) {
     shape(ctx, at([[0, -8], [8, -1], [5, -1], [5, 7], [-5, 7], [-5, -1], [-8, -1]]), '#ff9a3a');
     ctx.fillStyle = '#5a2c10';
     ctx.fillRect(x - 1.5, y + 2, 3, 5);
+  } else if (kind === 'stone') {
+    shape(ctx, at([[-6, 8], [-5, -3], [-2, -8], [2, -8], [5, -3], [6, 8]]), '#9be07a');
+    ctx.fillStyle = '#2c4a22';
+    ctx.fillRect(x - 1.5, y - 2, 3, 5);
   } else if (kind === 'portal') {
     shape(ctx, at([[0, -8], [7, 0], [0, 8], [-7, 0]]), '#d766ff');
   } else if (kind === 'bed') {

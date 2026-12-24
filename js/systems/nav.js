@@ -7,7 +7,7 @@
  *
  * Queue is FIFO; character auto-walks, auto-jumps, then acts when in range.
  */
-import { isClimbable, wrapDeltaX, wrapX, getTile } from '../world/index.js';
+import { isClimbable, wrapDeltaX, wrapX, getTile, isFixed } from '../world/index.js';
 import { blocksWay, bodySolid } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
 import { BLOCK, BLOCK_META, isGate, oakOf } from '../content/blocks.js';
@@ -244,7 +244,7 @@ export function applyKidsNav(player, world, input, dt) {
     if (a.kind === 'mine') {
       const id = getTile(world, a.tx, a.ty);
       const meta = BLOCK_META[id];
-      if (!meta || meta.mine <= 0 || id === BLOCK.AIR || meta.mine >= 50) {
+      if (!meta || meta.mine <= 0 || id === BLOCK.AIR || meta.mine >= 50 || isFixed(world, a.tx, a.ty)) {
         q.shift();
         continue;
       }

@@ -172,7 +172,10 @@ the world was not recorded from its first day, `meta.tracked`); a spare copy of
 the save in its own slot; an independent check of every changed cell; and the
 new save written at once or not at all. `meta.added` says what a world has.
 Never loosen the margins to make something fit, and keep `tracked` true only
-while the explored map is complete.
+while the explored map is complete. The one exception is a site with `stands`
+(the Forest Stone): it takes only air above the ground, so when nowhere
+untouched is left it may go on explored ground, still a full margin from
+anything made (`keepOut().again`, checked separately in `additionsCheck.js`).
 
 ---
 

@@ -160,6 +160,8 @@ export function creativeCatalog() {
     ...Object.values(SAPLING_OF),
     BLOCK.SHRINE_WALL, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_LEAVES,
     BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL, BLOCK.SHRINE_LIFT,
+    // One in a world, where the world put it.
+    BLOCK.FOREST_STONE,
   ]);
   /** @type {Array<number|string>} */
   const out = [];

@@ -888,7 +888,8 @@ if (mine('dragon')) await section('Up the dragon’s back', () => {
 });
 
 // ── Real land ────────────────────────────────────────────────────────────────
-const base = W.generateWorld(4242);
+// Without the Forest Stone, which no build may cover (foreststone.test.mjs).
+const base = W.generateWorld(4242, null, []);
 base.meta.villages = [];
 const snapshot = (w) => ({ tiles: Uint8Array.from(w.tiles), walls: Uint8Array.from(w.walls), surface: Int16Array.from(w.surface), meta: JSON.stringify(M.serializeMeta(w.meta)) });
 const same = (a, b) => ['tiles', 'walls', 'surface'].filter(k => a[k].some((v, i) => v !== b[k][i])).concat(a.meta === b.meta ? [] : ['meta']);

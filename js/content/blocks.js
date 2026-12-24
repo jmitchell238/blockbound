@@ -129,6 +129,9 @@ export const BLOCK = {
 
   // Inside a shrine only, like 196-200.
   SHRINE_LOG: 291, SHRINE_CRYSTAL: 292, SHRINE_LIFT: 293,
+
+  // The Forest Stone, ids 294-302: see STONE_CELLS. Never carried.
+  FOREST_STONE: 294,
 };
 
 /**
@@ -453,6 +456,18 @@ for (const [id, name, color, more] of [
   [BLOCK.SHRINE_CRYSTAL, 'Shrine Crystal', '#9fe6f0', { solid: true }],
   [BLOCK.SHRINE_LIFT, 'Lifting Root', '#a9743f', { solid: true }],
 ]) BLOCK_META[id] = { name, color, mine: 99, drops: null, ...more };
+
+/**
+ * The Forest Stone is 3 wide and 3 tall and its cells are FOREST_STONE + 0..8,
+ * left to right, top row first. Walked past, never dug.
+ */
+export const STONE_CELLS = 9;
+for (let i = 0; i < STONE_CELLS; i++) {
+  BLOCK_META[BLOCK.FOREST_STONE + i] = {
+    name: 'Forest Stone', solid: false, thin: true, mine: 99, drops: null, color: '#7d9a64', interact: 'foreststone',
+  };
+}
+export const isForestStone = (id) => id >= BLOCK.FOREST_STONE && id < BLOCK.FOREST_STONE + STONE_CELLS;
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);
 /** Not a full block, so it never makes a roof or blocks light. */

@@ -42,7 +42,8 @@ import { setTurned } from '../interact/meta.js';
 import { ensureAutoCopy } from './worldCopies.js';
 import { enterShrine } from '../shrine/session.js';
 import { wakeBramble, dismiss as sendBramble } from '../entities/brambleFight.js';
-import { forestHeart, giveForestHeart, takeForestHeart, lockedMilestones } from '../interact/keepsakes.js';
+import { forestHeart, giveForestHeart, takeForestHeart, forgetStone, lockedMilestones } from '../interact/keepsakes.js';
+import { stoneSpot } from '../interact/forestStone.js';
 import { openShrineDoor } from '../ui/shrineDoor.js';
 import { getSession } from './GameController.js';
 import { moveTo, standSpot, setTimeOfDay, showAllMap, unlockAllRecipes } from './debugActions.js';
@@ -289,6 +290,14 @@ function goVillage(s) {
   return v ? arrive(s, standSpot(s.world, v.cx, v.g), 'At a village') : 'This world has no village';
 }
 RUN.gotoVillage = goVillage;
+RUN.gotoStone = (s) => {
+  const at = stoneSpot(s.world);
+  return at ? arrive(s, standSpot(s.world, at.x - 2, at.y + 2), 'By the Forest Stone') : 'This world has no Forest Stone';
+};
+RUN.forgetStone = (s) => {
+  forgetStone(s.world.meta);
+  return 'The Forest Stone is not found';
+};
 RUN.gotoDungeon = (s) => {
   const spots = Object.keys(s.world.meta.treasure || {}).map(k => k.split(',').map(Number));
   const at = nearest(s, spots, p => p[0]);
@@ -483,8 +492,12 @@ export function buildRow(s) {
   let built = 0;
   let noRoom = 0;
   const failed = [];
+  // None goes where the Forest Stone stands: the row steps past it.
+  const stone = stoneSpot(world);
   for (const prefab of PREFABS) {
     const w = prefabBounds(prefab, x, 0, 1).w;
+    const past = stone ? wrapDeltaX(x, stone.x) : null;
+    if (past != null && past < w + 4 && past > -7) x += past + 7;
     // A small world is not round enough for them all.
     if (x + w - start >= WORLD_W - 8) { noRoom++; continue; }
     const r = placePrefab(world, prefab, wrapX(x), world.surface[wrapX(x)] + 1, { growDir: 1 });

@@ -2142,7 +2142,8 @@ console.log('\nPrefab tests');
 
   const playerX = 400;
   for (const [label, tapX, dir] of [['right', 403, 1], ['left', 397, -1]]) {
-    const w = Wld.generateWorld(777);
+    // Without the Forest Stone, which no build may cover (foreststone.test.mjs).
+    const w = Wld.generateWorld(777, null, []);
     w.meta = M.makeWorldMeta();
     const res = PL.placePrefab(w, castle, tapX, w.surface[tapX] - 1, { growDir: dir });
     ok(res.ok, `a castle placed to the ${label} succeeds`);

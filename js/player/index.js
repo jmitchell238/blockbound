@@ -16,7 +16,7 @@ import { placePortal, portalProblem } from '../interact/portals.js';
 import { decorSupported, bedSpot } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
 import {
-  getTile, getWall, setTile, isSolid, isClimbable, wrapX, wrapDeltaX, waterTop, bedPair,
+  getTile, getWall, setTile, isSolid, isFixed, isClimbable, wrapX, wrapDeltaX, waterTop, bedPair,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
 import { STEP, isShaped, shapeTop, shapedNear, surfaceIn, bodyFits, easeStep } from '../world/shapes.js';
@@ -490,7 +490,7 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
       const id = getTile(world, tx, ty);
       const meta = BLOCK_META[id];
       // Creative can break almost anything except bedrock/magma
-      const mineable = meta && meta.mine > 0 && id !== BLOCK.AIR
+      const mineable = meta && meta.mine > 0 && id !== BLOCK.AIR && !isFixed(world, tx, ty)
         && (p.godMode ? meta.mine < 99 : meta.mine < 50);
       if (mineable) {
         // Keep a short minimum so dig animation always has a beat to read

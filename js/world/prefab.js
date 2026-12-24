@@ -7,10 +7,10 @@
  */
 import { WORLD_H, SKY_LIMIT } from '../core/constants.js';
 import {
-  BLOCK, BLOCK_META, isPortal, oakOf, isLeaves, isLog, isFlora, isGrassy, isBed, isBedFoot,
+  BLOCK, BLOCK_META, isPortal, oakOf, isLeaves, isLog, isFlora, isGrassy, isBed, isBedFoot, isForestStone,
 } from '../content/blocks.js';
 import { tileKey } from '../content/items.js';
-import { getTile, getWall, setTile, setWall, wrapX, markLightDirty, flushLight, bedPair } from './index.js';
+import { getTile, getWall, setTile, setWall, wrapX, markLightDirty, flushLight, bedPair, isFixed } from './index.js';
 import { isTreeTrunk, collectWood, NEIGHBOURS } from './trees.js';
 import { bodyFits } from './shapes.js';
 import { ORES } from '../content/materials.js';
@@ -118,8 +118,8 @@ function recorder(world) {
   const meta = world.meta;
   const locked = (x, y) => {
     const id = getTile(world, x, y);
-    // A portal or a chest is never built over.
-    return isPortal(id) || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.CHEST;
+    // A portal, a chest or the Forest Stone is never built over.
+    return isPortal(id) || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.CHEST || isFixed(world, x, y);
   };
   const write = (x, y, id, wall) => {
     x = wrapX(x);
@@ -290,6 +290,20 @@ function clearBox(world, rec, b, bottom) {
 }
 
 /**
+ * Would the Forest Stone be in the way? Leveling works whole columns, so for a
+ * build on the ground any row counts.
+ */
+function onStone(world, b, mode) {
+  for (let i = 0; i < b.w; i++) {
+    const x = wrapX(b.x0 + i);
+    const from = mode === 'land' ? SKY_LIMIT : Math.max(0, b.y0);
+    const to = mode === 'land' ? WORLD_H - 1 : b.y0 + b.h;
+    for (let y = from; y < to; y++) if (isForestStone(getTile(world, x, y))) return true;
+  }
+  return false;
+}
+
+/**
  * Put a build at the tapped tile.
  * Returns { ok, placed, undo, bounds, reason }; `placed` and `undo` pair up.
  */
@@ -301,6 +315,8 @@ export function placePrefab(world, prefab, tx, ty, opts) {
   const { x0, y0, h } = bounds;
   if (y0 < SKY_LIMIT) return { ok: false, reason: 'No room this high up. Try lower ground.' };
   if (y0 + h > WORLD_H - 3) return { ok: false, reason: 'No room this deep down. Try higher up.' };
+
+  if (onStone(world, bounds, site.mode)) return { ok: false, reason: 'The Forest Stone is there. Build a little to one side.' };
 
   const grid = prefab.grid;
   const rec = recorder(world);

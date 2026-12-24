@@ -27,6 +27,7 @@ export async function blockList(page) {
       'a growing crop, planted from seed': (id) => blocks.isCrop(id),
       'a portal\'s other cells': (id) => blocks.isPortal(id) && id !== B.PORTAL,
       'only in a shrine': (id) => (name[id] || '').startsWith('SHRINE_'),
+      'the Forest Stone': (id) => blocks.isForestStone(id),
     };
     const used = new Set();
     const lost = [];

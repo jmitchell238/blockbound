@@ -58,7 +58,9 @@ export function additionsFault(before, after, rows, results, saved) {
   const { added: had = {}, ...rest } = meta;
   const { added: has = {}, ...restAfter } = after.meta;
   if (JSON.stringify(rest) !== JSON.stringify(restAfter)) return 'something else in the world changed';
-  if (Object.keys(had).some(k => JSON.stringify(had[k]) !== JSON.stringify(has[k]))) return 'the record was rewritten';
+  // Only a must row that had found no room may be written over.
+  const retried = (k) => had[k]?.n === 0 && !had[k].no && rows.some(r => r.id === k && r.must);
+  if (Object.keys(had).some(k => !retried(k) && JSON.stringify(had[k]) !== JSON.stringify(has[k]))) return 'the record was rewritten';
 
   const changed = [];
   for (let i = 0; i < tiles.length; i++) if (tiles[i] !== after.tiles[i]) changed.push(i);
@@ -136,11 +138,58 @@ export function additionsFault(before, after, rows, results, saved) {
     for (const [x0, y0] of results[row.id]?.at || []) {
       row.art.forEach((line, dy) => {
         for (let dx = 0; dx < line.length; dx++) {
-          if (line[dx] !== ' ') sites.set(mod(x0 + dx, w) + (y0 + dy) * w, { id: row.key[line[dx]], cave: row.where === 'cave' });
+          if (line[dx] !== ' ') {
+            sites.set(mod(x0 + dx, w) + (y0 + dy) * w, { id: row.key[line[dx]], cave: row.where === 'cave', stands: !!row.stands });
+          }
         }
       });
     }
   }
+  // What stands on the ground stands on ground.
+  for (const row of rows) {
+    if (!row.stands) continue;
+    for (const [x0, y0] of results[row.id]?.at || []) {
+      for (let dx = 0; dx < row.art[0].length; dx++) {
+        const under = tiles[mod(x0 + dx, w) + (y0 + row.art.length) * w];
+        const x = mod(x0 + dx, w);
+        if (changed.includes(x + y0 * w) && !(isSoil[under] || under === BLOCK.STONE || under === BLOCK.SANDSTONE)) {
+          return 'a standing thing with no ground under it at ' + x + ',' + y0;
+        }
+      }
+    }
+  }
+
+  /**
+   * For what stands on ground he has seen, a look of its own for his digging
+   * and his logs: openings just under the ground, logs with no leaves at their
+   * head, and logs noted as put down.
+   */
+  let marked = null;
+  const dug = () => {
+    if (marked) return marked;
+    const marks = new Uint8Array(tiles.length);
+    for (let y = 0, i = 0; y < WORLD_H; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        if (openHere[i] && y - surface[x] <= 6) marks[i] = 1;
+        else if (isLog(tiles[i])) {
+          let top = y;
+          while (top > 0 && isLog(tiles[x + (top - 1) * w])) top--;
+          let leaf = false;
+          for (let up = 0; up <= 1 && up <= top; up++) {
+            for (let dx = -1; dx <= 1; dx++) leaf ||= isLeaves(tiles[mod(x + dx, w) + (top - up) * w]);
+          }
+          if (!leaf) marks[i] = 1;
+        }
+      }
+    }
+    for (const key in meta.placedLogs || {}) {
+      const [x, y] = key.split(',').map(Number);
+      marks[mod(x, w) + Math.max(0, Math.min(WORLD_H - 1, y)) * w] = 1;
+    }
+    marked = counter(w, marks);
+    return marked;
+  };
+
   const veins = rows.filter(r => r.kind === 'vein').map(r => r.block);
   const kept = [...KEPT, ...veins];
 
@@ -151,8 +200,13 @@ export function additionsFault(before, after, rows, results, saved) {
     const now = after.tiles[i];
     const here = `at ${x},${y}`;
     if (made(x, y, m.made)) return 'too near something made ' + here;
-    if (seen && seen(x, y, m.seen)) return 'too near ground he has seen ' + here;
     const site = sites.get(i);
+    const known = seen && seen(x, y, m.seen);
+    if (known && !(site && site.stands && site.id === now)) return 'too near ground he has seen ' + here;
+    if (site && site.stands && site.id === now) {
+      if (!(was === BLOCK.AIR || (!known && isFlora(was)))) return 'a standing thing over something it may not replace ' + here;
+      if (known && dug()(x, y, m.made)) return 'too near something dug or built ' + here;
+    }
     if (site && site.id === now) {
       if (!(was === BLOCK.AIR || isFlora(was) || SOIL.includes(was) || was === BLOCK.STONE || was === BLOCK.SANDSTONE)) {
         return 'a site over something it may not replace ' + here;

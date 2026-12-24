@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf, isForestStone, STONE_CELLS } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -70,11 +70,24 @@ export function getTile(world, x, y) {
   return world.tiles[idx(x, y)];
 }
 
+/** The Forest Stone, or the ground right under it: nothing changes either one. */
+export function isFixed(world, x, y) {
+  y = Math.floor(y);
+  if (y < 0 || y >= WORLD_H) return false;
+  const here = world.tiles[idx(x, y)];
+  if (isForestStone(here)) return true;
+  // Under one of its three bottom cells. A hole an older copy of the game left
+  // there can still be filled.
+  const above = y > 0 ? world.tiles[idx(x, y - 1)] - BLOCK.FOREST_STONE : -1;
+  return above >= STONE_CELLS - 3 && above < STONE_CELLS && !!BLOCK_META[here]?.solid;
+}
+
 export function setTile(world, x, y, id, opts) {
   y = Math.floor(y);
   if (y < 0 || y >= WORLD_H) return false;
   const i = idx(x, y);
   if (world.tiles[i] === BLOCK.BEDROCK && id !== BLOCK.BEDROCK) return false;
+  if (world.tiles[i] !== id && isFixed(world, x, y)) return false;
   // The magma slab used to be write-protected below MAGMA_Y, which made it a
   // permanent floor. It is a liquid now: it reflows into anything you clear, so
   // the slab defends itself without a special case, and quenching it with water
@@ -217,7 +230,7 @@ export function tickGravity(world, vacated) {
     const x = c % WORLD_W;
     const y = Math.floor(c / WORLD_W);
     const id = getTile(world, x, y);
-    if (!isGravityBlock(id)) continue;
+    if (!isGravityBlock(id) || isFixed(world, x, y)) continue;
     const below = getTile(world, x, y + 1);
     if (below !== BLOCK.AIR && below !== BLOCK.WATER) continue;
 
@@ -259,7 +272,7 @@ export function tickGravityNear(world, cx, cy, radius) {
     for (let dx = -radius; dx <= radius; dx++) {
       const x = wrapX(Math.floor(cx) + dx);
       const id = getTile(world, x, y);
-      if (!isGravityBlock(id)) continue;
+      if (!isGravityBlock(id) || isFixed(world, x, y)) continue;
       const below = getTile(world, x, y + 1);
       if (below === BLOCK.AIR || below === BLOCK.WATER) {
         // Fall one step

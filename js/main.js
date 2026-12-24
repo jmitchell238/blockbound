@@ -20,9 +20,10 @@ import { computeBacking, setRenderScale } from './render/scale.js';
 import { makeQualityGovernor } from './render/perf.js';
 import { placeChrome, faceButton, setWord, syncKeyBadges } from './ui/playChrome.js';
 import { doorAsking, closeShrineDoor } from './ui/shrineDoor.js';
+import './ui/stoneDoor.js';
 import { CHROME } from './render/hudLayout.js';
 import { makeControlsPage } from './ui/controlsPage.js';
-import { actionFor } from './input/keys.js';
+import { actionFor, eventKey } from './input/keys.js';
 import { drawTitleScene } from './render/titleScene.js';
 import { makeWardrobe } from './ui/charactersScreen.js';
 import { paintLook } from './ui/heroPicture.js';
@@ -294,6 +295,7 @@ function setScreen(name) {
   if (offlinePanel && name !== 'offline') offlinePanel.close();
   syncPauseWindow(null);
   const isPlay = name === 'play';
+  if (!isPlay) closeShrineDoor();
   document.body.classList.toggle('is-playing', isPlay);
   if (!isPlay) syncBlockSearch(null);
   const chromeLayer = document.getElementById('playChrome');
@@ -1059,9 +1061,14 @@ function ensureListeners() {
     e.stopImmediatePropagation();
     toggleDebugMenu();
   }, true);
-  // Esc shuts a panel over the game, and goes no further.
+  // Esc shuts a panel over the game, and goes no further. The pause key shuts
+  // the shrine's little window too.
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || screenName !== 'play' || !closeOverlay()) return;
+    if (screenName !== 'play') return;
+    const pause = doorAsking() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey
+      && actionFor(getKeys(), eventKey(e)) === 'pause';
+    if (e.key !== 'Escape' && !pause) return;
+    if (!closeOverlay()) return;
     e.stopImmediatePropagation();
   }, true);
 

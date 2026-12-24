@@ -12,7 +12,7 @@ import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isBedFoot, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF } from '../content/blocks.js';
+import { isBed, isBedFoot, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF, isForestStone, STONE_CELLS } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
 import { ART } from './woodTones.js';
 import { findTrees, drawTreeWood, hangingLeaves, treeHash, REACH_X } from './treeLimbs.js';
@@ -70,6 +70,9 @@ import { WINDOWS, windowFailed, openWindow, safely } from '../core/safety.js';
 import { cropFor, makeRegionWatch, scrollRegions, warmCells } from './perf.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
+import { drawForestStone, drawStoneBeam } from './stoneArt.js';
+import { stoneSpot } from '../interact/forestStone.js';
+import { forestHeart } from '../interact/keepsakes.js';
 import { drawFolkPanel } from './folkMenu.js';
 import { drawFolk } from './folkDraw.js';
 import { drawGuideCard, drawArrow, drawBanner, drawAwardsPanel } from './guideDraw.js';
@@ -244,7 +247,8 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       for (let tx = startTX; tx <= startTX + tilesX; tx++) {
         const wx = wrapX(tx);
         const id = getTile(world, wx, ty);
-        if (id === BLOCK.AIR || isTerrainBlock(id) || isLayerBlock(id)) continue;
+        // The Forest Stone is one picture, drawn after.
+        if (id === BLOCK.AIR || isTerrainBlock(id) || isLayerBlock(id) || isForestStone(id)) continue;
         const meta = BLOCK_META[id];
         const sx = (tx - cam.x) * ts + W / 2;
         const sy = (ty - cam.y) * ts + H / 2;
@@ -338,6 +342,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   // half a block covers up is no label at all.
   try { drawSignText(ctx, world, cam, ts, startTX, startTY, tilesX, tilesY); } catch (_) {}
   try { drawPortalLights(ctx, world, cam, ts, sky, now, !!(ui && ui.reducedMotion)); } catch (_) {}
+  safely('forest stone', () => drawStone(ctx, world, cam, ts, sky, now, !!(ui && ui.reducedMotion)));
 
   try { if (ents) { drawFish(ctx, ents, cam, ts); drawEntities(ctx, ents, cam, ts); } } catch (_) {}
   safely('the guardian', () => ui && ui.boss && ui.boss.draw(ctx, cam, ts));
@@ -442,6 +447,23 @@ function drawWindows(ctx, world, player, inv, ui) {
     });
   }
   safely('travel swirl', () => { if (ui.travel) drawTravelSwirl(ctx, W, H, ui.travel.t / ui.travel.dur); });
+}
+
+/** The stone, and at night the light that stands over it. */
+function drawStone(ctx, world, cam, ts, sky, now, still) {
+  const spot = stoneSpot(world);
+  if (!spot) return;
+  const x = (nearestViewX(cam.x, spot.x) - cam.x) * ts + W / 2;
+  const y = (spot.y - cam.y) * ts + H / 2;
+  if (x > W + ts || x < -ts * 4) return;
+  const meta = world.meta;
+  // Fades in through dusk and out through dawn.
+  drawStoneBeam(ctx, x + ts * 1.5, Math.min(H, y + ts * 0.2), ts, Math.min(1, (0.5 - sky.day) / 0.35));
+  if (y > H || y < -ts * 4) return;
+  const look = !forestHeart(meta) ? 'asleep' : meta.shrines?.forest?.done ? 'done' : 'portal';
+  const lvl = sampleLight(world, spot.x + 1.5, spot.y + 1.5);
+  const light = world.bright ? 1 : lightToBrightness(lvl, { ambient: 0.15 }) * (0.45 + 0.55 * sky.day);
+  drawForestStone(ctx, x, y, ts, look, light, still ? 0 : now * 0.001);
 }
 
 /** The moving part of each portal in view. There are at most a dozen. */
@@ -2717,6 +2739,7 @@ const MINI_COLORS = (() => {
   set(0xffcc55, ...ORES.map(m => m.ore.block));
   set(0xff5c9a, BLOCK.HEART_CRYSTAL);
   for (let i = 0; i < PORTAL_CELLS; i++) set(0xcc66ff, BLOCK.PORTAL + i);
+  for (let i = 0; i < STONE_CELLS; i++) set(0x9ad07a, BLOCK.FOREST_STONE + i);
   set(0x99dd33, BLOCK.CARROT_CROP, BLOCK.WHEAT_CROP, BLOCK.BERRY_CROP, BLOCK.PUMPKIN_CROP, ...Object.values(SAPLING_OF));
   for (const w of WOODS.slice(1)) set(TIMBER[w].map, LOG_OF[w]);
   set(0x8aa832, BLOCK.PINE_LEAVES);

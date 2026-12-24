@@ -1752,3 +1752,4 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
 @media (prefers-reduced-motion: reduce) { .shrine-light .halo, .shrine-light .bug { animation: none; } }
 
 .shrine-door button { margin-top: 10px; min-height: 56px; font-size: 1.1rem; }
+.shrine-words { margin: 4px 0 2px; white-space: pre-line; line-height: 1.5; color: #f2fff7; }
