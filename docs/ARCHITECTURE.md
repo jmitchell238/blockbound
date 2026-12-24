@@ -383,8 +383,8 @@ too.
 `npm test` runs `tests/all.mjs`, which runs every other `tests/*.mjs` file as
 its own process, four at a time, prints the output of any that fail, and exits
 non-zero if one does. `npm run test:unit` leaves out the browser test. GitHub
-Actions runs it on every push and pull request, in three parts side by side
-(`--part=i/3`).
+Actions runs it on every push and pull request, in five parts side by side
+(`--part=i/5`).
 
 | File | What it covers |
 |---|---|

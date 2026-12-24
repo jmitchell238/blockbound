@@ -28,7 +28,7 @@ jobs:
       # One failing part must not hide what the others find.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +38,7 @@ jobs:
       - run: npm ci
       # The browser tests drive the Chrome already installed on the runner image.
       # Runs this part's tests once, noting what code they ran (see scripts/coverage.mjs).
-      - run: node scripts/coverage.mjs --part=${{ matrix.part }}/3 --out="$RUNNER_TEMP/coverage"
+      - run: node scripts/coverage.mjs --part=${{ matrix.part }}/5 --out="$RUNNER_TEMP/coverage"
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-part-${{ matrix.part }}
@@ -47,7 +47,7 @@ jobs:
           # A second attempt of one part replaces what the first one left.
           overwrite: true
 
-  # Fails when the three parts together run less than scripts/coverage-floor.json asks.
+  # Fails when the parts together run less than scripts/coverage-floor.json asks.
   coverage:
     needs: test
     runs-on: ubuntu-latest
