@@ -597,6 +597,7 @@ export function gameUpdate(dt) {
       ui.craftOpen = false;
       ui.bagOpen = false;
       ui.chestOpen = null;
+      ui.awardsOpen = false;
       ui.invPick = null;
       if (ui.creativeOpen) ui.creativeScroll = ui.creativeScroll || 0;
     }
@@ -616,6 +617,7 @@ export function gameUpdate(dt) {
     if (ui.mapOpen) ui.mapOpen = null;
     else if (ui.portalOpen) ui.portalOpen = null;
     else if (ui.folkOpen) ui.folkOpen = null;
+    else if (ui.awardsOpen) ui.awardsOpen = false;
     else part('using', () => handleUse(s));
   }
 
@@ -1754,9 +1756,7 @@ export function handleUse(s, tapped, want) {
     const found = !!(world.meta.treasure && world.meta.treasure[tileKey(hit.x, hit.y)]);
     if (found) unlockMilestone(world.meta, stats, ui, 'treasure');
     delete world.meta.treasure[tileKey(hit.x, hit.y)];
-    ui.craftOpen = false;
-    ui.bagOpen = false;
-    ui.invPick = null;
+    closeWindows(ui);
     ui.chestOpen = { x: hit.x, y: hit.y, slots: getChest(world.meta, hit.x, hit.y) };
     toast(ui, 'Chest open — move items with taps');
     return;
@@ -1789,9 +1789,7 @@ export function handleUse(s, tapped, want) {
     return;
   }
   if (hit && (hit.kind === 'furnace' || hit.kind === 'craft')) {
-    ui.chestOpen = null;
-    ui.bagOpen = null;
-    ui.bagOpen = false;
+    closeWindows(ui);
     ui.craftOpen = true;
     resetCraft(ui);
     if (hit.kind === 'furnace') {
@@ -2986,6 +2984,13 @@ function closeBroken(ui, win) {
 }
 setWindowCloser(closeBroken);
 
+/** Before F or a tap opens a window of its own: never one on top of another. */
+function closeWindows(ui) {
+  closeOpenPanel(ui);
+  ui.creativeOpen = ui.craftOpen = ui.bagOpen = false;
+  ui.chestOpen = ui.portalOpen = ui.folkOpen = null;
+}
+
 /** A newly opened Craft tab starts at the top with the first thing that can be made. */
 function resetCraft(ui) {
   stopSwipe(ui);
@@ -3200,6 +3205,7 @@ function openTalk(s, walker) {
   }
   walker.facing = wrapDeltaX(walker.x, s.player.x) < 0 ? -1 : 1;
   s._said = (s._said | 0) + 1;
+  closeWindows(ui);
   ui.folkPress = null;
   ui.folkHit = [];
   ui.folkOpen = { type: 'talk', kind: walker.kind, resident: walker.resident, line: s._said,
@@ -3210,6 +3216,7 @@ function openTalk(s, walker) {
 function openHouseAt(s, x, y) {
   if (oakOf(getTile(s.world, x, y)) !== BLOCK.HOUSE_SIGN) return false;
   noteSign(s.world.meta, wrapX(x), y);
+  closeWindows(s.ui);
   s.ui.folkPress = null;
   s.ui.folkHit = [];
   s.ui.folkOpen = { type: 'house', x: wrapX(x), y, report: null, at: 0 };
@@ -3273,12 +3280,7 @@ function openPortalAt(s, x, y) {
   const base = portalBase(world, x, y);
   if (!base) return false;
   if (!listPortals(world).some(p => p.x === base.x && p.y === base.y)) registerPortal(world, base.x, base.y);
-  ui.craftOpen = false;
-  ui.bagOpen = false;
-  ui.creativeOpen = false;
-  ui.chestOpen = null;
-  ui.invPick = null;
-  ui.hoverTip = null;
+  closeWindows(ui);
   ui.portalPress = null;
   ui.toastT = 0; // "Will use that" has been done
   ui.portalOpen = { x: base.x, y: base.y, scroll: 0 };
@@ -3394,9 +3396,7 @@ export function openAwards() {
 
 function openAwardsNow() {
   if (!session) return;
-  closeOpenPanel(session.ui);
-  session.ui.creativeOpen = session.ui.craftOpen = session.ui.bagOpen = false;
-  session.ui.chestOpen = session.ui.portalOpen = session.ui.folkOpen = session.ui.mapOpen = null;
+  closeWindows(session.ui);
   session.ui.awardsOpen = true;
   session.ui.awardsScroll = 0;
   session.ui.awardsPress = null;

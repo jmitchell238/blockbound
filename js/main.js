@@ -1124,6 +1124,9 @@ async function toggleDebugMenu() {
   if (debugMenu.debugMenuOpen()) debugMenu.closeDebugMenu();
   else {
     closeCheatPanel();
+    // Or it opens unseen under the builds list.
+    closePrefabsPanel();
+    cancelPrefabPlacement();
     debugMenu.openDebugMenu({ sync: syncCheats });
   }
 }
@@ -1733,6 +1736,8 @@ function wireUI() {
   document.getElementById('btnHub').addEventListener('click', () => {
     window.location.href = 'https://jmitchell238.github.io/arcade-hub/';
   });
+  /** Screen pixels a finger may slide past a button's edge and still press it. */
+  const SLIP = 16;
   /** iPad-safe chrome bind: pointerup so canvas cannot steal the tap. */
   function bindPlayChrome(id, handler) {
     const el = document.getElementById(id);
@@ -1741,6 +1746,8 @@ function wireUI() {
     const fire = (e) => {
       const now = performance.now();
       if (now - lastFire < 350) return; // ignore click after pointerup
+      // Chrome clicks a button that went away under the finger.
+      if (e.type === 'click' && !el.getBoundingClientRect().width) return;
       lastFire = now;
       e.preventDefault();
       e.stopPropagation();
@@ -1751,7 +1758,20 @@ function wireUI() {
         if (caught('button ' + id, err) && s) toast(s.ui, 'That button had a problem');
       }
     };
-    el.addEventListener('pointerup', fire, { passive: false });
+    // Only a press that began on the button and ends over it: a mouse dragged
+    // here from the world, or a finger slid off, must not press it.
+    let pressed = null;
+    el.addEventListener('pointerdown', e => { pressed = e.pointerId; });
+    el.addEventListener('pointercancel', () => { pressed = null; });
+    el.addEventListener('pointerup', e => {
+      const began = pressed === e.pointerId;
+      pressed = null;
+      const r = el.getBoundingClientRect();
+      // No size: it went away while the finger was down.
+      const over = r.width > 0 && e.clientX > r.left - SLIP && e.clientX < r.right + SLIP
+        && e.clientY > r.top - SLIP && e.clientY < r.bottom + SLIP;
+      if (began && over && !(e.button > 0)) fire(e);
+    }, { passive: false });
     el.addEventListener('click', fire);
     // A focused button would answer Space and Enter meant for the game.
     el.addEventListener('mousedown', e => e.preventDefault());

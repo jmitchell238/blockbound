@@ -204,8 +204,6 @@ export function handleKey(input, e, down, playing = true) {
 export function bindInput(input, canvas, getCam, { playing = () => true } = {}) {
   window.addEventListener('keydown', e => handleKey(input, e, true, playing()));
   window.addEventListener('keyup', e => handleKey(input, e, false));
-  // A key let go while the window is away never says so.
-  window.addEventListener('blur', () => { input.keys = Object.create(null); });
   // Fingers and mice on the screen buttons count too, for the key letters.
   window.addEventListener('pointerdown', e => { input.lastPointerType = e.pointerType || 'mouse'; }, true);
   canvas.addEventListener('wheel', e => {
@@ -329,7 +327,22 @@ export function bindInput(input, canvas, getCam, { playing = () => true } = {}) 
     if (input.pinching) return; // leftover move after pinch ended this frame
     handlePointer(input, p, 'move', getCam);
   });
-  canvas.addEventListener('pointerup', e => {
+  /** A world press that ends without being a tap. */
+  function dropPress() {
+    input.pointerDown = false;
+    input.holdMining = false;
+    input._panning = false;
+    input.mineTx = null;
+    input.mineTy = null;
+    input.placeTx = null;
+    input.placeTy = null;
+    input.pressStart = 0;
+    input._worldId = null;
+  }
+  // World fingers too are let go on window: an open window swallows the canvas
+  // event, and a mouse let go off the picture never reaches it. Either left the
+  // press held: digging on, or the next finger taken for half a pinch.
+  window.addEventListener('pointerup', e => {
     if (!pointers.has(e.pointerId)) return;
     const p = stagePos(e);
     const wasPinch = input.pinching || pointers.size >= 2;
@@ -340,18 +353,27 @@ export function bindInput(input, canvas, getCam, { playing = () => true } = {}) 
       e.preventDefault();
       return;
     }
-    handlePointer(input, p, 'up', getCam);
-  });
-  canvas.addEventListener('pointercancel', e => {
+    if (e.target === canvas) handlePointer(input, p, 'up', getCam);
+    else dropPress();
+  }, true);
+  window.addEventListener('pointercancel', e => {
     if (!pointers.delete(e.pointerId)) return;
     endPinchIfNeeded();
-    input.pointerDown = false;
-    input.holdMining = false;
-    input.mineTx = null;
-    input.mineTy = null;
-    input.pressStart = 0;
-    input.pinching = false;
-  });
+    dropPress();
+  }, true);
+
+  // While the window is away, nothing says a key or a finger was let go.
+  function letGoOfEverything() {
+    input.keys = Object.create(null);
+    for (const id of pads) handlePointer(input, { x: 0, y: 0, id }, 'up', getCam);
+    pads.clear();
+    if (pointers.size) dropPress();
+    pointers.clear();
+    endPinchIfNeeded();
+  }
+  window.addEventListener('blur', letGoOfEverything);
+  const doc = globalThis.document;
+  doc?.addEventListener?.('visibilitychange', () => { if (doc.hidden) letGoOfEverything(); });
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // Stops the middle button starting autoscroll.
