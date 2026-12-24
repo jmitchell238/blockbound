@@ -60,7 +60,8 @@ import { betterDig, needPickWords } from '../interact/digging.js';
 import { mount, getOff, rideTick, tooSmall, deepWater, rideSpot } from '../entities/riding.js';
 import { boatSpot, tappedWater, NEED_WATER, GET_CLOSER } from '../interact/boat.js';
 import { isChair, seatProblem, atChair, clearWay, chairBeside, sitDown, standUp, mustRise } from '../interact/sitting.js';
-import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb } from '../entities/animals.js';
+import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb, likes } from '../entities/animals.js';
+import { makeWay } from '../entities/makeWay.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
   updateHostiles, tryMeleeAttack, spawnDrop,
@@ -884,8 +885,10 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       putWall(s, tx, ty, id);
     } else if (placeId != null && isBlockItem(placeId)) {
       const turn = kidsNavResult.placed.left ?? chosenTurn(ui, placeId);
-      const placed = tryPlace(player, world, tx, ty, placeId, turn);
-      if (placed) {
+      const placed = placeBlock(s, tx, ty, placeId, turn);
+      if (placed === IN_WAY) {
+        // Already said who.
+      } else if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, placeId);
         sfxPlace();
         const m = BLOCK_META[placeId];
@@ -1117,14 +1120,22 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     // Tapped again, it is let go of.
     if (had && ui.turnTarget && had.x === ui.turnTarget.x && had.y === pty) ui.turnTarget = null;
     // Prefer combat when the tap is on/near a mob (click enemy to hit — no Attack button required)
-    const mobAtTap = findMobAtTile(ents, player, ptx, pty);
+    let mobAtTap = findMobAtTile(ents, player, ptx, pty);
     const tileMeta = BLOCK_META[tid];
     const tapDist = Math.hypot(wrapDeltaX(player.x, ptx + 0.5), (player.y - 0.8) - (pty + 0.5));
     // Doors / chests / beds / etc. — tap to use (no Use button on touch)
     const canInteractTap = !!(tileMeta && tileMeta.interact && tapDist <= 2.8);
 
     const kids = ui.controlMode === 'kids';
-    const animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty, inv, world.meta.clock);
+    let animal = mobAtTap && mobAtTap.hostile ? null : findAnimalAtTile(ents, ptx, pty, inv, world.meta.clock);
+    // With a block to put there, a harmless creature is not the target: it
+    // will hop aside. Friends, and food it likes, are dealt with as ever.
+    if ((mobAtTap || animal) && !(mobAtTap && mobAtTap.hostile) && !player.inBoat
+        && !(animal && (animal.tame || likes(animal.kind, slot && slot.id)))
+        && slot && isBlockItem(slot.id)
+        && tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id), true)) {
+      mobAtTap = animal = null;
+    }
 
     if (!(mobAtTap && mobAtTap.hostile) && folkTap(s, ptx, pty)) {
       // Handled: a chat, or he is on his way over.
@@ -1179,8 +1190,10 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         // Stage a build (or cancel if same tile already staged)
         // If already in reach, place immediately for snappy building
         if (tapDist <= (player.reach || REACH)) {
-          const placed = tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id));
-          if (placed) {
+          const placed = placeBlock(s, ptx, pty, slot.id, chosenTurn(ui, slot.id));
+          if (placed === IN_WAY) {
+            // Already said who.
+          } else if (placed) {
             if (!freeBlocks(player)) consumePlaced(inv, slot.id);
             sfxPlace();
             const m = BLOCK_META[slot.id];
@@ -1259,8 +1272,9 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         else toast(ui, r.reason);
       }
     } else if (slot && isBlockItem(slot.id)) {
-      const placed = tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id));
-      if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
+      let placed = placeBlock(s, ptx, pty, slot.id, chosenTurn(ui, slot.id));
+      if (placed === IN_WAY) placed = false;
+      else if (!placed && slot.id === BLOCK.PORTAL) toast(ui, portalProblem(world, ptx, pty) || 'Too far away');
       if (!placed && noBedRoom(world, slot.id, ptx, pty, chosenTurn(ui, slot.id))) toast(ui, NO_BED_ROOM);
       if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, slot.id);
@@ -2212,6 +2226,23 @@ function orderDropped(s, goal, dt) {
   if (s.boatGoal === goal) s.boatGoal = null;
   if (s.sitGoal === goal) s.sitGoal = null;
   return true;
+}
+
+const IN_WAY = 'in the way';
+
+/** tryPlace, after whatever harmless is there has hopped out of the way. */
+function placeBlock(s, tx, ty, id, turn) {
+  const { world, player, ui } = s;
+  if (player.placeCooldown > 0) return false;
+  const plan = tryPlace(player, world, tx, ty, id, turn, true);
+  if (!plan) return false;
+  const way = makeWay(s.ents, s.folk, world, plan.cells);
+  if (way.why) {
+    toast(ui, way.why);
+    return IN_WAY;
+  }
+  way.go();
+  return tryPlace(player, world, tx, ty, id, turn);
 }
 
 /** A bed with nowhere to go from a tap on this tile, wherever he stands. */

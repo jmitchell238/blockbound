@@ -12,7 +12,7 @@ import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/rid
 import { isFence, isGate, isBed, footOf, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { isTurnable, isSlopeKind, isFurnitureTurnable, autoLeft, slopeFacing } from '../interact/turn.js';
 import { setTurned } from '../interact/meta.js';
-import { placePortal } from '../interact/portals.js';
+import { placePortal, portalProblem } from '../interact/portals.js';
 import { decorSupported, bedSpot } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
 import {
@@ -842,9 +842,10 @@ export function isAttachableBlock(blockId) {
 /**
  * Try to place a block. On success returns { tx, ty } of the cell written.
  * Tap solid wall with torch/ladder/campfire → places on the face toward the player.
+ * With `dry` nothing is written: it returns { cells: [[x, y, id]] } it would write.
  */
-export function tryPlace(p, world, tx, ty, blockId, turn) {
-  if (p.placeCooldown > 0) return false;
+export function tryPlace(p, world, tx, ty, blockId, turn, dry) {
+  if (!dry && p.placeCooldown > 0) return false;
   if (!isBlockItem(blockId)) return false;
   if (blockId === BLOCK.LAVA || blockId === BLOCK.BEDROCK || blockId === BLOCK.WATER) return false;
   ty = Math.floor(ty);
@@ -854,6 +855,8 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
   // A portal is six cells that walk through, with rules of its own.
   if (blockId === BLOCK.PORTAL) {
     if (Math.hypot(wrapDeltaX(p.x, tx + 0.5), (p.y - p.h * 0.5) - (ty + 0.5)) > (p.reach || REACH)) return false;
+    // A portal is walked through, so it is in nobody's way.
+    if (dry) return portalProblem(world, tx, ty) ? false : { cells: [] };
     const at = placePortal(world, tx, ty);
     if (!at) return false;
     p.placeCooldown = 0.12;
@@ -900,6 +903,7 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
   if (isBed(blockId)) {
     const at = bedSpot(world, placeTx, placeTy, turn, p.facing, box);
     if (!at) return false;
+    if (dry) return { cells: [[at.x, placeTy, blockId], [at.fx, placeTy, footOf(blockId)]] };
     setTile(world, at.x, placeTy, blockId);
     setTile(world, at.fx, placeTy, footOf(blockId));
     if (world.meta) for (const x of [at.x, at.fx]) setTurned(world.meta, x, placeTy, at.left);
@@ -952,8 +956,10 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
     const boxD = playerAABB(p);
     if (boxD.right > relD && boxD.left < relD + 1
         && boxD.bottom > placeTy - 1 && boxD.top < placeTy) return false;
+    const top = inWood(BLOCK.DOOR_TOP, woodOf(blockId));
+    if (dry) return { cells: [[placeTx, placeTy, blockId], [placeTx, placeTy - 1, top]] };
     setTile(world, placeTx, placeTy, blockId);
-    setTile(world, placeTx, placeTy - 1, inWood(BLOCK.DOOR_TOP, woodOf(blockId)));
+    setTile(world, placeTx, placeTy - 1, top);
     p.placeCooldown = 0.12;
     return { tx: wrapX(placeTx), ty: placeTy };
   }
@@ -962,12 +968,15 @@ export function tryPlace(p, world, tx, ty, blockId, turn) {
   if (blockId === BLOCK.LAMP_POST) {
     const above = getTile(world, placeTx, placeTy - 1);
     if ((above !== BLOCK.AIR && above !== BLOCK.WATER) || placeTy - 1 < SKY_LIMIT) return false;
+    if (dry) return { cells: [[placeTx, placeTy, blockId], [placeTx, placeTy - 1, BLOCK.LAMP_TOP]] };
     setTile(world, placeTx, placeTy - 1, BLOCK.LAMP_TOP);
   }
 
   // `turn` is the way he chose with Turn; without one it is worked out here.
   const left = isTurnable(blockId) && (turn ?? autoLeft(world, blockId, placeTx, placeTy, p.facing));
-  setTile(world, placeTx, placeTy, isSlopeKind(blockId) ? slopeFacing(blockId, left) : blockId);
+  const id = isSlopeKind(blockId) ? slopeFacing(blockId, left) : blockId;
+  if (dry) return { cells: [[placeTx, placeTy, id]] };
+  setTile(world, placeTx, placeTy, id);
   if (blockId === BLOCK.WOOD) notePlacedLog(world, placeTx, placeTy);
   if (isFurnitureTurnable(blockId) && world.meta) setTurned(world.meta, wrapX(placeTx), placeTy, left);
   p.placeCooldown = 0.12;
