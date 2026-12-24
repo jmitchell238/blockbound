@@ -54,12 +54,14 @@ export const saveNews = (now = Date.now()) => (news && (news.ended || now - news
  * Which of the panel's states is true.
  *  cannot: this browser has no way to save the game
  *  ready: every file of this release is saved (`status`, from the worker, says so)
+ *  other: a whole game is saved, but not the release this page is running
  *  saving, checking, nonet, failed, idle (not saved yet)
  */
 export function offlineState({ able, online, status, busy, failed, asked }) {
   if (!able) return 'cannot';
   if (status && status.complete === true && status.version === GAME_VERSION) return 'ready';
   if (busy) return 'saving';
+  if (status && status.complete === true) return 'other';
   if (!asked) return 'checking';
   if (!online) return 'nonet';
   return failed ? 'failed' : 'idle';

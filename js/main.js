@@ -1933,20 +1933,27 @@ const HAD_CONTROLLER_AT_LOAD =
 /**
  * Reloads are capped per tab. Every auto-reload path here has, at some point,
  * managed to retrigger itself; a hard ceiling means the worst case is a stale
- * build instead of a title screen that flickers forever.
+ * build instead of a title screen that flickers forever. Each release has its
+ * own count: a loop stays on one, and a window left open all day may meet many.
  */
 const RELOAD_KEY = 'bb-sw-reloads';
 const MAX_RELOADS = 2;
 
 function reloadBudgetSpent() {
-  try { return (parseInt(sessionStorage.getItem(RELOAD_KEY) || '0', 10) || 0) >= MAX_RELOADS; }
-  catch (_) { return false; }
+  return reloadsSpent() >= MAX_RELOADS;
+}
+
+/** How often this tab has reloaded itself out of the release it is running. */
+function reloadsSpent() {
+  try {
+    const [n, build] = (sessionStorage.getItem(RELOAD_KEY) || '').split(' ');
+    return build === GAME_VERSION ? parseInt(n, 10) || 0 : 0;
+  } catch (_) { return 0; }
 }
 
 function spendReloadBudget() {
   try {
-    const n = parseInt(sessionStorage.getItem(RELOAD_KEY) || '0', 10) || 0;
-    sessionStorage.setItem(RELOAD_KEY, String(n + 1));
+    sessionStorage.setItem(RELOAD_KEY, `${reloadsSpent() + 1} ${GAME_VERSION}`);
   } catch (_) {}
 }
 

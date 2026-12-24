@@ -131,6 +131,20 @@ await section('an update never reloads in the middle of play', async () => {
   ok(true, 'back at the title it restarts into the new release');
 });
 
+await section('a window left open takes in every release, however many come', async () => {
+  server.dir = a;
+  const phone = await device();
+  const page = await visit(phone, server);
+  await saved(page, server, A);
+  for (const v of ['9.0.003', '9.0.004', '9.0.005', '9.0.006']) {
+    server.dir = build(v);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }).catch(() => {});
+    await running(page, v);
+    ok(true, 'on to ' + v + ' by itself');
+  }
+  await page.close();
+});
+
 await section('weak Wi-Fi does not hold up the opening', async () => {
   server.dir = a;
   const phone = await device();

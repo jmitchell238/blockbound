@@ -14,6 +14,7 @@ const WORDS = {
   idle: ['Not saved yet.', 'Download the game so it can open with no internet.'],
   saving: ['Saving the game\u2026', 'Stay on this page until it is done.'],
   ready: ['\u2714 Ready to play offline', 'The whole game is saved on this device.'],
+  other: ['\u2714 The game is saved.', 'But this page is still showing another version of it. Tap to open the saved one.'],
   failed: ['Could not finish. Check the internet and try again.', ''],
   nonet: ['No internet right now.', 'Connect to the internet, then tap Download.'],
   cannot: ['This browser cannot save the game for offline play.', 'A private window cannot. Try a normal window in Safari, Chrome or Edge.'],
@@ -38,6 +39,8 @@ export function makeOfflinePanel({ register }) {
   /** His press is being worked on. */
   let pressed = false;
   let failed = false;
+  /** The button opens the saved release instead of saving one. */
+  let opens = false;
   /** The bar never goes back while one save runs. */
   let shown = 0;
 
@@ -70,7 +73,7 @@ export function makeOfflinePanel({ register }) {
     });
     const [says, more] = WORDS[state];
     set('offlineSays', says);
-    $('offlineSays').classList.toggle('good', state === 'ready');
+    $('offlineSays').classList.toggle('good', state === 'ready' || state === 'other');
     $('offlineSays').classList.toggle('bad', state === 'failed' || state === 'nonet' || state === 'cannot');
     set('offlineMore', state === 'ready' && !kept ? more + ' The browser may still clear it if space runs short.' : more);
 
@@ -87,7 +90,8 @@ export function makeOfflinePanel({ register }) {
     set('offlineUpdate', update);
     show('offlineUpdate', !!update);
 
-    const button = state === 'failed' ? 'Try again' : state === 'idle' || state === 'nonet' ? 'Download' : '';
+    opens = state === 'other';
+    const button = state === 'other' ? 'Open it' : state === 'failed' ? 'Try again' : state === 'idle' || state === 'nonet' ? 'Download' : '';
     if (button) set('btnOfflineGet', button);
     show('btnOfflineGet', !!button);
     renderHome(state);
@@ -116,6 +120,8 @@ export function makeOfflinePanel({ register }) {
 
   async function get() {
     if (pressed) return;
+    // The worker in charge serves the release it saved.
+    if (opens) { location.reload(); return; }
     keepStorage();
     failed = false;
     forgetSaveNews();

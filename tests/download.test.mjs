@@ -30,7 +30,9 @@ await section('the rules', async () => {
   is({ status: whole }, 'ready');
   is({ status: whole, online: false }, 'ready');
   is({ status: { complete: false, version: GAME_VERSION } }, 'idle');
-  is({ status: { complete: true, version: '0.0.1' } }, 'idle');
+  is({ status: { complete: true, version: '0.0.1' } }, 'other');
+  is({ status: { complete: true, version: '0.0.1' }, online: false }, 'other');
+  is({ status: { complete: false, version: '0.0.1' } }, 'idle');
   is({ busy: true }, 'saving');
   is({ failed: true }, 'failed');
   is({ online: false, failed: true }, 'nonet');
@@ -242,6 +244,28 @@ await section('an update waiting is said, and goes in at the title only', async 
   await page.click('#btnOptionsBack');
   await running(page, B);
   ok(true, 'and on the title it goes in');
+  server.dir = a;
+});
+
+await section('a page left on an old release says what is saved, and opens it', async () => {
+  const B = '9.0.002';
+  const a = server.dir;
+  const { page } = await savedDevice();
+  server.dir = build(B);
+  // It has reloaded itself as often as it may.
+  await page.evaluate(v => sessionStorage.setItem('bb-sw-reloads', '2 ' + v), V);
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+  await poll(page, async v => !(await caches.keys()).some(k => k.endsWith('-' + v)), V);
+  await openPanel(page);
+  await saying(page, /The game is saved/);
+  ok(await page.evaluate(() => window.__BB_BUILD) === V && await text(page, '#btnOfflineGet') === 'Open it', 'it does not ask to download what is already saved');
+  server.down = true;
+  await page.click('#btnOfflineGet');
+  await running(page, B);
+  server.down = false;
+  await openPanel(page);
+  await saying(page, /Ready to play offline/);
+  ok(true, 'one press opens the saved release, even offline, and then it is ready');
   server.dir = a;
 });
 
