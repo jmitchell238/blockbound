@@ -347,7 +347,10 @@ retries), checks the server really is on its version, and saves all or nothing.
 It then waits until a page on the title screen tells it to take over, and the
 page reloads there, never during play. `systems/offline.js` answers how much is
 saved (`offlineStatus`), fetches what is missing (`saveForOffline`, also run on
-each opening) and asks the browser to keep the storage.
+each opening) and asks the browser to keep the storage. The worker tells open
+pages of each file saved (`BB_PROGRESS`); `ui/offlinePanel.js` (title and
+Options) shows it, and says ready only when the worker reports this release
+complete. `systems/install.js` picks the home-screen steps for the device.
 
 A download that fails is asked for again after 2 minutes, then twice as long up
 to 30; the browser's own check when the game is opened is not held back. Because

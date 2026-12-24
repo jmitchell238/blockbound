@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.165" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.166" />
   <script>
     (function () {
-      var BUILD = '1.9.165';
+      var BUILD = '1.9.166';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -287,6 +287,7 @@
   <link rel="modulepreload" href="js/session/newThings.js" />
   <link rel="modulepreload" href="js/systems/autosave.js" />
   <link rel="modulepreload" href="js/systems/camera.js" />
+  <link rel="modulepreload" href="js/systems/install.js" />
   <link rel="modulepreload" href="js/systems/nav.js" />
   <link rel="modulepreload" href="js/systems/offline.js" />
   <link rel="modulepreload" href="js/systems/survival.js" />
@@ -299,6 +300,7 @@
   <link rel="modulepreload" href="js/ui/colorPicker.js" />
   <link rel="modulepreload" href="js/ui/controlsPage.js" />
   <link rel="modulepreload" href="js/ui/heroPicture.js" />
+  <link rel="modulepreload" href="js/ui/offlinePanel.js" />
   <link rel="modulepreload" href="js/ui/playChrome.js" />
   <link rel="modulepreload" href="js/ui/scrollHint.js" />
   <link rel="modulepreload" href="js/ui/swipe.js" />
@@ -342,6 +344,7 @@
         <button id="btnHow" class="secondary" type="button">How to Play</button>
         <button id="btnOptions" class="secondary" type="button">Options</button>
         <button id="btnHub" class="ghost" type="button">← Arcade Hub</button>
+        <button id="btnOffline" class="ghost" type="button">⬇ Play offline</button>
       </nav>
 
       <div id="howPanel" class="how hidden">
@@ -516,6 +519,7 @@
         </header>
         <div class="menu-body">
         <div class="menu-stack">
+          <button id="btnOfflineOptions" class="primary" type="button">⬇ Download · Play offline</button>
           <button id="muteBtn" class="secondary" type="button">🔊 Sound on</button>
           <button id="btnControlMode" class="secondary" type="button">Controls: Stick</button>
           <p class="size-hint" id="controlModeHint">Classic: stick + JUMP only. Switch to Kids to also tap to walk, dig and build.</p>
@@ -532,6 +536,34 @@
           <p class="size-hint">Rotate your phone or resize the window for landscape / portrait.</p>
         </div>
         <p id="versionOptions" class="ver"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLAY OFFLINE (js/ui/offlinePanel.js) -->
+    <div class="screen menu-screen hidden" data-screen="offline" id="screenOffline">
+      <div class="menu-card options-card offline-card">
+        <header class="menu-head">
+          <button id="btnOfflineBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Play Offline</h2>
+        </header>
+        <div class="menu-body">
+          <div class="offline-now">
+            <p id="offlineSays" class="offline-says" role="status" aria-live="polite"></p>
+            <div id="offlineBar" class="offline-bar hidden" role="progressbar" aria-label="Saving the game" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+            <p id="offlineMore" class="offline-more"></p>
+            <p id="offlineUpdate" class="offline-update hidden"></p>
+            <button id="btnOfflineGet" class="primary hidden" type="button">Download</button>
+          </div>
+          <div id="offlineHome" class="offline-home hidden">
+            <h3 id="offlineHomeTitle">Put it on your home screen</h3>
+            <button id="btnInstall" class="primary hidden" type="button">Install</button>
+            <svg id="offlineShare" class="offline-share hidden" viewBox="0 0 40 46" role="img" aria-label="The Share button: a box with an arrow pointing up">
+              <path d="M12 18H7v24h26V18h-5M20 29V4M12 11l8-8 8 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <ol id="offlineSteps"></ol>
+            <p id="offlineAfter" class="offline-more"></p>
+          </div>
         </div>
       </div>
     </div>
@@ -677,6 +709,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.165"></script>
+  <script type="module" src="js/main.js?v=1.9.166"></script>
 </body>
 </html>

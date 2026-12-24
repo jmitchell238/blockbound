@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockbound-1.9.165';
+const CACHE = 'blockbound-1.9.166';
 
 const ASSETS = [
   './',
@@ -193,6 +193,8 @@ const ASSETS = [
   './js/systems/weather.js',
   './js/systems/autosave.js',
   './js/systems/offline.js',
+  './js/systems/install.js',
+  './js/ui/offlinePanel.js',
   './js/ui/toast.js',
   './js/ui/scrollHint.js',
   './js/ui/playChrome.js',
@@ -251,17 +253,44 @@ async function proveRelease() {
   return files;
 }
 
-/** Save these files: all of them, or none. */
+/** Tell this game's open pages how far a save has got. */
+function report(news) {
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(pages => {
+    for (const p of pages) {
+      if (p.url.indexOf(self.registration.scope) === 0) p.postMessage({ type: 'BB_PROGRESS', version: VERSION, ...news });
+    }
+  }).catch(() => {});
+}
+
+/** Save these files: all of them, or none. Pages hear of each file, and of how it ended. */
 async function download(urls) {
+  const total = ASSETS.length;
+  let done = total - urls.length;
+  let over = false;
+  const tell = (more) => report({ done, total, ...more });
+  tell();
+  try {
+    await fetchAndKeep(urls, () => { done++; if (!over) tell(); });
+  } catch (err) {
+    over = true;
+    tell({ ended: true, ok: false });
+    throw err;
+  }
+  over = true;
+  tell({ ended: true, ok: true });
+}
+
+async function fetchAndKeep(urls, got) {
   // Asked first, so a server on another release costs two files and not all of them.
   const first = await proveRelease();
   const todo = urls.filter(url => !first.has(url));
+  for (let i = urls.length - todo.length; i > 0; i--) got();
   const files = new Map();
   let failed = false;
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (todo.length && !failed) {
       const url = todo.shift();
-      try { files.set(url, await fetchFresh(url)); }
+      try { files.set(url, await fetchFresh(url)); got(); }
       catch (err) { failed = true; console.warn('[sw-bb] could not save', url, err); throw err; }
     }
   }));
@@ -327,6 +356,9 @@ self.addEventListener('activate', e => {
   );
 });
 
+/** The save of missing files under way: a second asker waits for it, not for one of its own. */
+let saving = null;
+
 // BB_STATUS asks how much is saved. BB_SAVE saves what is missing (`all`: every
 // file again) and then answers the same way.
 self.addEventListener('message', e => {
@@ -339,8 +371,15 @@ self.addEventListener('message', e => {
   if (type !== 'BB_STATUS' && type !== 'BB_SAVE') return;
   e.waitUntil((async () => {
     if (type === 'BB_SAVE') {
-      const want = e.data.all ? ASSETS : await missingFiles();
-      if (want.length) await download(want).catch(err => console.warn('[sw-bb] save failed', err));
+      const failed = err => console.warn('[sw-bb] save failed', err);
+      if (e.data.all) await download(ASSETS).catch(failed);
+      else {
+        saving = saving || missingFiles()
+          .then(want => (want.length ? download(want) : null))
+          .catch(failed)
+          .finally(() => { saving = null; });
+        await saving;
+      }
     }
     if (port) port.postMessage(await status());
   })());

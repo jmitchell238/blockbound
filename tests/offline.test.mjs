@@ -75,9 +75,12 @@ await section('a whole game is played, saved and found again with no connection'
   await page.keyboard.press(String(slot + 1));
   await until(page, i => window.__t.s.inv.selected === i, slot);
   await settle();
+  // A tap on an animal is not a tap on the ground, so none may wander into the hole.
+  const alone = () => page.evaluate(() => { const e = window.__t.s.ents; e.critters.length = e.animals.length = e.hostiles.length = 0; });
   // A click can begin and end between two frames of a busy computer: then click again, as he would.
   const placed = () => page.evaluate(t => window.__t.World.getTile(window.__t.s.world, t.tx, t.ty) === window.__t.BLOCK.WOOD, target);
   for (let i = 0; i < 20 && !(await placed()); i++) {
+    await alone();
     p = await point();
     await page.mouse.click(p.x, p.y);
     for (let k = 0; k < 40 && !(await placed()); k++) await page.waitForTimeout(50);

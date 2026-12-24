@@ -71,10 +71,10 @@ export async function site(dir) {
       res.end(data);
     });
     // Held files are answered only when the test says so.
-    if (state.hold.has(rel)) state.held.push(send);
+    if (state.hold.has(rel) || state.holdIf?.(rel, req)) state.held.push(send);
     else send();
   });
-  state.release = () => { state.hold.clear(); for (const send of state.held.splice(0)) send(); };
+  state.release = () => { state.hold.clear(); state.holdIf = null; for (const send of state.held.splice(0)) send(); };
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   state.origin = `http://127.0.0.1:${server.address().port}`;
   state.url = state.origin + '/blockbound/';
@@ -103,8 +103,8 @@ function drawCalmly() {
  * One device: its storage, saved files and workers last until it is closed.
  * `clock` gives it a clock of its own, so a test can let time go by.
  */
-export async function device(before, { clock = false } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 640 } });
+export async function device(before, { clock = false, arg, ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, ...options });
   // Only so that a broken test ends: a busy computer may take long over a whole release.
   context.setDefaultTimeout(60000);
   context.errors = [];
@@ -113,7 +113,7 @@ export async function device(before, { clock = false } = {}) {
   context.on('page', p => p.on('pageerror', e => context.errors.push(e.message)));
   if (clock) await context.clock.install();
   await context.addInitScript(drawCalmly);
-  if (before) await context.addInitScript(before);
+  if (before) await context.addInitScript(before, arg);
   return context;
 }
 

@@ -1240,6 +1240,9 @@ body.landscape .mode-row-4 {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .title-menu .who-btn { grid-column: 1 / -1; }
+/* The two quiet ones share a line. */
+.title-menu #btnHub, .title-menu #btnOffline { grid-column: auto; padding: 0 4px; white-space: nowrap; }
+body.landscape .title-menu #btnHub, body.landscape .title-menu #btnOffline { min-height: max(38px, calc(var(--u) * 34)); }
 /* Help needs the room; its Close button moves up into it. */
 .title-screen.how-open .who-btn { display: none; }
 .title-screen.how-open #btnOptions { grid-column: 1 / -1; }
@@ -1662,3 +1665,21 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
   .debug-card .build-tabs { padding: 2px 2px 4px; }
   .cheat-card .menu-actions button { padding-top: 6px; padding-bottom: 6px; }
 }
+
+/* ——— Play offline ——— */
+.offline-card p { margin: 0; line-height: 1.35; }
+.offline-card .offline-says { font-size: 1.05rem; font-weight: 800; }
+.offline-card .offline-says.good { color: #8be05c; font-size: 1.15rem; }
+.offline-card .offline-says.bad { color: #ffe28a; }
+.offline-card .offline-more { margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
+.offline-card .offline-update { margin-top: 8px; font-size: 0.85rem; font-weight: 700; color: #ffe28a; }
+.offline-card .menu-body button { margin-top: 10px; }
+.offline-bar { height: 18px; margin-top: 8px; border-radius: 9px; border: 2px solid #3f7a54; background: #06110b; overflow: hidden; }
+.offline-bar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, #8be05c, #4ca636); }
+.offline-home { margin-top: 14px; padding-top: 10px; border-top: 2px solid #3f7a54; text-align: left; font-size: 0.9rem; }
+.offline-home h3 { margin: 0 0 6px; font-size: 1rem; text-align: center; }
+.offline-home ol { margin: 0; padding-left: 1.3rem; line-height: 1.4; }
+.offline-home li + li { margin-top: 4px; }
+.offline-home ol.one { list-style: none; padding-left: 0; }
+.offline-share { float: right; width: 34px; height: 40px; margin: 0 2px 4px 8px; color: #9ed0ff; }
+.offline-card .offline-home .offline-more { clear: both; margin-top: 8px; }

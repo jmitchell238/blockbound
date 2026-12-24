@@ -128,6 +128,29 @@ await section('the debug switch', async () => {
   ok(await shown('#screenTitle'), 'and the way back ends at the title');
 });
 
+await section('play offline', async () => {
+  await tap('#btnOffline');
+  ok(await shown('#screenOffline'), 'the title opens it');
+  await tap('#btnOfflineBack');
+  ok(await shown('#screenTitle'), 'and Back is the title');
+  await tap('#btnOptions');
+  await tap('#btnOfflineOptions');
+  await page.waitForSelector('#btnOfflineGet >> visible=true');
+  const before = await worlds();
+  await tap('#btnOfflineGet');
+  ok((await worlds()).join() === before.join() && await shown('#screenOffline'), 'Download stays on the screen and touches no world');
+  await get(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = () => { window.__prompted = true; return Promise.resolve(); };
+    window.dispatchEvent(e);
+  });
+  await tap('#btnInstall');
+  ok(await get(() => window.__prompted) && !(await shown('#btnInstall')), 'Install asks the browser');
+  await tap('#btnOfflineBack');
+  ok(await shown('#screenOptions'), 'Back is Options');
+  await tap('#btnOptionsBack');
+});
+
 // ------------------------------------------------------------------ characters
 
 const look = () => get(() => JSON.stringify(window.__chars.chosenLook(window.__save.library)));
@@ -460,6 +483,8 @@ await section('the menus on a phone', async () => {
   await c.tap('#btnWorldsBack');
   await c.tap('#btnHow');
   await c.tap('#btnHow');
+  await c.tap('#btnOffline');
+  await c.tap('#btnOfflineBack');
   await c.tap('#btnOptions');
   for (const [open, back] of [['#btnKeys', '#btnKeysBack'], ['#btnCheats', '#btnCheatsBack'], ['#btnDebug', '#btnDebugBack']]) {
     await c.tap(open);

@@ -29,6 +29,7 @@ import { paintLook } from './ui/heroPicture.js';
 import { chosenChar, chosenLook, currentPlayer, playerById } from './save/characters.js';
 import { saveSession, tickAutosave } from './systems/autosave.js';
 import { keepStorage, saveForOffline } from './systems/offline.js';
+import { makeOfflinePanel } from './ui/offlinePanel.js';
 import { caught, safely } from './core/safety.js';
 import { toast } from './ui/toast.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
@@ -144,6 +145,8 @@ let openingWorld = false;
 let wardrobe = null;
 /** Backing up and bringing in; made in wireUI. */
 let backups = null;
+/** The Play Offline screen; made in wireUI. */
+let offlinePanel = null;
 /** Resizing empties the canvas, so the held picture has to be painted again. */
 let canvasEmpty = true;
 
@@ -288,6 +291,7 @@ function eventToStage(e) {
 function setScreen(name) {
   screenName = name;
   if (backups) backups.close();
+  if (offlinePanel && name !== 'offline') offlinePanel.close();
   syncPauseBackup(null);
   const isPlay = name === 'play';
   document.body.classList.toggle('is-playing', isPlay);
@@ -1638,6 +1642,11 @@ function wireUI() {
   });
   document.getElementById('btnOptionsBack').addEventListener('click', showTitle);
 
+  offlinePanel = makeOfflinePanel({ register: registerWorker });
+  const showOffline = (back) => { setScreen('offline'); offlinePanel.open(back); };
+  document.getElementById('btnOffline').addEventListener('click', () => showOffline(showTitle));
+  document.getElementById('btnOfflineOptions').addEventListener('click', () => showOffline(showOptions));
+
   controlsPage = makeControlsPage({
     list: document.getElementById('keyList'),
     message: document.getElementById('keyMessage'),
@@ -1954,10 +1963,29 @@ function watchInstallingWorker(reg) {
   });
 }
 
+function canHaveWorker() {
+  return 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1');
+}
+
+/** Keep hold of this game's registration; a new one after a first save failed. */
+function adopt(reg) {
+  // Where workers are blocked, register() can answer with nothing.
+  if (!reg) return reg;
+  if (reg !== swReg) reg.addEventListener('updatefound', () => watchInstallingWorker(reg));
+  swReg = reg;
+  applyWaitingUpdate();
+  watchInstallingWorker(reg);
+  return reg;
+}
+
+/** For the Download button: ask for the worker now, without waiting to try again. */
+async function registerWorker() {
+  return adopt(await navigator.serviceWorker.register('./sw-bb.js', { updateViaCache: 'none' }));
+}
+
 function registerSW() {
-  if (!('serviceWorker' in navigator)) return;
-  if (!(location.protocol === 'https:' || location.hostname === 'localhost' ||
-        location.hostname === '127.0.0.1')) return;
+  if (!canHaveWorker()) return;
 
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (!e.data) return;
@@ -1995,11 +2023,8 @@ function registerSW() {
   }).then((existing) =>
     existing || navigator.serviceWorker.register('./sw-bb.js', { updateViaCache: 'none' })
   ).then(reg => {
-    swReg = reg;
-    applyWaitingUpdate();
-    watchInstallingWorker(reg);
-    reg.addEventListener('updatefound', () => watchInstallingWorker(reg));
-    const checkForUpdate = () => { if (Date.now() >= retryAt) reg.update().catch(() => {}); };
+    adopt(reg);
+    const checkForUpdate = () => { if (Date.now() >= retryAt) swReg.update().catch(() => {}); };
     checkForUpdate();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) checkForUpdate();
