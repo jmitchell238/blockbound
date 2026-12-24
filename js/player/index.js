@@ -9,14 +9,14 @@ import { BLOCK, BLOCK_META, isPlatform, isWalkThrough, isBlockItem, isPortal, is
 import { bodySolid, blocksWay, isTreeTrunk, collectWood, key, trunkGives, notePlacedLog } from '../world/trees.js';
 export { blocksWay };
 import { RIDE_W, RIDE_H, RIDE_SPEED, rideStep, deepWater } from '../entities/riding.js';
-import { isFence, isGate, isBed, footOf, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isFence, isGate, isTrapDoor, isBed, footOf, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { isTurnable, isSlopeKind, isFurnitureTurnable, autoLeft, slopeFacing } from '../interact/turn.js';
 import { setTurned } from '../interact/meta.js';
 import { placePortal, portalProblem } from '../interact/portals.js';
 import { decorSupported, bedSpot } from '../interact/decor.js';
 import { stepGrapple } from '../interact/grapple.js';
 import {
-  getTile, getWall, setTile, isSolid, isFixed, isClimbable, wrapX, wrapDeltaX, waterTop, bedPair,
+  getTile, getWall, setTile, isSolid, isFixed, isClimbable, isHatchLadder, wrapX, wrapDeltaX, waterTop, bedPair,
 } from '../world/index.js';
 import { isShelteredAir } from '../world/shelter.js';
 import { STEP, isShaped, shapeTop, shapedNear, surfaceIn, bodyFits, easeStep } from '../world/shapes.js';
@@ -185,7 +185,14 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
   if (input.right) ix += 1;
   if (Math.abs(input.stickX) > 0.2) ix = Math.sign(input.stickX);
 
-  const onLadder = isClimbable(world, Math.floor(p.x), Math.floor(p.y - 0.5));
+  const col = Math.floor(p.x);
+  const down = !!input.down || input.stickY > 0.3;
+  // Climbed out of a hatch, he stands on the open door until he steps off it or goes back down.
+  if (p.hatch && (down || p.flying || p.ride || p.inBoat || col !== p.hatch.x
+    || Math.abs(p.y - p.hatch.y) > 0.5 || !isHatchLadder(world, col, p.hatch.y))) p.hatch = null;
+  const hatch = (y) => isHatchLadder(world, col, Math.floor(y));
+  const onLadder = !p.hatch && (isClimbable(world, col, Math.floor(p.y - 0.5))
+    || hatch(p.y - 0.01) || (down && hatch(p.y + 0.01)));
   const wantClimb = !p.flying && !p.ride && onLadder && (input.up || input.down || Math.abs(input.stickY) > 0.3);
 
   p.climbing = wantClimb;
@@ -324,6 +331,13 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
   // A donkey stops at the edge of deep water.
   if (p.ride && p.vx && deepWater(world, p.x + p.vx * dt + Math.sign(p.vx) * RIDE_W / 2, p.y)) p.vx = 0;
 
+  // Climbing through a hatch he is drawn into its middle, clear of the floor around it.
+  if (wantClimb && !ix && [p.y + 0.01, p.y - 1, p.y - p.h - 0.2].some(hatch)) {
+    const room = Math.max(0, 0.5 - p.w / 2 - 0.01);
+    const to = Math.floor(p.x) + 0.5 + Math.max(-room, Math.min(room, p.x - Math.floor(p.x) - 0.5));
+    p.x += Math.max(-4 * dt, Math.min(4 * dt, to - p.x));
+  }
+
   // Move X with collision
   const stoodOn = p.y;
   p.x += p.vx * dt;
@@ -350,6 +364,21 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
   if (!p.flying && !roped && ejectFromSolid(p, world, inside)) {
     p.fallDist = 0;
     p.fallVy = 0;
+  }
+  // The top of the ladder through an open hatch: he is out, and stays out.
+  const lip = Math.round(p.y);
+  if (p.climbing && p.vy < 0 && p.y - lip < 0.12 && hatch(lip) && !isClimbable(world, col, lip - 1)) {
+    p.hatch = { x: col, y: lip };
+    p.climbing = false;
+    p.vy = 0;
+  }
+  if (p.hatch) {
+    if (p.vy < 0) p.hatch = null; // jumped
+    else {
+      p.y = p.hatch.y;
+      p.vy = 0;
+      p.onGround = true;
+    }
   }
   // Walking down a slope or off a half block: follow the ground, do not hop.
   if (!p.flying && !roped && wasGround && !p.onGround && p.vy >= 0 && !p.inBoat) followDown(p, world);
@@ -650,8 +679,13 @@ export function resolveAxis(p, world, axis, inside, wallsOnly) {
       if (inside && inside.has(key(tx, ty))) continue;
 
       const rel = nearestTileX(p.x, tx);
-      const tl = rel;
-      const tr = rel + 1;
+      let tl = rel;
+      let tr = rel + 1;
+      // Sideways, feet at or above the low tread meet only the riser, not the whole tile.
+      if (axis === 'x' && BLOCK_META[tid]?.steps && box.bottom <= ty + 0.502) {
+        if (BLOCK_META[tid].shape === 'up') tl += 0.5;
+        else tr -= 0.5;
+      }
       // A half block or slope is only as tall as its floor under him.
       const tt = isShaped(tid) ? shapeTop(tid, rel, ty, box.left, box.right) ?? ty + 1 : ty;
       const tb = ty + 1;
@@ -942,6 +976,11 @@ export function tryPlace(p, world, tx, ty, blockId, turn, dry) {
         && getWall(world, placeTx, placeTy)) {
       hasSupport = true;
     }
+    // A hatch hangs from a side or a ladder, never from the floor or ceiling alone.
+    if (isTrapDoor(blockId)) {
+      hasSupport = [-1, 1].some(d => isSolid(world, placeTx + d, placeTy) || isTrapDoor(getTile(world, placeTx + d, placeTy)))
+        || [-1, 1].some(d => oakOf(getTile(world, placeTx, placeTy + d)) === BLOCK.LADDER);
+    }
     if (!hasSupport) return false;
   }
 
@@ -978,6 +1017,8 @@ export function tryPlace(p, world, tx, ty, blockId, turn, dry) {
   if (dry) return { cells: [[placeTx, placeTy, id]] };
   setTile(world, placeTx, placeTy, id);
   if (blockId === BLOCK.WOOD) notePlacedLog(world, placeTx, placeTy);
+  // It hangs open on the side away from him: the left one when he faces left.
+  if (isTrapDoor(blockId) && world.meta) setTurned(world.meta, wrapX(placeTx), placeTy, p.facing < 0);
   if (isFurnitureTurnable(blockId) && world.meta) setTurned(world.meta, wrapX(placeTx), placeTy, left);
   p.placeCooldown = 0.12;
   const out = { tx: wrapX(placeTx), ty: placeTy };

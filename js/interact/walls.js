@@ -26,7 +26,7 @@ export function planWallTap(world, tx, ty, itemId) {
   const meta = BLOCK_META[id];
   const behind = isWalkThrough(id) || isPlatform(id) || oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP
     || id === BLOCK.PILLAR
-    || !!(meta && meta.shape);
+    || !!(meta && (meta.shape || meta.trap));
   if (meta && meta.solid && !behind) return null;
   const usable = !!(meta && meta.interact);
   const cur = getWall(world, tx, ty);

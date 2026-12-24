@@ -132,6 +132,21 @@ export const BLOCK = {
 
   // The Forest Stone, ids 294-302: see STONE_CELLS. Never carried.
   FOREST_STONE: 294,
+
+  // Ids 303-348, kept in saves. 303-305 polished blocks, 306-308 their half
+  // blocks, 309-311 their slopes (312-314 facing left), in the order of POLISHED.
+  // 315-327 steps (328-340 facing left): the seven woods in TIMBER order, then
+  // the six of STEP_MATS. 341-347 trap doors of the woods, 348 of iron.
+  // The wooden ones are in TIMBER.
+  POLISHED_STONE: 303, POLISHED_BRICK: 304, POLISHED_SANDSTONE: 305,
+  HALF_POLISHED_STONE: 306, HALF_POLISHED_BRICK: 307, HALF_POLISHED_SANDSTONE: 308,
+  SLOPE_POLISHED_STONE: 309, SLOPE_POLISHED_BRICK: 310, SLOPE_POLISHED_SANDSTONE: 311,
+  SLOPE_POLISHED_STONE_L: 312, SLOPE_POLISHED_BRICK_L: 313, SLOPE_POLISHED_SANDSTONE_L: 314,
+  STEPS_STONE: 322, STEPS_BRICK: 323, STEPS_SANDSTONE: 324,
+  STEPS_POLISHED_STONE: 325, STEPS_POLISHED_BRICK: 326, STEPS_POLISHED_SANDSTONE: 327,
+  STEPS_STONE_L: 335, STEPS_BRICK_L: 336, STEPS_SANDSTONE_L: 337,
+  STEPS_POLISHED_STONE_L: 338, STEPS_POLISHED_BRICK_L: 339, STEPS_POLISHED_SANDSTONE_L: 340,
+  IRON_TRAPDOOR: 348,
 };
 
 /**
@@ -145,21 +160,22 @@ export const BLOCK = {
  * and `top` paint the planks, `log` the trunk, `map` the trunk on a map and
  * `back` the back wall. `fenceWall` is the number of its background fence and
  * `gate` the id of its Fence Gate (275 up, outside the 18 in a row), `foot` that of
- * the foot of its bed (282 up, the same way).
+ * the foot of its bed (282 up, the same way), `steps`, `stepsL` and `trap` those
+ * of its steps and trap door (315 up, see BLOCK).
  */
 export const TIMBER = {
-  oak: { name: 'Oak', wall: 1, fenceWall: 17, gate: 275, foot: 282, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
-  birch: { name: 'Birch', first: 201, wall: 13, fenceWall: 18, gate: 276, foot: 283, tree: 'birch', leaves: ['BIRCH_LEAVES'],
+  oak: { name: 'Oak', wall: 1, fenceWall: 17, gate: 275, foot: 282, steps: 315, stepsL: 328, trap: 341, leaves: ['LEAVES', 'AUTUMN_LEAVES'] },
+  birch: { name: 'Birch', first: 201, wall: 13, fenceWall: 18, gate: 276, foot: 283, steps: 316, stepsL: 329, trap: 342, tree: 'birch', leaves: ['BIRCH_LEAVES'],
     color: '#ddc995', top: '#f2e4bc', log: ['#dedacb', '#f4f1e6'], map: 0xe4e0d0, back: '#a89468' },
-  pine: { name: 'Pine', wall: 7, fenceWall: 19, gate: 277, foot: 284, tree: 'pine', leaves: ['PINE_LEAVES'],
+  pine: { name: 'Pine', wall: 7, fenceWall: 19, gate: 277, foot: 284, steps: 317, stepsL: 330, trap: 343, tree: 'pine', leaves: ['PINE_LEAVES'],
     color: '#c66a32', top: '#e08a4a', log: ['#b4582a', '#d0743c'], map: 0xc86a30, back: '#8a4824' },
-  spruce: { name: 'Spruce', wall: 8, fenceWall: 20, gate: 278, foot: 285, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
+  spruce: { name: 'Spruce', wall: 8, fenceWall: 20, gate: 278, foot: 285, steps: 318, stepsL: 331, trap: 344, tree: 'spruce', leaves: ['SPRUCE_LEAVES', 'SNOWY_SPRUCE_LEAVES'],
     color: '#66493d', top: '#836455', log: ['#4a2e1c', '#5e3d26'], map: 0x3a2414, back: '#46332c' },
-  palm: { name: 'Palm', first: 219, wall: 14, fenceWall: 21, gate: 279, foot: 286, tree: 'palm', leaves: ['PALM_LEAVES'],
+  palm: { name: 'Palm', first: 219, wall: 14, fenceWall: 21, gate: 279, foot: 286, steps: 319, stepsL: 332, trap: 345, tree: 'palm', leaves: ['PALM_LEAVES'],
     color: '#bda04e', top: '#d8c074', log: ['#a5895a', '#c2a672'], map: 0xb49660, back: '#7e6a34' },
-  maple: { name: 'Maple', first: 237, wall: 15, fenceWall: 22, gate: 280, foot: 287, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
+  maple: { name: 'Maple', first: 237, wall: 15, fenceWall: 22, gate: 280, foot: 287, steps: 320, stepsL: 333, trap: 346, tree: 'redmaple', leaves: ['MAPLE_LEAVES'],
     color: '#a23c22', top: '#c2582e', log: ['#80776c', '#999086'], map: 0x8a8074, back: '#6e2a1a' },
-  cherry: { name: 'Cherry', first: 255, wall: 16, fenceWall: 23, gate: 281, foot: 288, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
+  cherry: { name: 'Cherry', first: 255, wall: 16, fenceWall: 23, gate: 281, foot: 288, steps: 321, stepsL: 334, trap: 347, tree: 'blossom', leaves: ['BLOSSOM_LEAVES'],
     color: '#bc7474', top: '#d89694', log: ['#4e3034', '#684246'], map: 0x5a363c, back: '#80484c' },
 };
 const KINDS = ['PLANKS', 'DOOR', 'DOOR_TOP', 'FENCE', 'HALF', 'SLOPE', 'SLOPE_L', 'PLATFORM', 'LADDER', 'TABLE', 'CHAIR',
@@ -171,9 +187,12 @@ for (const [wood, row] of Object.entries(TIMBER)) {
 for (const [wood, row] of Object.entries(TIMBER)) {
   BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'FENCE_GATE'] = row.gate;
   BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'BED_FOOT'] = row.foot;
+  BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'STEPS'] = row.steps;
+  BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'STEPS_L'] = row.stepsL;
+  BLOCK[(wood === 'oak' ? '' : wood.toUpperCase() + '_') + 'TRAPDOOR'] = row.trap;
 }
 /** The wooden things of each wood, by name, in the order of WOODEN. */
-const NAMES = [...KINDS, 'FENCE_GATE'];
+const NAMES = [...KINDS, 'FENCE_GATE', 'STEPS', 'STEPS_L', 'TRAPDOOR'];
 
 /**
  * Length of every lookup table indexed by block id: past the largest id, with
@@ -194,7 +213,7 @@ export const woodOfLeaves = (id) => WOODS.find(w => TIMBER[w].leaves.some(k => B
 /** Every wooden block, by its oak id. */
 export const WOODEN = [BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.FENCE, BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD,
   BLOCK.SLOPE_WOOD_L, BLOCK.PLATFORM, BLOCK.LADDER, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.SHELF, BLOCK.CHEST, BLOCK.BED,
-  BLOCK.HOUSE_SIGN, BLOCK.SIGN, BLOCK.FENCE_GATE];
+  BLOCK.HOUSE_SIGN, BLOCK.SIGN, BLOCK.FENCE_GATE, BLOCK.STEPS, BLOCK.STEPS_L, BLOCK.TRAPDOOR];
 const OAK_OF = new Map();
 const WOOD_OF = new Map(WOODEN.map(id => [id, 'oak']));
 const IN_WOOD = { oak: new Map(WOODEN.map(id => [id, id])) };
@@ -223,6 +242,29 @@ export const SHAPE_MATS = [
   { key: 'brick', name: 'Brick', from: BLOCK.BRICK, color: '#b05040', top: '#c06050', mine: 0.8 },
   { key: 'sandstone', name: 'Sandstone', from: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a', mine: 0.6 },
 ];
+
+const masonry = (key, name, from, color, top, mine) => ({ key, name, from, color, top, mine });
+/**
+ * The smooth stones, each made from one plain block. `block` digs like the plain
+ * one; its half block and slopes are painted from it. Found through these rows,
+ * never by counting.
+ */
+export const POLISHED = [
+  { ...masonry('polished_stone', 'Polished Stone', BLOCK.STONE, '#939aa8', '#c4cad6', 0.9),
+    block: BLOCK.POLISHED_STONE, blockMine: 0.6, half: BLOCK.HALF_POLISHED_STONE,
+    slope: BLOCK.SLOPE_POLISHED_STONE, slopeL: BLOCK.SLOPE_POLISHED_STONE_L },
+  { ...masonry('polished_brick', 'Polished Brick', BLOCK.BRICK, '#bc4f40', '#e8968a', 0.8),
+    block: BLOCK.POLISHED_BRICK, blockMine: 0.8, half: BLOCK.HALF_POLISHED_BRICK,
+    slope: BLOCK.SLOPE_POLISHED_BRICK, slopeL: BLOCK.SLOPE_POLISHED_BRICK_L },
+  { ...masonry('polished_sandstone', 'Polished Sandstone', BLOCK.SANDSTONE, '#e3c578', '#fae8b2', 0.6),
+    block: BLOCK.POLISHED_SANDSTONE, blockMine: 0.6, half: BLOCK.HALF_POLISHED_SANDSTONE,
+    slope: BLOCK.SLOPE_POLISHED_SANDSTONE, slopeL: BLOCK.SLOPE_POLISHED_SANDSTONE_L },
+];
+/** The steps that are not of a wood: what each is made of and painted from. */
+export const STEP_MATS = [
+  ...SHAPE_MATS.slice(1).map((m) => ({ ...m })),
+  ...POLISHED.map(({ key, name, block, color, top, mine }) => masonry(key, name, block, color, top, mine)),
+].map((m) => ({ ...m, steps: BLOCK['STEPS_' + m.key.toUpperCase()], stepsL: BLOCK['STEPS_' + m.key.toUpperCase() + '_L'] }));
 
 /** The colors of wool and tile, each with the one thing that dyes it. */
 export const COLORS = [
@@ -402,6 +444,31 @@ for (const [id, name, mat] of [[BLOCK.ARCH_STONE, 'Stone Arch', 1], [BLOCK.ARCH_
 }
 BLOCK_META[BLOCK.SANDSTONE] = { name: 'Sandstone', solid: true, mine: 0.6, drops: BLOCK.SANDSTONE, color: '#d3b56c', top: '#e6cd8a' };
 
+for (const m of POLISHED) {
+  BLOCK_META[m.block] = { name: m.name, solid: true, mine: m.blockMine, drops: m.block, color: m.color, top: m.top };
+  const piece = (id, label, shape, drops, more) => {
+    BLOCK_META[id] = { name: m.name + ' ' + label, solid: true, shape, mine: m.mine, drops, color: m.color, top: m.top,
+      material: { name: m.name, from: m.block, color: m.color, top: m.top, mine: m.mine }, ...more };
+  };
+  piece(m.half, 'Half Block', 'half', m.half);
+  piece(m.slope, 'Slope', 'up', m.slope, { left: m.slopeL });
+  piece(m.slopeL, 'Slope', 'down', m.slope);
+}
+// Steps turn and face like slopes (shape 'up' or 'down'); `steps` gives the floor two treads.
+for (const m of [{ ...SHAPE_MATS[0], steps: BLOCK.STEPS, stepsL: BLOCK.STEPS_L }, ...STEP_MATS]) {
+  const piece = (id, shape, more) => {
+    BLOCK_META[id] = { name: m.name + ' Steps', solid: true, shape, steps: true, mine: m.mine, drops: m.steps, color: m.color,
+      top: m.top, material: { name: m.name, from: m.from, color: m.color, top: m.top, mine: m.mine }, ...more };
+  };
+  piece(m.steps, 'up', { left: m.stepsL });
+  piece(m.stepsL, 'down');
+}
+// A hatch in a floor. Open and shut are kept the way a door's are.
+BLOCK_META[BLOCK.TRAPDOOR] = { name: 'Oak Trap Door', solid: true, mine: 0.45, drops: BLOCK.TRAPDOOR,
+  color: '#bd8748', top: '#d9a865', interact: 'door', trap: true };
+BLOCK_META[BLOCK.IRON_TRAPDOOR] = { name: 'Iron Trap Door', solid: true, mine: 1.2, drops: BLOCK.IRON_TRAPDOOR,
+  color: '#7d8796', top: '#c3cbd6', interact: 'door', trap: true };
+
 /** A slope placed facing left is the other block; the item stays the same. */
 export const faced = (id, facing) => (facing < 0 && BLOCK_META[id] && BLOCK_META[id].shape === 'up'
   ? BLOCK_META[id].left || id + 4 : id);
@@ -441,6 +508,7 @@ for (const wood of WOODS.slice(1)) {
     BLOCK_META[mine(oak)] = meta;
   }
   BLOCK_META[mine(BLOCK.SLOPE_WOOD)].left = mine(BLOCK.SLOPE_WOOD_L);
+  BLOCK_META[mine(BLOCK.STEPS)].left = mine(BLOCK.STEPS_L);
   const foot = BLOCK_META[BLOCK.BED_FOOT];
   BLOCK_META[ownId(wood, 'BED_FOOT')] = { ...foot, wood, name: t.name + ' ' + foot.name, color: t.color, top: t.top };
 }
@@ -552,6 +620,10 @@ export function isFence(id) {
 
 export function isGate(id) {
   return oakOf(id) === BLOCK.FENCE_GATE;
+}
+
+export function isTrapDoor(id) {
+  return !!(BLOCK_META[id] && BLOCK_META[id].trap);
 }
 
 export function isGravityBlock(id) {

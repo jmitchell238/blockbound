@@ -62,7 +62,7 @@ const EXTRA = WOODS.slice(1);
 const LOG = LOG_OF;
 const planks = (w) => inWood(BLOCK.PLANKS, w);
 /** The things a child carries: not the door's top or the left-facing slope. */
-const ITEMS = WOODEN.filter(id => id !== BLOCK.DOOR_TOP && id !== BLOCK.SLOPE_WOOD_L);
+const ITEMS = WOODEN.filter(id => id !== BLOCK.DOOR_TOP && id !== BLOCK.SLOPE_WOOD_L && id !== BLOCK.STEPS_L);
 const FAMILIES = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table', 'chair',
   'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood'];
 

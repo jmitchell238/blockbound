@@ -1,4 +1,4 @@
-import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, TIMBER, LOG_OF, inWood, woodOf } from './blocks.js';
+import { BLOCK, COLORS, STAINED, SHAPE_MATS, WOODS, TIMBER, LOG_OF, inWood, woodOf, POLISHED, STEP_MATS } from './blocks.js';
 import { WALL_TYPES } from './walls.js';
 import { MATERIALS, ORES, TOOL_KINDS, PIECES } from './materials.js';
 
@@ -94,6 +94,15 @@ export const RECIPES = [
     in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.HALF_WOOD + i, 2] })),
   ...SHAPE_MATS.map((m, i) => ({ id: m.key + '_slope', name: m.name + ' Slope ×2', station: 'hand',
     in: [[m.from, 1, m.from === BLOCK.PLANKS]], out: [BLOCK.SLOPE_WOOD + i, 2] })),
+  { id: 'wood_steps', name: 'Oak Steps ×2', station: 'hand', in: [[BLOCK.PLANKS, 1, OWN]], out: [BLOCK.STEPS, 2] },
+  ...POLISHED.flatMap(m => [
+    { id: m.key, name: m.name, station: 'hand', in: [[m.from, 1]], out: [m.block, 1] },
+    { id: m.key + '_half', name: m.name + ' Half Block ×2', station: 'hand', in: [[m.block, 1]], out: [m.half, 2] },
+    { id: m.key + '_slope', name: m.name + ' Slope ×2', station: 'hand', in: [[m.block, 1]], out: [m.slope, 2] },
+  ]),
+  ...STEP_MATS.map(m => ({ id: m.key + '_steps', name: m.name + ' Steps ×2', station: 'hand', in: [[m.from, 1]], out: [m.steps, 2] })),
+  { id: 'trapdoor', name: 'Oak Trap Door ×2', station: 'hand', in: [[BLOCK.PLANKS, 3, OWN]], out: [BLOCK.TRAPDOOR, 2] },
+  { id: 'iron_trapdoor', name: 'Iron Trap Door', station: 'workbench', in: [['iron_ingot', 2]], out: [BLOCK.IRON_TRAPDOOR, 1] },
   { id: 'stone_arch', name: 'Stone Arch ×2', station: 'hand', in: [[BLOCK.STONE, 1]], out: [BLOCK.ARCH_STONE, 2] },
   { id: 'brick_arch', name: 'Brick Arch ×2', station: 'hand', in: [[BLOCK.BRICK, 1]], out: [BLOCK.ARCH_BRICK, 2] },
   { id: 'jade_roof', name: 'Jade Roof ×4', station: 'hand', in: [[BLOCK.CLAY, 2], [BLOCK.LEAVES, 2]], out: [BLOCK.JADE_ROOF, 4] },
@@ -125,7 +134,8 @@ export const RECIPES = [
 
 // The same things in every other wood, each made of its own.
 const IN_EACH_WOOD = ['planks', 'ladder', 'platform', 'chest', 'door', 'sign', 'house_sign', 'fence', 'table',
-  'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood', 'wall_fence', 'fence_gate'];
+  'chair', 'shelf', 'bed', 'wood_half', 'wood_slope', 'wall_wood', 'wall_fence', 'fence_gate',
+  'wood_steps', 'trapdoor'];
 for (const wood of WOODS.slice(1)) {
   const Wood = TIMBER[wood].name;
   const planks = inWood(BLOCK.PLANKS, wood);

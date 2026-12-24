@@ -1,4 +1,5 @@
-import { BLOCK, COLORS, BENCHES, WOODS, TIMBER, LOG_IDS, saplingItem, isLeaves, variantsOf, BED_FEET } from './blocks.js';
+import { BLOCK, COLORS, BENCHES, WOODS, TIMBER, LOG_IDS, saplingItem, isLeaves, variantsOf, BED_FEET,
+  POLISHED, STEP_MATS } from './blocks.js';
 import { MATERIALS, TOOL_KINDS, PIECES, ROCK_LEVEL, gearIds } from './materials.js';
 
 const everyWood = (ids) => ids.flatMap(id => [id, ...variantsOf(id)]);
@@ -8,10 +9,13 @@ export const TOOL_BLOCKS = {
   pick: [...Object.keys(ROCK_LEVEL).map(Number), BLOCK.BRICK, BLOCK.FURNACE, BLOCK.MAGMA,
     BLOCK.PILLAR, BLOCK.PLANT_POT, ...COLORS.map((c, i) => BLOCK.RED_TILE + i),
     BLOCK.SANDSTONE, BLOCK.ARCH_STONE, BLOCK.ARCH_BRICK,
-    ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2])],
+    ...[BLOCK.HALF_STONE, BLOCK.SLOPE_STONE, BLOCK.SLOPE_STONE_L].flatMap(id => [id, id + 1, id + 2]),
+    ...POLISHED.flatMap(m => [m.block, m.half, m.slope, m.slopeL]).filter(id => id !== BLOCK.POLISHED_STONE),
+    ...STEP_MATS.flatMap(m => [m.steps, m.stepsL]), BLOCK.IRON_TRAPDOOR],
   axe: everyWood([...LOG_IDS, BLOCK.PLANKS, BLOCK.DOOR, BLOCK.DOOR_TOP, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED,
     ...BED_FEET, ...BENCHES,
     BLOCK.HALF_WOOD, BLOCK.SLOPE_WOOD, BLOCK.SLOPE_WOOD_L, BLOCK.TABLE, BLOCK.CHAIR, BLOCK.HOUSE_SIGN, BLOCK.SHELF, BLOCK.PICTURE, BLOCK.BANNER,
+    BLOCK.STEPS, BLOCK.STEPS_L, BLOCK.TRAPDOOR,
     BLOCK.TRAMPOLINE, BLOCK.LAMP_POST, BLOCK.LAMP_TOP, BLOCK.WELL_BUCKET, BLOCK.WELL_POST]),
   shovel: [BLOCK.DIRT, BLOCK.GRASS, BLOCK.MOSS, BLOCK.SAND, BLOCK.SNOW, BLOCK.CLAY],
 };

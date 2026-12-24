@@ -15,7 +15,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
-import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, oakOf, inWood, woodOf, isForestStone } from '../content/blocks.js';
+import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, isTrapDoor, oakOf, inWood, woodOf, isForestStone } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
@@ -922,7 +922,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     const { tx, ty } = kidsNavResult.used;
     if (isForestStone(getTile(world, tx, ty))) touchStone(s);
     else if (isCrop(getTile(world, tx, ty))) pickCrop(s, tx, ty);
-    else if (!openPortalAt(s, tx, ty) && !openHouseAt(s, tx, ty)) handleUse(s, true);
+    else if (!openPortalAt(s, tx, ty) && !openHouseAt(s, tx, ty)) handleUse(s, true, tappedHatch(world, tx, ty));
   }
 
   if (player.mining && Math.random() < dt * 10) {
@@ -1266,7 +1266,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     } else if (mobAtTap || (animal && !animal.tame)) {
       swingAt(s, mobAtTap || animal);
     } else if (canInteractTap) {
-      if (!openPortalAt(s, ptx, pty) && !openHouseAt(s, ptx, pty)) handleUse(s, true);
+      if (!openPortalAt(s, ptx, pty) && !openHouseAt(s, ptx, pty)) handleUse(s, true, tappedHatch(world, ptx, pty));
     } else if (slot && slot.id === 'boat') {
       boatTap(s, ptx, pty);
     } else if (player.inBoat && (tid === BLOCK.AIR || tid === BLOCK.WATER || isSolid(world, ptx, pty))) {
@@ -1391,7 +1391,9 @@ function promptStep(s) {
     // line sat permanently across the middle of the play area and repeated the
     // KIDS MODE chip word for word.
     // Queued jobs say nothing here: the line covered him and the block, and the marks show them.
-    ui.prompt = ui.touchAct ? ('Tap ' + ui.touchAct.label + ' button · or tap the world')
+    const onHatch = !chat && hit && hit.kind === 'door' && isTrapDoor(hit.id);
+    ui.prompt = ui.touchAct ? (onHatch ? ui.touchAct.label + ' trap door · tap it or the button'
+      : 'Tap ' + ui.touchAct.label + ' button · or tap the world')
       : berth ? (berth.why === NEED_WATER ? 'Tap water to launch the boat' : berth.why) : null;
   } else if (player.sit) {
     ui.prompt = touch ? 'Tap Get up, or tap away' : slot && isFood(slot.id) ? 'F · Eat' : 'F · Get up';
@@ -1401,8 +1403,10 @@ function promptStep(s) {
     ui.prompt = touch ? 'Tap Talk' : 'F / Tap · Talk';
   } else if (hit) {
     ui.prompt = touch
-      ? ('Tap ' + (ui.touchAct ? ui.touchAct.label : 'Use') + ' or tap the block')
-      : ((hit.kind === 'door' ? 'F / Tap · ' + (isDoorOpen(world.meta, hit.x, hit.y) ? 'Close ' : 'Open ') + (isGate(hit.id) ? 'gate' : 'door')
+      ? (hit.kind === 'door' && isTrapDoor(hit.id)
+        ? (isDoorOpen(world.meta, hit.x, hit.y) ? 'Close' : 'Open') + ' trap door · tap it or the button'
+        : 'Tap ' + (ui.touchAct ? ui.touchAct.label : 'Use') + ' or tap the block')
+      : ((hit.kind === 'door' ? 'F / Tap · ' + (isDoorOpen(world.meta, hit.x, hit.y) ? 'Close ' : 'Open ') + (isTrapDoor(hit.id) ? 'trap door' : isGate(hit.id) ? 'gate' : 'door')
         : hit.kind === 'chest' ? 'F / Tap · Open chest'
         : hit.kind === 'bed' ? 'F / Tap · Sleep'
         : hit.kind === 'furnace' ? 'F / Tap · Furnace'
@@ -1704,7 +1708,8 @@ export function handleUse(s, tapped, want) {
   if (s.player.ride && !tapped) { getOff(s.world, s.player); return; }
   const { world, player, inv, ui, stats } = s;
   // Prefer eat if food selected and no interact
-  const hit = nearInteract(world, world.meta, player.x, player.y);
+  const hit = want && want.hatch ? { ...want.hatch, kind: 'door', id: getTile(world, want.hatch.x, want.hatch.y) }
+    : nearInteract(world, world.meta, player.x, player.y);
 
   const chat = !tapped && talkTarget(s, hit);
   if (chat) {
@@ -1717,6 +1722,10 @@ export function handleUse(s, tapped, want) {
   }
   if (hit && hit.kind === 'foreststone') {
     touchStone(s);
+    return;
+  }
+  if (hit && hit.kind === 'door' && isTrapDoor(hit.id)) {
+    workHatch(s, hit.x, hit.y);
     return;
   }
   if (hit && hit.kind === 'door') {
@@ -2282,6 +2291,34 @@ const noBedRoom = (world, id, x, y, turn) => isBed(id) && !bedSpot(world, Math.f
 
 /** The way chosen with Turn for this kind of thing, if it was. */
 const chosenTurn = (ui, id) => (ui.turnChoice && ui.turnChoice.id === id ? ui.turnChoice.left : undefined);
+
+/** Is any body inside tile (tx, ty)? A trap door never shuts on one. */
+function bodyInTile(s, tx, ty) {
+  return turnBodies(s).some((b) => Math.abs(wrapDeltaX(tx + 0.5, b.x)) < 0.5 + b.w / 2 - 0.02
+    && b.y > ty + 0.02 && b.y - b.h < ty + 1 - 0.02);
+}
+
+/** Open or shut the trap door at (x, y); standing on one, he drops through. */
+function workHatch(s, x, y) {
+  const { world, player, ui } = s;
+  if (isDoorOpen(world.meta, x, y) && bodyInTile(s, x, y)) {
+    toast(ui, 'Something is in the way.');
+    return;
+  }
+  const open = toggleDoor(world.meta, x, y);
+  const off = wrapDeltaX(x + 0.5, player.x);
+  if (open && Math.abs(player.y - y) < 0.06 && Math.abs(off) < 0.5) {
+    // Wholly over the hole, or the floor beside it would still hold him.
+    const box = playerAABB(player);
+    const room = Math.max(0, 0.5 - (box.right - box.left) / 2 - 0.01);
+    player.x = wrapX(x + 0.5 + Math.max(-room, Math.min(room, off)));
+  }
+  sfxDoor();
+  toast(ui, 'Trap door ' + (open ? 'opened' : 'closed'));
+}
+
+/** What a use on tile (x, y) should ask for: a tapped trap door is that one, not the nearest. */
+const tappedHatch = (world, x, y) => (isTrapDoor(getTile(world, x, y)) ? { hatch: { x: wrapX(x), y: Math.floor(y) } } : undefined);
 
 /** Bodies a turned slope must not close on. */
 function turnBodies(s) {

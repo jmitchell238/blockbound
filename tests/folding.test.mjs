@@ -95,7 +95,8 @@ await section('Names and search', () => {
   ok([BLOCK.WOOD, BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.PLANKS, 'wood_pick', 'wall_wood'].every(id => find('wood').includes(id)),
     '"wood" still finds the logs, planks and wooden things');
   ok(find('pine wood').includes(BLOCK.PINE_WOOD) && !find('wood').includes(BLOCK.DIRT), 'and narrows');
-  ok(find('doors').length === WOODS.length && find('doors').includes(BLOCK.DOOR), 'a family name finds its members');
+  // "Trap doors" is a family name with the word in it too, so those (every wood and iron) come along.
+  ok(find('doors').length === WOODS.length * 2 + 1 && find('doors').includes(BLOCK.DOOR), 'a family name finds its members');
   ok(find('pickaxes').length === 4, '"pickaxes" too');
 });
 

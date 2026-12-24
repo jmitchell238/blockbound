@@ -6,7 +6,7 @@
  * (ctx.filter is far too slow for this). Flames are drawn live on top and are
  * never darkened, because they are the light.
  */
-import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, isBed, footOf, STAINED } from '../content/blocks.js';
+import { BLOCK, PORTAL_CELLS, WOODS, WOODEN, inWood, oakOf, isCrop, isDecor, isBed, isTrapDoor, footOf, STAINED } from '../content/blocks.js';
 import { WOOD, inTone } from './woodTones.js';
 import { CROP_PAINTERS } from './crops.js';
 import { DECOR_PAINTERS } from './decorArt.js';
@@ -412,6 +412,40 @@ function paintGate(g, open) {
   box(g, 0.74, 0.44, 0.22, 0.09, 0.03, IRON.light, 0.025);
 }
 
+/**
+ * A trap door. Shut it is a thick hatch lying along the top of its tile, its
+ * underside shaded below; open it hangs down the right side (flipped, the left one).
+ */
+function paintHatch(g, open, iron) {
+  const tone = iron ? { light: IRON.light, base: '#98a2b2', shade: IRON.base, deep: IRON.shade }
+    : { light: WOOD.light, base: WOOD.base, shade: WOOD.shade, deep: WOOD.deep };
+  const metal = iron ? '#3c4452' : IRON.shade;
+  const hinge = (x, y, w, h) => box(g, x, y, w, h, 0.02, metal, 0.022);
+  if (open) {
+    box(g, 0.66, 0.02, 0.32, 0.96, 0.04, tone.base);
+    for (const x of [0.765, 0.87]) seg(g, x, 0.07, x, 0.93, tone.deep, 0.022);
+    seg(g, 0.7, 0.07, 0.7, 0.93, tone.light, 0.03);
+    for (const y of [0.16, 0.76]) {
+      box(g, 0.68, y, 0.28, 0.08, 0.02, iron ? tone.deep : tone.shade, 0.022);
+    }
+    stroke(g, (c) => c.arc(0.72, 0.5, 0.085, 0, Math.PI * 2), metal, 0.045);
+    for (const y of [0.06, 0.34]) hinge(0.85, y, 0.14, 0.07);
+    return;
+  }
+  // One thick hatch filling its tile: the lit face on top, its shaded underside below.
+  box(g, 0.01, 0.01, 0.98, 0.98, 0.05, tone.deep);
+  for (const y of [0.7, 0.86]) seg(g, 0.07, y, 0.93, y, tone.shade, 0.06);
+  box(g, 0.01, 0.01, 0.98, 0.6, 0.05, tone.shade);
+  box(g, 0.01, 0.01, 0.98, 0.46, 0.05, tone.base);
+  seg(g, 0.07, 0.07, 0.93, 0.07, tone.light, 0.05);
+  for (const x of [0.34, 0.66]) seg(g, x, 0.04, x, 0.45, tone.deep, 0.025);
+  // Ring handle near the free edge, hinges on the other.
+  stroke(g, (c) => c.ellipse(0.2, 0.28, 0.1, 0.09, 0, 0, Math.PI * 2), metal, 0.045);
+  box(g, 0.165, 0.14, 0.07, 0.08, 0.02, metal, 0.018);
+  for (const y of [0.13, 0.31]) hinge(0.72, y, 0.27, 0.07);
+  if (iron) for (const x of [0.08, 0.5, 0.92]) for (const y of [0.15, 0.39, 0.54]) dot(g, x, y, 0.025, tone.light, 0.015);
+}
+
 // Better benches keep the shape and gain a new top, trim and level pips.
 function paintBetterBench(g, level) {
   paintWorkbench(g);
@@ -447,6 +481,8 @@ function paintStained(g, hex) {
 const PAINTERS = {
   [BLOCK.FENCE]: paintFence,
   [BLOCK.FENCE_GATE]: paintGate,
+  [BLOCK.TRAPDOOR]: (g, open) => paintHatch(g, open, false),
+  [BLOCK.IRON_TRAPDOOR]: (g, open) => paintHatch(g, open, true),
   [BLOCK.DOOR]: (g, open) => paintDoor(g, 1, open),
   [BLOCK.DOOR_TOP]: (g, open) => paintDoor(g, 0, open),
   [BLOCK.BED]: (g, shape) => paintHead(g, 'plain', shape),
@@ -641,7 +677,7 @@ export function drawFurniturePiece(ctx, sx, sy, ts, id, opts) {
     : isCrop(id) ? o.stage | 0
     : oak === BLOCK.FENCE ? (o.joins == null ? 3 : o.joins)
     : oak === BLOCK.CHEST ? !!o.treasure
-    : oak === BLOCK.FENCE_GATE ? !!o.doorOpen
+    : oak === BLOCK.FENCE_GATE || isTrapDoor(id) ? !!o.doorOpen
     : isBed(id) ? o.bed
     : (oak === BLOCK.DOOR || oak === BLOCK.DOOR_TOP) && (o.doorOpen ? true : o.doorShape);
   const px = Math.max(8, Math.min(384, Math.round(ts * deviceScale(ctx))));

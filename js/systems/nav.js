@@ -7,10 +7,10 @@
  *
  * Queue is FIFO; character auto-walks, auto-jumps, then acts when in range.
  */
-import { isClimbable, wrapDeltaX, wrapX, getTile, isFixed } from '../world/index.js';
+import { isClimbable, wrapDeltaX, wrapX, getTile, isFixed, isDoorTileOpen } from '../world/index.js';
 import { blocksWay, bodySolid } from '../world/trees.js';
 import { STEP, shapedNear, surfaceIn, bodyFits } from '../world/shapes.js';
-import { BLOCK, BLOCK_META, isGate, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, isGate, isTrapDoor, oakOf } from '../content/blocks.js';
 import { REACH } from '../core/constants.js';
 
 /** Clear when this close to a pure go-target (tiles). */
@@ -309,6 +309,14 @@ export function applyKidsNav(player, world, input, dt) {
   }
 
   const dx = wrapDeltaX(player.x, approach.x);
+  // A walk is never taken across an open trap door, only down into one.
+  if (!player.flying && !inActRange(player, action) && openHatchAhead(world, player, dx, approach)) {
+    q.shift();
+    input._navStuckT = 0;
+    syncMoveTargetFromQueue(input);
+    out.toast = 'The trap door is open';
+    return out;
+  }
   const bodyY = player.y - player.h * 0.45;
   const dy = approach.y - bodyY;
   const distApproach = Math.hypot(dx, dy);
@@ -396,6 +404,14 @@ export function applyKidsNav(player, world, input, dt) {
   }
 
   return out;
+}
+
+function openHatchAhead(world, player, dx, approach) {
+  if (Math.abs(dx) <= 0.18) return false;
+  const ax = Math.floor(player.x + Math.sign(dx) * 0.55);
+  const row = Math.floor(player.y + 0.05);
+  if (!isTrapDoor(getTile(world, ax, row)) || !isDoorTileOpen(world, ax, row)) return false;
+  return !(wrapX(Math.floor(approach.x)) === wrapX(ax) && approach.y > row);
 }
 
 function steerClimbAndJump(player, world, input, dx, dy, approach) {

@@ -1,4 +1,4 @@
-import { BLOCK, BLOCK_META, oakOf, isBedFoot } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, oakOf, isBedFoot, isTrapDoor } from '../content/blocks.js';
 import { FOOD, isFood } from '../content/tools.js';
 import {
   selectedSlot, removeItem, addItem, swapItem,
@@ -36,16 +36,17 @@ export function nearInteract(world, meta, px, py) {
   const y0 = Math.floor(py - 0.3);
   let best = null;
   let bestD = 99;
-  for (let dy = -r; dy <= r; dy++) {
+  // One row more upward, for a trap door overhead.
+  for (let dy = -r - 1; dy <= r; dy++) {
     for (let dx = -r; dx <= r; dx++) {
       const tx = x0 + dx;
       const ty = y0 + dy;
       const t = getTile(world, tx, ty);
       const m = BLOCK_META[t];
       // A foot with no head is nothing to sleep in.
-      if (!m || !m.interact || (isBedFoot(t) && !bedPair(world, tx, ty))) continue;
+      if (!m || !m.interact || (dy < -r && !isTrapDoor(t)) || (isBedFoot(t) && !bedPair(world, tx, ty))) continue;
       const d = Math.hypot(wrapDeltaX(px, tx + 0.5), (py - 0.8) - (ty + 0.5));
-      if (d < bestD && d <= 2.6) {
+      if (d < bestD && d <= (isTrapDoor(t) ? 3 : 2.6)) {
         bestD = d;
         // Reaching for either half of a door works the handle. State lives on
         // the bottom half, so always report that cell.

@@ -6,7 +6,7 @@
  * instead of the same square stamped over and over. Edges, fringes, leaves and
  * water are separate cached pieces. Nothing here touches the DOM at import time.
  */
-import { BLOCK, WOODS, LOG_OF, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
+import { POLISHED, BLOCK, WOODS, LOG_OF, isLeaves, isLog, oakOf, woodOf, inWood } from '../content/blocks.js';
 import { WALL, WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
 import { paintEastWall } from './eastArt.js';
@@ -664,7 +664,58 @@ function paintSandstone(c) {
   }
 }
 
+/**
+ * A smooth stone: one polished face to a tile (`courses` of them for brick), a
+ * fine light bevel round each and a soft sheen across it.
+ */
+function paintPolished(c, seed, { base, fleck, courses = 1 }) {
+  const rng = seededRng(seed);
+  fill(c, base);
+  for (let i = 0; i < 700; i++) {
+    c.fillStyle = rng() < 0.5 ? fleck : 'rgba(255,255,255,0.14)';
+    c.fillRect(rng() * SIZE, rng() * SIZE, 3, 3);
+  }
+  const h = P / courses;
+  for (let ty = 0; ty < PATCH * courses; ty++) {
+    for (let tx = 0; tx < PATCH; tx++) {
+      const x = tx * P;
+      const y = ty * h;
+      // Two slanting bands of light.
+      c.save();
+      c.beginPath();
+      c.rect(x, y, P, h);
+      c.clip();
+      for (const [from, wide, alpha] of [[0.18, 0.2, 0.2], [0.46, 0.07, 0.14]]) {
+        c.fillStyle = `rgba(255,255,255,${alpha})`;
+        c.beginPath();
+        c.moveTo(x + P * from, y);
+        c.lineTo(x + P * (from + wide), y);
+        c.lineTo(x + P * (from + wide) - h * 0.6, y + h);
+        c.lineTo(x + P * from - h * 0.6, y + h);
+        c.fill();
+      }
+      c.restore();
+      c.fillStyle = 'rgba(255,255,255,0.62)';
+      c.fillRect(x + 3, y + 3, P - 6, 7);
+      c.fillRect(x + 3, y + 3, 7, h - 6);
+      c.fillStyle = 'rgba(30,18,30,0.3)';
+      c.fillRect(x + 3, y + h - 10, P - 6, 7);
+      c.fillRect(x + P - 10, y + 3, 7, h - 6);
+      c.strokeStyle = 'rgba(30,18,30,0.5)';
+      c.lineWidth = 3;
+      c.strokeRect(x + 1.5, y + 1.5, P - 3, h - 3);
+    }
+  }
+}
+
+const POLISH = {
+  polished_stone: { base: '#939aa8', fleck: 'rgba(60,66,84,0.22)' },
+  polished_brick: { base: '#bc4f40', fleck: 'rgba(100,30,24,0.22)', courses: 2 },
+  polished_sandstone: { base: '#e3c578', fleck: 'rgba(150,110,56,0.22)' },
+};
+
 const PAINTERS = {
+  ...Object.fromEntries(POLISHED.map((m, i) => [m.block, (c) => paintPolished(c, 131 + i, POLISH[m.key])])),
   [BLOCK.SANDSTONE]: paintSandstone,
   [BLOCK.DIRT]: paintDirt,
   [BLOCK.STONE]: paintStone,
@@ -790,6 +841,9 @@ const EDGE_STYLES = {
   [BLOCK.CLAY]: { line: '#633f37', rim: 'rgba(214,170,154,0.8)', radius: 0.22 },
   ...Object.fromEntries(WOODS.map(w => [inWood(BLOCK.PLANKS, w), { ...ART[w].edge, radius: 0.08 }])),
   [BLOCK.BRICK]: { line: '#6a2a22', rim: 'rgba(240,160,130,0.7)', radius: 0.08 },
+  [BLOCK.POLISHED_STONE]: { line: '#454d60', rim: 'rgba(232,238,250,0.85)', radius: 0.08 },
+  [BLOCK.POLISHED_BRICK]: { line: '#6a2a22', rim: 'rgba(250,190,170,0.8)', radius: 0.08 },
+  [BLOCK.POLISHED_SANDSTONE]: { line: '#94743a', rim: 'rgba(255,246,210,0.9)', radius: 0.08 },
   [BLOCK.MAGMA]: { line: '#1e0c0a', rim: null, radius: 0.18 },
   [BLOCK.BEDROCK]: { line: '#0b0b12', rim: null, radius: 0.12 },
 };

@@ -4,7 +4,7 @@ import {
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
-import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf, isForestStone, STONE_CELLS } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, isTrapDoor, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf, isForestStone, STONE_CELLS } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { scheduleCell, isLiquid } from './liquid.js';
 import { tileKey } from '../content/items.js';
@@ -101,6 +101,8 @@ export function setTile(world, x, y, id, opts) {
   // Which way a chair or bed faced goes with it.
   const turned = world.meta && world.meta.turned;
   if (turned) delete turned[tileKey(wrapX(x), y)];
+  // A trap door's open mark goes with it, however it was replaced; a new one is shut.
+  if ((isTrapDoor(was) || isTrapDoor(id)) && world.meta && world.meta.openDoors) delete world.meta.openDoors[tileKey(wrapX(x), y)];
   if (bed) setTile(world, wrapX(x) === bed.x ? bed.fx : bed.x, y, BLOCK.AIR, { ...opts, keepPair: true });
   if (!opts || !opts.silent) markLightDirty(world, wrapX(x), y);
   // Any tile change can start or stop a flow — wake the neighbourhood.
@@ -157,7 +159,7 @@ export function markLightDirty(world, x, y) {
 export function doorBase(world, x, y) {
   const t = getTile(world, x, y);
   // A Fence Gate is a door one tile high.
-  if (oakOf(t) === BLOCK.DOOR || isGate(t)) return { x: wrapX(x), y };
+  if (oakOf(t) === BLOCK.DOOR || isGate(t) || isTrapDoor(t)) return { x: wrapX(x), y };
   if (oakOf(t) === BLOCK.DOOR_TOP) return { x: wrapX(x), y: y + 1 };
   return null;
 }
@@ -172,7 +174,7 @@ export function isDoorTileOpen(world, x, y) {
 export function isSolid(world, x, y) {
   const t = getTile(world, x, y);
   // Open doors are walkable — both halves, or the player's head clips the top.
-  if ((oakOf(t) === BLOCK.DOOR || oakOf(t) === BLOCK.DOOR_TOP || isGate(t)) && isDoorTileOpen(world, x, y)) {
+  if ((oakOf(t) === BLOCK.DOOR || oakOf(t) === BLOCK.DOOR_TOP || isGate(t) || isTrapDoor(t)) && isDoorTileOpen(world, x, y)) {
     return false;
   }
   const m = BLOCK_META[t];
@@ -301,7 +303,14 @@ export function biomeNameAt(world, x) {
 
 export function isClimbable(world, x, y) {
   const t = getTile(world, x, y);
+  if (isHatchLadder(world, x, y)) return true;
   return !!(BLOCK_META[t] && BLOCK_META[t].climb);
+}
+
+/** An open trap door with a ladder or vine over or under it, which is climbed through. */
+export function isHatchLadder(world, x, y) {
+  if (!isTrapDoor(getTile(world, x, y)) || !isDoorTileOpen(world, x, y)) return false;
+  return [y - 1, y + 1].some((row) => !!BLOCK_META[getTile(world, x, row)]?.climb);
 }
 
 /** Ground, ore, water and the molten floor, column by column from x0 to x1. */

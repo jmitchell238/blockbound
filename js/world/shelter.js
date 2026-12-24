@@ -3,7 +3,7 @@
  * Used by the renderer and by tests.
  */
 import { isShaped } from './shapes.js';
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, isGate, oakOf } from '../content/blocks.js';
+import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, isGate, isTrapDoor, oakOf } from '../content/blocks.js';
 import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
 import { getTile, getWall, wrapX } from './index.js';
 import { roomWall } from '../content/walls.js';
@@ -29,7 +29,7 @@ export function isRoofSolidId(id) {
 export function isCaveOpenTile(id) {
   return id === BLOCK.AIR || id === BLOCK.WATER || id === BLOCK.TORCH
     || id === BLOCK.LANTERN || oakOf(id) === BLOCK.LADDER || id === BLOCK.CAMPFIRE
-    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || oakOf(id) === BLOCK.FENCE || isGate(id) || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id);
+    || isGlass(id) || isLeaves(id) || oakOf(id) === BLOCK.PLATFORM || oakOf(id) === BLOCK.FENCE || isGate(id) || id === BLOCK.PILLAR || isThin(id) || isPortal(id) || isCrop(id) || isShaped(id) || isTrapDoor(id);
 }
 
 /**
@@ -56,7 +56,7 @@ export function hasRoofAbove(world, wx, fromY) {
  * castle wall.
  */
 function isEscapeOpen(id) {
-  return isCaveOpenTile(id) && !isGlass(id) && id !== BLOCK.PILLAR && !isShaped(id);
+  return isCaveOpenTile(id) && !isGlass(id) && id !== BLOCK.PILLAR && !isShaped(id) && !isTrapDoor(id);
 }
 
 /**
@@ -122,7 +122,7 @@ export function normalizeWallId(id) {
   const m = BLOCK_META[id];
   if (m && m.decor) return null;
   // Furniture stands in front of the wall; it is not what the wall is made of.
-  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || (m && m.walkThrough)) return null;
+  if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isTrapDoor(id) || (m && m.walkThrough)) return null;
   if (m && m.solid && m.color) return id;
   return null;
 }

@@ -18,6 +18,8 @@ export function floorAt(id, fx) {
   if (!m) return 0;
   const f = fx < 0 ? 0 : fx > 1 ? 1 : fx;
   if (m.shape === 'half') return 0.5;
+  // Two treads: the riser is exactly halfway, and standing on it is standing low.
+  if (m.steps) return (m.shape === 'up' ? f > 0.5 + 1e-9 : f < 0.5 - 1e-9) ? 1 : 0.5;
   if (m.shape === 'up') return f;
   if (m.shape === 'down') return 1 - f;
   return m.solid ? 1 : 0;
@@ -72,6 +74,8 @@ export function backFenceMask(world, x, y) {
  */
 export function footDrop(world, x, y) {
   const id = getTile(world, x, y + 1);
+  // A fence stands in the middle of its tile, which on steps is the low tread.
+  if (BLOCK_META[id]?.steps) return [0.5, 0.5];
   return isShaped(id) ? [1 - floorAt(id, 0), 1 - floorAt(id, 1)] : null;
 }
 
@@ -115,7 +119,9 @@ export function surfaceIn(world, left, right, from, to, fulls = true, full = blo
 export function easeStep(e, before, dt) {
   const jumped = before - e.y;
   if (Math.abs(jumped) > 0.3 && Math.abs(jumped) <= 0.6) e.lift = (e.lift || 0) + jumped;
-  if (e.lift) e.lift = Math.sign(e.lift) * Math.max(0, Math.min(1.1, Math.abs(e.lift)) - 4 * dt);
+  // More than one half step behind (steps run up come one on another) is made up quicker.
+  const left = Math.min(1.1, Math.abs(e.lift || 0));
+  if (e.lift) e.lift = Math.sign(e.lift) * Math.max(0, left - (4 + 20 * Math.max(0, left - 0.5)) * dt);
 }
 
 /** Whole blocks stop a body; a platform over his head does not. */
@@ -150,7 +156,9 @@ export function feetInside(world, x, row, feetY) {
 export function walkShaped(world, y, nx, w, h, stop = wallTo, drop = STEP) {
   const full = stop === wallTo ? blocksWay : stop;
   const s = surfaceIn(world, nx - w / 2, nx + w / 2, y - STEP, y + drop, true, full);
-  // Something must be under the middle, not just under a toe.
-  return s != null && surfaceIn(world, nx - 0.01, nx + 0.01, s - 0.001, s + 0.6, true, full) != null
+  // Something must be under the middle, not just under a toe. A body wider than a
+  // tile may reach two treads past its middle, so it looks a little wider.
+  const mid = Math.max(0.01, w / 2 - 0.49);
+  return s != null && surfaceIn(world, nx - mid, nx + mid, s - 0.001, s + 0.6, true, full) != null
     && bodyFits(world, nx, s, w, h, stop) ? s : null;
 }

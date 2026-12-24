@@ -12,7 +12,7 @@ import { drawShape } from './shapeArt.js';
 import { getTurned } from '../interact/meta.js';
 import { isSlopeKind, slopeFacing } from '../interact/turn.js';
 import { isShaped, fenceMask, backFenceMask, footDrop } from '../world/shapes.js';
-import { isBed, isBedFoot, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF, isForestStone, STONE_CELLS } from '../content/blocks.js';
+import { isBed, isBedFoot, isDecor, isCube, BLOCK, BLOCK_META, isPlatform, isPortal, PORTAL_CELLS, isCrop, isBench, isGlass, isLeaves, isLog, isSapling, isFence, isGate, isTrapDoor, oakOf, footOf, WOODS, TIMBER, LOG_OF, SAPLING_OF, isForestStone, STONE_CELLS } from '../content/blocks.js';
 import { barkOf } from '../world/trees.js';
 import { ART } from './woodTones.js';
 import { findTrees, drawTreeWood, hangingLeaves, treeHash, REACH_X } from './treeLimbs.js';
@@ -1885,7 +1885,8 @@ export function isTerrainBlock(id) {
   return id === BLOCK.GRASS || id === BLOCK.MOSS || id === BLOCK.DIRT || id === BLOCK.STONE || id === BLOCK.SAND
     || id === BLOCK.SNOW || id === BLOCK.CLAY || id === BLOCK.COAL || ORES.some(m => m.ore.block === id)
     || id === BLOCK.BEDROCK || oakOf(id) === BLOCK.PLANKS
-    || id === BLOCK.BRICK || isLog(id) || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE;
+    || id === BLOCK.BRICK || isLog(id) || id === BLOCK.MAGMA || id === BLOCK.SANDSTONE
+    || (id >= BLOCK.POLISHED_STONE && id <= BLOCK.POLISHED_SANDSTONE);
 }
 
 /**
@@ -2175,12 +2176,12 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
         ctx.restore();
       }
     }
-  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isBed(id) || isBedFoot(id) || oakOf(id) === BLOCK.CHEST
+  } else if (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isTrapDoor(id) || isBed(id) || isBedFoot(id) || oakOf(id) === BLOCK.CHEST
       || id === BLOCK.FURNACE || oakOf(id) === BLOCK.PLATFORM || id === BLOCK.CAMPFIRE
       || oakOf(id) === BLOCK.SIGN || isBench(id) || (isGlass(id) && id !== BLOCK.GLASS) || id === BLOCK.HEART_CRYSTAL || isPortal(id)) {
     // Open state lives on the bottom half, so the top half asks about the tile
     // beneath it.
-    const doorOpen = (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id)) && world && world.meta
+    const doorOpen = (oakOf(id) === BLOCK.DOOR || oakOf(id) === BLOCK.DOOR_TOP || isGate(id) || isTrapDoor(id)) && world && world.meta
       && isDoorOpen(world.meta, wx, oakOf(id) === BLOCK.DOOR_TOP ? ty + 1 : ty);
     // Hung on a back wall there is nothing for a sign's post to stand on.
     if (oakOf(id) === BLOCK.SIGN && world && getWall(world, wx, ty) && !isSolid(world, wx, ty + 1)) {
@@ -2194,7 +2195,7 @@ export function drawBlock(ctx, sx, sy, ts, id, lightMul, wx, ty, ao, world) {
       // A crystal gives its own light, so it never fades into the dark.
       light: id === BLOCK.HEART_CRYSTAL ? Math.max(0.9, shade) : shade, doorOpen, treasure,
       doorShape: oakOf(id) === BLOCK.DOOR && world && oakOf(getTile(world, wx, ty - 1)) !== BLOCK.DOOR_TOP ? 'short' : null,
-      seed: wx * 3 + (ty || 0), now: performance.now(), flip: (isBed(id) || isBedFoot(id)) && flipped(world, wx, ty),
+      seed: wx * 3 + (ty || 0), now: performance.now(), flip: (isBed(id) || isBedFoot(id) || isTrapDoor(id)) && flipped(world, wx, ty),
       // Without its foot beside it, a bed is a small one.
       bed: isBed(id) && world && bedPair(world, wx, ty) ? 'wide' : null,
     });
@@ -2647,7 +2648,7 @@ export function drawItemIcon(ctx, x, y, s, id) {
   if (drawItemCached(ctx, id, x, y, s)) return;
   if (oakOf(id) === BLOCK.DOOR && drawFurniturePiece(ctx, x, y, s, id, { doorShape: 'icon' })) return;
   if (isBed(id) && drawFurniturePiece(ctx, x, y, s, id, { bed: 'icon' })) return;
-  if ((oakOf(id) === BLOCK.FENCE || isGate(id)) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
+  if ((oakOf(id) === BLOCK.FENCE || isGate(id) || isTrapDoor(id)) && drawFurniturePiece(ctx, x, y, s, id, {})) return;
   if (id === BLOCK.PORTAL) return drawPortalIcon(ctx, x, y, s);
   if ((id === BLOCK.BENCH2 || id === BLOCK.BENCH3 || (isGlass(id) && id !== BLOCK.GLASS))
       && drawFurniturePiece(ctx, x, y, s, id, {})) return;
@@ -2731,6 +2732,10 @@ const MINI_COLORS = (() => {
   set(0xccaa66, BLOCK.SANDSTONE);
   for (const id in BLOCK_META) if (BLOCK_META[id].shape) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
   set(0x777788, BLOCK.STONE, BLOCK.COAL);
+  // Ids 303 to 348: polished stones, steps and trap doors, in their own colors.
+  for (let id = BLOCK.POLISHED_STONE; id <= BLOCK.IRON_TRAPDOOR; id++) {
+    if (BLOCK_META[id]) set(parseInt(BLOCK_META[id].color.slice(1), 16), id);
+  }
   set(0x4488cc, BLOCK.WATER);
   set(0xff5500, BLOCK.LAVA);
   set(0xaa3333, BLOCK.MAGMA);

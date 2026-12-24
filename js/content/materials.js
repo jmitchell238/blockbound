@@ -33,6 +33,7 @@ export const SOFT = 'gold';
  */
 export const ROCK_LEVEL = {
   [BLOCK.STONE]: 0,
+  [BLOCK.POLISHED_STONE]: 0,
   [BLOCK.COAL]: 1,
   [BLOCK.COPPER]: 1,
   [BLOCK.IRON]: 2,

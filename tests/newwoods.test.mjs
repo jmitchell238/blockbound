@@ -79,7 +79,7 @@ await section('Ids that saves rely on', () => {
 });
 
 await section('Every wood has every thing', () => {
-  const things = WOODEN.filter(id => id !== BLOCK.DOOR_TOP && id !== BLOCK.SLOPE_WOOD_L);
+  const things = WOODEN.filter(id => id !== BLOCK.DOOR_TOP && id !== BLOCK.SLOPE_WOOD_L && id !== BLOCK.STEPS_L);
   const catalog = creativeCatalog();
   for (const w of WOODS) {
     const name = TIMBER[w].name;

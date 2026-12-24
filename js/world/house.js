@@ -2,8 +2,8 @@
  * Is this a house? A flood fill from the House Sign, so it only runs when asked
  * or now and then, and it stops as soon as the space is too big to be a room.
  */
-import { BLOCK, BLOCK_META, isPlatform, oakOf } from '../content/blocks.js';
-import { getTile, getWall, wrapX } from './index.js';
+import { BLOCK, BLOCK_META, isPlatform, isTrapDoor, oakOf } from '../content/blocks.js';
+import { getTile, getWall, wrapX, isDoorTileOpen } from './index.js';
 import { roomWall } from '../content/walls.js';
 
 export const ROOM_MIN = 12;
@@ -26,7 +26,7 @@ function closes(id) {
 export function canOccupy(world, x, y) {
   const id = getTile(world, x, y);
   if (id === BLOCK.WATER || id === BLOCK.LAVA) return false;
-  if (isDoor(id)) return true;
+  if (isDoor(id) || (isTrapDoor(id) && isDoorTileOpen(world, x, y))) return true;
   const m = BLOCK_META[id];
   return !(m && m.solid && !m.walkThrough);
 }
@@ -35,6 +35,7 @@ export function canOccupy(world, x, y) {
 export function canStand(world, x, fy) {
   const id = getTile(world, x, fy);
   if (id === BLOCK.MAGMA || id === BLOCK.LAVA || isDoor(id)) return false;
+  if (isTrapDoor(id) && isDoorTileOpen(world, x, fy)) return false;
   const m = BLOCK_META[id];
   if (!(isPlatform(id) || (m && m.solid))) return false;
   return canOccupy(world, x, fy - 1) && canOccupy(world, x, fy - 2);

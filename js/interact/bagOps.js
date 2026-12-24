@@ -1,5 +1,5 @@
 /** Sorting, quick moves, splitting and chest shortcuts. Every one keeps the item total. Pure. */
-import { SHAPE_MATS, BLOCK, isDecor, oakOf } from '../content/blocks.js';
+import { SHAPE_MATS, POLISHED, STEP_MATS, BLOCK, isDecor, oakOf } from '../content/blocks.js';
 import { TOOLS, FOOD, isTool, isFood, isWeapon, isArmour } from '../content/tools.js';
 import { MATERIALS as KINDS_OF_STUFF, ORES, ROCK_LEVEL } from '../content/materials.js';
 import { getsDrop, oreWord, pickNeeded } from './digging.js';
@@ -201,6 +201,12 @@ const BLOCK_USES = {
   ...Object.fromEntries(SHAPE_MATS.flatMap((m, i) => [
     [BLOCK.HALF_WOOD + i, 'Walk up onto it'], [BLOCK.SLOPE_WOOD + i, 'Faces the way you face'],
   ])),
+  ...Object.fromEntries(POLISHED.flatMap((m) => [
+    [m.block, 'A smooth, shiny building block'], [m.half, 'Walk up onto it'], [m.slope, 'Faces the way you face'],
+  ])),
+  ...Object.fromEntries([BLOCK.STEPS, ...STEP_MATS.map((m) => m.steps)].map((id) => [id, 'Walk up and down, no jumping'])),
+  [BLOCK.TRAPDOOR]: 'A hatch that opens in a floor',
+  [BLOCK.IRON_TRAPDOOR]: 'A strong hatch for a floor',
   [BLOCK.BAMBOO]: 'Red pandas love to munch it',
   [BLOCK.ARCH_STONE]: 'A curve under a roof or bridge',
   [BLOCK.ARCH_BRICK]: 'A curve under a roof or bridge',

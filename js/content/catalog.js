@@ -22,7 +22,8 @@ export const CREATIVE_TABS = [
 
 const HOME = [BLOCK.WORKBENCH, BLOCK.FURNACE, BLOCK.CHEST, BLOCK.BED, BLOCK.SOFT_BED, BLOCK.GOLD_BED, BLOCK.DOOR, BLOCK.TORCH,
   BLOCK.LANTERN, BLOCK.LADDER, BLOCK.PLATFORM, BLOCK.CAMPFIRE, BLOCK.SIGN, BLOCK.HOUSE_SIGN, BLOCK.PORTAL, BLOCK.FENCE,
-  BLOCK.BENCH2, BLOCK.BENCH3, BLOCK.LAMP_POST, BLOCK.TRAMPOLINE, BLOCK.FENCE_GATE];
+  BLOCK.BENCH2, BLOCK.BENCH3, BLOCK.LAMP_POST, BLOCK.TRAMPOLINE, BLOCK.FENCE_GATE,
+  BLOCK.TRAPDOOR, BLOCK.IRON_TRAPDOOR];
 const FARM = [...SEED_ITEMS, 'sapling', 'wheat', 'pumpkin', 'wool', 'egg'];
 const GEAR = ['boat', 'bucket', 'bucket_water', 'heart_crystal', 'firework'];
 
@@ -46,7 +47,8 @@ function ofWood(id) {
   const from = wallKind(id) ? WALL_TYPES[wallKind(id)].from : id;
   if (typeof from !== 'number') return false;
   const oak = oakOf(from);
-  return isLog(from) || oak === BLOCK.PLANKS || oak === BLOCK.HALF_WOOD || oak === BLOCK.SLOPE_WOOD;
+  return isLog(from) || oak === BLOCK.PLANKS || oak === BLOCK.HALF_WOOD || oak === BLOCK.SLOPE_WOOD
+    || oak === BLOCK.STEPS || oak === BLOCK.TRAPDOOR;
 }
 
 /** A typed search looks through every group; otherwise the tab decides. */

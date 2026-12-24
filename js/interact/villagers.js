@@ -1,5 +1,5 @@
 /** Villagers: who lives where, moving in and out, walking about and trading. Pure. */
-import { BLOCK, oakOf } from '../content/blocks.js';
+import { BLOCK, BLOCK_META, oakOf } from '../content/blocks.js';
 import { shapedNear, surfaceIn } from '../world/shapes.js';
 import { VILLAGERS, BUILDER_BLOCKS, villagerOf, tradeOn } from '../content/villagers.js';
 import { EAST_TRADES } from '../content/eastFolk.js';
@@ -248,11 +248,21 @@ export function syncWalkers(world, walkers) {
  * One frame for one villager. `seen` says whether they are on screen: only then
  * are they never moved by magic.
  */
+function stepsBeside(world, v) {
+  for (let y = Math.floor(v.y - 1.05); y <= Math.floor(v.y + 1.05); y++) {
+    for (let x = Math.floor(v.x - 1); x <= Math.floor(v.x + 1); x++) if (BLOCK_META[getTile(world, x, y)]?.steps) return true;
+  }
+  return false;
+}
+
 /** Draw them on the half block or slope under them, not on the tile's top. */
 function onShape(world, v, dt) {
-  const near = shapedNear(world, v.x - 0.3, v.x + 0.3, v.y - 0.6, v.y + 1.05);
+  // Steps count from a little way off, or they float up to the first tread; and
+  // coming down, the tread behind can be a whole tile above the row they are on.
+  const steps = stepsBeside(world, v);
+  const near = steps || shapedNear(world, v.x - 0.3, v.x + 0.3, v.y - 0.6, v.y + 1.05);
   if (!near && v.drawY == null) return;
-  const floor = (near && surfaceIn(world, v.x - 0.3, v.x + 0.3, v.y - 0.6, v.y + 1.05)) || v.y;
+  const floor = (near && surfaceIn(world, v.x - 0.3, v.x + 0.3, v.y - (steps ? 1.05 : 0.6), v.y + 1.05)) || v.y;
   const from = v.drawY ?? v.y;
   v.drawY = Math.abs(floor - from) > 2 ? floor : from + Math.max(-7 * dt, Math.min(7 * dt, floor - from));
   v.lift = v.drawY - v.y;

@@ -38,6 +38,42 @@ function corner(g, mat, box, side, width, dir) {
 }
 
 /**
+ * Two treads, the high one on the side it rises to. Each has a pale nose and a
+ * shadow under it, and the riser between is darker, so it never reads as a
+ * slope or a half block.
+ */
+function drawSteps(g, mat, up, x, y, w, h, wx, ty) {
+  const mid = x + w / 2;
+  const half = y + h / 2;
+  const b = y + h;
+  g.save();
+  // Drawn rising to the right; the other way is its mirror.
+  const at = (px) => (up ? px : 2 * x + w - px);
+  g.beginPath();
+  for (const [i, [px, py]] of [[x, half], [mid, half], [mid, y], [x + w, y], [x + w, b], [x, b]].entries()) {
+    if (i) g.lineTo(at(px), py);
+    else g.moveTo(at(px), py);
+  }
+  g.closePath();
+  fillMaterial(g, mat, x, y, w, h, wx, ty);
+  const band = (from, to, top, tall, color) => {
+    g.fillStyle = color;
+    g.fillRect(Math.min(at(from), at(to)), top, Math.abs(to - from), tall);
+  };
+  for (const [from, to, top] of [[x, mid, half], [mid, x + w, y]]) {
+    band(from, to, top, h * 0.11, mat.top);
+    band(from, to, top, h * 0.035, 'rgba(255,255,255,0.55)');
+    band(from, to, top + h * 0.11, h * 0.11, 'rgba(30,14,20,0.42)');
+    // The joint under each tread.
+    band(from, to, top + h * 0.45, Math.max(1, h * 0.035), 'rgba(30,14,20,0.28)');
+  }
+  // The riser faces out, in shade.
+  band(mid, mid + w * 0.07, y + h * 0.11, h * 0.39, 'rgba(30,14,20,0.38)');
+  band(mid, mid + Math.max(1, w * 0.025), y, h * 0.5, 'rgba(30,14,20,0.6)');
+  g.restore();
+}
+
+/**
  * Paint shape `id` in the tile box. `held(dx)` says whether the tile to that
  * side holds an arch up.
  */
@@ -57,6 +93,7 @@ export function drawShape(g, id, x, y, w, h, wx = 0, ty = 0, held = null) {
     }
     return;
   }
+  if (meta.steps) return drawSteps(g, mat, meta.shape === 'up', x, y, w, h, wx, ty);
   const b = y + h;
   const top = meta.shape === 'half' ? [[x, y + h / 2], [x + w, y + h / 2]]
     : meta.shape === 'up' ? [[x, b], [x + w, y]] : [[x, y], [x + w, b]];
