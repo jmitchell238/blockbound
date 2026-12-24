@@ -1,6 +1,6 @@
 /** Which recipes the player has discovered, and what to try next. Pure. */
 import { isVillageChest } from '../world/villages.js';
-import { BLOCK, BENCHES, isLog, oakOf } from '../content/blocks.js';
+import { BLOCK, BENCHES, isLeaves, isLog, oakOf } from '../content/blocks.js';
 import { RECIPES } from '../content/recipes.js';
 import { MATERIALS } from '../content/materials.js';
 
@@ -32,6 +32,8 @@ function eachSlot(arrays, fn) {
       if (isLog(s.id)) fn(BLOCK.WOOD);
       // And planks of any wood are Planks.
       if (oakOf(s.id) === BLOCK.PLANKS) fn(BLOCK.PLANKS);
+      // As are any tree's leaves Leaves.
+      if (isLeaves(s.id)) fn(BLOCK.LEAVES);
     }
   }
 }

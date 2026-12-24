@@ -3,7 +3,7 @@ import { BLOCK, BENCHES, WOODS, benchLevel, oakOf } from '../content/blocks.js';
 import { RECIPES, BENCH_UPGRADES } from '../content/recipes.js';
 import { TOOLS, isTool } from '../content/tools.js';
 import { getTile, setTile, wrapDeltaX, wrapX } from '../world/index.js';
-import { addItem, removeItem, countItem, countFor, removeFor, takes } from '../inventory/inventory.js';
+import { addItem, removeItem, countItem, countFor, removeFor, takes, takeOrder } from '../inventory/inventory.js';
 import { nearBlock } from './use.js';
 import { CRAFT_TABS, recipeTabId, stationAvailable } from './stations.js';
 import { recipeUnlocked, unlockedRecipes, familyOf } from './unlocks.js';
@@ -63,14 +63,16 @@ export function takeMaterials(inv, chests, recipe) {
     const own = Math.min(n, countFor(inv, id, exact));
     if (own) removeFor(inv, id, own, exact);
     let rest = n - own;
-    for (const arr of chests) {
-      for (let i = arr.length - 1; i >= 0 && rest > 0; i--) {
-        const s = arr[i];
-        if (!s || !takes(id, s.id, exact)) continue;
-        const take = Math.min(s.count, rest);
-        s.count -= take;
-        rest -= take;
-        if (s.count <= 0) arr[i] = null;
+    for (const fits of takeOrder(id, exact)) {
+      for (const arr of chests) {
+        for (let i = arr.length - 1; i >= 0 && rest > 0; i--) {
+          const s = arr[i];
+          if (!s || !fits(s.id)) continue;
+          const take = Math.min(s.count, rest);
+          s.count -= take;
+          rest -= take;
+          if (s.count <= 0) arr[i] = null;
+        }
       }
     }
   }

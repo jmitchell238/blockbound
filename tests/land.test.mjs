@@ -243,7 +243,7 @@ console.log('every kind of land');
     BLOCK.PINE_WOOD, BLOCK.SPRUCE_WOOD, BLOCK.SPRUCE_LEAVES, BLOCK.SNOWY_SPRUCE_LEAVES, BLOCK.CACTUS];
   ok(added.every(id => have.has(id) && BLOCK_META[id].name && BLOCK_META[id].color && BLOCK_META[id].drops != null),
     'new blocks have a name, color, drop and a place in creative');
-  ok(added.filter(isLeaves).every(id => BLOCK_META[id].drops === BLOCK.LEAVES), 'every tree gives ordinary leaves');
+  ok(added.filter(isLeaves).every(id => BLOCK_META[id].drops === id), 'every tree gives its own leaves');
 }
 
 console.log('a Bamboo Forest in every world, with a village in it');

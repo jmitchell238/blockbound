@@ -133,9 +133,9 @@ export function dropVines(world, x, y) {
 }
 
 /** What shows in a pot: seeds, a sapling, leaves or something grown. */
-const PLANTABLE = new Set([...SEED_ITEMS, BLOCK.LEAVES, 'wheat', 'carrot', 'berries', 'apple', 'pumpkin']);
+const PLANTABLE = new Set([...SEED_ITEMS, 'wheat', 'carrot', 'berries', 'apple', 'pumpkin']);
 
-export const canPot = (id) => PLANTABLE.has(id);
+export const canPot = (id) => PLANTABLE.has(id) || isLeaves(id);
 
 export function potItem(world, x, y) {
   const pots = world.meta && world.meta.pots;

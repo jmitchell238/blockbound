@@ -102,11 +102,19 @@ export function countItem(inv, id) {
 }
 
 /**
- * A recipe or a trade that asks for Wood takes a log of any tree, and Planks of
- * any kind. `exact` is for the things made in each wood, which want their own.
+ * A recipe or a trade that asks for Wood takes a log of any tree, Planks of
+ * any kind and Leaves of any tree. `exact` is for the things made in each wood,
+ * which want their own.
  */
 export const takes = (want, have, exact) => have === want
-  || (!exact && ((want === BLOCK.WOOD && isLog(have)) || (want === BLOCK.PLANKS && oakOf(have) === BLOCK.PLANKS)));
+  || (!exact && ((want === BLOCK.WOOD && isLog(have)) || (want === BLOCK.PLANKS && oakOf(have) === BLOCK.PLANKS)
+    || (want === BLOCK.LEAVES && isLeaves(have))));
+
+/** The tests to run over slots, one pass each: plain Leaves go before any other tree's. */
+export const takeOrder = (want, exact) => {
+  const any = (id) => takes(want, id, exact);
+  return want === BLOCK.LEAVES ? [(id) => id === want, any] : [any];
+};
 
 export function countFor(inv, want, exact) {
   let n = 0;
@@ -121,11 +129,14 @@ export function removeFor(inv, want, count, exact) {
   if (own) removeItem(inv, want, own);
   let rest = count - own;
   for (const arr of [inv.hotbar, inv.bag]) {
-    for (const s of arr) {
+    for (let i = 0; i < arr.length; i++) {
+      const s = arr[i];
       if (rest <= 0 || !s || !takes(want, s.id, exact)) continue;
+      // Taken from this very stack, so no other of the same kind is passed over.
       const n = Math.min(s.count, rest);
-      removeItem(inv, s.id, n);
+      s.count -= n;
       rest -= n;
+      if (s.count <= 0) arr[i] = null;
     }
   }
   return rest <= 0;

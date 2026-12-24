@@ -3,7 +3,7 @@
  * move, so they go into the ground cache. The second argument is the variant
  * from decorVariant.
  */
-import { BLOCK, COLORS, oakOf } from '../content/blocks.js';
+import { BLOCK, COLORS, isLeaves, oakOf } from '../content/blocks.js';
 import { WOOD, TONES, ART } from './woodTones.js';
 import { getTile } from '../world/index.js';
 import { potItem } from '../interact/decor.js';
@@ -151,7 +151,7 @@ function plant(g, item) {
     for (const [x, y, c] of [[0.32, 0.48, 0], [0.68, 0.48, 0], [0.5, 0.3, 1]]) disc(g, x, y, 0.2, LEAF[c]);
     const fruit = item === 'apple' ? '#d8453a' : item === 'berries' || item === 'seed_berry' ? '#8a63b8' : '';
     if (fruit) for (const [x, y] of [[0.34, 0.45], [0.56, 0.26], [0.66, 0.5]]) disc(g, x, y, 0.07, fruit);
-    else if (item !== BLOCK.LEAVES) disc(g, 0.5, 0.24, 0.09, '#f48ab0');
+    else if (!isLeaves(item) || item === BLOCK.BLOSSOM_LEAVES) disc(g, 0.5, 0.24, 0.09, '#f48ab0');
   }
 }
 
