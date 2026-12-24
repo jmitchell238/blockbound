@@ -1,5 +1,5 @@
 /**
- * BlockBound behavioral + structure tests (ESM).
+ * BlockDen behavioral + structure tests (ESM).
  */
 import fs from 'fs';
 import path from 'path';
@@ -9,7 +9,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
 const ok = (c, m) => { if (c) console.log('  ✓', m); else { console.error('  ✗', m); failed++; } };
 
-console.log('BlockBound tests\n');
+console.log('BlockDen tests\n');
 
 const req = [
   'index.html', 'css/style.css', 'js/main.js',
@@ -51,7 +51,7 @@ ok(blocks.includes('BLOCK') && blocks.includes('BLOCK_META'), 'content blocks');
 
 const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
 ok(man.display === 'standalone', 'manifest standalone');
-ok(man.name === 'BlockBound', 'manifest name');
+ok(man.name === 'BlockDen' && man.short_name === 'BlockDen', 'manifest name');
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 ok(html.includes('type="module"') && html.includes('js/main.js'), 'ESM entry main.js');

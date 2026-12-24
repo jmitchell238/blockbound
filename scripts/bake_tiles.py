@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake BlockBound tile textures as 64x64 PNGs — rich Blockheads-style faces."""
+"""Bake BlockDen tile textures as 64x64 PNGs — rich Blockheads-style faces."""
 import os, struct, zlib, math, random
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'tiles')

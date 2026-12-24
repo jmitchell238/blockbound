@@ -1,4 +1,4 @@
-# BlockBound — Architecture
+# BlockDen — Architecture
 
 A 2D side-view mining and building sandbox inspired by *The Blockheads*, written
 as native ES modules with no build step, no bundler, and no runtime
@@ -319,6 +319,10 @@ multipliers rather than branches: `mobDamageMul`, `playerDamageMul`,
 ---
 
 ## 8. Persistence
+
+The game was first called BlockBound. Save names, the cache prefix, the
+manifest id and the address still say so, on purpose: renaming any of them
+loses or strands worlds (`tests/name.test.mjs` pins them).
 
 Two-tier, because a single blob hits storage quota:
 

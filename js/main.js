@@ -1,9 +1,9 @@
 /**
- * BlockBound composition root — DOM, rAF loop, Minecraft-style menu wiring.
+ * BlockDen composition root — DOM, rAF loop, Minecraft-style menu wiring.
  * Game rules live in session/systems; this file only bootstraps.
  */
 import {
-  W, H, SURFACE_Y, GAME_VERSION, GAME_VERSION_LABEL, applyViewport, ORIENTATION,
+  W, H, SURFACE_Y, GAME_VERSION, GAME_VERSION_LABEL, GAME_NAME, applyViewport, ORIENTATION,
 } from './core/constants.js';
 import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset } from './core/worldSize.js';
 import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.js';
@@ -33,6 +33,7 @@ import { makeOfflinePanel } from './ui/offlinePanel.js';
 import { caught, safely } from './core/safety.js';
 import { toast } from './ui/toast.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
+import { afterPandaArt } from './entities/redpandaArt.js';
 import {
   save, loadSave, writeSave, listWorlds, selectWorld, loadWorldData,
   createWorldEntry, renameWorld, deleteWorld, getWorldMeta, worldSummaryLine,
@@ -88,7 +89,7 @@ function reportFatal(where, err) {
     }
     const msg = (err && err.message) || String(err);
     box.textContent = 'Something went wrong. Tap here to keep playing.'
-      + '\nFor a grown-up: BlockBound ' + GAME_VERSION_LABEL + ', ' + where
+      + '\nFor a grown-up: ' + GAME_NAME + ' ' + GAME_VERSION_LABEL + ', ' + where
       + (_fatalCount > 1 ? ' (+' + (_fatalCount - 1) + ' more)' : '') + ': ' + msg;
   } catch (_) {}
 }
@@ -1537,6 +1538,7 @@ function drawTitleLogo(scale) {
   c.style.width = cssW + 'px';
   const g = c.getContext('2d');
   if (g) drawLogo(g, c.width);
+  afterPandaArt(() => drawTitleLogo(scale));
 }
 
 function wireUI() {

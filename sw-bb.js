@@ -1,10 +1,10 @@
-// BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
+// BlockDen service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
 //
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockbound-1.9.177';
+const CACHE = 'blockbound-1.9.178';
 
 const ASSETS = [
   './',

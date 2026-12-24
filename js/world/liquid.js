@@ -1,7 +1,7 @@
 /**
  * Finite liquid flow.
  *
- * BlockBound had no liquid simulation at all: water was an inert block, so
+ * The game had no liquid simulation at all: water was an inert block, so
  * pouring a bucket into a two-deep hole filled only the tile you clicked and
  * a single tile in a flat trench stayed a single tile forever.
  *

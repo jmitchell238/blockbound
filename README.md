@@ -1,4 +1,6 @@
-# BlockBound
+# BlockDen
+
+BlockDen was called BlockBound until December 2026.
 
 A 2D side-view mining and building sandbox, inspired by The Blockheads (the iOS game that mixes Minecraft and Terraria).
 

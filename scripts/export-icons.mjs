@@ -40,6 +40,12 @@ async function draw() {
   const { drawLogo, LOGO_ASPECT } = await import('/js/render/logo.js');
 
   await loadTextures();
+  // The logo has the painted panda asleep in it.
+  const { useSheet } = await import('/js/entities/redpandaArt.js');
+  const panda = new Image();
+  panda.src = '/art/redpanda.webp';
+  await panda.decode();
+  useSheet(panda);
 
   const canvas = (w, h) => {
     const c = document.createElement('canvas');

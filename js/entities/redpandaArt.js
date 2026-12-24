@@ -25,6 +25,10 @@ function sheet() {
 }
 
 export const pandaArtReady = () => !!sheet();
+/** Run `then` once the sheet arrives, for a picture drawn only once. The last asker wins. */
+export function afterPandaArt(then) {
+  if (!sheet() && art) art.onload = then;
+}
 /** For tests and tools: stand something else in for the sheet. */
 export function useSheet(img) { art = img; COPIES.clear(); }
 
