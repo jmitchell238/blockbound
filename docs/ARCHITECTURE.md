@@ -334,9 +334,28 @@ Two-tier, because a single blob hits storage quota:
 
 There are two workers on purpose. `sw-bb.js` is the real one; `sw.js` is a
 legacy bridge that exists only to rescue iPads stuck on an old shell.
-`main.js` unregisters every old registration, purges non-current
-`blockbound-*` caches, registers `sw-bb.js`, and polls for a newer
-`GAME_VERSION` on the server — bouncing to `update.html` when it finds one.
+
+**Offline.** The game is served from the saved copy of one release (any
+`?query` ignored), so it opens with no connection or a weak one and never mixes
+releases. A release reaches players like this: the page calls `reg.update()`;
+the new worker fetches every file in `ASSETS` past the HTTP cache (with
+retries), checks the server really is on its version, and saves all or nothing.
+It then waits until a page on the title screen tells it to take over, and the
+page reloads there, never during play. `systems/offline.js` answers how much is
+saved (`offlineStatus`), fetches what is missing (`saveForOffline`, also run on
+each opening) and asks the browser to keep the storage.
+
+A download that fails is asked for again after 2 minutes, then twice as long up
+to 30; the browser's own check when the game is opened is not held back. Because
+only the running game lets a new release take over, an inline guard in
+`index.html` covers a release that cannot start: it updates, restarts once per
+tab, and otherwise shows a box leading to `update.html`. `main.js` must end with
+`window.__bbStarted?.()`.
+
+Caches and worker registrations are shared by the whole site (Arcade Hub and
+other games), so `sw-bb.js`, `sw.js`, `main.js` and `update.html` only touch
+`blockbound-*` caches and this game's own scope. `update.html` throws nothing
+away until it has a replacement. Tests: `offline*.test.mjs`.
 
 > **Invariant.** The version appears in six places that must move together:
 > `GAME_VERSION` in `core/constants.js`, the cache name in `sw-bb.js`, the

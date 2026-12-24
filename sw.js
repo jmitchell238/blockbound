@@ -15,26 +15,28 @@ self.addEventListener('activate', (e) => {
     (async () => {
       try {
         const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+        // Caches belong to the whole site: only this game's may go.
+        await Promise.all(keys.filter((k) => k.indexOf('blockbound-') === 0).map((k) => caches.delete(k)));
       } catch (_) {}
       await self.clients.claim();
+      // Retire the bridge. Its whole job is this one handoff; leaving it
+      // registered lets a later activation wipe sw-bb.js's fresh cache and
+      // bounce the tab to update.html all over again. Before the handoff, so
+      // that update.html does not come through this worker.
+      try { await self.registration.unregister(); } catch (_) {}
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const c of clients) {
+        // Uncontrolled clients include other apps of the same site.
+        if (typeof c.url === 'string' && c.url.indexOf(self.registration.scope) !== 0) continue;
         // Never bounce a client that is already on the unstick page — doing so
         // restarts its cleanup mid-flight and ping-pongs the tab forever.
         if (typeof c.url === 'string' && c.url.indexOf('update.html') !== -1) continue;
         const dest = self.registration.scope + 'update.html?from=legacy-sw&t=' + Date.now();
-        try {
-          if (c.navigate) await c.navigate(dest);
-          else c.postMessage({ type: 'BB_GOTO_UPDATE' });
-        } catch (_) {
-          try { c.postMessage({ type: 'BB_GOTO_UPDATE' }); } catch (__) {}
-        }
+        const ask = () => { try { c.postMessage({ type: 'BB_GOTO_UPDATE' }); } catch (_) {} };
+        // Not awaited: the page can be waiting for this very event to end.
+        if (c.navigate) c.navigate(dest).catch(ask);
+        else ask();
       }
-      // Retire the bridge. Its whole job is this one handoff; leaving it
-      // registered lets a later activation wipe sw-bb.js's fresh cache and
-      // bounce the tab to update.html all over again.
-      try { await self.registration.unregister(); } catch (_) {}
     })()
   );
 });

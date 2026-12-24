@@ -28,6 +28,7 @@ import { makeWardrobe } from './ui/charactersScreen.js';
 import { paintLook } from './ui/heroPicture.js';
 import { chosenChar, chosenLook, currentPlayer, playerById } from './save/characters.js';
 import { saveSession, tickAutosave } from './systems/autosave.js';
+import { keepStorage, saveForOffline } from './systems/offline.js';
 import { caught, safely } from './core/safety.js';
 import { toast } from './ui/toast.js';
 import { drawLogo, LOGO_ASPECT } from './render/logo.js';
@@ -316,10 +317,12 @@ function setScreen(name) {
     closeMenuPanels();
     syncCheatChrome(null);
   } else syncCheatChrome(getSession());
-  // Deferred PWA update reload (never mid-game)
-  if (!isPlay && window.__bbPendingReload) {
-    window.__bbPendingReload = false;
-    safeReloadForUpdate();
+  // A new release changes over at the title, never mid-game.
+  if (name === 'title') {
+    if (window.__bbPendingReload) {
+      window.__bbPendingReload = false;
+      safeReloadForUpdate();
+    } else applyWaitingUpdate();
   }
 }
 
@@ -1897,11 +1900,20 @@ function spendReloadBudget() {
   } catch (_) {}
 }
 
+/** Whether a worker is in charge of this page yet; the first one is not an update. */
+let controlled = HAD_CONTROLLER_AT_LOAD;
+/** This game's registration, once known. */
+let swReg = null;
+
 function safeReloadForUpdate() {
   if (window.__bbReloaded) return;
-  if (!HAD_CONTROLLER_AT_LOAD) {
+  if (!controlled) {
     // First claim on a fresh page, not an update. Nothing to reload for.
     console.info('[sw] first claim — no reload needed');
+    return;
+  }
+  if (screenName !== 'title') {
+    window.__bbPendingReload = true;
     return;
   }
   if (reloadBudgetSpent()) {
@@ -1913,36 +1925,31 @@ function safeReloadForUpdate() {
   location.reload();
 }
 
-/** Unregister SW + wipe caches, then reload. Fixes stuck iPad shells. */
-async function hardResetAndReload() {
-  if (window.__bbHardReset) return;
-  window.__bbHardReset = true;
-  try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
-    }
-    if (window.caches && caches.keys) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
-    try { localStorage.setItem('bb-build', GAME_VERSION); } catch (_) {}
-  } catch (e) {
-    console.warn('[sw] hard reset', e);
-  }
-  location.replace(location.pathname + '?fresh=' + GAME_VERSION + '&t=' + Date.now());
+/** A new release is saved and waiting: let it take over, if nobody is busy. */
+function applyWaitingUpdate() {
+  if (screenName === 'title' && swReg && swReg.waiting) swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
-function activateWaitingWorker(reg) {
-  if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-}
+/** A release that failed to save is asked for again later and later, not every 45 s. */
+const RETRY_FIRST_MS = 2 * 60 * 1000;
+const RETRY_MAX_MS = 30 * 60 * 1000;
+let retryMs = 0;
+let retryAt = 0;
+const watched = new WeakSet();
 
 function watchInstallingWorker(reg) {
   const worker = reg.installing;
-  if (!worker) return;
+  if (!worker || watched.has(worker)) return;
+  watched.add(worker);
+  let saved = false;
   worker.addEventListener('statechange', () => {
-    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-      worker.postMessage({ type: 'SKIP_WAITING' });
+    if (worker.state === 'installed') {
+      saved = true;
+      retryMs = retryAt = 0;
+      applyWaitingUpdate();
+    } else if (worker.state === 'redundant' && !saved) {
+      retryMs = Math.min(retryMs * 2 || RETRY_FIRST_MS, RETRY_MAX_MS);
+      retryAt = Date.now() + retryMs;
     }
   });
 }
@@ -1964,104 +1971,45 @@ function registerSW() {
       safeReloadForUpdate();
     }
   });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (controlled) safeReloadForUpdate();
+    controlled = true;
+  });
 
   // Abandon foreign registrations (especially the old sw.js?v=1.9.038), but
   // KEEP an existing sw-bb.js. Unregistering the good worker on every load and
   // immediately re-registering it forces a fresh install + claim each time,
   // which fires controllerchange, which reloads, which does it all again —
   // the flicker loop. Re-register only when it is genuinely missing.
+  // Only this game's address: other apps of the same site have workers too.
+  const scope = new URL('./', location.href).href;
   navigator.serviceWorker.getRegistrations().then((regs) => {
     const isOurs = (r) => {
       const w = r.active || r.waiting || r.installing;
       return !!(w && w.scriptURL && w.scriptURL.indexOf('sw-bb.js') !== -1);
     };
-    const mine = regs.filter(isOurs);
-    return Promise.all(regs.filter(r => !isOurs(r)).map(r => r.unregister()))
+    const here = regs.filter(r => r.scope === scope);
+    const mine = here.filter(isOurs);
+    return Promise.all(here.filter(r => !isOurs(r)).map(r => r.unregister()))
       .then(() => mine[0] || null);
-  }).then((existing) => {
-    if (!(window.caches && caches.keys)) return existing;
-    return caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k.indexOf('blockbound-') === 0 && k !== 'blockbound-' + GAME_VERSION)
-        .map(k => caches.delete(k)))
-    ).then(() => existing);
   }).then((existing) =>
     existing || navigator.serviceWorker.register('./sw-bb.js', { updateViaCache: 'none' })
   ).then(reg => {
-    activateWaitingWorker(reg);
-    if (reg.installing) watchInstallingWorker(reg);
+    swReg = reg;
+    applyWaitingUpdate();
+    watchInstallingWorker(reg);
     reg.addEventListener('updatefound', () => watchInstallingWorker(reg));
-    const checkForUpdate = () => { reg.update().catch(() => {}); };
+    const checkForUpdate = () => { if (Date.now() >= retryAt) reg.update().catch(() => {}); };
     checkForUpdate();
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { checkForUpdate(); checkRemoteVersion(); }
+      if (!document.hidden) checkForUpdate();
     });
-    window.addEventListener('focus', () => { checkForUpdate(); checkRemoteVersion(); });
+    window.addEventListener('focus', checkForUpdate);
     setInterval(checkForUpdate, 45 * 1000);
-    setInterval(checkRemoteVersion, 60 * 1000);
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      safeReloadForUpdate();
-    });
+    // Another app of this site may have cleared the saved files.
+    navigator.serviceWorker.ready.then(saveForOffline);
     try { localStorage.setItem('bb-build', GAME_VERSION); } catch (_) {}
   }).catch(err => console.warn('[sw] register failed', err));
-}
-
-/**
- * How many times this tab may bounce through update.html before it gives up.
- * The cleanup either works on the first pass or it is not going to: a second
- * and third pass just re-run a wipe that already failed, and the visible result
- * is the title screen flashing forever with a new `&t=` on every hop.
- */
-const UPDATE_ATTEMPT_KEY = 'bb-update-attempts';
-const MAX_UPDATE_ATTEMPTS = 1;
-
-function updateAttempts() {
-  try { return parseInt(sessionStorage.getItem(UPDATE_ATTEMPT_KEY) || '0', 10) || 0; }
-  catch (_) { return 0; }
-}
-
-/**
- * True when this load is the landing after a cleanup that targeted the version
- * we are already running. The cleanup did everything it knows how to do, so
- * another trip through update.html cannot change the outcome.
- */
-function justCameFromUpdate() {
-  try {
-    return new URLSearchParams(location.search).get('fresh') === GAME_VERSION;
-  } catch (_) { return false; }
-}
-
-/**
- * If the server has a newer GAME_VERSION than this running shell, send the tab
- * through the cleanup page. Runs even during play — stuck broken builds must
- * not keep kids offline forever.
- *
- * The redirect is deliberately capped. A stale shell that keeps reading its own
- * cached constants.js will report a mismatch on every single load, and without
- * a cap that mismatch turns into an infinite redirect loop. Playing a build one
- * version behind is a far better failure than never reaching the game at all.
- */
-function checkRemoteVersion() {
-  if (window.__bbUpdateGaveUp) return;
-  fetch('js/core/constants.js?_=' + Date.now(), { cache: 'no-store' })
-    .then(r => (r.ok ? r.text() : ''))
-    .then(text => {
-      const m = text.match(/GAME_VERSION\s*=\s*['"]([^'"]+)['"]/);
-      if (!m || !m[1] || m[1] === GAME_VERSION) return;
-
-      if (justCameFromUpdate() || updateAttempts() >= MAX_UPDATE_ATTEMPTS) {
-        // Stop asking. Log it loudly for a grown-up looking at the console, and
-        // let the child play the build that actually loaded.
-        window.__bbUpdateGaveUp = true;
-        console.warn('[blockbound] remote', m[1], 'local', GAME_VERSION,
-          '— cleanup already ran and did not take; staying on this build');
-        return;
-      }
-
-      try { sessionStorage.setItem(UPDATE_ATTEMPT_KEY, String(updateAttempts() + 1)); } catch (_) {}
-      console.warn('[blockbound] remote', m[1], 'local', GAME_VERSION, '— update.html');
-      location.replace('update.html?from=' + encodeURIComponent(GAME_VERSION));
-    })
-    .catch(() => {});
 }
 
 loadSave();
@@ -2079,7 +2027,7 @@ paintWho();
 // Closing, reloading or leaving Safari must not cost any work.
 saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null));
 registerSW();
-checkRemoteVersion();
+keepStorage();
 
 // The picture behind the menu takes a while to paint the first time. Put a sky
 // behind the logo and buttons first, so they are on screen while it does.
@@ -2090,3 +2038,6 @@ requestAnimationFrame(() => {
     requestAnimationFrame(frame);
   });
 });
+
+// The title is up and its buttons work: stands down the rescue guard in index.html.
+window.__bbStarted?.();

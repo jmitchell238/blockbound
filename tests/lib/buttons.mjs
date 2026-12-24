@@ -155,6 +155,8 @@ export function presser(t, { seen, pressed, trouble } = tally()) {
     return [...got, ...errors.splice(0)].join(' | ').slice(0, 600);
   };
   const check = async (label) => {
+    // The buttons come back on the frame after a window closes, and the tap may land between two.
+    for (let i = 0; i < 5 && await page.evaluate(() => window.__buttons.wayOut()); i++) await step(1);
     const bad = await wrong();
     if (bad) { trouble.push(label); ok(false, `after ${label}: ${bad}`); }
     await look();

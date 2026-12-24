@@ -38,7 +38,7 @@
 <body>
   <div class="box">
     <h1>Updating BlockBound</h1>
-    <p>Clearing the stuck iPad cache (old v1.9.038) and loading the latest game…</p>
+    <p>Loading the latest game. Your worlds are kept.</p>
     <div id="log">Working…</div>
     <button type="button" id="go">Tap if stuck — open game</button>
   </div>
@@ -75,9 +75,10 @@
       var GUARD = 'bb-unstuck-once';
       // The game's own redirect budget. Wiping it here would hand the tab a
       // fresh allowance on every pass and rebuild the loop we just broke.
-      var KEEP = [GUARD, 'bb-update-attempts'];
+      var KEEP = [GUARD, 'bb-update-attempts', 'bb-guard'];
       try {
-        if (sessionStorage.getItem(GUARD)) {
+        // A tap on the game's "could not start" box asks for another try.
+        if (sessionStorage.getItem(GUARD) && location.search.indexOf('from=guard') === -1) {
           say('Already cleaned — opening game…');
           readVersion().then(function () { location.replace(target()); });
           return;
@@ -85,22 +86,64 @@
         sessionStorage.setItem(GUARD, '1');
       } catch (e) {}
 
-      async function nuke() {
-        await readVersion();
-        say('Removing old service workers…');
-        if ('serviceWorker' in navigator) {
-          var regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map(function (r) { return r.unregister(); }));
-          say('Removed ' + regs.length + ' worker(s)…');
+      function soon(promise, ms) {
+        return Promise.race([promise, new Promise(function (r) { setTimeout(r, ms); })]);
+      }
+
+      /** Until `test` is true, or too long has passed. */
+      function wait(test, ms) {
+        return new Promise(function (done) {
+          var end = Date.now() + ms;
+          (function look() {
+            if (test() || Date.now() > end) done();
+            else setTimeout(look, 100);
+          })();
+        });
+      }
+
+      // Nothing saved is thrown away until there is something to put in its place,
+      // and only this game's things are touched: the site has other apps.
+      async function repair() {
+        await soon(readVersion(), 4000);
+        if (!version) {
+          say('No internet — opening the saved game…');
+          location.replace(target());
+          return;
         }
-        if (window.caches && caches.keys) {
+        var ours = null;
+        if ('serviceWorker' in navigator) {
+          var scope = new URL('./', location.href).href;
+          var regs = await navigator.serviceWorker.getRegistrations();
+          for (var i = 0; i < regs.length; i++) {
+            if (regs[i].scope !== scope) continue;
+            var w = regs[i].active || regs[i].waiting || regs[i].installing;
+            if (w && w.scriptURL.indexOf('sw-bb.js') !== -1) ours = regs[i];
+            else await regs[i].unregister();
+          }
+        }
+        if (ours) {
+          say('Getting the latest game…');
+          await soon(ours.update().catch(function () {}), 10000);
+          await wait(function () { return !ours.installing; }, 20000);
+          if (ours.waiting) {
+            ours.waiting.postMessage({ type: 'SKIP_WAITING' });
+            await wait(function () { return !ours.waiting; }, 5000);
+          } else if (ours.active) {
+            // Same release: fetch every file again, replacing only when all arrive.
+            await soon(new Promise(function (done) {
+              var channel = new MessageChannel();
+              channel.port1.onmessage = done;
+              ours.active.postMessage({ type: 'BB_SAVE', all: true }, [channel.port2]);
+            }), 20000);
+          }
+        } else if (window.caches && caches.keys) {
+          // No worker of ours is using these.
           var keys = await caches.keys();
-          await Promise.all(keys.map(function (k) { return caches.delete(k); }));
-          say('Cleared ' + keys.length + ' cache(s)…');
+          await Promise.all(keys.filter(function (k) { return k.indexOf('blockbound-') === 0; })
+            .map(function (k) { return caches.delete(k); }));
         }
         try {
-          localStorage.removeItem('bb-build');
-          if (version) localStorage.setItem('bb-build', version);
+          localStorage.setItem('bb-build', version);
           // clear one-shot session locks from failed updates — but keep the
           // re-entry guard and the redirect budget, or this page loses its
           // memory of having run and the loop comes straight back.
@@ -112,7 +155,7 @@
         setTimeout(function () { location.replace(target()); }, 250);
       }
 
-      nuke().catch(function (e) {
+      repair().catch(function (e) {
         say('Cleanup error — tap the button. ' + (e && e.message ? e.message : ''));
       });
     })();

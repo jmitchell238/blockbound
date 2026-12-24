@@ -1,6 +1,10 @@
 // BlockBound service worker v2 (new filename so stuck sw.js controllers are abandoned)
 // Keep CACHE in sync with GAME_VERSION in js/core/constants.js
-const CACHE = 'blockbound-1.9.162';
+//
+// The game is always served from the saved copy of one release, so it opens with
+// no connection or a weak one and never mixes releases. A new release is a new
+// worker: it saves the whole release first and only then may take over.
+const CACHE = 'blockbound-1.9.163';
 
 const ASSETS = [
   './',
@@ -186,6 +190,7 @@ const ASSETS = [
   './js/systems/nav.js',
   './js/systems/weather.js',
   './js/systems/autosave.js',
+  './js/systems/offline.js',
   './js/ui/toast.js',
   './js/ui/scrollHint.js',
   './js/ui/playChrome.js',
@@ -202,17 +207,99 @@ const ASSETS = [
   './art/redpanda.webp',
 ];
 
-function precacheAll(cache) {
-  return Promise.allSettled(
-    ASSETS.map(url =>
-      cache.add(url).catch(err => console.warn('[sw-bb] precache failed', url, err))
-    )
-  );
+const PREFIX = 'blockbound-';
+const VERSION = CACHE.slice(PREFIX.length);
+const TRIES = 3;
+const AT_ONCE = 6;
+const FILE_LIMIT_MS = 30000;
+const PAGE_LIMIT_MS = 4000;
+
+/** One file from the server, never from the browser's own cache. */
+async function fetchFresh(url) {
+  for (let attempt = 1; ; attempt++) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), FILE_LIMIT_MS);
+    try {
+      const res = await fetch(url, { cache: 'reload', signal: stop.signal });
+      if (!res.ok) throw new Error(url + ' answered ' + res.status);
+      return new Response(await res.blob(), { headers: res.headers });
+    } catch (err) {
+      if (attempt >= TRIES) throw err;
+      await new Promise(r => setTimeout(r, 300 * attempt));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** The server can still be handing out another release for a while after one ships. */
+async function checkRelease(files) {
+  const has = async (url, text) => (await files.get(url).clone().text()).includes(text);
+  if (!await has('./js/core/constants.js', "GAME_VERSION = '" + VERSION + "'") ||
+      !await has('./index.html', "var BUILD = '" + VERSION + "'")) {
+    throw new Error('the server is not on release ' + VERSION);
+  }
+}
+
+/** The two files that say which release the server is on, proven to be this one. */
+async function proveRelease() {
+  const files = new Map();
+  for (const url of ['./js/core/constants.js', './index.html']) files.set(url, await fetchFresh(url));
+  await checkRelease(files);
+  return files;
+}
+
+/** Save these files: all of them, or none. */
+async function download(urls) {
+  // Asked first, so a server on another release costs two files and not all of them.
+  const first = await proveRelease();
+  const todo = urls.filter(url => !first.has(url));
+  const files = new Map();
+  let failed = false;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (todo.length && !failed) {
+      const url = todo.shift();
+      try { files.set(url, await fetchFresh(url)); }
+      catch (err) { failed = true; console.warn('[sw-bb] could not save', url, err); throw err; }
+    }
+  }));
+  // And asked again: a release can ship while the files are coming.
+  for (const [url, res] of await proveRelease()) files.set(url, res);
+  const had = await caches.has(CACHE);
+  try {
+    const cache = await caches.open(CACHE);
+    for (const [url, res] of files) await cache.put(url, res);
+  } catch (err) {
+    if (!had) await caches.delete(CACHE);
+    throw err;
+  }
+}
+
+/** This release's saved copy of an address, whatever its ?query says. */
+const savedCopy = (url) => caches.match(url, { cacheName: CACHE, ignoreSearch: true, ignoreVary: true });
+
+async function missingFiles() {
+  const hits = await Promise.all(ASSETS.map(savedCopy));
+  return ASSETS.filter((_, i) => !hits[i]);
+}
+
+async function status() {
+  const missing = (await missingFiles()).length;
+  return { version: VERSION, complete: missing === 0, saved: ASSETS.length - missing, total: ASSETS.length };
 }
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(precacheAll).then(() => self.skipWaiting()));
+  // No skipWaiting: the page says when it is safe to change over.
+  e.waitUntil(download(ASSETS));
 });
+
+/** Is cache `name` from an earlier release of this game? Other apps' caches are not ours to judge. */
+function isOlder(name) {
+  if (name === CACHE || name.indexOf(PREFIX) !== 0) return false;
+  const other = name.slice(PREFIX.length);
+  if (!/^\d+\.\d+\.\d+$/.test(other)) return true;
+  return other.localeCompare(VERSION, 'en', { numeric: true }) < 0;
+}
 
 self.addEventListener('activate', e => {
   e.waitUntil(
@@ -221,8 +308,8 @@ self.addEventListener('activate', e => {
       // that survives the worker swap, so it is how we tell an upgrade from a
       // first install. A fresh worker's own memory is always empty and cannot
       // answer this.
-      const isUpgrade = keys.some(k => k.indexOf('blockbound-') === 0 && k !== CACHE);
-      return Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      const isUpgrade = keys.some(k => k.indexOf(PREFIX) === 0 && k !== CACHE);
+      return Promise.all(keys.filter(isOlder).map(k => caches.delete(k)))
         .then(() => self.clients.claim())
         .then(() => self.clients.matchAll({ type: 'window' }))
         .then(clients => {
@@ -238,61 +325,51 @@ self.addEventListener('activate', e => {
   );
 });
 
+// BB_STATUS asks how much is saved. BB_SAVE saves what is missing (`all`: every
+// file again) and then answers the same way.
 self.addEventListener('message', e => {
-  if (e.data === 'SKIP_WAITING' || (e.data && e.data.type === 'SKIP_WAITING')) {
+  const type = e.data && (e.data.type || e.data);
+  if (type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
   }
+  const port = e.ports && e.ports[0];
+  if (type !== 'BB_STATUS' && type !== 'BB_SAVE') return;
+  e.waitUntil((async () => {
+    if (type === 'BB_SAVE') {
+      const want = e.data.all ? ASSETS : await missingFiles();
+      if (want.length) await download(want).catch(err => console.warn('[sw-bb] save failed', err));
+    }
+    if (port) port.postMessage(await status());
+  })());
 });
 
-function sameOrigin(url) {
-  try { return new URL(url).origin === self.location.origin; }
-  catch { return false; }
-}
-
-function networkFirst(request) {
-  return fetch(request, { cache: 'no-store' }).then(res => {
-    if (res.ok && sameOrigin(request.url)) {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(request, copy));
-    }
-    return res;
-  }).catch(() => caches.match(request).then(hit => hit || Response.error()));
-}
-
-function cacheFirst(request) {
-  return caches.match(request).then(hit => hit ||
-    fetch(request).then(res => {
-      if (res.ok && sameOrigin(request.url)) {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(request, copy));
-      }
-      return res;
-    }));
-}
-
-function isShell(url) {
-  const path = new URL(url).pathname;
-  return path.endsWith('.html') || path.endsWith('/') ||
-    path.includes('/css/') || path.includes('/js/') ||
-    path.endsWith('manifest.webmanifest') ||
-    path.endsWith('/sw.js') || path.endsWith('/sw-bb.js');
+/** The server's answer, or the saved one when it fails or takes too long. */
+function serverFirst(request) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), PAGE_LIMIT_MS);
+  return fetch(request.url, { cache: 'no-store', signal: stop.signal })
+    .catch(() => savedCopy(request.url).then(hit => hit || Response.error()))
+    .finally(() => clearTimeout(timer));
 }
 
 self.addEventListener('fetch', e => {
   const { request } = e;
   if (request.method !== 'GET') return;
-  if (!sameOrigin(request.url)) return;
+  const scope = self.registration.scope;
   const url = new URL(request.url);
+  const address = url.origin + url.pathname;
+  if (!address.startsWith(scope)) return;
+  const path = address.slice(scope.length);
   // Never intercept the worker scripts
-  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/sw-bb.js')) return;
-  // update.html must always hit network (escape hatch)
-  if (url.pathname.endsWith('/update.html')) {
-    e.respondWith(fetch(request, { cache: 'no-store' }).catch(() => caches.match(request)));
+  if (path === 'sw.js' || path === 'sw-bb.js') return;
+  // `?_=` asks what the server has now.
+  if (url.searchParams.has('_')) return;
+  // update.html is the escape hatch, so it comes from the server when it can.
+  if (path === 'update.html') {
+    e.respondWith(serverFirst(request));
     return;
   }
-  if (request.mode === 'navigate' || isShell(request.url)) {
-    e.respondWith(networkFirst(request));
-    return;
-  }
-  e.respondWith(cacheFirst(request));
+  const key = path === '' ? scope + 'index.html' : address;
+  e.respondWith(savedCopy(key).then(hit => hit || fetch(request)));
 });

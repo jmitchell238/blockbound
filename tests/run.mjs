@@ -1577,11 +1577,9 @@ console.log('\nPrefab tests');
   ok(upd.includes('GAME_VERSION'), 'update.html reads the version from the server');
   ok(upd.includes("'bb-update-attempts'"), "update.html preserves the game's redirect budget");
 
-  // The version check must be able to give up, or a stale shell redirects on
-  // every load and the title screen flickers forever.
-  ok(mainJs.includes('MAX_UPDATE_ATTEMPTS'), 'main.js caps update redirects');
-  ok(mainJs.includes('justCameFromUpdate'), 'main.js detects a post-cleanup load');
-  ok(mainJs.includes('__bbUpdateGaveUp'), 'main.js can stop asking for updates');
+  // The game no longer sends itself to update.html when the server is newer (that
+  // could happen mid-play and flicker forever): the new worker brings the release.
+  ok(!mainJs.includes('update.html?from=\' + encodeURIComponent'), 'main.js does not redirect itself to update.html');
 }
 
 // ── Service-worker reload loop guards ────────────────────────────────────────

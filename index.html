@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.162" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.163" />
   <script>
     (function () {
-      var BUILD = '1.9.162';
+      var BUILD = '1.9.163';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -26,6 +26,123 @@
           return;
         }
       } catch (e) {}
+    })();
+  </script>
+  <!-- Rescue: a release that cannot start must not strand anyone, because the game
+       is served from its saved copy. On its own: no modules, old-style JS. -->
+  <script>
+    (function () {
+      var sw = navigator.serviceWorker;
+      // The first visit fetches the whole game, which slow internet can make long.
+      var WAIT_S = sw && sw.controller ? 15 : 45;
+      var LOOK_MS = 60000, MAX_MS = 1800000, ONCE = 'bb-guard';
+      var started = false, stuck = false, parsed = false, failed = false, taking = false;
+      var seconds = 0, wait = LOOK_MS, timer = null, box = null, note = null;
+      // Seconds the page is in view, counted one by one: a long busy stretch counts once.
+      var tick = setInterval(function () {
+        if (document.visibilityState !== 'hidden' && ++seconds >= WAIT_S) rescue();
+      }, 1000);
+
+      // main.js calls this once the title is up and its buttons work.
+      window.__bbStarted = function () {
+        started = true;
+        window.__bbUp = true;
+        clearInterval(tick);
+        clearTimeout(timer);
+        if (box && box.parentNode) box.parentNode.removeChild(box);
+      };
+      // Catches a module that will not parse, link, load or run.
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && t.tagName !== 'SCRIPT') return;
+        failed = true;
+        if (parsed) setTimeout(rescue, 0);
+      }, true);
+      document.addEventListener('DOMContentLoaded', function () {
+        parsed = true;
+        if (failed) setTimeout(rescue, 0);
+      });
+
+      function say(text) { if (note) note.textContent = text; }
+
+      function show() {
+        box = document.createElement('div');
+        box.id = 'bbRescue';
+        box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:rgba(10,24,18,0.92);color:#e8fff0;font:18px system-ui,sans-serif;text-align:center';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'The game could not start. Tap to fix it.';
+        button.style.cssText = 'max-width:22em;padding:20px 24px;border:0;border-radius:14px;background:#7dffa0;color:#0a1f12;font:800 20px system-ui,sans-serif';
+        button.onclick = function () { location.href = 'update.html?from=guard'; };
+        note = document.createElement('p');
+        box.appendChild(button);
+        box.appendChild(note);
+        document.body.appendChild(box);
+      }
+
+      // Once per tab, so a second broken release cannot make it go round and round.
+      function restart() {
+        if (!taking || started) return;
+        try {
+          if (sessionStorage.getItem(ONCE)) return;
+          sessionStorage.setItem(ONCE, '1');
+        } catch (e) { return; }
+        location.reload();
+      }
+
+      function takeOver(reg) {
+        if (!reg.waiting || started) return;
+        taking = true;
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+
+      function follow(reg) {
+        var worker = reg.installing;
+        if (!worker || worker.bbSeen) return;
+        worker.bbSeen = true;
+        var saved = false;
+        worker.addEventListener('statechange', function () {
+          if (worker.state === 'installed') {
+            saved = true;
+            wait = LOOK_MS;
+            takeOver(reg);
+          } else if (worker.state === 'redundant' && !saved) {
+            // A failed download is the whole game again: leave longer each time.
+            wait = Math.min(wait * 2, MAX_MS);
+            clearTimeout(timer);
+            timer = setTimeout(look, wait);
+          }
+        });
+      }
+
+      function look() {
+        if (started) return;
+        clearTimeout(timer);
+        timer = setTimeout(look, wait);
+        if (navigator.onLine === false) say('It needs the internet.');
+        sw.getRegistration().then(function (reg) {
+          var w = reg && (reg.active || reg.waiting || reg.installing);
+          if (!w || w.scriptURL.indexOf('sw-bb.js') === -1) return;
+          reg.onupdatefound = function () { follow(reg); };
+          follow(reg);
+          takeOver(reg);
+          return reg.update().then(function () {
+            say('');
+            follow(reg);
+            takeOver(reg);
+          });
+        }).catch(function () { say('It needs the internet.'); });
+      }
+
+      function rescue() {
+        if (started || stuck || !document.body) return;
+        stuck = true;
+        clearInterval(tick);
+        show();
+        if (!sw) return;
+        sw.addEventListener('controllerchange', restart);
+        look();
+      }
     })();
   </script>
   <!-- modulepreload: written by scripts/preload-modules.mjs -->
@@ -169,6 +286,7 @@
   <link rel="modulepreload" href="js/systems/autosave.js" />
   <link rel="modulepreload" href="js/systems/camera.js" />
   <link rel="modulepreload" href="js/systems/nav.js" />
+  <link rel="modulepreload" href="js/systems/offline.js" />
   <link rel="modulepreload" href="js/systems/survival.js" />
   <link rel="modulepreload" href="js/systems/weather.js" />
   <link rel="modulepreload" href="js/textures/textures.js" />
@@ -557,6 +675,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.162"></script>
+  <script type="module" src="js/main.js?v=1.9.163"></script>
 </body>
 </html>
