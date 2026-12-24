@@ -317,7 +317,8 @@ export function sanitizePlayerInWorld(world, player) {
   while (guard++ < 48) {
     const whole = (row) => bodySolid(world, px, row) && !isShaped(getTile(world, px, row));
     // Standing on a half block or a slope is not being stuck in it.
-    const feetSolid = bodySolid(world, px, y) && feetInside(world, player.x, y, player.y);
+    // Feet right on the top of a tile are standing on it, not stuck in it.
+    const feetSolid = bodySolid(world, px, y) && player.y > y + 0.01 && feetInside(world, player.x, y, player.y);
     const waistSolid = whole(y - 1);
     const headSolid = whole(Math.floor(player.y - (player.h || 1.5) + 0.05));
     if (!feetSolid && !waistSolid && !headSolid) break;
@@ -893,24 +894,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         // Already said who.
       } else if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, placeId);
-        sfxPlace();
-        const m = BLOCK_META[placeId];
-        spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
-        if (placeId === BLOCK.TORCH) {
-          setTorchFacing(world.meta, placed.tx, placed.ty, placed.attach || 'floor');
-          unlockMilestone(world.meta, stats, ui, 'first_torch');
-        }
-        if (placeId === BLOCK.LANTERN) {
-          setLanternMode(world.meta, placed.tx, placed.ty, placed.attach || 'hang');
-          unlockMilestone(world.meta, stats, ui, 'first_lantern');
-        }
-        if (oakOf(placeId) === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
-        notePlaced(world.meta, placeId, placed.tx, placed.ty);
-        if (isBed(placeId)) unlockMilestone(world.meta, stats, ui, 'first_bed');
-        if (placeId === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
-        if (placeId === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
-        if (oakOf(placeId) === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
-        scheduleGravityNear(world, placed.tx, placed.ty, 6);
+        afterPlaced(s, placeId, placed);
       } else {
         toast(ui, (placeId === BLOCK.PORTAL && portalProblem(world, tx, ty))
           || (noBedRoom(world, placeId, tx, ty, turn) ? NO_BED_ROOM : 'Can’t build there'));
@@ -1205,17 +1189,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
             // Already said who.
           } else if (placed) {
             if (!freeBlocks(player)) consumePlaced(inv, slot.id);
-            sfxPlace();
-            const m = BLOCK_META[slot.id];
-            spawnBurst(s.particles, placed.tx + 0.5, placed.ty + 0.5, (m && m.color) || '#fff', 5);
-            if (slot.id === BLOCK.TORCH) {
-              setTorchFacing(world.meta, placed.tx, placed.ty, placed.attach || 'floor');
-            }
-            if (slot.id === BLOCK.LANTERN) {
-              setLanternMode(world.meta, placed.tx, placed.ty, placed.attach || 'hang');
-            }
-            if (oakOf(slot.id) === BLOCK.CHEST) getChest(world.meta, placed.tx, placed.ty);
-            scheduleGravityNear(world, placed.tx, placed.ty, 6);
+            afterPlaced(s, slot.id, placed);
           } else {
             const r = queuePlace(input, ptx, pty, slot.id, chosenTurn(ui, slot.id));
             toast(ui, r === 'cancel' ? 'Canceled build' : r === 'full' ? 'Too many jobs' : 'Will build there');
@@ -1288,26 +1262,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       if (!placed && noBedRoom(world, slot.id, ptx, pty, chosenTurn(ui, slot.id))) toast(ui, NO_BED_ROOM);
       if (placed) {
         if (!freeBlocks(player)) consumePlaced(inv, slot.id);
-        sfxPlace();
-        const m = BLOCK_META[slot.id];
-        notePlaced(world.meta, slot.id, placed.tx, placed.ty);
-        const bx = placed.tx;
-        const by = placed.ty;
-        spawnBurst(s.particles, bx + 0.5, by + 0.5, (m && m.color) || '#fff', 5);
-        if (isBed(slot.id)) unlockMilestone(world.meta, stats, ui, 'first_bed');
-        if (slot.id === BLOCK.FURNACE) unlockMilestone(world.meta, stats, ui, 'first_furnace');
-        if (slot.id === BLOCK.TORCH) {
-          unlockMilestone(world.meta, stats, ui, 'first_torch');
-          setTorchFacing(world.meta, bx, by, placed.attach || 'floor');
-        }
-        if (slot.id === BLOCK.LANTERN) {
-          unlockMilestone(world.meta, stats, ui, 'first_lantern');
-          setLanternMode(world.meta, bx, by, placed.attach || 'hang');
-        }
-        if (slot.id === BLOCK.CAMPFIRE) unlockMilestone(world.meta, stats, ui, 'first_campfire');
-        if (oakOf(slot.id) === BLOCK.PLATFORM) unlockMilestone(world.meta, stats, ui, 'first_platform');
-        if (oakOf(slot.id) === BLOCK.CHEST) getChest(world.meta, bx, by);
-        scheduleGravityNear(world, bx, by, 6);
+        afterPlaced(s, slot.id, placed);
       }
     } else if (slot && isArmour(slot.id) && !isHostileNearPlayer(ents, player, 2.8)) {
       wearHeld(s);
@@ -2235,6 +2190,30 @@ function orderDropped(s, goal, dt) {
 }
 
 const IN_WAY = 'in the way';
+
+/** What follows any block going down, however it was asked for. */
+function afterPlaced(s, id, placed) {
+  const { world, ui, stats } = s;
+  const { tx, ty } = placed;
+  const first = (name) => unlockMilestone(world.meta, stats, ui, name);
+  sfxPlace();
+  spawnBurst(s.particles, tx + 0.5, ty + 0.5, BLOCK_META[id]?.color || '#fff', 5);
+  if (id === BLOCK.TORCH) {
+    setTorchFacing(world.meta, tx, ty, placed.attach || 'floor');
+    first('first_torch');
+  }
+  if (id === BLOCK.LANTERN) {
+    setLanternMode(world.meta, tx, ty, placed.attach || 'hang');
+    first('first_lantern');
+  }
+  if (oakOf(id) === BLOCK.CHEST) getChest(world.meta, tx, ty);
+  notePlaced(world.meta, id, tx, ty);
+  if (isBed(id)) first('first_bed');
+  if (id === BLOCK.FURNACE) first('first_furnace');
+  if (id === BLOCK.CAMPFIRE) first('first_campfire');
+  if (oakOf(id) === BLOCK.PLATFORM) first('first_platform');
+  scheduleGravityNear(world, tx, ty, 6);
+}
 
 /** tryPlace, after whatever harmless is there has hopped out of the way. */
 function placeBlock(s, tx, ty, id, turn) {
