@@ -2,7 +2,7 @@
  * A saved copy is replaced by a new release only when the new one is whole, never
  * in the middle of play, and without touching worlds or other apps of the site.
  */
-import { build, device, finish, newWorld, ok, playSavedWorld, poll, running, saved, section, site, visit, worldKeys } from './lib/offlineSite.mjs';
+import { build, cacheOf, device, finish, newWorld, ok, playSavedWorld, poll, running, saved, section, site, visit, worldKeys } from './lib/offlineSite.mjs';
 
 const OLD = '1.9.162';
 const A = '9.0.001';
@@ -67,7 +67,9 @@ for (const [dir, version, label] of [[old, OLD, "today's worker (1.9.162)"], [a,
     await saved(page, server, B);
     await running(page, B);
     ok(true, 'the next opening online brings the new release by itself');
-    await poll(page, v => caches.keys().then(k => !k.includes('blockbound-' + v)), version);
+    await poll(page, v => caches.keys().then(k => !k.some(n => n.endsWith('-' + v))), version);
+    ok(JSON.stringify(await names(page)) === JSON.stringify(['arcade-hub-1.1.064', 'blockden-' + B]),
+      `one copy of the game is left, under its new name (${await names(page)})`);
     ok(JSON.stringify(await worldKeys(page)) === JSON.stringify(worlds), 'saved worlds are untouched');
     await checkHub(page, 'after the update');
     await page.close();
@@ -86,7 +88,7 @@ for (const [dir, version, label] of [[old, OLD, "today's worker (1.9.162)"], [a,
     await poll(page, async () => !(await navigator.serviceWorker.getRegistration()).installing);
     const tries = asked();
     ok(tries >= 3, `the failing file was tried again before giving up (${tries} times)`);
-    ok((await names(page)).includes('blockbound-' + version), 'the old saved copy is kept');
+    ok((await names(page)).includes(cacheOf(dir)), 'the old saved copy is kept');
     await page.close();
     server.down = true;
     const offline = await visit(phone, server);
@@ -120,7 +122,7 @@ await section('an update never reloads in the middle of play', async () => {
   await poll(page, async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
   // Even told to take over (another tab does that), the page stays until the menu.
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting.postMessage({ type: 'SKIP_WAITING' }));
-  await poll(page, v => caches.keys().then(k => !k.includes('blockbound-' + v)), A);
+  await poll(page, v => caches.keys().then(k => !k.includes('blockden-' + v)), A);
   await page.evaluate(() => new Promise(r => setTimeout(r, 1000)));
   ok(await page.evaluate(() => window.__stillHere === true && !!window.__t.s), 'still playing the same page');
   await page.click('#btnMenu');
@@ -158,7 +160,7 @@ await section('the game and the fix page clear only what is theirs', async () =>
     await page.waitForURL(/fresh=/);
     await page.waitForSelector('#screenTitle:not(.hidden) #btnSingleplayer');
     await checkHub(page, `after "fix game" ${label}`);
-    ok((await names(page)).includes('blockbound-' + A), `after "fix game" ${label} the saved game is still there`);
+    ok((await names(page)).includes('blockden-' + A), `after "fix game" ${label} the saved game is still there`);
   }
   server.down = false;
   // The bridge for very old iPads.

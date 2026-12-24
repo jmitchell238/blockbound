@@ -17,7 +17,7 @@ const ok = (c, m) => { if (c) console.log('  âœ“', m); else { console.error('  â
 
 // The game was first called BlockBound, and these still say so. NEVER CHANGE
 // THEM: children's worlds are saved under these names, old saved copies of the
-// game are found and cleared by the cache prefix, a home screen icon with
+// game are found and cleared by their cache prefix, a home screen icon with
 // another id or address is a different app, and a backup is known by its mark.
 const STORED = {
   save: 'blockbound-save-v4',
@@ -26,7 +26,8 @@ const STORED = {
   copies: 'blockbound-copies',
   buildTab: 'blockbound-build-tab',
 };
-const CACHE_PREFIX = 'blockbound-';
+const CACHE_PREFIX = 'blockbound-';   // releases up to 1.9.178 saved under it
+const NEW_PREFIX = 'blockden-';       // and releases since under this
 const BRIDGE_CACHE = 'blockbound-legacy-bridge-042';
 const APP_ID = '/blockbound/';
 const SCOPE = './';
@@ -41,8 +42,9 @@ ok(SAVE_KEY === STORED.save && LIBRARY_KEY === STORED.library && worldDataKey('x
 ok(read('js/save/copies.js').includes(`const DB = '${STORED.copies}';`), 'the database of spare copies');
 ok(read('js/ui/buildMenu.js').includes(`const TAB_KEY = '${STORED.buildTab}';`), 'the build tab');
 const sw = read('sw-bb.js');
-ok(new RegExp(`const CACHE = '${CACHE_PREFIX}\\d+\\.\\d+\\.\\d+';`).test(sw) && sw.includes(`const PREFIX = '${CACHE_PREFIX}';`), 'the saved copy of a release');
-ok(read('sw.js').includes(`'${BRIDGE_CACHE}'`) && [read('sw.js'), read('update.html')].every(s => s.includes(`indexOf('${CACHE_PREFIX}') === 0`)), 'old copies are cleared by the same prefix');
+ok(new RegExp(`const CACHE = '${NEW_PREFIX}\\d+\\.\\d+\\.\\d+';`).test(sw) && sw.includes(`const PREFIX = '${NEW_PREFIX}';`)
+  && sw.includes(`const FIRST_PREFIX = '${CACHE_PREFIX}';`), 'the saved copy of a release, and of older ones');
+ok(read('sw.js').includes(`'${BRIDGE_CACHE}'`) && [read('sw.js'), read('update.html')].every(s => [CACHE_PREFIX, NEW_PREFIX].every(p => s.includes(`indexOf('${p}') === 0`))), 'old copies are cleared by both prefixes');
 ok(read('index.html').includes('sw-bb.js'), 'the worker keeps its file name');
 const man = JSON.parse(read('manifest.webmanifest'));
 ok(man.id === APP_ID && man.scope === SCOPE && man.start_url.startsWith(START), 'the installed app is the same app');
@@ -62,7 +64,6 @@ const kept = [...Object.values(STORED), BRIDGE_CACHE, APP_ID, CONSOLE_TAG, `'${C
 const old = /block(?:\s|-|&nbsp;|<[^>]*>)*bound/i;
 const found = shipped.filter((f) => {
   let text = read(f);
-  if (f === 'sw-bb.js') text = text.replace(new RegExp(`'${CACHE_PREFIX}[\\d.]+'`), '');
   for (const k of kept) text = text.split(k).join('');
   return old.test(text);
 });

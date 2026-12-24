@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockbound-1.9.178';
+const CACHE = 'blockden-1.9.179';
 
 const ASSETS = [
   './',
@@ -214,7 +214,9 @@ const ASSETS = [
   './art/redpanda.webp',
 ];
 
-const PREFIX = 'blockbound-';
+const PREFIX = 'blockden-';
+// Releases up to 1.9.178 saved under this one; their copies are still ours.
+const FIRST_PREFIX = 'blockbound-';
 const VERSION = CACHE.slice(PREFIX.length);
 const TRIES = 3;
 const AT_ONCE = 6;
@@ -327,12 +329,17 @@ self.addEventListener('install', e => {
   e.waitUntil(download(ASSETS));
 });
 
-/** Is cache `name` from an earlier release of this game? Other apps' caches are not ours to judge. */
+/** The prefix of a cache of this game, or nothing: other apps' caches are not ours to judge. */
+const ourPrefix = (name) => [PREFIX, FIRST_PREFIX].find(p => name.indexOf(p) === 0);
+
+/** Is cache `name` from an earlier release of this game? */
 function isOlder(name) {
-  if (name === CACHE || name.indexOf(PREFIX) !== 0) return false;
-  const other = name.slice(PREFIX.length);
+  const prefix = ourPrefix(name);
+  if (name === CACHE || !prefix) return false;
+  const other = name.slice(prefix.length);
   if (!/^\d+\.\d+\.\d+$/.test(other)) return true;
-  return other.localeCompare(VERSION, 'en', { numeric: true }) < 0;
+  // This release's number under the first prefix is an older copy too: only CACHE is served.
+  return other.localeCompare(VERSION, 'en', { numeric: true }) <= 0;
 }
 
 self.addEventListener('activate', e => {
@@ -342,7 +349,7 @@ self.addEventListener('activate', e => {
       // that survives the worker swap, so it is how we tell an upgrade from a
       // first install. A fresh worker's own memory is always empty and cannot
       // answer this.
-      const isUpgrade = keys.some(k => k.indexOf(PREFIX) === 0 && k !== CACHE);
+      const isUpgrade = keys.some(k => ourPrefix(k) && k !== CACHE);
       return Promise.all(keys.filter(isOlder).map(k => caches.delete(k)))
         .then(() => self.clients.claim())
         .then(() => self.clients.matchAll({ type: 'window' }))

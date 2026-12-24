@@ -103,7 +103,7 @@ const rises = async (page) => {
 const drop = (page, files) => page.evaluate(async ([name, files]) => {
   const cache = await caches.open(name);
   for (const f of files) await cache.delete(f);
-}, ['blockbound-' + V, files]);
+}, ['blockden-' + V, files]);
 /** A device with the whole game saved, on the title. */
 async function savedDevice(before, options) {
   const phone = await device(before, options);
@@ -133,7 +133,7 @@ await section('a first visit downloads, shows how far it is, and then plays with
   for (const send of kept) send();
   await trickle(page, /Ready to play offline/);
   await rises(page);
-  const have = await page.evaluate(async n => (await (await caches.open(n)).keys()).length, 'blockbound-' + V);
+  const have = await page.evaluate(async n => (await (await caches.open(n)).keys()).length, 'blockden-' + V);
   ok(have === total, `ready, with all ${total} files saved (${have})`);
   ok((await page.evaluate(() => window.__said)).every((s, i, all) => !/Ready/.test(s) || all.slice(i).every(t => /Ready/.test(t))), 'and stays ready');
   server.release();
@@ -181,11 +181,11 @@ await section('a file that fails is said, and Try again works', async () => {
   ok(await text(page, '#btnOfflineGet') === 'Try again' && !(await page.isVisible('#offlineBar')), 'with Try again and no bar');
   await page.click('#btnOfflineGet');
   await saying(page, /Could not finish/);
-  ok(!(await page.evaluate(n => caches.has(n), 'blockbound-' + V)), 'still failing, still not ready, nothing half saved');
+  ok(!(await page.evaluate(n => caches.has(n), 'blockden-' + V)), 'still failing, still not ready, nothing half saved');
   server.fail.clear();
   await page.click('#btnOfflineGet');
   await saying(page, /Ready to play offline/);
-  ok((await page.evaluate(async n => (await (await caches.open(n)).keys()).length, 'blockbound-' + V)) === total, 'Try again saves every file');
+  ok((await page.evaluate(async n => (await (await caches.open(n)).keys()).length, 'blockden-' + V)) === total, 'Try again saves every file');
 
   // The same once a worker is already there.
   await drop(page, ['./art/cover.jpg']);

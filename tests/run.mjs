@@ -30,7 +30,7 @@ const sw = fs.readFileSync(path.join(root, 'sw-bb.js'), 'utf8'); // primary work
 const swLegacy = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'); // bridge for stuck iPads
 const ver = constants.match(/GAME_VERSION\s*=\s*['"]([^'"]+)['"]/);
 ok(!!ver, 'GAME_VERSION');
-if (ver) ok(sw.includes(`blockbound-${ver[1]}`), 'SW CACHE sync');
+if (ver) ok(sw.includes(`blockden-${ver[1]}`), 'SW CACHE sync');
 ok(swLegacy.includes('update.html') || swLegacy.includes('legacy'), 'legacy SW bridge present');
 ok(constants.includes('WORLD_H') && constants.includes('REACH'), 'core constants');
 ok(fs.existsSync(path.join(root, 'js/core/difficulty.js')), 'difficulty module exists');

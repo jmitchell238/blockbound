@@ -16,7 +16,7 @@ self.addEventListener('activate', (e) => {
       try {
         const keys = await caches.keys();
         // Caches belong to the whole site: only this game's may go.
-        await Promise.all(keys.filter((k) => k.indexOf('blockbound-') === 0).map((k) => caches.delete(k)));
+        await Promise.all(keys.filter((k) => k.indexOf('blockden-') === 0 || k.indexOf('blockbound-') === 0).map((k) => caches.delete(k)));
       } catch (_) {}
       await self.clients.claim();
       // Retire the bridge. Its whole job is this one handoff; leaving it

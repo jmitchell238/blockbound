@@ -25,7 +25,7 @@ await section('one broken release after another cannot make it loop', async () =
   const loads = page.loads;
   server.dir = fixed;
   await page.clock.runFor(61000);
-  await poll(page, async () => !(await caches.has('blockbound-9.0.006')));
+  await poll(page, async () => !(await caches.has('blockden-9.0.006')));
   ok(page.loads === loads && await page.locator(BOX).count() === 1, `after that only the box, no more restarts (${page.loads} loads)`);
   await page.click(BOX + ' button');
   await running(page, '9.0.008');

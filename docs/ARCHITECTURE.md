@@ -320,9 +320,11 @@ multipliers rather than branches: `mobDamageMul`, `playerDamageMul`,
 
 ## 8. Persistence
 
-The game was first called BlockBound. Save names, the cache prefix, the
-manifest id and the address still say so, on purpose: renaming any of them
-loses or strands worlds (`tests/name.test.mjs` pins them).
+The game was first called BlockBound. Save names, the manifest id and the
+address still say so, on purpose: renaming any of them loses or strands worlds
+(`tests/name.test.mjs` pins them). The saved copy of a release is the cache
+`blockden-<version>`; up to 1.9.178 it was `blockbound-<version>`, so both
+prefixes are still ours to recognise and clear.
 
 Two-tier, because a single blob hits storage quota:
 
@@ -365,7 +367,7 @@ tab, and otherwise shows a box leading to `update.html`. `main.js` must end with
 
 Caches and worker registrations are shared by the whole site (Arcade Hub and
 other games), so `sw-bb.js`, `sw.js`, `main.js` and `update.html` only touch
-`blockbound-*` caches and this game's own scope. `update.html` throws nothing
+`blockden-*` and `blockbound-*` caches and this game's own scope. `update.html` throws nothing
 away until it has a replacement. Tests: `offline*.test.mjs`.
 
 > **Invariant.** The version appears in six places that must move together:

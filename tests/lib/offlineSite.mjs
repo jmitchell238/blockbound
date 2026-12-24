@@ -26,11 +26,24 @@ const SHIPPED = ['index.html', 'update.html', 'sw-bb.js', 'sw.js', 'manifest.web
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-offline-'));
 
-/** A copy of the game released as `version`. `oldWorker` puts the worker of 1.9.162 in it. */
+/** The names of a release's list of files in a worker's source. */
+const LIST = /const ASSETS = \[[\s\S]*?\];/;
+
+/**
+ * A copy of the game released as `version`. `oldWorker` puts an old release's
+ * worker in it: true for 1.9.162, or '1.9.178', the last to save as blockbound-.
+ */
 export function build(version, { oldWorker = false, spoil } = {}) {
   const dir = path.join(temp, version);
   for (const name of SHIPPED) fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
-  if (oldWorker) fs.copyFileSync(path.join(root, 'tests/lib/sw-bb-1.9.162.fixture.js'), path.join(dir, 'sw-bb.js'));
+  if (oldWorker) {
+    const file = path.join(dir, 'sw-bb.js');
+    const now = fs.readFileSync(file, 'utf8').match(LIST)[0];
+    let old = fs.readFileSync(path.join(root, `tests/lib/sw-bb-${oldWorker === true ? '1.9.162' : oldWorker}.fixture.js`), 'utf8');
+    // 1.9.178 saves all or nothing, so it must list the files this copy has.
+    if (oldWorker !== true) old = old.replace(LIST, () => now);
+    fs.writeFileSync(file, old);
+  }
   bumpVersion(dir, version);
   writePreloads(dir);
   // Something in an ordinary file that says which release it came from.
@@ -138,13 +151,18 @@ export async function poll(page, fn, arg, ms = 60000) {
   }
 }
 
-/** Until every file of release `version` is saved on the device. */
+/** The cache the release in `dir` saves itself in. */
+export const cacheOf = (dir) => fs.readFileSync(path.join(dir, 'sw-bb.js'), 'utf8').match(/const CACHE = '([^']+)'/)[1];
+
+/** Until every file of release `version`, the one being served, is saved on the device. */
 export function saved(page, server, version) {
   const count = assetsOf(server.dir).length;
+  const name = cacheOf(server.dir);
+  if (!name.endsWith('-' + version)) throw new Error(`serving ${name}, not ${version}`);
   return poll(page, async ([name, count]) => {
     if (!(await caches.has(name))) return false;
     return (await (await caches.open(name)).keys()).length >= count && !!navigator.serviceWorker.controller;
-  }, ['blockbound-' + version, count]);
+  }, [name, count]);
 }
 
 /** The release the page is running, once it is `version`. */

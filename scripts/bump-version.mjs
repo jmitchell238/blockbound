@@ -9,9 +9,10 @@ import { fileURLToPath } from 'url';
 import { writePreloads } from './preload-modules.mjs';
 
 // Each pattern captures the text around the version so only the number changes.
+// The cache prefix is kept as found: the tests build old releases, saved as blockbound-.
 export const PLACES = [
   ['js/core/constants.js', /(GAME_VERSION\s*=\s*')[^']+(')/],
-  ['sw-bb.js', /(const CACHE = 'blockbound-)[^']+(')/],
+  ['sw-bb.js', /(const CACHE = '(?:blockden|blockbound)-)[^']+(')/],
   ['manifest.webmanifest', /("start_url":\s*"\.\/\?v=)[^"]+(")/],
   ['index.html', /(css\/style\.css\?v=)[^"]+(")/],
   ['index.html', /(var BUILD = ')[^']+(')/],

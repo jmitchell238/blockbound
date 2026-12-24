@@ -136,7 +136,7 @@ await section('the page can ask how much is saved, and save what is missing', as
   let s = await ask('offlineStatus');
   ok(s && s.complete === true && s.saved === total && s.total === total && s.version === V,
     `complete: ${JSON.stringify(s)}`);
-  await page.evaluate(async v => (await caches.open('blockbound-' + v)).delete('./art/cover.jpg'), V);
+  await page.evaluate(async v => (await caches.open('blockden-' + v)).delete('./art/cover.jpg'), V);
   s = await ask('offlineStatus');
   ok(s && s.complete === false && s.saved === total - 1, `one file gone is noticed: ${JSON.stringify(s)}`);
   server.fail.add('art/cover.jpg');

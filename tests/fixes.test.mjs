@@ -25,7 +25,7 @@ const V = C.GAME_VERSION;
 // bump script so the script cannot vouch for itself.
 const VERSION_PLACES = [
   ['js/core/constants.js', /GAME_VERSION\s*=\s*'([^']+)'/, 'GAME_VERSION'],
-  ['sw-bb.js', /const CACHE = 'blockbound-([^']+)'/, 'service worker cache name'],
+  ['sw-bb.js', /const CACHE = 'blockden-([^']+)'/, 'service worker cache name'],
   ['manifest.webmanifest', /"start_url":\s*"\.\/\?v=([^"]+)"/, 'manifest start_url'],
   ['index.html', /css\/style\.css\?v=([^"]+)"/, 'stylesheet cache-buster'],
   ['index.html', /var BUILD = '([^']+)'/, 'index.html BUILD'],
