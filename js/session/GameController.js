@@ -14,7 +14,7 @@ import {
 import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { windowBox, button, words } from '../render/menus.js';
-import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, oakOf, inWood, woodOf } from '../content/blocks.js';
+import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, oakOf, inWood, woodOf } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
 import { TOOLS, isTool, isFood, isWeapon } from '../content/tools.js';
 import { useCrystal, cleanMaxHp } from '../interact/hearts.js';
@@ -64,7 +64,7 @@ import { updateAnimals, findAnimalAtTile, nearAnimal, useAnimal, animalVerb, lik
 import { makeWay } from '../entities/makeWay.js';
 import {
   makeEntityState, seedCritters, deserializeEntities, updateDrops, updateCritters,
-  updateHostiles, tryMeleeAttack, spawnDrop,
+  updateHostiles, tryMeleeAttack, meleeCheck, spawnDrop,
 } from '../entities/state.js';
 import { makeParticleSystem, spawnBurst, updateParticles } from '../particles/particles.js';
 import { makeInput, pollInput, tileAt } from '../input/input.js';
@@ -802,6 +802,7 @@ export function gameUpdate(dt) {
     part('animals', () => updateAnimals(ents, world, player, inv, dt, s.timeOfDay));
   }
   part('walking to an animal', () => goToAnimal(s));
+  part('walking to hit it', () => huntStep(s, dt), () => { s.huntGoal = null; });
   if (!still) part('villagers', () => tickFolk(s, dt));
 
   // Hostiles (skipped / harmless in creative)
@@ -1074,7 +1075,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
   // A new tap is a new idea: he no longer heads for a chair. Seated, he gets
   // up first, and a tap on himself is spent on that.
   if (input.tapPlace) {
-    s.sitGoal = s.boatGoal = null;
+    s.sitGoal = s.boatGoal = s.huntGoal = null;
     if (player.sit && tapWhileSeated(s, input.tapPlace.tx, input.tapPlace.ty)) input.tapPlace = null;
   }
 
@@ -1136,6 +1137,13 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         && tryPlace(player, world, ptx, pty, slot.id, chosenTurn(ui, slot.id), true)) {
       mobAtTap = animal = null;
     }
+    // A wall goes up behind a harmless creature: nobody has to move.
+    if ((mobAtTap || animal) && !(mobAtTap && mobAtTap.hostile) && !player.inBoat
+        && !(animal && animal.tame) && slot && isWallItem(slot.id)
+        && (kids || wallInReach(player, ptx, pty))) {
+      const plan = planWallTap(world, ptx, pty, slot.id);
+      if (plan && (plan.action !== 'none' || (input.kidsQueue || []).length)) mobAtTap = animal = null;
+    }
 
     if (!(mobAtTap && mobAtTap.hostile) && folkTap(s, ptx, pty)) {
       // Handled: a chat, or he is on his way over.
@@ -1162,7 +1170,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       // ── Kids command staging (Blockheads-style queue) ──
       // Tap far/near anything to queue work; character walks and does it.
       if ((mobAtTap || (animal && !animal.tame)) && tapDist < 2.8) {
-        doPlayerAttack(s);
+        swingAt(s, mobAtTap || animal);
       } else if (tileMeta && tileMeta.interact) {
         const base = portalBase(world, ptx, pty);
         const r = queueUse(input, ptx, base ? base.y : pty);
@@ -1258,7 +1266,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         }
       }
     } else if (mobAtTap || (animal && !animal.tame)) {
-      doPlayerAttack(s);
+      swingAt(s, mobAtTap || animal);
     } else if (canInteractTap) {
       if (!openPortalAt(s, ptx, pty) && !openHouseAt(s, ptx, pty)) handleUse(s, true);
     } else if (slot && slot.id === 'boat') {
@@ -4396,6 +4404,81 @@ export function findMobAtTile(ents, player, tx, ty) {
     }
   }
   return best;
+}
+
+const TOO_FAR_HIT = 'Too far to hit';
+/** Longest he walks to reach what was tapped: a step over, never a chase. */
+const HUNT_SEC = 2;
+
+const meleeTo = (s, e) => meleeCheck(s.world, s.player, getMeleeWeapon(s.inv), e, !e.hostile);
+
+function faceTo(player, e) {
+  const dx = wrapDeltaX(player.x, e.x);
+  if (Math.abs(dx) > 0.05) player.facing = Math.sign(dx);
+}
+
+/** Ground to walk on all the way to column x: no lava, no magma, no drop of more than a step. */
+function safeWalk(world, player, x) {
+  const dx = wrapDeltaX(player.x, x);
+  const feet = Math.floor(player.y - 0.05);
+  const from = Math.floor(player.x);
+  const cols = Math.abs(Math.floor(player.x + dx) - from);
+  for (let i = 1; i <= cols; i++) {
+    const col = from + Math.sign(dx) * i;
+    let floor = false;
+    for (let y = feet - 1; y <= feet + 2 && !floor; y++) {
+      const id = getTile(world, col, y);
+      if (id === BLOCK.LAVA || id === BLOCK.MAGMA) return false;
+      floor = id === BLOCK.WATER || isPlatform(id) || bodySolid(world, col, y);
+    }
+    if (!floor) return false;
+  }
+  return true;
+}
+
+/** A tap on a creature: turn to it and swing. Kids mode first walks the last bit. */
+function swingAt(s, e) {
+  const { player, input, ui } = s;
+  faceTo(player, e);
+  const can = meleeTo(s, e);
+  if (ui.controlMode !== 'kids' || can === 'hit') return doPlayerAttack(s);
+  // A friend on the way to being one is left alone.
+  if (e.tame || e.fed) return;
+  // Only along the level: he is not sent down a pit or up a tower after it.
+  if (can === 'blocked' || player.inBoat || Math.abs(e.y - player.y) > 1.2) {
+    toast(ui, can === 'blocked' ? 'Can’t reach it' : TOO_FAR_HIT);
+    return;
+  }
+  if (!safeWalk(s.world, player, e.x)) { toast(ui, TOO_FAR_HIT); return; }
+  clearKidsQueue(input);
+  setMoveTarget(input, Math.floor(e.x), Math.floor(e.y - 0.5));
+  s.huntGoal = { e, order: input.kidsQueue[0], t: 0 };
+}
+
+/** Once a frame: swing on getting there; any other order or steering calls it off. */
+function huntStep(s, dt) {
+  const goal = s.huntGoal;
+  if (!goal) return;
+  const { player, input, ents, ui } = s;
+  const { e } = goal;
+  const steering = !!(input.left || input.right) && !(input.kidsQueue || []).includes(goal.order);
+  if (menuOpen(ui)) return;
+  if (steering || ![ents.hostiles, ents.critters, ents.animals].some(l => l && l.includes(e)) || e.tame || e.fed) {
+    s.huntGoal = null;
+    return;
+  }
+  const going = (input.kidsQueue || []).includes(goal.order);
+  if (meleeTo(s, e) === 'hit') {
+    if (player.attackCd > 0) return;
+    s.huntGoal = null;
+    if (going) clearKidsQueue(input);
+    faceTo(player, e);
+    doPlayerAttack(s);
+  } else if (!going || (goal.t += dt) > HUNT_SEC) {
+    s.huntGoal = null;
+    if (going) clearKidsQueue(input);
+    toast(ui, TOO_FAR_HIT);
+  }
 }
 
 export function doPlayerAttack(s) {

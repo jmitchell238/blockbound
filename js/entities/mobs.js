@@ -8,7 +8,8 @@ import { FOOD, TOOLS, isFood, isTool } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import { getTile, getWall, isSolid, wrapX, wrapDeltaX, waterTop, isDoorTileOpen } from '../world/index.js';
 import { bodySolid } from '../world/trees.js';
-import { isShaped, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP } from '../world/shapes.js';
+import { isShaped, floorAt, shapedNear, surfaceIn, bodyFits, walkShaped, easeStep, STEP } from '../world/shapes.js';
+import { RIDE_H } from './riding.js';
 import { addItem, selectedSlot, getMeleeWeapon } from '../inventory/inventory.js';
 import { saveAnimals, loadAnimals, saveHatched, loadHatched } from './animals.js';
 import { saveFish, loadFish } from './fish.js';
@@ -206,7 +207,8 @@ export function updateDrops(ents, world, player, inv, dt) {
   return picked;
 }
 
-export function hasLineOfSight(world, x0, y0, x1, y1) {
+/** `shaped`: a half block or slope stops the line only below its surface. */
+export function hasLineOfSight(world, x0, y0, x1, y1, shaped) {
   const dx = wrapDeltaX(x0, x1);
   const dy = y1 - y0;
   const dist = Math.hypot(dx, dy);
@@ -226,6 +228,10 @@ export function hasLineOfSight(world, x0, y0, x1, y1) {
     }
     if (oakOf(tile) === BLOCK.DOOR && world.meta && world.meta.openDoors
         && world.meta.openDoors[tileKey(tx, ty)]) {
+      continue;
+    }
+    if (shaped && isShaped(tile)) {
+      if (ty + 1 - y <= floorAt(tile, x - tx)) return false;
       continue;
     }
     if (bodySolid(world, tx, ty)) return false;
@@ -473,6 +479,37 @@ export function updateCritters(ents, world, dt) {
 }
 
 /**
+ * Can a swing of `tool` get to `e`? 'hit', 'far', or 'blocked' when something
+ * solid is between. `small` is a rabbit or farm animal. Which way he faces is
+ * the caller's business.
+ *
+ * Reach is the gap between his body and its body, so one in a hole or up a step
+ * is as near as it looks. The numbers give the same distance on level ground as
+ * measuring from his chest to one point of it did, which is what players know.
+ */
+export function meleeCheck(world, player, tool, e, small) {
+  const def = small ? null : MOB[e.kind] || MOB.zombie;
+  const tw = (small ? e.w : def.w) || 0.55;
+  const th = (small ? e.h : def.h) || 0.55;
+  const pw = player.w || 0.55;
+  const ph = player.h || 1.55;
+  const reach = tool.reach || 1.65;
+  const far = small ? reach : reach + (tool.id === 'hand' ? 0.45 : 0.35);
+  const level = small ? ph * 0.5 - 0.25 : (ph - th) * 0.5;
+  const most = Math.sqrt(far * far - level * level) - (pw + tw) / 2;
+  const tall = player.ride ? RIDE_H : ph;
+  const gapX = Math.max(0, Math.abs(wrapDeltaX(player.x, e.x)) - (pw + tw) / 2);
+  const gapY = Math.max(0, e.y - th - player.y, player.y - tall - e.y);
+  // Any open line from over his head (an arm raised), his eyes or his shins to
+  // its top, middle or bottom. Mounted, he is high enough already.
+  const sees = [player.ride ? tall - 0.1 : ph + 0.3, ph * 0.45, 0.2].some(a => [th - 0.05, th * 0.5, 0.1].some(
+    b => hasLineOfSight(world, player.x, player.y - a, e.x, e.y - b, true)));
+  if (!sees) return 'blocked';
+  // Up and down is held shorter, or a long sword would reach two floors.
+  return Math.hypot(gapX, gapY) <= most && gapY <= Math.max(0.95, reach - 0.65) ? 'hit' : 'far';
+}
+
+/**
  * @param {number} [damageMul=1] difficulty player→mob damage multiplier
  */
 export function tryMeleeAttack(player, inv, ents, world, damageMul) {
@@ -481,7 +518,6 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
   const fist = !tool.weapon && tool.id === 'hand';
   const mul = damageMul != null ? damageMul : 1;
   const dmg = Math.max(1, Math.round((tool.damage || (fist ? 9 : 5)) * mul));
-  const reach = tool.reach || 1.65;
   player.attackT = fist ? 0.18 : 0.22;
   player.attackCd = fist ? 0.28 : (tool.weapon ? 0.32 : 0.38);
   player.attackHit = false;
@@ -493,18 +529,13 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
 
   const face = player.facing >= 0 ? 1 : -1;
   const px = player.x;
-  const py = player.y - player.h * 0.5;
 
   for (let i = ents.hostiles.length - 1; i >= 0; i--) {
     const h = ents.hostiles[i];
-    const def = MOB[h.kind] || MOB.zombie;
     const dx = wrapDeltaX(px, h.x);
-    const dy = (h.y - def.h * 0.5) - py;
-    const dist = Math.hypot(dx, dy);
-    const maxR = reach + (fist ? 0.45 : 0.35);
-    if (dist > maxR) continue;
-    if (dist > 0.85 && Math.sign(dx || face) !== face) continue;
-    if (!hasLineOfSight(world, px, py, h.x, h.y - def.h * 0.5)) continue;
+    // Behind him only what is right on top of him.
+    if (Math.abs(dx) > 0.85 && Math.sign(dx) !== face) continue;
+    if (meleeCheck(world, player, tool, h, false) !== 'hit') continue;
 
     h.hp -= dmg;
     h.vx = face * (fist ? 2.8 : 3.5);
@@ -526,10 +557,8 @@ export function tryMeleeAttack(player, inv, ents, world, damageMul) {
       const c = list[i];
       if (c.tame || c.fed) continue; // friends, or on the way to it
       const dx = wrapDeltaX(px, c.x);
-      const dy = (c.y - 0.25) - py;
-      const dist = Math.hypot(dx, dy);
-      if (dist > reach) continue;
-      if (dist > 0.7 && Math.sign(dx || face) !== face) continue;
+      if (Math.abs(dx) > 0.7 && Math.sign(dx) !== face) continue;
+      if (meleeCheck(world, player, tool, c, true) !== 'hit') continue;
       c.hp = (c.hp || 8) - dmg;
       hits++;
       if (c.hp <= 0) {
