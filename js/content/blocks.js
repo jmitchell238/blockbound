@@ -128,7 +128,7 @@ export const BLOCK = {
   SOFT_BED_FOOT: 289, GOLD_BED_FOOT: 290,
 
   // Inside a shrine only, like 196-200.
-  SHRINE_LOG: 291, SHRINE_CRYSTAL: 292,
+  SHRINE_LOG: 291, SHRINE_CRYSTAL: 292, SHRINE_LIFT: 293,
 };
 
 /**
@@ -451,6 +451,7 @@ for (const [id, name, color, more] of [
   [BLOCK.SHRINE_LEAVES, 'Shrine Leaves', '#2f7a38', { solid: true }],
   [BLOCK.SHRINE_LOG, 'Shrine Log', '#8d5d34', { solid: true }],
   [BLOCK.SHRINE_CRYSTAL, 'Shrine Crystal', '#9fe6f0', { solid: true }],
+  [BLOCK.SHRINE_LIFT, 'Lifting Root', '#a9743f', { solid: true }],
 ]) BLOCK_META[id] = { name, color, mine: 99, drops: null, ...more };
 
 export const isDecor = (id) => !!(BLOCK_META[id] && BLOCK_META[id].decor);

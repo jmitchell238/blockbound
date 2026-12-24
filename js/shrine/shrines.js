@@ -2,7 +2,8 @@
  * The shrines, as data. In a room's art: `#` wall, `.` open, `S` start, `E`
  * the exit door (two high), `%` leaves, `~` pit floor (sends you back). A
  * letter in `key` is an open cell with that part on it. A door stands on its
- * letter and the cell above.
+ * letter and the cell above (one cell with `tall: 1`). `parts` are placed by
+ * number instead, with a lift's column in `at`.
  */
 import { WALL } from '../content/walls.js';
 
@@ -169,6 +170,72 @@ export const SHRINES = {
         },
         solved: ['crystal', 'bridge'],
         turned: { crystal: 1 },
+      },
+      {
+        id: 'lift',
+        name: 'Lift',
+        tip: 'Light a knot and its root lifts',
+        art: [
+          '#################',
+          '#####......######',
+          '#...#......######',
+          '#E.........######',
+          '#E..d.......n####',
+          '#####.#####.#####',
+          '##..........#####',
+          '##..............#',
+          '##..............#',
+          '#~.....S.L....c.#',
+          '###########.#####',
+          '#################',
+        ],
+        key: {
+          c: { type: 'chest', id: 'chest' },
+          L: { type: 'block', id: 'log' },
+          n: { type: 'button', id: 'plate', opens: 'inner' },
+          d: { type: 'door', id: 'inner' },
+        },
+        parts: [
+          { type: 'sprout', id: 'raise-me', grows: 'lift', x: 7, y: 7, at: [5, 9], len: 5 },
+          // Its low stone roof lets a log up, but never him.
+          { type: 'sprout', id: 'raise-log', grows: 'lift', x: 13, y: 7, at: [11, 10], len: 6 },
+        ],
+        solved: ['raise-me'],
+        moved: { log: [12, 4] },
+      },
+      {
+        id: 'great-tree',
+        name: 'The Great Tree',
+        tip: 'Wake all three sun flowers',
+        art: [
+          '####################',
+          '#.............######',
+          '#............cg.f###',
+          '#.............######',
+          '#.............######',
+          '#.b........#.L.#####',
+          '#.####r....###.#####',
+          '#..........###p#####',
+          '#..........#####...#',
+          '#.......m.........E#',
+          '#...S..........d..E#',
+          '####################',
+        ],
+        key: {
+          m: { type: 'sprout', id: 'root-flower', grows: 'flower', dir: 'up', len: 0, opens: 'great', keeps: true },
+          b: { type: 'sprout', id: 'branch-flower', grows: 'flower', dir: 'up', len: 0, opens: 'great', keeps: true },
+          f: { type: 'sprout', id: 'crown-flower', grows: 'flower', dir: 'up', len: 0, opens: 'great', keeps: true },
+          c: { type: 'crystal', id: 'crystal', dirs: ['down', 'right'] },
+          g: { type: 'door', id: 'shutter', tall: 1 },
+          r: { type: 'sprout', id: 'bridge', grows: 'root', dir: 'right', len: 5 },
+          L: { type: 'block', id: 'log' },
+          p: { type: 'button', id: 'plate', opens: 'shutter' },
+          d: { type: 'door', id: 'great', needs: 'all' },
+        },
+        parts: [{ type: 'sprout', id: 'raise-me', grows: 'lift', x: 3, y: 8, at: [1, 10], len: 5 }],
+        tree: { x: 8, y: 11 },
+        solved: [],
+        moved: { log: [14, 7] },
       },
     ],
   },

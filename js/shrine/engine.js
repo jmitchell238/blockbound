@@ -11,8 +11,14 @@
  * log or him. A door { type: 'door', id, x, y } is two high. A crystal
  * { type: 'crystal', id, x, y, dirs, at? } holds a light and sends it on.
  *
+ * A lifting root is a sprout with `grows: 'lift'`: `x, y` is its bud, `at` the
+ * lowest cell of its column and `len` how many tiles it rises, carrying him and
+ * any log on top. A flower with `keeps` stays awake once lit, and costs no
+ * light. A chest { type: 'chest', id, x, y } is opened by walking into it.
+ *
  * Any part with `opens: doorId` holds that door open while it is active: a
- * button while down, a sprout while lit and grown.
+ * button while down, a sprout while lit and grown. A door with `needs: 'all'`
+ * wants every one of its openers; `tall: 1` makes it a single cell.
  */
 import { BLOCK } from '../content/blocks.js';
 import { getTile, setTile } from '../world/index.js';
@@ -24,15 +30,21 @@ export const LIGHTS = 2;
 /** Leaning on the log this long moves it one tile. */
 export const PUSH_SECS = 0.25;
 const FALL_SECS = 0.08;
+/** Tiles a second a lifting root rises and sinks. */
+export const LIFT_SPEED = 2.5;
 export const SLIDE_SECS = 0.16;
 
 const STEPS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const PLANT = { vine: BLOCK.SHRINE_VINE, root: BLOCK.ROOT };
 const STOPS_LIGHT = new Set([
   BLOCK.SHRINE_WALL, BLOCK.SHRINE_LEAVES, BLOCK.ROOT, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL,
+  BLOCK.SHRINE_LIFT,
 ]);
 
 export function plantCells(p) {
+  if (p.grows === 'lift') {
+    return Array.from({ length: p.len }, (_, i) => ({ x: p.at.x, y: p.at.y - i }));
+  }
   const [dx, dy] = STEPS[p.dir];
   return Array.from({ length: p.len }, (_, i) => ({ x: p.x + dx * i, y: p.y + dy * i }));
 }
@@ -87,8 +99,10 @@ export function makeEngine(world, room, tool) {
     sprouts: of('sprout'), crystals: of('crystal'), buttons: of('button'),
     pedestal: of('staff')[0] || null,
     blocks: of('block').map(p => ({ id: p.id, home: { x: p.x, y: p.y }, x: p.x, y: p.y })),
-    doors: of('door').map(p => ({ id: p.id, x: p.x, y: p.y, open: false })),
-    staff: false, lit: [], fed: new Set(), turn: {}, rays: [], grown: {}, t: 0, pushT: 0, open: false, shut: false,
+    doors: of('door').map(p => ({ id: p.id, x: p.x, y: p.y, open: false, needs: p.needs, tall: p.tall || 2 })),
+    lifts: of('sprout').filter(p => p.grows === 'lift'), chest: of('chest')[0] || null, found: false,
+    staff: false, lit: [], fed: new Set(), woke: new Set(), turn: {}, rays: [], grown: {}, high: {}, moving: new Set(),
+    t: 0, pushT: 0, open: false, shut: false,
   };
   engine.staff = !engine.pedestal;
   resetRoom(engine);
@@ -102,7 +116,14 @@ export function resetRoom(engine) {
   engine.t = 0;
   engine.pushT = 0;
   engine.grown = {};
+  engine.woke = new Set();
+  engine.high = {};
+  engine.moving = new Set();
   for (const p of sprouts) engine.grown[p.id] = 0;
+  for (const p of engine.lifts) {
+    engine.high[p.id] = 0;
+    for (const c of plantCells(p)) if (getTile(world, c.x, c.y) === BLOCK.SHRINE_LIFT) setTile(world, c.x, c.y, BLOCK.AIR);
+  }
   for (const c of engine.crystals) {
     engine.turn[c.id] = c.at || 0;
     setTile(world, c.x, c.y, BLOCK.SHRINE_CRYSTAL);
@@ -124,14 +145,15 @@ function setDoor(world, room, id) {
   setTile(world, room.exit.x, room.exit.y - 1, id);
 }
 
+export const doorCells = (d) => Array.from({ length: d.tall }, (_, i) => ({ x: d.x, y: d.y - i }));
+
 function shutDoor(world, d) {
   d.open = false;
-  setTile(world, d.x, d.y, BLOCK.SHRINE_DOOR);
-  setTile(world, d.x, d.y - 1, BLOCK.SHRINE_DOOR);
+  for (const c of doorCells(d)) setTile(world, c.x, c.y, BLOCK.SHRINE_DOOR);
 }
 
-/** Lit by the staff, or by a crystal that holds a light. */
-export const isOn = (engine, id) => engine.lit.includes(id) || engine.fed.has(id);
+/** Lit by the staff, by a crystal that holds a light, or awake for good. */
+export const isOn = (engine, id) => engine.lit.includes(id) || engine.fed.has(id) || engine.woke.has(id);
 
 export const crystalDir = (engine, c) => c.dirs[engine.turn[c.id]];
 
@@ -168,6 +190,7 @@ export function ray(engine, c) {
 function feed(engine) {
   engine.rays = engine.crystals.filter(c => engine.lit.includes(c.id)).map(c => ray(engine, c));
   engine.fed = new Set(engine.rays.filter(r => r.sprout).map(r => r.sprout.id));
+  for (const id of engine.fed) if (sproutById(engine, id).keeps) engine.woke.add(id);
 }
 
 /** Tiles to match what has grown: vines first, then roots, which pass over them. */
@@ -197,6 +220,8 @@ function step(engine) {
   let moved = false;
   feed(engine);
   for (const p of sprouts) {
+    // A lifting root moves with the frames, not by the tile: see moveLifts.
+    if (p.grows === 'lift') continue;
     const n = grown[p.id];
     if (!isOn(engine, p.id)) {
       if (n > 0) { grown[p.id] = n - 1; moved = true; paint(engine); }
@@ -235,6 +260,8 @@ export function targetAt(engine, tx, ty) {
   let best = null;
   let near = Infinity;
   for (const p of [...engine.sprouts, ...engine.crystals]) {
+    // What is awake for good takes no more taps.
+    if (engine.woke.has(p.id)) continue;
     if (Math.abs(tx - p.x) > 1 || Math.abs(ty - p.y) > 1) continue;
     const d = Math.hypot(tx - p.x, ty - p.y);
     if (d < near) { near = d; best = p; }
@@ -253,17 +280,23 @@ const drop = (engine, id) => engine.lit.splice(engine.lit.indexOf(id), 1);
 /**
  * The staff on a sprout. Taking a light back needs no sight, so no plant is
  * ever stranded.
- * @returns {'lit'|'dark'|'blocked'}
+ * @returns {'lit'|'woke'|'dark'|'blocked'}
  */
 export function tapSprout(engine, id, from) {
   const p = sproutById(engine, id);
   if (!p || !engine.staff) return 'blocked';
+  if (engine.woke.has(id)) return 'woke';
   if (engine.lit.includes(id)) {
     drop(engine, id);
     feed(engine);
     return 'dark';
   }
   if (!clearLine(engine.world, from, sproutPoint(p), plantCells(p))) return 'blocked';
+  // Its light comes straight back to the staff.
+  if (p.keeps) {
+    engine.woke.add(id);
+    return 'woke';
+  }
   take(engine, id);
   feed(engine);
   return 'lit';
@@ -357,7 +390,7 @@ export function pushable(engine, body, ix, reach = 0.06) {
   const x = Math.floor(body.x + ix * (body.w / 2 + reach));
   const y = Math.floor(body.y - 0.05);
   const b = engine.blocks.find(q => q.x === x && q.y === y);
-  return b && resting(engine, b) && free(engine, x + ix, y, body) ? b : null;
+  return b && resting(engine, b) && !onMovingLift(engine, b) && free(engine, x + ix, y, body) ? b : null;
 }
 
 function moveBlocks(engine, dt, body, ix) {
@@ -382,6 +415,120 @@ function moveBlocks(engine, dt, body, ix) {
   }
 }
 
+// ─── The lifting root ───────────────────────────────────────────────────────
+
+const onMovingLift = (engine, b) => engine.lifts.some(p => engine.moving.has(p.id)
+  && b.x === p.at.x && b.y === p.at.y - engine.grown[p.id]);
+
+/** Does his box reach over this column? */
+const across = (body, x) => body.x + body.w / 2 > x && body.x - body.w / 2 < x + 1;
+
+/** The logs standing on the lift at height `n`, the ones on top of others first. */
+function cargo(engine, p, n) {
+  const out = [];
+  for (let y = p.at.y - n; ; y--) {
+    const b = engine.blocks.find(q => q.x === p.at.x && q.y === y);
+    if (!b) return out;
+    out.unshift(b);
+  }
+}
+
+/** Is he standing on the lift, or on a log that is? */
+function aboard(p, n, logs, body) {
+  if (!body) return false;
+  if (across(body, p.at.x) && Math.abs(body.y - (p.at.y + 1 - n)) < 0.08) return true;
+  return logs.some(b => across(body, b.x) && Math.abs(body.y - b.y) < 0.08);
+}
+
+/** Logs and tiles for a lift going from height `n` to `to`, one apart. */
+function shift(engine, p, logs, n, to) {
+  const { world } = engine;
+  for (const b of logs) setTile(world, b.x, b.y, BLOCK.AIR);
+  if (to > n) setTile(world, p.at.x, p.at.y - n, BLOCK.SHRINE_LIFT);
+  else setTile(world, p.at.x, p.at.y - to, BLOCK.AIR);
+  for (const b of logs) {
+    b.y -= to - n;
+    Object.assign(b, { from: { x: b.x, y: b.y }, slid: 1, wait: 0 });
+    setTile(world, b.x, b.y, BLOCK.SHRINE_LOG);
+  }
+}
+
+/**
+ * One tile up, with him and the logs on it. False, and nothing changed, when
+ * something solid is overhead.
+ */
+function raise(engine, p, body) {
+  const { world, room } = engine;
+  const n = engine.grown[p.id];
+  const logs = cargo(engine, p, n);
+  const top = p.at.y - n - logs.length;
+  const { exit } = room;
+  if (top < room.y0 || getTile(world, p.at.x, top) !== BLOCK.AIR
+    || (p.at.x === exit.x && (top === exit.y || top === exit.y - 1))) return false;
+  // In the air over it counts too: he is picked up, never passed through.
+  const rides = aboard(p, n, logs, body)
+    || (!!body && across(body, p.at.x) && body.y > p.at.y - n && body.y - body.h < p.at.y + 1 - n);
+  if (!rides && body && logs.length && overCell(body, { x: p.at.x, y: top })) return false;
+  shift(engine, p, logs, n, n + 1);
+  if (rides) {
+    // Onto the new top, or one up with the log under his feet.
+    const onLog = logs.length && body.y < p.at.y - n + 0.5;
+    const y = onLog ? body.y - 1 : p.at.y - n;
+    if (stuck(world, body.x, y, body.w, body.h)) {
+      shift(engine, p, logs, n + 1, n);
+      return false;
+    }
+    Object.assign(body, { y, vy: 0, onGround: true });
+  }
+  engine.grown[p.id] = n + 1;
+  return true;
+}
+
+/** One tile down. What was on it goes with it, unless something else holds it. */
+function lower(engine, p, body) {
+  const { world } = engine;
+  const n = engine.grown[p.id];
+  const logs = cargo(engine, p, n);
+  const rides = aboard(p, n, logs, body);
+  // A log with him under it stays where it is, and falls when he has gone.
+  const lowest = logs.at(-1);
+  const takes = lowest && !(body && !rides && overCell(body, { x: p.at.x, y: p.at.y - n + 1 })) ? logs : [];
+  shift(engine, p, takes, n, n - 1);
+  engine.grown[p.id] = n - 1;
+  if (!rides) return;
+  const y = body.y + 1;
+  if (!stuck(world, body.x, y, body.w, body.h)) Object.assign(body, { y, vy: 0, onGround: true });
+}
+
+/** Up while lit, down again when not: gently, and never through anything. */
+function moveLifts(engine, dt, body) {
+  engine.moving.clear();
+  for (const p of engine.lifts) {
+    const was = engine.high[p.id];
+    const want = isOn(engine, p.id) ? p.len : 0;
+    let h = was < want ? Math.min(want, was + LIFT_SPEED * dt) : Math.max(want, was - LIFT_SPEED * dt);
+    // The tiles are always at the height above: he is drawn coming up to them.
+    const n = engine.grown[p.id];
+    if (h > was && h > n + 1e-9) {
+      h = raise(engine, p, body) ? Math.min(h, n + 1) : n;
+    } else if (h < was && h <= n - 1 + 1e-9) lower(engine, p, body);
+    engine.high[p.id] = h;
+    if (h !== was) engine.moving.add(p.id);
+  }
+}
+
+/** The logs on a lifting root now. */
+export const riding = (engine, p) => cargo(engine, p, engine.grown[p.id]);
+
+/** How far below its tiles the lift under these feet is still drawn; null off one. */
+export function liftOf(engine, body) {
+  for (const p of engine.lifts) {
+    const n = engine.grown[p.id];
+    if (aboard(p, n, cargo(engine, p, n), body)) return n - engine.high[p.id];
+  }
+  return null;
+}
+
 // ─── Buttons and doors ──────────────────────────────────────────────────────
 
 /** Is the log or he on this button? */
@@ -401,9 +548,11 @@ function holdDoors(engine, body) {
   const { world, room } = engine;
   let changed = false;
   for (const d of engine.doors) {
-    const held = room.parts.some(p => p.opens === d.id && ACTIVE[p.type]?.(engine, p, body));
+    const openers = room.parts.filter(p => p.opens === d.id);
+    const active = (p) => !!ACTIVE[p.type]?.(engine, p, body);
+    const held = openers.length > 0 && (d.needs === 'all' ? openers.every(active) : openers.some(active));
     if (held === d.open) continue;
-    const cells = [{ x: d.x, y: d.y }, { x: d.x, y: d.y - 1 }];
+    const cells = doorCells(d);
     if (held) {
       d.open = true;
       for (const c of cells) setTile(world, c.x, c.y, BLOCK.AIR);
@@ -417,7 +566,7 @@ function holdDoors(engine, body) {
 
 /**
  * Time passing, with `body` (the player) in the room, walking `ix` (-1, 0, 1).
- * @returns {{ took?: boolean, opened?: boolean, through?: boolean, end?: boolean, door?: boolean }}
+ * @returns {{ took?: boolean, chest?: string, opened?: boolean, through?: boolean, end?: boolean, door?: boolean }}
  */
 export function stepEngine(engine, dt, body, ix = 0) {
   const out = {};
@@ -427,6 +576,7 @@ export function stepEngine(engine, dt, body, ix = 0) {
     engine.t -= GROW_SECS;
     if (step(engine) && body) freeBody(world, body);
   }
+  moveLifts(engine, dt, body);
   moveBlocks(engine, dt, body, ix);
   feed(engine);
   if (holdDoors(engine, body)) out.door = true;
@@ -434,6 +584,10 @@ export function stepEngine(engine, dt, body, ix = 0) {
   if (!engine.staff && engine.pedestal && overCell(body, engine.pedestal)) {
     engine.staff = true;
     out.took = true;
+  }
+  if (engine.chest && !engine.found && overCell(body, engine.chest)) {
+    engine.found = true;
+    out.chest = engine.chest.id;
   }
   const atDoor = Math.abs(body.x - (room.exit.x + 0.5)) < 3 && Math.abs(body.y - (room.exit.y + 1)) < 1.2;
   // The last door stays shut until there is somewhere for it to go.

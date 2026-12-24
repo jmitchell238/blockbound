@@ -143,6 +143,25 @@ export function act(s, step, mode) {
     until(s, () => false, 1.8);
     return done;
   }
+  // A flower that stays awake: its light comes straight back.
+  if (step.wake) {
+    const p = E.sproutById(s.shrine.engine, step.wake);
+    input.tapPlace = { tx: p.x, ty: p.y };
+    frame();
+    until(s, () => false, 0.5);
+    return s.shrine.engine.woke.has(p.id);
+  }
+  // Lean on the log until it is in column `shove`, from where he cannot follow.
+  if (step.shove != null) {
+    const b = s.shrine.engine.blocks[0];
+    const there = () => b.x - s.shrine.rooms[s.shrine.room].x0 === step.shove;
+    const side = Math.sign(step.shove + 0.5 - col(s));
+    if (mode === 'kids') tapCell(s, b.x - s.shrine.rooms[s.shrine.room].x0, step.row);
+    const done = until(s, there, 8, () => { if (mode !== 'kids') input.stickX = side * 0.8; });
+    input.stickX = 0;
+    until(s, () => false, 0.5);
+    return done;
+  }
   if (step.turn) {
     const c = E.crystalById(s.shrine.engine, step.turn);
     const was = () => s.shrine.engine.lit.includes(c.id) + ':' + s.shrine.engine.turn[c.id];
@@ -196,10 +215,15 @@ export const SOLUTIONS = [
   [{ walk: 8 }, { light: 'sun' }, { walk: 18 }],
   // In the crystal, turned once, then the bridge.
   [{ turn: 'crystal' }, { turn: 'crystal' }, { light: 'bridge' }, { walk: 18 }],
+  // The log goes onto one root and up; he goes up the other and pushes it home.
+  [{ walk: 10, row: 9 }, { light: 'raise-log' }, { walk: 5, row: 9 }, { light: 'raise-me' }, { shove: 12, row: 4 }, { walk: 1 }],
+  // Wake what can be seen, ride up, cross, drop the log, turn the crystal.
+  [{ wake: 'root-flower' }, { walk: 1, row: 10 }, { light: 'raise-me' }, { wake: 'branch-flower' }, { light: 'bridge' },
+    { walk: 13, row: 5 }, { turn: 'crystal' }, { turn: 'crystal' }, { walk: 1, row: 10 }, { walk: 18 }],
 ];
 
 export const said = (step) => (step.walk != null ? 'walk to ' + step.walk : step.light ? 'light ' + step.light
-  : step.dark ? 'darken ' + step.dark : step.turn ? 'tap ' + step.turn : 'climb to ' + step.climb.to);
+  : step.dark ? 'darken ' + step.dark : step.wake ? 'wake ' + step.wake : step.shove != null ? 'push the log to ' + step.shove : step.turn ? 'tap ' + step.turn : 'climb to ' + step.climb.to);
 
 /** True when the room is finished by its written steps. */
 export function solve(s, i, mode) {

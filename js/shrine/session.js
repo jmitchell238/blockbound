@@ -13,9 +13,9 @@ import { makeEntityState } from '../entities/mobs.js';
 import { saveSession } from '../systems/autosave.js';
 import { applyKidsNav, clearKidsQueue, setMoveTarget, kidsQueueMarkers } from '../systems/nav.js';
 import { pollInput } from '../input/input.js';
-import { updateParticles } from '../particles/particles.js';
+import { spawnBurst, updateParticles } from '../particles/particles.js';
 import { save } from '../save/save.js';
-import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor } from '../audio/audio.js';
+import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor, sfxHatch } from '../audio/audio.js';
 import { toast } from '../ui/toast.js';
 import { getSession, swapSession, _finishSession, clearLatchedInput } from '../session/GameController.js';
 import { SHRINES } from './shrines.js';
@@ -24,7 +24,7 @@ import { setTile } from '../world/index.js';
 import { buildShrine } from './rooms.js';
 import {
   makeEngine, resetRoom, stepEngine, tapSprout, tapCrystal, targetAt, sproutPoint, plantCells, beam, clearLine,
-  pushable, GROW_SECS,
+  pushable, liftOf, GROW_SECS,
 } from './engine.js';
 import { frameRoom } from './view.js';
 
@@ -66,7 +66,7 @@ function putAway(s) {
 function toStart(s) {
   const { player, input } = s;
   const { start } = s.shrine.rooms[s.shrine.room];
-  Object.assign(player, { x: start.x + 0.5, y: start.y + 0.99, vx: 0, vy: 0, fallDist: 0, fallVy: 0, onGround: false });
+  Object.assign(player, { x: start.x + 0.5, y: start.y + 0.99, vx: 0, vy: 0, fallDist: 0, fallVy: 0, onGround: false, lift: 0 });
   clearKidsQueue(input);
   input.camUserPanned = false;
   input.panFreelookT = 0;
@@ -83,7 +83,9 @@ function showRoom(s, i) {
   // The last door has nowhere to go yet.
   sh.engine.shut = i === sh.rooms.length - 1;
   if (staff) sh.engine.staff = true;
-  Object.assign(sh, { beam: null, banner: 3, hint: sh.rooms[i].tip ? 8 : 0, atEnd: false });
+  // A chest opened stays open for this visit.
+  sh.engine.found = !!sh.found[sh.rooms[i].id];
+  Object.assign(sh, { beam: null, cheer: 0, banner: 3, hint: sh.rooms[i].tip ? 8 : 0, atEnd: false });
   player.mining = null;
   toStart(s);
 }
@@ -115,6 +117,7 @@ function solve() {
   resetRoom(engine);
   engine.staff = true;
   engine.lit = [...room.solved];
+  for (const p of engine.sprouts) if (p.keeps) engine.woke.add(p.id);
   Object.assign(engine.turn, room.turned);
   for (const b of engine.blocks) {
     const to = room.moved[b.id];
@@ -125,7 +128,7 @@ function solve() {
   }
   for (let i = 0; i < 40; i++) stepEngine(engine, GROW_SECS, null);
   const inward = room.exit.x < room.x0 + room.w / 2 ? 1 : -1;
-  Object.assign(s.player, { x: room.exit.x + 0.5 + inward * 2, y: room.exit.y + 0.99, vx: 0, vy: 0 });
+  Object.assign(s.player, { x: room.exit.x + 0.5 + inward * 2, y: room.exit.y + 0.99, vx: 0, vy: 0, lift: 0 });
   clearKidsQueue(s.input);
   return true;
 }
@@ -149,6 +152,7 @@ function cast(s, p) {
   s.shrine.beam = { from, to: { x: end.x, y: end.y }, t: 0, did };
   s.shrine.hint = 0;
   if (did === 'lit' || did === 'turned') sfxPickup();
+  else if (did === 'woke') sfxHatch();
   else if (did === 'dark') sfxPlace();
   else sfxMine();
 }
@@ -166,7 +170,7 @@ function nearest(s) {
     const across = Math.abs(to.x - from.x);
     return (across < 1 ? across : Math.hypot(across, to.y - from.y)) + (seen ? 0 : 1000);
   };
-  return [...engine.sprouts, ...engine.crystals].sort((a, b) => far(a) - far(b))[0];
+  return [...engine.sprouts, ...engine.crystals].filter(p => !engine.woke.has(p.id)).sort((a, b) => far(a) - far(b))[0];
 }
 
 const NOT_KEPT = 'Could not save your progress. This device is full.';
@@ -224,7 +228,7 @@ export function enterShrine(id, asked) {
     });
     s.noSave = true;
     s.shrine = {
-      id, room, engine: null, outside, t: 0, rooms, closer: 1,
+      id, room, engine: null, outside, t: 0, rooms, closer: 1, found: {},
       update: updateShrine, leave: leaveShrine, reset, goto, solve, draw: null,
     };
     Object.assign(s.ui, {
@@ -292,6 +296,7 @@ export function updateShrine(s, dt) {
   zoomRoom(s);
   if (sh.banner > 0) sh.banner -= dt;
   if (sh.hint > 0) sh.hint -= dt;
+  if (sh.cheer > 0) sh.cheer -= dt;
   if (sh.beam && (sh.beam.t += dt) > 0.6) sh.beam = null;
   const kids = save.controlMode !== 'classic';
   ui.controlMode = input.controlMode = kids ? 'kids' : 'classic';
@@ -314,7 +319,10 @@ export function updateShrine(s, dt) {
     if (p) {
       cast(s, p);
       tap = null;
-    } else if (use && sh.engine.sprouts.length) cast(s, nearest(s));
+    } else if (use) {
+      const near = nearest(s);
+      if (near) cast(s, near);
+    }
   }
   if (kids) {
     if (tap) setMoveTarget(input, tap.tx, tap.ty);
@@ -335,6 +343,17 @@ export function updateShrine(s, dt) {
     sh.hint = 6;
   }
   if (did.opened || did.door) sfxDoor();
+  // Found: a little cheer. Nothing is carried out of the shrine yet.
+  if (did.chest) {
+    const { x, y } = sh.engine.chest;
+    sh.found[sh.rooms[sh.room].id] = true;
+    sfxHatch();
+    for (const color of ['#ffd23f', '#fff4b0', '#8fd45c']) spawnBurst(s.particles, x + 0.5, y + 0.4, color, 10);
+    sh.cheer = 4;
+  }
+  // Riding, he is drawn where the root has got to.
+  const low = liftOf(sh.engine, player);
+  if (low != null) player.lift = low;
   if (did.end && !sh.atEnd) sfxDoor();
   sh.atEnd = !!did.end;
 

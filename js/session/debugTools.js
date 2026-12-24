@@ -59,7 +59,7 @@ RUN.enterShrine = () => {
   const r = enterShrine('forest');
   return r.ok ? 'In the shrine' : r.why;
 };
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 8; i++) {
   RUN['shrineRoom' + (i + 1)] = (s) => {
     if (s.shrine) return s.shrine.goto(i) ? 'Room ' + (i + 1) : '';
     const r = enterShrine('forest', i);

@@ -37,7 +37,7 @@ function into(mode, i) {
 
 await section('Rooms 4 to 6 are what they say', () => {
   const { world, rooms } = buildShrine(SHRINES.forest);
-  ok(rooms.slice(3).map(r => r.name).join('|') === 'The Heavy Log|In the Shade|Crystals', 'three more rooms, in order');
+  ok(rooms.slice(3, 6).map(r => r.name).join('|') === 'The Heavy Log|In the Shade|Crystals', 'three more rooms, in order');
   ok(rooms.slice(3).every(r => r.w <= 20 && r.h <= 13), 'the new ones no 20 wide or 13 high: ' + rooms.map(r => r.w + 'x' + r.h).join(' '));
   ok(rooms.every(r => r.parts.filter(p => p.opens).every(p => r.parts.some(d => d.type === 'door' && d.id === p.opens))),
     'every opener opens a door that is there');

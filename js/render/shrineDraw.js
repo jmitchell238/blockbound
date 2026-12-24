@@ -14,8 +14,9 @@ import { drawHUD, drawMoveMarker, drawKidsQueue, drawPill } from './index.js';
 import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
 import { shrineButtons } from './hudLayout.js';
+import { drawParticles } from '../particles/particles.js';
 import {
-  clearLine, plantCells, sproutPoint, pressed, isOn, crystalDir, LIGHTS,
+  clearLine, plantCells, sproutPoint, pressed, isOn, crystalDir, riding, LIGHTS,
 } from '../shrine/engine.js';
 
 const OUT = '#1c2a22';
@@ -440,6 +441,249 @@ const mistSprite = (px) => sprite('mist', px, 4, 1.4, (g) => {
   }
 });
 
+/** The knot that raises a lifting root: two leaves pointing up. */
+const budSprite = (px, lit) => sprite('bud' + lit, px, 2, 2, (g) => {
+  g.translate(1, 1);
+  oval(g, 0, 0, 0.5, 0.5, 0, '#6b4526', 0.08);
+  oval(g, 0, 0, 0.36, 0.36, 0, lit ? '#ffd23f' : '#8d5d34', 0.045);
+  g.strokeStyle = OUT; g.lineWidth = 0.17;
+  const arrows = () => {
+    g.beginPath();
+    for (const y of [-0.1, 0.14]) { g.moveTo(-0.19, y + 0.05); g.lineTo(0, y - 0.13); g.lineTo(0.19, y + 0.05); }
+    g.stroke();
+  };
+  arrows();
+  g.strokeStyle = lit ? '#fffbe2' : '#b8e07a'; g.lineWidth = 0.075;
+  arrows();
+  leaf(g, -0.42, 0.24, 0.34, 2.5, lit ? '#62bd45' : '#7d8f55', 0.04);
+  leaf(g, 0.42, 0.24, 0.34, 0.6, lit ? '#62bd45' : '#7d8f55', 0.04);
+});
+
+/** The flat top of a lifting root, ringed like a cut trunk, its surface at y 0.1. */
+const capSprite = (px, lit) => sprite('cap' + lit, px, 1.3, 0.55, (g) => {
+  g.translate(0.15, 0.1);
+  g.beginPath();
+  g.moveTo(-0.08, 0.02);
+  g.lineTo(1.08, 0.02);
+  g.quadraticCurveTo(1.12, 0.3, 0.86, 0.3);
+  g.quadraticCurveTo(0.66, 0.42, 0.5, 0.3);
+  g.quadraticCurveTo(0.3, 0.42, 0.14, 0.3);
+  g.quadraticCurveTo(-0.12, 0.3, -0.08, 0.02);
+  g.closePath();
+  g.fillStyle = '#8d5d34'; g.fill();
+  g.lineWidth = 0.07; g.strokeStyle = OUT; g.stroke();
+  box(g, -0.04, 0, 1.08, 0.13, 0.06, lit ? '#f2d38a' : '#d3a86a', 0.045);
+  g.strokeStyle = '#a8743f'; g.lineWidth = 0.025;
+  g.beginPath(); g.moveTo(0.1, 0.065); g.lineTo(0.42, 0.065); g.moveTo(0.58, 0.065); g.lineTo(0.9, 0.065); g.stroke();
+  leaf(g, 0.02, 0.2, 0.26, 2.3, '#62bd45', 0.035);
+  leaf(g, 0.98, 0.2, 0.26, 0.8, '#62bd45', 0.035);
+});
+
+const chestSprite = (px, open) => sprite('chest' + open, px, 1.4, 1.4, (g) => {
+  g.translate(0.2, 0.35);
+  if (open) {
+    g.save();
+    g.translate(0.5, 0.16);
+    box(g, -0.45, -0.44, 0.9, 0.34, 0.14, '#7a4e2b', 0.07);
+    box(g, -0.36, -0.36, 0.72, 0.18, 0.08, '#4a2d18');
+    g.restore();
+    oval(g, 0.5, 0.26, 0.4, 0.12, 0, '#ffe15a', 0.04);
+    for (const [x, y] of [[0.32, 0.2], [0.52, 0.16], [0.7, 0.22]]) oval(g, x, y, 0.09, 0.08, 0, '#ffd23f', 0.035);
+  } else {
+    box(g, 0.05, 0.08, 0.9, 0.36, 0.17, '#a8713d', 0.07);
+    g.fillStyle = 'rgba(255,240,190,0.4)';
+    g.fillRect(0.18, 0.15, 0.64, 0.05);
+  }
+  box(g, 0.05, 0.3, 0.9, 0.35, 0.07, '#8d5d34', 0.07);
+  for (const x of [0.17, 0.74]) box(g, x, 0.31, 0.09, 0.33, 0.02, '#e8c766', 0.03);
+  box(g, 0.42, 0.27, 0.16, 0.19, 0.04, '#ffd23f', 0.04);
+  oval(g, 0.5, 0.36, 0.028, 0.04, 0, OUT);
+});
+
+/** The small stone shutter that hides a one-tile hollow. */
+const shutterSprite = (px, kind) => sprite('shutter' + kind, px, 1.2, 1.15, (g) => {
+  g.translate(0.1, 0.07);
+  box(g, 0.02, 0, 0.96, 1, 0.1, '#7d8b6e', 0.08);
+  for (const x of [0.2, 0.8]) box(g, x - 0.09, 0.08, 0.18, 0.84, 0.06, '#a3b08c', 0.045);
+  oval(g, 0.5, 0.5, 0.33, 0.33, 0, '#c3cca6', 0.06);
+  mark(g, 0.5, 0.5, 0.2, kind);
+});
+
+// ─── The great tree ─────────────────────────────────────────────────────────
+
+/** A canvas over the whole room, in tiles, painted only where the room is open. */
+function overRoom(world, room, px, paint) {
+  const c = makeCanvas(room.w * px, room.h * px);
+  const g = c.getContext('2d');
+  g.scale(px, px);
+  g.lineJoin = g.lineCap = 'round';
+  g.beginPath();
+  for (let y = 0; y < room.h; y++) {
+    for (let x = 0; x < room.w; x++) if (getTile(world, room.x0 + x, room.y0 + y) !== BLOCK.SHRINE_WALL) g.rect(x, y, 1.01, 1.01);
+  }
+  g.clip();
+  paint(g);
+  return c;
+}
+
+const wakers = (room) => room.parts.filter(p => p.keeps);
+
+/** Where the bough to a flower runs: from the fork of the trunk to the flower. */
+function bough(room, p) {
+  const fx = room.tree.x - room.x0 + 0.5;
+  const fy = room.h * 0.52;
+  const x = p.x - room.x0 + 0.5;
+  const y = p.y - room.y0 + 0.5;
+  return { fx, fy, x, y, mx: fx + (x - fx) * 0.25, my: Math.min(fy, y) - 1.2 };
+}
+
+function boughPath(g, b) {
+  g.beginPath();
+  g.moveTo(b.fx, b.fy);
+  g.quadraticCurveTo(b.mx, b.my, b.x, b.y);
+  g.stroke();
+}
+
+/** The tree asleep: bare, faint, part of the back wall. */
+function sleepingTree(g, room) {
+  const x = room.tree.x - room.x0 + 0.5;
+  const foot = room.tree.y - room.y0;
+  const fork = room.h * 0.52;
+  const trunk = () => {
+    g.beginPath();
+    g.moveTo(x - 2.1, foot);
+    g.quadraticCurveTo(x - 0.7, foot - 0.6, x - 0.7, fork + 1.5);
+    g.quadraticCurveTo(x - 0.7, fork, x - 0.35, fork - 0.3);
+    g.lineTo(x + 0.35, fork - 0.3);
+    g.quadraticCurveTo(x + 0.7, fork, x + 0.7, fork + 1.5);
+    g.quadraticCurveTo(x + 0.7, foot - 0.6, x + 2.1, foot);
+    g.closePath();
+  };
+  g.strokeStyle = '#33412f';
+  for (const p of wakers(room)) {
+    const b = bough(room, p);
+    g.lineWidth = 0.62; boughPath(g, b);
+    // Twigs.
+    g.lineWidth = 0.2;
+    for (const [at, dx, dy] of [[0.45, -0.9, -1.1], [0.7, 0.8, -0.9]]) {
+      const q = 1 - at;
+      const tx = q * q * b.fx + 2 * q * at * b.mx + at * at * b.x;
+      const ty = q * q * b.fy + 2 * q * at * b.my + at * at * b.y;
+      g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + dx * 0.3, ty + dy * 0.7, tx + dx, ty + dy); g.stroke();
+    }
+  }
+  g.lineWidth = 0.34;
+  for (const dx of [-2.6, 1.4, 2.8]) {
+    g.beginPath(); g.moveTo(x + dx * 0.2, foot - 0.8); g.quadraticCurveTo(x + dx * 0.6, foot - 0.2, x + dx, foot); g.stroke();
+  }
+  trunk();
+  g.fillStyle = '#3b4a35'; g.fill();
+  g.lineWidth = 0.09; g.strokeStyle = 'rgba(14,30,20,0.6)'; g.stroke();
+  g.lineWidth = 0.07;
+  for (const dx of [-0.35, 0.05, 0.4]) {
+    g.beginPath(); g.moveTo(x + dx, foot - 0.3); g.quadraticCurveTo(x + dx * 0.4 + 0.15, foot - 2.5, x + dx * 0.7, fork + 0.2); g.stroke();
+  }
+  // A sleeping face in the bark.
+  g.strokeStyle = 'rgba(12,26,18,0.75)'; g.lineWidth = 0.08;
+  g.beginPath();
+  for (const dx of [-0.3, 0.3]) g.arc(x + dx, fork + 1.1, 0.16, 0.25, Math.PI - 0.25);
+  g.stroke();
+}
+
+/** What one flower wakes: sap up the trunk and its bough, and a crown of leaves. */
+function wakeLayer(world, room, part, px) {
+  return overRoom(world, room, px, (g) => {
+    const rng = seededRng(part.x * 17 + part.y);
+    const b = bough(room, part);
+    const foot = room.tree.y - room.y0;
+    for (const [width, color] of [[0.3, 'rgba(255,214,90,0.2)'], [0.1, 'rgba(255,236,150,0.7)']]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.beginPath(); g.moveTo(b.fx, foot - 0.2); g.lineTo(b.fx, b.fy); g.stroke();
+      boughPath(g, b);
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = rng() * TAU;
+      const d = Math.sqrt(rng());
+      const x = b.x + Math.cos(a) * d * 3.1;
+      const y = b.y + Math.sin(a) * d * 2.1;
+      leaf(g, x, y, 0.36 + rng() * 0.3, rng() * TAU, pick(rng, LEAF), 0.03);
+    }
+    for (let i = 0; i < 14; i++) {
+      oval(g, b.x + (rng() - 0.5) * 5, b.y + (rng() - 0.5) * 3.2, 0.09, 0.09, 0, pick(rng, ['#fff4b0', '#ffd23f', '#ffffff']), 0.025);
+    }
+  });
+}
+
+/** The face opens once all of them are awake. */
+function eyes(ctx, room, X, Y, ts) {
+  const x = room.tree.x + 0.5;
+  const y = room.y0 + room.h * 0.52 + 1.15;
+  for (const dx of [-0.3, 0.3]) {
+    oval(ctx, X(x + dx), Y(y), 0.17 * ts, 0.14 * ts, 0, '#ffe9a0', 0.05 * ts);
+    oval(ctx, X(x + dx), Y(y), 0.06 * ts, 0.08 * ts, 0, OUT);
+  }
+}
+
+let _wake = null;
+
+/** The waking crowns, each painted once, then only faded in. */
+function drawTree(ctx, world, engine, room, px, dt, still, put, X, Y, ts) {
+  if (!_wake || _wake.engine !== engine || _wake.px !== px) _wake = { engine, px, c: {}, shown: {} };
+  let all = true;
+  for (const p of wakers(room)) {
+    const awake = engine.woke.has(p.id);
+    all &&= awake;
+    const was = _wake.shown[p.id] || 0;
+    const now = !awake ? 0 : still ? 1 : Math.min(1, was + dt * 0.8);
+    _wake.shown[p.id] = now;
+    if (!now) continue;
+    _wake.c[p.id] ||= wakeLayer(world, room, p, px);
+    ctx.globalAlpha = now;
+    put(_wake.c[p.id], room.x0, room.y0, room.w, room.h);
+    ctx.globalAlpha = 1;
+  }
+  if (all) eyes(ctx, room, X, Y, ts);
+}
+
+/** A dark mouth in the wall with a grate: what goes in comes out again. */
+function drain(g, x, y) {
+  g.fillStyle = '#0a1214';
+  g.beginPath();
+  g.moveTo(x + 0.06, y + 1);
+  g.lineTo(x + 0.06, y + 0.42);
+  g.quadraticCurveTo(x + 0.5, y - 0.1, x + 0.94, y + 0.42);
+  g.lineTo(x + 0.94, y + 1);
+  g.fill();
+  g.lineWidth = 0.09; g.strokeStyle = OUT; g.stroke();
+  g.lineWidth = 0.05; g.strokeStyle = '#5d6a52';
+  g.beginPath();
+  for (const dx of [0.3, 0.5, 0.7]) { g.moveTo(x + dx, y + 0.24); g.lineTo(x + dx, y + 0.98); }
+  g.stroke();
+}
+
+/** Where each lifting root will go: a worn groove up the wall, and its own root from the knot. */
+function liftMarks(g, room) {
+  for (const p of room.parts) {
+    if (p.grows !== 'lift') continue;
+    const x = p.at.x - room.x0;
+    const foot = p.at.y - room.y0 + 1;
+    box(g, x + 0.08, foot - p.len, 0.84, p.len, 0.2, 'rgba(8,24,16,0.28)');
+    g.strokeStyle = 'rgba(196,220,150,0.3)'; g.lineWidth = 0.05;
+    g.beginPath();
+    for (let y = foot - p.len + 0.45; y < foot; y += 1) { g.moveTo(x + 0.3, y + 0.14); g.lineTo(x + 0.5, y - 0.06); g.lineTo(x + 0.7, y + 0.14); }
+    g.stroke();
+    const bx = p.x - room.x0 + 0.5;
+    const by = p.y - room.y0 + 0.5;
+    for (const [width, color] of [[0.2, OUT], [0.11, '#7a4e2b']]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.bezierCurveTo(bx, foot - 0.1, x + 0.5 + (bx > x ? 1.4 : -1.4), by + 0.4, x + 0.5, foot - 0.02);
+      g.stroke();
+    }
+  }
+}
+
 // ─── The rock round a room, and the room itself ─────────────────────────────
 
 let _rock = null;
@@ -464,7 +708,7 @@ function rock() {
 }
 
 const DYNAMIC = new Set([
-  BLOCK.AIR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL,
+  BLOCK.AIR, BLOCK.SHRINE_VINE, BLOCK.ROOT, BLOCK.SHRINE_DOOR, BLOCK.SHRINE_LOG, BLOCK.SHRINE_CRYSTAL, BLOCK.SHRINE_LIFT,
 ]);
 
 /** Carved mossy masonry behind everything that is open. */
@@ -589,6 +833,8 @@ function paintRoom(g, world, room) {
   // Where a shaft of light is the clue, it is the only one.
   if (room.shaft) shaft(g, room);
   else sunbeams(g, room, rng);
+  if (room.tree) sleepingTree(g, room);
+  liftMarks(g, room);
   // Stones stand out from the wall: shade under ceilings and beside walls.
   for (const { x, y } of open) {
     for (const [dx, dy, x0, y0, x1, y1] of [[0, -1, 0, 0, 0, 0.75], [-1, 0, 0, 0, 0.5, 0], [1, 0, 1, 0, 0.5, 0]]) {
@@ -600,7 +846,10 @@ function paintRoom(g, world, room) {
       g.fillRect(x, y, 1, 1);
     }
   }
-  for (const x of pit) {
+  // A pit under a stone roof is a drain in the wall, not a drop.
+  const roofed = (q) => isWall(q.x - room.x0, q.y - room.y0 - 1);
+  for (const q of room.pits) if (roofed(q)) drain(g, q.x - room.x0, q.y - room.y0);
+  for (const x of room.pits.filter(q => !roofed(q)).map(q => q.x - room.x0)) {
     const deep = g.createLinearGradient(0, floorRow - 0.2, 0, floorRow + 3);
     deep.addColorStop(0, 'rgba(8,20,30,0)');
     deep.addColorStop(0.35, 'rgba(9,20,34,0.8)');
@@ -790,10 +1039,12 @@ export function drawShrine(ctx, s) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(rock(), 0, 0, W, H);
   put(roomPicture(world, room, px), room.x0 - 1, room.y0 - 1, room.w + 2, room.h + 2);
+  if (room.tree) drawTree(ctx, world, engine, room, px, dt, still, put, X, Y, ts);
 
   // Mist lying in the pits, each run of columns on its own.
   const runs = [];
   for (const q of room.pits) {
+    if (getTile(world, q.x, q.y - 1) === BLOCK.SHRINE_WALL) continue;
     const run = runs.at(-1);
     if (run && q.x === run.hi && q.y === run.y) run.hi++;
     else runs.push({ lo: q.x, hi: q.x + 1, y: q.y });
@@ -820,22 +1071,56 @@ export function drawShrine(ctx, s) {
     const opener = room.parts.find(q => q.opens === d.id);
     const kind = opener?.type || 'button';
     d.shown = still || d.shown == null ? +!d.open : d.shown + Math.max(-dt * 5, Math.min(dt * 5, +!d.open - d.shown));
+    const top = d.y - d.tall + 1;
     if (d.shown > 0) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(X(d.x - 0.2), Y(d.y - 1), 1.4 * ts, 2 * ts);
+      ctx.rect(X(d.x - 0.2), Y(top), 1.4 * ts, d.tall * ts);
       ctx.clip();
-      put(gateSprite(px, kind), d.x - 0.1, d.y - 1.05 - (1 - d.shown) * 2, 1.2, 2.1);
+      const y = top - 0.05 - (1 - d.shown) * d.tall;
+      if (d.tall === 1) put(shutterSprite(px, kind), d.x - 0.1, y - 0.02, 1.2, 1.15);
+      else put(gateSprite(px, kind), d.x - 0.1, y, 1.2, 2.1);
       ctx.restore();
     }
-    if (d.shown < 1) put(lintelSprite(px, kind), d.x - 0.1, d.y - 1.05, 1.2, 0.6);
+    if (d.shown < 1) put(lintelSprite(px, kind), d.x - 0.1, top - 0.05, 1.2, 0.6);
+    // A door that wants them all counts them.
+    if (d.needs === 'all') {
+      const openers = room.parts.filter(q => q.opens === d.id);
+      openers.forEach((q, i) => {
+        const x = d.x + 0.5 + (i - (openers.length - 1) / 2) * 0.55;
+        sun(ctx, X(x), Y(top - 0.45), 0.25 * ts, engine.woke.has(q.id) ? '#ffd23f' : '#4d5a50', engine.woke.has(q.id) ? '#8a5a14' : '#1c2a22');
+      });
+    }
   }
 
   for (const b of engine.buttons) put(plateSprite(px, pressed(engine, b, p)), b.x - 0.2, b.y + 0.22, 1.4, 0.8);
 
+  // Lifting roots, drawn to where they have got, and the logs that ride them.
+  const low = new Map();
+  for (const q of engine.lifts) {
+    const h = engine.high[q.id];
+    for (const b of riding(engine, q)) low.set(b.id, engine.grown[q.id] - h);
+    const foot = q.at.y + 1;
+    if (h > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(X(q.at.x - 0.1), Y(foot - h), 1.2 * ts, h * ts);
+      ctx.clip();
+      for (let i = 0; i < Math.ceil(h); i++) put(rootUp(px, i % 2, false), q.at.x - 0.1, foot - h + i - 0.15, 1.2, 1.3);
+      ctx.restore();
+    }
+    put(capSprite(px, isOn(engine, q.id)), q.at.x - 0.15, foot - h - (h < 0.1 ? 0.2 : 0.1), 1.3, 0.55);
+  }
+
   for (const b of engine.blocks) {
     const k = still ? 1 : b.slid;
-    put(logSprite(px), b.from.x + (b.x - b.from.x) * k - 0.1, b.from.y + (b.y - b.from.y) * k - 0.1, 1.2, 1.2);
+    put(logSprite(px), b.from.x + (b.x - b.from.x) * k - 0.1, b.from.y + (b.y - b.from.y) * k - 0.1 + (low.get(b.id) || 0), 1.2, 1.2);
+  }
+
+  const chest = engine.chest;
+  if (chest) {
+    if (!engine.found) glow(chest.x + 0.5, chest.y + 0.55, 1.6, still ? 0.3 : 0.22 + Math.sin(_clock * 2.4) * 0.14);
+    put(chestSprite(px, engine.found), chest.x - 0.2, chest.y - 0.01, 1.4, 1.4);
   }
 
   // The light a crystal sends on, whole, from its middle to where it ends.
@@ -861,7 +1146,7 @@ export function drawShrine(ctx, s) {
     const id = vine ? BLOCK.SHRINE_VINE : BLOCK.ROOT;
     const across = plant.dir === 'left' || plant.dir === 'right';
     const cells = plantCells(plant);
-    const n = engine.grown[plant.id];
+    const n = plant.grows === 'lift' ? 0 : engine.grown[plant.id];
     for (let i = 0; i < n; i++) {
       const c = cells[i];
       if (getTile(world, c.x, c.y) !== id) continue;
@@ -900,6 +1185,10 @@ export function drawShrine(ctx, s) {
     const at = sproutPoint(plant);
     if (!lit) reach(at, plantCells(plant));
     else glow(at.x, at.y, plant.grows === 'flower' ? 2.8 : 2, 0.7);
+    if (plant.grows === 'lift') {
+      put(budSprite(px, lit), at.x - 1, at.y - 1, 2, 2);
+      continue;
+    }
     if (plant.grows === 'flower') {
       put(flowerSprite(px, lit), at.x - 1, at.y - 1, 2, 2);
       continue;
@@ -928,6 +1217,8 @@ export function drawShrine(ctx, s) {
     item: engine.staff ? { draw: paintStaff, size: h * 0.82, kind: 'item', gripX: 0.5, gripY: 0.66, restAngle: 0.8 } : null,
     gear: heroGear(p.look, s.inv.worn),
   });
+
+  drawParticles(ctx, s.particles, cam, ts);
 
   if (sh.beam) {
     // From the sun on the staff, which leans out in front of him.
@@ -1021,6 +1312,7 @@ function drawShrineHud(ctx, s, X, Y) {
     ctx.restore();
     y += size + 16;
   };
+  if (sh.cheer > 0) line('You found a hidden chest!', 16, sh.cheer * 2);
   if (sh.banner > 0) line(`${sh.room + 1}. ${room.name}`, 16, sh.banner * 2);
   if (sh.hint > 0) {
     const tip = room.tip || 'Tap a sprout to light it';
@@ -1030,7 +1322,7 @@ function drawShrineHud(ctx, s, X, Y) {
     ctx.font = '800 14px system-ui';
     // Clear of the jump button, under the right thumb on a wide screen.
     const right = s.ui.showTouch && W > H ? 230 : 96;
-    const x = Math.max(96, Math.min(W - right, X(room.exit.x + 0.5)));
-    drawPill(ctx, 'More rooms are coming', x, Y(room.exit.y - 3.2), 26, 184, 'rgba(6,14,10,0.82)', '#ffe9a0');
+    const x = Math.max(124, Math.min(W - right - 28, X(room.exit.x + 0.5)));
+    drawPill(ctx, 'The end of the shrine, for now', x, Y(room.exit.y + 1.9), 26, 240, 'rgba(6,14,10,0.82)', '#ffe9a0');
   }
 }

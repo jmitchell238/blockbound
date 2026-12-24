@@ -41,9 +41,11 @@ export function buildShrine(shrine) {
       id: data.id, name: data.name, x0, y0: TOP, w, h: data.art.length,
       start: null, exit: null, parts: [], pits: [], solved: data.solved || [],
       // Also for the debug menu: how crystals are turned and where logs end up.
-      turned: data.turned || {}, moved: {}, tip: data.tip || '', shaft: null,
+      turned: data.turned || {}, moved: {}, tip: data.tip || '', shaft: null, tree: null,
     };
     for (const [id, [x, y]] of Object.entries(data.moved || {})) room.moved[id] = { x: x0 + x, y: TOP + y };
+    // A great tree painted on the back wall, waking round each flower.
+    if (data.tree) room.tree = { x: x0 + data.tree.x, y: TOP + data.tree.y };
     // A shaft of sunlight, painted from a part down to the floor.
     if (data.shaft) room.shaft = { from: data.shaft.from, x: x0 + data.shaft.x, y: TOP + data.shaft.y };
     if (TOP + room.h >= WORLD_H) throw new Error(data.id + ' is too tall');
@@ -67,6 +69,8 @@ export function buildShrine(shrine) {
     if (!room.start || !room.exit) throw new Error(data.id + ' needs a start and an exit');
     // Parts listed with places are counted from the room's own corner.
     for (const p of data.parts || []) room.parts.push({ ...p, x: x0 + p.x, y: TOP + p.y });
+    // A lifting root's column is given in the room's own cells too.
+    for (const p of room.parts) if (Array.isArray(p.at)) p.at = { x: x0 + p.at[0], y: TOP + p.at[1] };
     x0 += w + GAP;
     return room;
   });

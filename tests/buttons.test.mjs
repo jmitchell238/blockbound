@@ -100,7 +100,7 @@ await section('Buttons in a shrine at every size', async () => {
     await until(page, () => window.__s().shrine?.draw);
     const bad = [];
     let got;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       await page.evaluate((i) => window.__s().shrine.goto(i), i);
       await frames(page);
       await frames(page);

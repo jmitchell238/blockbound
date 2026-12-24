@@ -22,7 +22,7 @@ const { mount } = await load('js/entities/riding.js');
 const kept = new Map();
 Copies.setCopyStore({ get: async k => kept.get(k), set: async (k, v) => { kept.set(k, v); }, del: async k => { kept.delete(k); } });
 
-const NEW = ['SHRINE_WALL', 'SHRINE_DOOR', 'SHRINE_VINE', 'ROOT', 'SHRINE_LEAVES', 'SHRINE_LOG', 'SHRINE_CRYSTAL'].map(k => BLOCK[k]);
+const NEW = ['SHRINE_WALL', 'SHRINE_DOOR', 'SHRINE_VINE', 'ROOT', 'SHRINE_LEAVES', 'SHRINE_LOG', 'SHRINE_CRYSTAL', 'SHRINE_LIFT'].map(k => BLOCK[k]);
 const DOOR_SAYS = 'Could not save your world, so the door stays shut';
 
 /** A shrine made up for the builder: every letter the rooms may use. */
@@ -478,7 +478,7 @@ await section('Debug: any room, and solve this one', async () => {
   await T.runDebug(s, 'shrineRoom2', true);
   const inside = GC.getSession();
   ok(inside.shrine?.room === 1, 'in at room 2');
-  for (const i of [2, 0, 3, 4, 5, 1]) {
+  for (const i of [2, 0, 3, 4, 5, 6, 7, 1]) {
     await T.runDebug(inside, 'shrineRoom' + (i + 1), true);
     ok(inside.shrine.room === i, 'to room ' + (i + 1));
     await T.runDebug(inside, 'solveRoom', true);

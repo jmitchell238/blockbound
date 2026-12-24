@@ -38,5 +38,5 @@ export function frameRoom(s) {
   const halfW = area.w / 2 / ts;
   const halfH = area.h / 2 / ts;
   cam.x = hold(player.x, room.x0 + halfW, room.x0 + room.w - halfW);
-  cam.y = hold(player.y - 0.8, room.y0 + halfH, room.y0 + room.h - halfH) - (area.y + area.h / 2 - H / 2) / ts;
+  cam.y = hold(player.y + (player.lift || 0) - 0.8, room.y0 + halfH, room.y0 + room.h - halfH) - (area.y + area.h / 2 - H / 2) / ts;
 }
