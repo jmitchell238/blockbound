@@ -254,16 +254,28 @@ export function sproutAt(engine, tx, ty) {
 
 export const crystalById = (engine, id) => engine.crystals.find(c => c.id === id) || null;
 
-/** The sprout or crystal a tap means. A tap on a log is never one. */
-export function targetAt(engine, tx, ty) {
+/** How far beside a part that is not lit a tap still means it, in tiles. */
+export const TAP_REACH = 1.4;
+
+/**
+ * The sprout or crystal a tap at this place means: the nearest, in its own cell
+ * or one beside it. One that is not lit is reached from farther off when `sees`
+ * says so. A tap on a log is never one.
+ */
+export function targetAt(engine, x, y, sees = () => false) {
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
   if (engine.blocks.some(b => b.x === tx && b.y === ty)) return null;
   let best = null;
   let near = Infinity;
   for (const p of [...engine.sprouts, ...engine.crystals]) {
     // What is awake for good takes no more taps.
     if (engine.woke.has(p.id)) continue;
-    if (Math.abs(tx - p.x) > 1 || Math.abs(ty - p.y) > 1) continue;
-    const d = Math.hypot(tx - p.x, ty - p.y);
+    if (Math.abs(tx - p.x) > 1 || Math.abs(ty - p.y) > 1) {
+      const gap = Math.hypot(Math.max(p.x - x, 0, x - p.x - 1), Math.max(p.y - y, 0, y - p.y - 1));
+      if (gap > TAP_REACH || engine.lit.includes(p.id) || !sees(p)) continue;
+    }
+    const d = Math.hypot(x - p.x - 0.5, y - p.y - 0.5);
     if (d < near) { near = d; best = p; }
   }
   return best;

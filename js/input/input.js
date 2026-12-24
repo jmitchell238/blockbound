@@ -19,6 +19,8 @@ export const HOLD_MINE_KIDS_MS = 340;
 export const HOLD_MINE_TURN_MS = 600;
 /** Screen-space drag (stage px) before a press becomes free-camera pan in Kids mode. */
 export const PAN_SLOP_PX = 10;
+/** Where taps are all there is (a shrine), a press may slide this far and still be one. */
+export const TAP_SLIDE_PX = 40;
 /** How long free-look lasts after you stop dragging (seconds). */
 export const PAN_FREELOOK_SEC = 3.5;
 
@@ -387,7 +389,7 @@ export function padAt(input, p) {
   const padsOn = !input._hudHidden && input._touchUI !== false && input.lastPointerType !== 'mouse';
   // Kids tap the world to walk and dig, so there the stick claims only its own
   // circle; Classic keeps the whole corner.
-  const inStick = padsOn && (input.controlMode === 'kids'
+  const inStick = padsOn && (input.controlMode === 'kids' || input._tapsOnly
     ? Math.hypot(p.x - STICK.x, p.y - (H - STICK.up)) < STICK.r + 14
     : p.x < 145 && p.y > H - 245);
   // Slightly larger hit zone matching the bright JUMP pad
@@ -466,6 +468,8 @@ export function handlePointer(input, p, phase, getCam) {
     input._panLastX = p.x;
     input._panLastY = p.y;
     input._worldId = p.id;
+    input._slid = 0;
+    if (input._tapsOnly) input._pressAt = pointAt(p, getCam());
     mapPointerToTile(input, p, getCam());
     // Don't mine yet until hold threshold
     input.mineTx = null;
@@ -484,7 +488,9 @@ export function handlePointer(input, p, phase, getCam) {
       }
     }
     if (input._stickId === p.id) updateStick(input, p);
-    if (input._worldId === p.id && input.pointerDown) {
+    if (input._worldId === p.id && input.pointerDown && input._tapsOnly) {
+      input._slid = Math.max(input._slid, Math.hypot(p.x - input._panStartX, p.y - input._panStartY));
+    } else if (input._worldId === p.id && input.pointerDown) {
       input.pointerX = p.x;
       input.pointerY = p.y;
 
@@ -549,7 +555,12 @@ export function handlePointer(input, p, phase, getCam) {
       const wasPan = input._panning;
 
       const holdLim = holdMineThreshold(input);
-      if (!wasPan && !input.holdMining && held < holdLim && tx != null && ty != null) {
+      if (input._tapsOnly) {
+        // However long it was held, the spot first touched is the one meant.
+        const at = input._pressAt;
+        if (input._slid <= TAP_SLIDE_PX && at) input.tapPlace = { tx: Math.floor(at.x), ty: Math.floor(at.y), ...at };
+        input._pressAt = null;
+      } else if (!wasPan && !input.holdMining && held < holdLim && tx != null && ty != null) {
         // Short tap → place / interact / (kids) walk-to
         input.tapPlace = { tx, ty };
       }
@@ -594,12 +605,15 @@ export function updateStick(input, p) {
   input.stickY = (dy / len) * m;
 }
 
-export function tileAt(p, cam) {
+/** The place in the world under a point of the screen, in tiles. */
+export function pointAt(p, cam) {
   const ts = TILE * ((cam && cam.zoom) || 1);
-  return {
-    tx: Math.floor(cam.x + (p.x - W / 2) / ts),
-    ty: Math.floor(cam.y + (p.y - H / 2) / ts),
-  };
+  return { x: cam.x + (p.x - W / 2) / ts, y: cam.y + (p.y - H / 2) / ts };
+}
+
+export function tileAt(p, cam) {
+  const { x, y } = pointAt(p, cam);
+  return { tx: Math.floor(x), ty: Math.floor(y) };
 }
 
 export function mapPointerToTile(input, p, cam) {
@@ -617,7 +631,7 @@ export function mapPointerToTile(input, p, cam) {
  * Call each frame: promote long press to mining.
  */
 export function updateHoldMine(input) {
-  if (!input.pointerDown || input.holdMining || input._panning || input.pinching) return;
+  if (!input.pointerDown || input.holdMining || input._panning || input.pinching || input._tapsOnly) return;
   if (!input.pressStart) return;
   if (performance.now() - input.pressStart >= holdMineThreshold(input)) {
     input.holdMining = true;

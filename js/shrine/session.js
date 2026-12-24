@@ -140,6 +140,12 @@ export const staffEye = (p) => ({ x: p.x, y: p.y - 1.1 });
 const aimAt = (p) => (p.type === 'crystal' ? { to: { x: p.x + 0.5, y: p.y + 0.5 }, own: [p] }
   : { to: sproutPoint(p), own: plantCells(p) });
 
+/** Could the staff's light reach this part from where he is? */
+function sees(s, p) {
+  const { to, own } = aimAt(p);
+  return clearLine(s.world, staffEye(s.player), to, own);
+}
+
 /** The staff on a sprout or crystal: use it, or show what is in the way. */
 function cast(s, p) {
   const { engine } = s.shrine;
@@ -315,7 +321,7 @@ export function updateShrine(s, dt) {
   input.jump = jump;
   input.placeTx = input.placeTy = null;
   if (sh.engine.staff) {
-    const p = tap && targetAt(sh.engine, tap.tx, tap.ty);
+    const p = tap && targetAt(sh.engine, tap.x ?? tap.tx + 0.5, tap.y ?? tap.ty + 0.5, q => sees(s, q));
     if (p) {
       cast(s, p);
       tap = null;

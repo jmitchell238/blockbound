@@ -2512,6 +2512,8 @@ export function gameRender(ctx) {
     s.input._touchUI = s.ui.showTouch;
     s.input._hudHidden = !!s.ui.hideHud;
     s.input._noBar = !!s.ui.shrine;
+    // Nothing to dig or look round at in a shrine, so every press is a tap.
+    s.input._tapsOnly = !!s.ui.shrine;
     s.ui.slotKeys = s.inv.hotbar.map((_, i) => keyLabel(s.input.bindings['slot' + (i + 1)]));
   }
   // Number labels on the hotbar only where there are number keys to press.
