@@ -1978,7 +1978,7 @@ console.log('\nPrefab tests');
   ok(cb.y0 === 20 - castle.grid.ground && cb.y0 + cb.h - 1 > 20, 'the castle extends below the tapped tile: the dungeon');
 
   BB.applyWorldSize(1024);
-  const w = Wld.generateWorld(777);
+  const w = Wld.generateWorld(5);
   w.meta = M.makeWorldMeta();
   const x0 = 400;
   const groundY = w.surface[x0] - 1;
@@ -2030,7 +2030,7 @@ console.log('\nPrefab tests');
   // the other on stilts as soon as the ground is not flat. Taps near the ground
   // settle onto it, so where you tapped and where it appeared agree.
   const fresh = () => {
-    const w = Wld.generateWorld(777);
+    const w = Wld.generateWorld(5);
     w.meta = M.makeWorldMeta();
     return w;
   };

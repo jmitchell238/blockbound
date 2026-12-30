@@ -150,6 +150,14 @@ constraints are worth preserving:
 Work is driven by an active-cell queue (`scheduleCell`), so a still world costs
 nothing per frame.
 
+### Seas
+
+`js/world/ocean.js` owns the shape of a sea and is pure. `planLand` places the
+seas first, so that biomes, mountains, valleys, lakes and bamboo regions keep
+off them, and cuts them in last; caves, villages and trees ask `inOcean`. Sea
+level is `SEA_TOP`, two rows under ordinary ground. `world.land` is not saved,
+so nothing in play may depend on it.
+
 ### Adding a material or place so old worlds get it
 
 Anything new that the ground holds goes in as one row of `ADDITIONS` in

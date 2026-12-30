@@ -215,7 +215,7 @@ await section('A wrong placement is refused', async () => {
   };
   const fault = (wd, x, y, saved = {}, rows = A.ADDITIONS) => additionsFault(wd, good(wd, x, y), rows, good(wd, x, y).meta.added, saved);
   const refused = (label, ...args) => ok(fault(...args) !== null, label);
-  const wd = played(3, { seen: 'all' });
+  const wd = played(2, { seen: 'all' });
   const trial = copyOf(wd);
   A.applyAdditions(trial, A.ADDITIONS, { saved: {} });
   const { x, y } = F.stoneSpot(trial);
@@ -223,11 +223,11 @@ await section('A wrong placement is refused', async () => {
   refused('sunk into the ground', wd, x, y + 1);
   refused('hanging in the air', wd, x, y - 2);
   refused('by where he is', wd, x, y, { player: { x: x + 10, y: y + 2 } });
-  const dug = played(3, { seen: 'all', change: (w) => W.setTile(w, x + 8, y + 3, BLOCK.AIR) });
+  const dug = played(2, { seen: 'all', change: (w) => W.setTile(w, x + 8, y + 3, BLOCK.AIR) });
   refused('by a hole, on ground he has seen', dug, x, y);
-  const log = played(3, { seen: 'all', change: (w) => W.setTile(w, x + 8, y + 2, BLOCK.WOOD) });
+  const log = played(2, { seen: 'all', change: (w) => W.setTile(w, x + 8, y + 2, BLOCK.WOOD) });
   refused('by his log, on ground he has seen', log, x, y);
-  const part = played(3, { recorded: false, change: (w) => W.setTile(w, x + 40, y + 2, BLOCK.PLANKS) });
+  const part = played(2, { recorded: false, change: (w) => W.setTile(w, x + 40, y + 2, BLOCK.PLANKS) });
   refused('partly recorded, within the wide margin', part, x, y);
   // Any other row is still kept off ground he has seen.
   const other = [{ ...ROW, stands: false }];

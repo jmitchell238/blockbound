@@ -13,6 +13,7 @@ import { placeTreasure } from './treasure.js';
 import { ADDITIONS, applyAdditions } from './additions.js';
 import { placeVillages } from './villages.js';
 import { planLand, SNOW_LINE, ROCK_LINE } from './land.js';
+import { BEACH, SEA_TOP, inOcean } from './ocean.js';
 import { carveUnderground } from './underground.js';
 import { plantTrees, plantByStart } from './flora.js';
 
@@ -328,7 +329,9 @@ function columnFiller(world, rng, seed) {
     const surface = ground[x];
     const bio = world.biome[x];
     const sandy = bio === 1;
-    const beach = shore(x);
+    const beach = shore(x) || inOcean(world, x, BEACH);
+    // The top of an island is green.
+    const green = surface <= SEA_TOP - 3 && inOcean(world, x);
     const wet = land.water[x];
     const snowy = !sandy && (bio === 2 || surface <= SNOW_LINE);
     for (let y = 0, i = x; y < WORLD_H; y++, i += w) {
@@ -342,7 +345,9 @@ function columnFiller(world, rng, seed) {
         id = BLOCK.LAVA;
       } else if (y > surface) {
         const depth = y - surface;
-        if (beach && depth < 3) {
+        if (green && depth === 1) {
+          id = BLOCK.GRASS;
+        } else if (beach && depth < 3) {
           id = bare(x, 0) > 0.66 ? BLOCK.CLAY : BLOCK.SAND;
         } else if (depth === 1) {
           id = sandy ? BLOCK.SAND : snowy ? BLOCK.SNOW
@@ -377,8 +382,9 @@ function caveCarver(world, seed) {
   const big = noiseField2D(seed + 200, 10, w, WORLD_H);
   const small = noiseField2D(seed + 300, 5, w, WORLD_H);
   return (x) => {
-    // Nothing within 6 rows of the ground is carved.
-    for (let y = Math.max(SURFACE_Y + 4, world.surface[x] + 7); y < MAGMA_Y - 2; y++) {
+    // Nothing within 6 rows of the ground is carved, or 10 of a sea's bed.
+    const roof = inOcean(world, x, BEACH + 1) ? 11 : 7;
+    for (let y = Math.max(SURFACE_Y + 4, world.surface[x] + roof); y < MAGMA_Y - 2; y++) {
       const i = x + y * w;
       const t = tiles[i];
       if (t === BLOCK.BEDROCK || t === BLOCK.LAVA || t === BLOCK.MAGMA || t === BLOCK.AIR || t === BLOCK.WATER) continue;

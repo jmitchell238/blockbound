@@ -3,6 +3,7 @@ import { BLOCK, isLeaves, isGrassy, BAMBOO_BIOME, isLog } from '../content/block
 import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { loopNoise, ROCK_LINE } from './land.js';
+import { BEACH, inOcean } from './ocean.js';
 
 /**
  * Canopies as [row from the tile above the trunk, half width], and how tall the
@@ -104,7 +105,8 @@ export function plantTrees(world) {
   };
   const edge = (x) => biome[(x + 14) % w] !== biome[x] || biome[(x - 14 + w) % w] !== biome[x];
   for (let x = 0; x < w; x++) {
-    if (land.water[x] || mouth[x]) continue;
+    // Beaches and islands are open sand.
+    if (land.water[x] || mouth[x] || inOcean(world, x, BEACH)) continue;
     const s = surface[x];
     const b = biome[x];
     const thick = grove(x);
@@ -147,7 +149,7 @@ export function plantTrees(world) {
   for (let x = 0; x < w; x++) {
     if (biome[x] !== 1 || rng() > 0.14) continue;
     const high = 2 + Math.floor(rng() * 4);
-    if (x - last < 4 || land.water[x] || mouth[x] || Math.abs(x - start) <= 40) continue;
+    if (x - last < 4 || land.water[x] || mouth[x] || inOcean(world, x, BEACH) || Math.abs(x - start) <= 40) continue;
     const s = surface[x];
     if (world.tiles[x + (s + 1) * w] !== BLOCK.SAND || world.tiles[x + s * w] !== BLOCK.AIR) continue;
     last = x;

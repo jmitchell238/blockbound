@@ -5,6 +5,7 @@
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { MAGMA_Y } from '../core/constants.js';
 import { makeRng, valueNoise2D } from '../core/rng.js';
+import { BEACH, inOcean } from './ocean.js';
 
 /** No tunnel or cavern goes lower, so none of them opens on the lava. */
 const FLOOR_MAX = MAGMA_Y - 14;
@@ -22,6 +23,14 @@ export function carveUnderground(world) {
   const floorAt = (x, y) => {
     const i = wrap(x) + y * w;
     if (!solid(i) && !open[i]) tiles[i] = y - surface[wrap(x)] < 5 ? BLOCK.DIRT : BLOCK.STONE;
+  };
+
+  // Nothing large is hollowed out under a sea or its beaches.
+  const sea = new Uint8Array(w);
+  for (let x = 0; x < w; x++) if (inOcean(world, x, BEACH)) sea[x] = 1;
+  const underSea = (x, dir, length) => {
+    for (let k = 0; k <= length; k++) if (sea[wrap(x + dir * k)]) return true;
+    return false;
   };
 
   // —— Caverns: a flat floor under a ragged dome ——
@@ -47,9 +56,15 @@ export function carveUnderground(world) {
   const caverns = land.caverns;
   const count = Math.max(2, Math.round(w / 380));
   for (let n = 0; n < count; n++) {
-    const x = Math.floor(((n + 0.2 + rng() * 0.6) * w) / count);
+    let x = Math.floor(((n + 0.2 + rng() * 0.6) * w) / count);
     const rx = 16 + Math.floor(rng() * 13);
     const ry = 8 + Math.floor(rng() * 4);
+    // Over to the nearest dry land, when it would lie under a sea.
+    const dry = (c) => !underSea(c - rx - 4, 1, 2 * rx + 8);
+    for (let k = 1; k < w >> 1 && !dry(x); k++) {
+      if (dry(x + k)) x += k;
+      else if (dry(x - k)) x -= k;
+    }
     const y = surface[wrap(x)] + 26 + Math.floor(rng() * 30);
     caverns.push(cavern(x, y, rx, ry));
   }
@@ -97,7 +112,7 @@ export function carveUnderground(world) {
     const a = caverns[n];
     const b = caverns[(n + 1) % caverns.length];
     const far = wrap(b.x - a.x);
-    if (far && far <= 460) tunnel(a.x, a.floor, 1, b.floor, far, null);
+    if (far && far <= 460 && !underSea(a.x, 1, far)) tunnel(a.x, a.floor, 1, b.floor, far, null);
   }
 
   // —— Mouths: a dip in level ground that leads in under the turf ——
@@ -108,6 +123,8 @@ export function carveUnderground(world) {
     // Most ground is not level enough, which is quickest to see.
     if (surface[wrap(c + dir)] > s || surface[wrap(c + 4 * dir)] > s || s > 46 || wet[c]) return false;
     if (gap(c, w >> 1) < MOUTH_CLEAR) return false;
+    // As far as its own tunnel and cave would reach.
+    if (underSea(c, dir, 72)) return false;
     // Nothing opens under a clearing where a village is to stand.
     if (land.regions.some(r => gap(c, r.flat) < r.room + 40)) return false;
     for (let k = -2; k <= 0; k++) if (Math.abs(surface[wrap(c + dir * k)] - s) > 1) return false;
@@ -118,14 +135,18 @@ export function carveUnderground(world) {
     return true;
   };
   const mouths = Math.max(3, Math.round(w / 230));
-  for (let n = 0; n < mouths; n++) {
-    const x0 = Math.floor((n * w) / mouths);
-    const span = Math.floor(w / mouths);
+  // A sea can fill a whole share of a small world, so up to three are then
+  // looked for anywhere, apart from the others.
+  for (let n = 0; n < mouths + 3; n++) {
+    const extra = n >= mouths;
+    if (extra && land.mouths.length >= 3) break;
+    const x0 = extra ? 0 : Math.floor((n * w) / mouths);
+    const span = extra ? w : Math.floor(w / mouths);
     const spots = [];
     for (let i = 0; i < span; i++) {
       for (const dir of [1, -1]) {
         const c = wrap(x0 + i);
-        if (!fits(c, dir)) continue;
+        if (!fits(c, dir) || (extra && land.mouths.some(m => gap(m.x, c) < 80))) continue;
         // A hill rising behind the mouth is where one is looked for.
         const hill = surface[c] - surface[wrap(c + dir * 12)];
         spots.push({ c, dir, weight: hill > 2 ? 4 : 1 });
@@ -138,7 +159,8 @@ export function carveUnderground(world) {
     let to = null;
     for (const cave of caverns) {
       const far = wrap((cave.x - c) * dir);
-      if (far >= 30 && far <= 220 && cave.floor >= surface[c] + 18 && (!to || far < to.far)) to = { far, floor: cave.floor };
+      if (far >= 30 && far <= 220 && cave.floor >= surface[c] + 18 && (!to || far < to.far)
+        && !underSea(c, dir, far)) to = { far, floor: cave.floor };
     }
     const length = to ? to.far : 30 + Math.floor(rng() * 25);
     const ground = surface[c] + 1;

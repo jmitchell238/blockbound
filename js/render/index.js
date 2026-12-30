@@ -30,7 +30,7 @@ import { rarityOf } from '../content/rarity.js';
 import { ORES } from '../content/materials.js';
 import { hudEffects, drawRarity, drawTray, drawHotbarSlot, drawShields, drawPips, drawCached, pipUnits } from './hudDraw.js';
 import {
-  wrapX, wrapDeltaX, getTile, getWall, getRenderLight, sampleLight, lightToBrightness, isSolid, bedPair,
+  wrapX, wrapDeltaX, getTile, getWall, getRenderLight, sampleLight, lightToBrightness, isSolid, bedPair, waterTop,
 } from '../world/index.js';
 import {
   isCaveOpenTile, isShelteredAir,
@@ -199,7 +199,11 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       if (weather < 0.45) drawCelestial(ctx, sky, timeOfDay);
       drawClouds(ctx, cam.x, sky, timeOfDay, weather);
       // Scenery sinks a little as you climb and rises as you dig.
-      const surf = (world.surface && world.surface[wrapX(Math.floor(cam.x))]) || SURFACE_Y;
+      const col = wrapX(Math.floor(cam.x));
+      let surf = (world.surface && world.surface[col]) || SURFACE_Y;
+      // Over water the horizon stays with the water, not with a bed far below.
+      const sea = waterTop(world, col, surf);
+      if (sea != null) surf = sea - 1;
       const lift = Math.max(-26, Math.min(40, (surf - cam.y) * ts * 0.12));
       drawParallax(ctx, cam.x, sky.day, { world, sky: dome, lift });
     }

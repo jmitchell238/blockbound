@@ -158,7 +158,7 @@ await section('Boats: never stuck aboard, never lost', async () => {
   const GC = await load('js/session/GameController.js');
   const M = await load('js/entities/mobs.js');
   const { makeInput } = await load('js/input/input.js');
-  const s = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 123, input: makeInput() });
+  const s = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 1, input: makeInput() });
   const X = 200, Y = 40;
   for (let x = X - 6; x <= X + 6; x++) {
     for (let y = Y - 6; y < Y; y++) W.setTile(s.world, x, y, BLOCK.AIR);

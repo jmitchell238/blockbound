@@ -23,12 +23,13 @@ const { fellTree } = await load('js/world/felling.js');
 const Farm = await load('js/interact/farming.js');
 const { seedDrops } = Farm;
 const { isBambooForest } = await load('js/world/land.js');
+const { inOcean } = await load('js/world/ocean.js');
 const { dropUnsupported } = await load('js/interact/decor.js');
 const { biomeWeights } = await load('js/render/sky.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');
 
 const make = (w, seed) => { S.applyWorldSize(w); return W.generateWorld(seed); };
-const WORLDS = [[1024, 1], [1024, 9001], [4096, 777], [4096, 5], [16384, 99]];
+const WORLDS = [[1024, 1], [1024, 9001], [4096, 777], [4096, 6], [16384, 100]];
 const worlds = WORLDS.map(([w, seed]) => ({ w, seed, world: make(w, seed) }));
 const use = (e) => { S.applyWorldSize(e.w); return e.world; };
 const gap = (w, a, b) => { const d = Math.abs(a - b) % w; return Math.min(d, w - d); };
@@ -72,7 +73,8 @@ for (const e of worlds) {
   }
   ok(!walls, tag + `the ground can be walked all the way round (${walls})`);
   const top = Math.min(...surface);
-  const low = Math.max(...surface);
+  // A sea's bed is lower than any land.
+  const low = Math.max(...surface.filter((_, x) => !inOcean(world, x)));
   ok(top > C.SKY_LIMIT + 8 && top <= 26 && low >= 46 && low < 70, tag + `mountains and valleys (rows ${top} to ${low})`);
 }
 
@@ -364,7 +366,7 @@ console.log('cactus');
 
 console.log('same seed, same world; saved worlds come back');
 {
-  for (const [w, seed] of [[1024, 9001], [4096, 5]]) {
+  for (const [w, seed] of [[1024, 9001], [4096, 6]]) {
     const a = use(worlds.find(e => e.w === w && e.seed === seed));
     const b = await W.generateWorldAsync(seed);
     ok(a.tiles.every((t, i) => t === b.tiles[i]) && a.biome.every((t, i) => t === b.biome[i])

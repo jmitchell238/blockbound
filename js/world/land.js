@@ -1,6 +1,6 @@
 /**
  * The shape of new land: which country each column is, how high the ground
- * stands, and where the lakes lie. Pure: fills world.surface and world.biome and
+ * stands, and where the seas and lakes lie. Pure: fills world.surface and world.biome and
  * answers where water goes.
  *
  * Everything can be walked: the ground never changes by more than one row from
@@ -9,6 +9,7 @@
 import { SURFACE_Y } from '../core/constants.js';
 import { BAMBOO_BIOME } from '../content/blocks.js';
 import { hash2, makeRng } from '../core/rng.js';
+import { BEACH, layOceans, planOceans } from './ocean.js';
 
 /** Ground at this row or higher up wears snow (not in the desert). */
 export const SNOW_LINE = 22;
@@ -64,8 +65,18 @@ function bambooRegions(world, rng) {
   return out;
 }
 
+/** Marks the columns of every sea and its beaches. */
+function seaColumns(world, oceans) {
+  const { w } = world;
+  const out = new Uint8Array(w);
+  for (const o of oceans) {
+    for (let d = -o.half - BEACH; d <= o.half + BEACH; d++) out[(o.x + d + w) % w] = 1;
+  }
+  return out;
+}
+
 /** 0 forest, 1 desert, 2 snow, 3 plains, 4 meadow, 5 autumn forest, 6 bamboo forest. */
-function paintBiomes(world, regions) {
+function paintBiomes(world, regions, sea) {
   const { w, biome, seed } = world;
   const heat = loopNoise(w, 170, seed + 99);
   const kind = loopNoise(w, 105, seed + 131);
@@ -76,7 +87,8 @@ function paintBiomes(world, regions) {
     let b = t < 0.24 ? 1 : t > 0.76 ? 2
       : v < 0.28 ? 5 : v < 0.48 ? 0 : v < 0.64 ? 3 : v < 0.78 ? 4 : 0;
     if ((b === 1 || b === 2) && gap(w, x, w >> 1) < 60) b = 0;
-    biome[x] = b;
+    // Sea and sand are under open plains weather: no snow, no cactus.
+    biome[x] = sea[x] ? 3 : b;
   }
   for (const r of regions) {
     for (let d = -r.half; d <= r.half; d++) biome[(r.x + d + w) % w] = BAMBOO_BIOME;
@@ -84,20 +96,32 @@ function paintBiomes(world, regions) {
 }
 
 /** Mountains and deep valleys: a few places, well away from the start. */
-function features(world, rng, regions) {
+function features(world, rng, regions, oceans) {
   const { w } = world;
   const spawn = w >> 1;
   const out = [];
+  const fits = (f) => gap(w, f.x, spawn) >= 190 + f.half
+    && !out.some(o => gap(w, o.x, f.x) < o.half + f.half + 20)
+    && !regions.some(r => gap(w, r.x, f.x) < r.half + f.half)
+    && !oceans.some(o => gap(w, o.x, f.x) < o.half + BEACH + f.half);
   const add = (count, make) => {
+    const had = out.length;
     for (let n = 0; n < count; n++) {
       for (let tries = 0; tries < 40; tries++) {
         const f = make();
         f.x = Math.floor(((n + rng()) * w) / count) % w;
-        if (gap(w, f.x, spawn) < 190 + f.half) continue;
-        if (out.some(o => gap(w, o.x, f.x) < o.half + f.half + 20)) continue;
-        if (regions.some(r => gap(w, r.x, f.x) < r.half + f.half)) continue;
+        if (!fits(f)) continue;
         out.push(f);
         break;
+      }
+    }
+    // A sea takes much of a small world: still one of each.
+    if (out.length === had) {
+      const f = make();
+      const from = Math.floor(rng() * w);
+      for (let i = 0; i < w; i++) {
+        f.x = (from + i) % w;
+        if (fits(f)) { out.push(f); break; }
       }
     }
   };
@@ -205,7 +229,7 @@ function lake(world, water, taken, c, half, deep) {
   return { x: c, half, top, deep };
 }
 
-function placeLakes(world, list, rng, regions) {
+function placeLakes(world, list, rng, regions, sea) {
   const { w, surface, biome } = world;
   const water = new Int16Array(w);
   const taken = new Uint8Array(w);
@@ -215,6 +239,8 @@ function placeLakes(world, list, rng, regions) {
     if (l) lakes.push(l);
     return l;
   };
+  // Lakes keep off the seas and their beaches.
+  for (let x = 0; x < w; x++) if (sea[x]) taken[x] = 1;
   // No water on a clearing; a few small ponds in the hills round it.
   for (const r of regions) for (let d = -r.room; d <= r.room; d++) taken[(r.flat + d + w) % w] = 1;
   for (const r of regions) {
@@ -237,7 +263,7 @@ function placeLakes(world, list, rng, regions) {
     let best = x0 + from;
     for (let i = 0; i < stretch; i++) {
       const x = x0 + ((from + i) % stretch);
-      if (surface[x] > surface[best]) best = x;
+      if (!sea[x % w] && (sea[best % w] || surface[x] > surface[best])) best = x;
     }
     // Deserts keep their water for the odd oasis.
     if (biome[best % w] === 1 && rng() < 0.4) continue;
@@ -251,13 +277,19 @@ function placeLakes(world, list, rng, regions) {
 
 /**
  * Lay out the land. Returns what later steps need to know:
- * water[x] is the top row of the water in column x, or 0.
+ * water[x] is the top row of the water in column x, or 0. The seas are placed
+ * first, so that everything else keeps off them.
  */
 export function planLand(world) {
   const rng = makeRng((world.seed ^ 0x1a4d5eed) >>> 0);
   const regions = bambooRegions(world, rng);
-  paintBiomes(world, regions);
-  const list = features(world, rng, regions);
+  const oceans = planOceans(world.w, makeRng((world.seed ^ 0x3b1d9a47) >>> 0),
+    (x) => regions.some(r => gap(world.w, r.x, x) <= r.half));
+  const sea = seaColumns(world, oceans);
+  paintBiomes(world, regions, sea);
+  const list = features(world, rng, regions, oceans);
   shapeGround(world, list, regions);
-  return { ...placeLakes(world, list, rng, regions), features: list, regions, mouths: [], caverns: [], pools: [] };
+  const { water, lakes } = placeLakes(world, list, rng, regions, sea);
+  layOceans(world, oceans, water);
+  return { water, lakes, oceans, features: list, regions, mouths: [], caverns: [], pools: [] };
 }

@@ -88,6 +88,7 @@ const ASSETS = [
   './js/world/treasure.js',
   './js/world/villages.js',
   './js/world/land.js',
+  './js/world/ocean.js',
   './js/entities/redpandaDraw.js',
   './js/entities/redpandaArt.js',
   './js/entities/redpandaPlain.js',

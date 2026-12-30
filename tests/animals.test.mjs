@@ -197,7 +197,7 @@ for (const seed of [1, 123, 777, 4242, 99999]) {
   const world = W.generateWorld(seed);
   world.meta = world.meta || { clock: 0 };
   const ents = E.makeEntityState();
-  let x = 200;
+  let x = 500;
   while (!A.grassSpot(world, x)) x++;
   const p = player(x + 0.5);
   p.y = A.grassSpot(world, x).y;
