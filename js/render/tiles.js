@@ -780,6 +780,13 @@ export function releaseIdlePatches(now) {
       map.delete(id);
     }
   }
+  for (const [key, canvas] of leafCache) {
+    if (now - leafUsed.get(key) < LEAF_IDLE_MS) continue;
+    for (const level of mips.get(canvas) || [canvas]) level.width = 0;
+    mips.delete(canvas);
+    leafCache.delete(key);
+    leafUsed.delete(key);
+  }
 }
 
 /**
@@ -1160,6 +1167,10 @@ function mossFringe(c, rng, x0, x1) {
 /** Leaf pieces overhang their tile by this fraction on every side. */
 export const LEAF_PAD = 0.32;
 const leafCache = new Map();
+/** When each piece was last asked for. Trees left behind give their memory back. */
+const leafUsed = new Map();
+const LEAF_IDLE_MS = 8000;
+export const leafPiecesKept = () => leafCache.size;
 
 /** Backing, clump, its sunny side, two loose-leaf greens and the dark underside. */
 const LEAF_COLORS = {
@@ -1201,6 +1212,7 @@ export function getLeafPiece(layer, mask, variant, id = BLOCK.LEAVES) {
   const key = layer + ':' + mask + ':' + variant + ':' + id;
   const [back, body, sunny, pale, mid, deep] = LEAF_COLORS[id];
   const [long, wide] = LEAF_SHAPE[id] || [1, 0.95];
+  leafUsed.set(key, patchSweep);
   let cv = leafCache.get(key);
   if (cv) return cv;
   const pad = P * LEAF_PAD;

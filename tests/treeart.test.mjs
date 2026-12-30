@@ -291,6 +291,24 @@ try {
       const n = differ(c, full(world, 104 + step));
       ok(n >= 0 && n <= FEW, `walking ${step} tiles keeps trees at the edge whole (${n})`);
     }
+    {
+      // Leaves behind him give their canvas back, and come back the same.
+      const T = await import('/js/render/tiles.js');
+      const dots = (cv) => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.join();
+      const at = performance.now() + 1e6;
+      T.releaseIdlePatches(at);
+      const gone = T.getLeafPiece(1, 3, 2);
+      const kept = T.getLeafPiece(0, 5, 1);
+      const small = T.mipFor(gone, 20).img;
+      const was = dots(gone);
+      T.releaseIdlePatches(at + 5000);
+      T.getLeafPiece(0, 5, 1);
+      T.releaseIdlePatches(at + 9000);
+      ok(T.leafPiecesKept() === 1 && T.getLeafPiece(0, 5, 1) === kept && kept.width > 0, 'leaves still being drawn are kept');
+      ok(gone.width === 0 && small.width === 0, 'leaves not drawn for a while give their memory back');
+      const again = T.getLeafPiece(1, 3, 2);
+      ok(again !== gone && dots(again) === was, 'and are painted just the same when next seen');
+    }
     return out;
   }, setup.toString());
   console.log('\nThe pictures');
