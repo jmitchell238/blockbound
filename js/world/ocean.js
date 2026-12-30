@@ -242,8 +242,20 @@ export function furnishOceans(world) {
   }
 }
 
-/** Is column x within a sea's water or its islands, or `pad` columns of them? */
+/**
+ * Is column x within a sea's water or its islands, or `pad` columns of them?
+ * A world opened from a save has no plan of its land, only `meta.seas`. Asked
+ * for every cell that is lit, so it makes nothing.
+ */
 export function inOcean(world, x, pad = 0) {
   const list = world.land && world.land.oceans;
-  return !!list && list.some(o => gap(world.w, o.x, Math.floor(x)) <= o.half + pad);
+  if (list) {
+    for (let i = 0; i < list.length; i++) if (gap(world.w, list[i].x, Math.floor(x)) <= list[i].half + pad) return true;
+    return false;
+  }
+  const seas = world.meta && world.meta.seas;
+  if (seas) {
+    for (let i = 0; i < seas.length; i++) if (gap(world.w, seas[i][0], Math.floor(x)) <= seas[i][1] + pad) return true;
+  }
+  return false;
 }

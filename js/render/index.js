@@ -68,6 +68,7 @@ import { shieldCount } from '../interact/wear.js';
 import { SX, SY } from './scale.js';
 import { WINDOWS, windowFailed, openWindow, safely } from '../core/safety.js';
 import { cropFor, makeRegionWatch, scrollRegions, warmCells } from './perf.js';
+import { waterCells, inSeaWater, SEA_SHADE } from './waterCells.js';
 import { drawPortalIcon, drawPortalSwirl, drawPortalGlow, drawTravelSwirl } from './portalArt.js';
 import { drawPortalPanel } from './portalMenu.js';
 import { drawForestStone, drawStoneBeam } from './stoneArt.js';
@@ -81,7 +82,7 @@ import { isWholePortal } from '../interact/portals.js';
 import { MINI_KINDS, minimapPlaces, minimapMarks, ARROW, TAG_R } from './minimapMarks.js';
 import {
   getPatch, getWallPatch, patchCell, neighbourMask, mipFor, mod, blendRank, getEdgeTile, edgeTilesMade,
-  getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS,
+  getFringe, FRINGE_PAD, FRINGE_H, getLeafPiece, getLeafKnot, LEAF_PAD, getWaterStrip, WATER_DEPTHS, DEEP_WATER,
   getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
   N, E, S, WEST,
 } from './tiles.js';
@@ -267,6 +268,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
             + sampleLight(world, lx + 0.8, ty + 0.8)
           ) * 0.25;
         } catch (_) {}
+        if (lvl < SEA_SHADE && inSeaWater(world, (x, y) => getTile(world, wrapX(x), y), lx, ty)) lvl = SEA_SHADE;
         const fl = emitterFlickerAt(lx + 0.5, ty + 0.5, emitters, now);
         if (lvl > 2) lvl = Math.min(15, lvl * (0.92 + 0.1 * fl));
         let dayMul = lightToBrightness(lvl, { ambient: 0.08 });
@@ -766,11 +768,12 @@ function staticLayer(world, cam, ts, DW, DH, get) {
       tiles: makeRegionWatch(isFlow), walls: makeRegionWatch(), lit: makeRegionWatch(),
       tileRev: 0, lightRev: 0, cropY: 0,
     };
+    _static.get = (x, y) => getTile(_static.world, wrapX(x), y);
     _static.sheltered = (wx, ty) => {
       const key = ty * 65536 + wx;
       let v = _static.shelter.get(key);
       if (v === undefined) {
-        v = isShelteredAir(_static.world, wx, ty);
+        v = isShelteredAir(_static.world, wx, ty) && !inSeaWater(_static.world, _static.get, wx, ty);
         _static.shelter.set(key, v);
       }
       return v;
@@ -835,6 +838,8 @@ function staticLayer(world, cam, ts, DW, DH, get) {
   if (seen.tiles && c.tiles.soft && !seen.walls) {
     const [i0, j0, i1, j1] = c.tiles.box;
     flow = [seen.x0 + i0 - 2, j0 - 2, seen.x0 + i1 + 3, j1 + 3];
+    // Water that comes or goes under a deck changes what counts as shelter.
+    for (const key of c.shelter.keys()) if (Math.floor(key / 65536) >= flow[1] && Math.floor(key / 65536) < flow[3]) c.shelter.delete(key);
   } else if (seen.tiles || seen.walls) {
     c.tileRev++;
     c.shelter.clear();
@@ -962,7 +967,11 @@ export function paintStaticLayer(c, world, get, from, flow) {
   tctx.imageSmoothingQuality = 'low';
   c.tilePx = tilePx;
 
-  c.water = vis.filter(t => isWetId(t.id));
+  const changed = markWater(vis, get, ox, oy, cols, rows, c.flooded);
+  c.flooded = changed.flooded;
+  // A block the water has reached, or left, has its still picture painted again.
+  if (regions) regions.push(...changed.cells);
+  c.water = vis.filter(t => t.water);
   c.leaves = vis.filter(t => isLeaves(t.id));
   // What the swaying leaves can reach is drawn live, over them; the rest is baked in.
   c.decor = vis.filter(t => isGlass(t.id) || oakOf(t.id) === BLOCK.LADDER || isDecor(t.id) || !!(BLOCK_META[t.id] && BLOCK_META[t.id].shape));
@@ -1010,7 +1019,8 @@ function plantTreeArt(c, world, get, X, Y, x0, y0, cols, rows) {
 function paintCells(c, world, get, vis, leaves) {
   const { sheltered, tilePx } = c;
   const tctx = c.cctx;
-  drawCaveWalls(tctx, world, vis.filter(t => !isWetId(t.id)), sheltered, get, tilePx);
+  // Rock behind water, and behind what stands in it, is painted under the water.
+  drawCaveWalls(tctx, world, vis.filter(t => !isWetId(t.id) && !(t.water && t.water.flooded)), sheltered, get, tilePx);
 
   // —— Terrain ——
   for (const t of vis) {
@@ -1089,11 +1099,12 @@ export function paintStill(ctx, world, box, tilePx) {
       vis.push({ tx, ty, wx: wrapX(tx), id: get(tx, ty), x: at(i), y: at(j), w: at(i + 1) - at(i), h: at(j + 1) - at(j) });
     }
   }
-  const sheltered = (wx, ty) => isShelteredAir(world, wx, ty);
+  const sheltered = (wx, ty) => isShelteredAir(world, wx, ty) && !inSeaWater(world, get, wx, ty);
   const leaves = vis.filter(t => isLeaves(t.id));
   const c = { cctx: ctx, sheltered, tilePx, steps: leafSteps(leaves, get), seams: leafSeams(leaves, get) };
   plantTreeArt(c, world, get, (tx) => at(tx - box.x0), (ty) => at(ty - box.y0), box.x0, box.y0, box.w, box.h);
-  const water = vis.filter(t => isWetId(t.id));
+  markWater(vis, get, box.x0, box.y0, box.w, box.h);
+  const water = vis.filter(t => t.water);
   if (water.length) {
     drawCaveWalls(ctx, world, water, sheltered, get, tilePx);
     drawWaterTiles(ctx, water, get, 0);
@@ -1241,18 +1252,42 @@ function drawFenceFoot(ctx, sx, sy, ts, id, drop, light) {
   ctx.restore();
 }
 
+/** A block that fills its cell, so no water is ever seen behind it. */
+const fillsCell = (id) => isTerrainBlock(id) && !isLog(id) && !isShaped(id);
+
+/**
+ * Give each cell of a box its water (`t.water`). Returns the blocks standing in
+ * water, and the cells that have joined or left them since `had`.
+ */
+function markWater(vis, get, x0, y0, cols, rows, had) {
+  const wet = vis.some(t => isWetId(t.id)) ? waterCells(get, x0, y0, x0 + cols, y0 + rows, fillsCell, WATER_DEPTHS) : null;
+  const flooded = new Set();
+  const cells = [];
+  for (const t of vis) {
+    const key = t.tx + ',' + t.ty;
+    t.water = (wet && wet.get(key)) || null;
+    const now = !!t.water && t.water.flooded;
+    if (now) flooded.add(key);
+    if (had && now !== had.has(key)) cells.push([t.tx, t.ty, t.tx + 1, t.ty + 1]);
+  }
+  return { flooded, cells };
+}
+
 function drawWaterTiles(tctx, vis, get, now) {
   let strip = null;
   for (const t of vis) {
-    if (!isWetId(t.id)) continue;
+    if (!t.water) continue;
     const { tx, ty, x, y, w, h } = t;
+    const { depth, surface } = t.water;
     strip = strip || getWaterStrip();
-    let depth = 0;
-    while (depth < WATER_DEPTHS - 1 && isWetId(get(tx, ty - depth - 1))) depth++;
-    const above = get(tx, ty - 1);
-    const surface = !isWetId(above) && !isTerrainBlock(above);
     if (!surface) {
-      tctx.drawImage(strip, 0, depth * 32 + 0.5, 4, 31, x, y, w, h);
+      // Past the strip the water is one even blue: its last slice over again
+      // would draw a stripe on every row.
+      if (depth < WATER_DEPTHS) tctx.drawImage(strip, 0, depth * 32 + 0.5, 4, 31, x, y, w, h);
+      else {
+        tctx.fillStyle = DEEP_WATER;
+        tctx.fillRect(x, y, w, h);
+      }
       continue;
     }
     // The wave is a function of world position, so it runs on unbroken.
@@ -1607,6 +1642,7 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
     let inside = false;
     let cave = false;
     let roomHere = 0;
+    let sea = false;
     for (let j = 0; j < bh; j++) {
       const t = j * bw + i;
       const fy = oty + (j + 0.5) / RES;
@@ -1616,6 +1652,7 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
         asked = tileY;
         // The rock below the world is solid ground: light dies away into it.
         inside = tileY < WORLD_H && sheltered(wx, tileY);
+        sea = !inside && tileY < WORLD_H && inSeaWater(world, (x, y) => getTile(world, wrapX(x), y), wx, tileY);
         const at = getTile(world, wx, tileY);
         cave = inside && !isTerrainBlock(at) && !isCube(at);
         // A house, not a cave: at night only its own lamps light it.
@@ -1632,6 +1669,8 @@ function lightBase(world, otx, oty, tw, th, sheltered) {
       // Solid ground fades by depth under the surface, not column by column,
       // which left dark blotches. This only ever brightens.
       if (!cave) v = Math.max(v, Math.min(12, 12 - (fy - surf - 2) * 2));
+      // In the sunken ship it is dim, never black.
+      if (sea && v < SEA_SHADE) v = SEA_SHADE;
       kind[t] = cave ? L_CAVE : inside ? L_INSIDE : L_OUTSIDE;
       lvl[t] = v;
       // Daylight reaches a few tiles into the ground and then lets go.

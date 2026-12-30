@@ -475,6 +475,13 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
     else if (liquid(feet) && !p.onGround) p.swimming = feet === BLOCK.LAVA ? 2 : 1;
   }
 
+  // Water two or more deep breaks a fall. A one-deep puddle does not.
+  if (!p.inBoat && deepAt(world, p.x, p.y)) {
+    p.fallDist = 0;
+    p.fallVy = 0;
+    p.airY = null;
+  }
+
   if (p.inBoat) {
     // Fast horizontal on water
     const targetBoat = ix * (MOVE_SPEED * 1.35) / TILE;
@@ -576,6 +583,14 @@ export function updatePlayer(p, world, input, dt, tool = 'hand') {
     p.anim += dt * 2;
   }
   return result;
+}
+
+/** Is he in water two or more deep, or floating on top of it? */
+function deepAt(world, x, y) {
+  const wet = (row) => getTile(world, Math.floor(x), row) === BLOCK.WATER;
+  const feet = Math.floor(y - 0.05);
+  const under = Math.floor(y + 0.05);
+  return (wet(feet) && (wet(feet - 1) || wet(feet + 1))) || (wet(under) && wet(under + 1));
 }
 
 /**

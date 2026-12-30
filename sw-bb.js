@@ -4,7 +4,7 @@
 // The game is always served from the saved copy of one release, so it opens with
 // no connection or a weak one and never mixes releases. A new release is a new
 // worker: it saves the whole release first and only then may take over.
-const CACHE = 'blockden-1.9.186';
+const CACHE = 'blockden-1.9.187';
 
 const ASSETS = [
   './',
@@ -181,6 +181,7 @@ const ASSETS = [
   './js/render/logo.js',
   './js/render/scale.js',
   './js/render/perf.js',
+  './js/render/waterCells.js',
   './js/render/tiles.js',
   './js/render/treeLimbs.js',
   './js/render/sky.js',

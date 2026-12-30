@@ -405,6 +405,8 @@ function* buildWorld(world, additions) {
   const rng = makeRng(seed);
   world.land = planLand(world);
   world.meta.land = 2;
+  // The plan of the land is not saved, so where the seas are is.
+  if (world.land.oceans.length) world.meta.seas = world.land.oceans.map(o => [o.x, o.half]);
   // Explored ground is recorded from its first day; see additions.js.
   world.meta.tracked = 1;
   yield 0.08;

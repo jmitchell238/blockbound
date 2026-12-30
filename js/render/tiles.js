@@ -1312,6 +1312,7 @@ export function getLeafKnot(layer, id = BLOCK.LEAVES) {
 // ─── Water, glass, shadows ──────────────────────────────────────────────────
 
 export const WATER_DEPTHS = 6;
+export const DEEP_WATER = 'rgb(30,92,160)';
 let _water = null;
 
 /** One tall gradient: slicing it by depth keeps deep water seamless. */
@@ -1322,7 +1323,9 @@ export function getWaterStrip() {
   const g = c.createLinearGradient(0, 0, 0, _water.height);
   g.addColorStop(0, 'rgba(108,198,242,0.84)');
   g.addColorStop(0.3, 'rgba(58,155,224,0.9)');
-  g.addColorStop(1, 'rgba(30,92,160,0.96)');
+  // Solid by the bottom, so no star or moon shows through deep water.
+  g.addColorStop(0.66, 'rgb(44,121,192)');
+  g.addColorStop(1, DEEP_WATER);
   c.fillStyle = g;
   c.fillRect(0, 0, 4, _water.height);
   return _water;

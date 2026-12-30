@@ -125,13 +125,25 @@ for (const [width, seed] of WORLDS) {
   ok(!leaks, tag + `no water with air beside or under it (${leaks})`);
 
   const zone = (x) => O.inOcean(world, x, O.BEACH);
+  const inShip = (x, y) => land.oceans.some(({ wreck: s }) => s && wrap(w, x - s.x) < s.wide && y <= s.y && y > s.y - s.high);
+  // The sea's own chests: in the ship, or lying on the bed.
+  const sunk = Object.keys(meta.chests).filter((k) => {
+    const [x, y] = k.split(',').map(Number);
+    return O.inOcean(world, x) && (inShip(x, y) || y === surface[x]);
+  });
+  const own = land.oceans.length * (1 + (w < 2048 ? 1 : 3));
+  ok(sunk.length === own, tag + `${sunk.length} of ${own} chests under the sea`);
   let hollow = 0;
   let grown = 0;
   let wetSea = 0;
   for (let x = 0; x < w; x++) {
     if (!zone(x)) continue;
     for (let d = 1; d <= 10; d++) if (!BLOCK_META[tiles[x + (surface[x] + d) * w]].solid) hollow++;
-    for (let y = 0; y <= surface[x]; y++) if (isLog(tiles[x + y * w]) || tiles[x + y * w] === BLOCK.CACTUS) grown++;
+    for (let y = 0; y <= surface[x]; y++) {
+      // The sunken ship's timber, and the tree in the middle of an island, belong there.
+      if (inShip(x, y) || land.oceans.some(o => o.islands.some(i => gap(w, x, i.x) <= 2))) continue;
+      if (isLog(tiles[x + y * w]) || tiles[x + y * w] === BLOCK.CACTUS) grown++;
+    }
     for (let y = 0; y < C.WORLD_H; y++) if (tiles[x + y * w] === BLOCK.WATER && y <= surface[x]) wetSea++;
   }
   ok(!hollow, tag + `solid ground for ten rows under the bed and beaches (${hollow})`);
@@ -156,6 +168,7 @@ for (const [width, seed] of WORLDS) {
     ...land.pools.filter(p => hits(p.x, p.half)).map(p => 'pool ' + p.x),
     ...land.mouths.filter(m => hits(m.x + m.dir * 36, 36)).map(m => 'mouth ' + m.x),
     ...Object.keys(meta.chests).filter((k) => {
+      if (sunk.includes(k)) return false;
       const [x, y] = k.split(',').map(Number);
       return [-1, 0, 1].some(d => tiles[wrap(w, x + d) + y * w] === BLOCK.WATER) || tiles[x + (y - 1) * w] === BLOCK.WATER;
     }).map(k => 'wet chest ' + k),
@@ -164,6 +177,46 @@ for (const [width, seed] of WORLDS) {
   ok(land.mouths.length >= 3 && land.caverns.length >= 2 && land.pools.length >= 1,
     tag + `${land.mouths.length} mouths, ${land.caverns.length} caverns, ${land.pools.length} pools`);
   ok(!biome.some((b, x) => b === BAMBOO_BIOME && zone(x)), tag + 'no Bamboo Forest in a sea');
+}
+
+console.log('saved and opened again');
+{
+  const { serializeMeta, deserializeMeta } = await load('js/interact/meta.js');
+  const { inSeaWater } = await load('js/render/waterCells.js');
+  const B = await load('js/save/backup.js');
+  const asked = (world) => {
+    const out = [];
+    const get = (x, y) => W.getTile(world, W.wrapX(x), y);
+    for (let x = 0; x < world.w; x++) {
+      for (const pad of [0, 1, O.BEACH]) out.push(O.inOcean(world, x, pad));
+      for (let y = O.SEA_TOP - 1; y <= world.surface[x] + 1; y++) out.push(inSeaWater(world, get, x, y));
+    }
+    return out.join();
+  };
+  for (const [w, seed] of [[1024, 9001], [4096, 42], [8192, 3]]) {
+    const made = make(w, seed);
+    const want = asked(made);
+    const text = JSON.stringify(W.serializeWorld(made));
+    const back = W.deserializeWorld(JSON.parse(text));
+    ok(!back.land && asked(back) === want && want.includes('true'), `${w}/${seed}: every column answers as before`);
+    ok(back.light.every((v, i) => v === made.light[i]), `${w}/${seed}: and is lit as before`);
+    // Through a backup file's check and opening.
+    const kept = B.checkSave(JSON.stringify({ world: JSON.parse(text), timeOfDay: 0.5 }));
+    B.proveOpens(kept.data);
+    ok(JSON.stringify(kept.data.world.meta.seas) === JSON.stringify(made.meta.seas), `${w}/${seed}: a backup keeps them`);
+  }
+  S.applyWorldSize(1024);
+  const old = JSON.parse(JSON.stringify(W.serializeWorld(W.generateWorld(9001))));
+  delete old.meta.seas;
+  const opened = W.deserializeWorld(old);
+  let any = false;
+  for (let x = 0; x < opened.w; x++) if (O.inOcean(opened, x, O.BEACH)) any = true;
+  ok(opened && !any && W.serializeWorld(opened).meta.seas === undefined, 'a save without them loads, has no sea, and gains none');
+  for (const odd of ['sea', 7, {}, [], [[1]], [[-1, 5]], [[5, 0]], [[5, 1e9]], [['5', '80']], [null], [[1.5, 80]]]) {
+    const meta = deserializeMeta({ seas: odd });
+    if (meta.seas !== undefined || serializeMeta(meta).seas !== undefined) ok(false, 'ignored: ' + JSON.stringify(odd));
+  }
+  ok(JSON.stringify(deserializeMeta({ seas: [[768, 79], [9, -1]] }).seas) === '[[768,79]]', 'an odd value is ignored, a good one kept');
 }
 
 console.log('same seed, same world');

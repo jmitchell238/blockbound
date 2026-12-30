@@ -145,6 +145,15 @@ function cleanShrines(shrines) {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Where the seas lie, as [middle column, half width], keeping sane numbers. Undefined when none. */
+function cleanSeas(seas) {
+  if (!Array.isArray(seas)) return undefined;
+  const sane = (s) => Array.isArray(s) && s.length === 2 && Number.isInteger(s[0]) && s[0] >= 0 && s[0] < 65536
+    && Number.isInteger(s[1]) && s[1] > 0 && s[1] <= 1000;
+  const out = seas.slice(0, 16).filter(sane).map(s => [s[0], s[1]]);
+  return out.length ? out : undefined;
+}
+
 export function serializeMeta(meta) {
   return {
     openDoors: Object.assign({}, meta.openDoors),
@@ -185,6 +194,8 @@ export function serializeMeta(meta) {
     tracked: meta.tracked ? 1 : undefined,
     added: meta.added && Object.keys(meta.added).length ? { ...meta.added } : undefined,
     shrines: cleanShrines(meta.shrines),
+    // Only a world made with seas has these.
+    seas: cleanSeas(meta.seas),
   };
 }
 
@@ -223,5 +234,7 @@ export function deserializeMeta(data) {
   if (data.added) meta.added = { ...data.added };
   const shrines = cleanShrines(data.shrines);
   if (shrines) meta.shrines = shrines;
+  const seas = cleanSeas(data.seas);
+  if (seas) meta.seas = seas;
   return meta;
 }

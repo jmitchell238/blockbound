@@ -7,7 +7,7 @@
 import { SX, SY } from './scale.js';
 import { W, H, TILE, WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
-import { BLOCK_META } from '../content/blocks.js';
+import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { getTile } from '../world/index.js';
 import { seededRng, makeCanvas, mod } from './tiles.js';
 
@@ -578,7 +578,8 @@ export function drawParallax(ctx, camX, day, opts) {
  */
 /**
  * Row where rain stops in each column on screen: the first solid thing down
- * from the sky, so it never falls through a roof.
+ * from the sky, or the first water, so it never falls through a roof or under
+ * the surface.
  */
 export function rainStops(world, cam, ts, x0, cols) {
   const out = new Int16Array(cols);
@@ -586,8 +587,11 @@ export function rainStops(world, cam, ts, x0, cols) {
   for (let i = 0; i < cols; i++) {
     let y = 0;
     while (y < bottom) {
-      const m = BLOCK_META[getTile(world, x0 + i, y)];
-      if (m && m.solid && !m.thin) break;
+      const id = getTile(world, x0 + i, y);
+      const m = BLOCK_META[id];
+      if (id === BLOCK.WATER || (m && m.solid && !m.thin)) break;
+      // What stands half in water has the surface beside it.
+      if (id !== BLOCK.AIR && (getTile(world, x0 + i - 1, y) === BLOCK.WATER || getTile(world, x0 + i + 1, y) === BLOCK.WATER)) break;
       y++;
     }
     out[i] = y;

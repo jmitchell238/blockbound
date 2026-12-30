@@ -27,6 +27,7 @@ const T = await load('js/world/treasure.js');
 // Every chest here should be treasure: a village's own chest is not (villages.test.mjs).
 (await load('js/world/villages.js')).villageSwitch.on = false;
 const M = await load('js/interact/meta.js');
+const { inOcean } = await load('js/world/ocean.js');
 const H = await load('js/interact/hearts.js');
 const I = await load('js/inventory/inventory.js');
 const Ops = await load('js/interact/bagOps.js');
@@ -80,12 +81,23 @@ await section('Worlds: treasure only fills empty cave cells', () => {
     let crystals = 0;
     const bad = [];
     const plain = tiles.slice();
+    // A sea's own chests (its ship's and the loose ones) lie in water, above the bed.
+    const sunk = [];
+    const filled = (key) => {
+      const slots = meta.chests[key];
+      return !!meta.treasure[key] && !!slots && slots.length === 16 && slots.some(Boolean) && slots.filter(Boolean).every(holds);
+    };
     for (let i = 0; i < tiles.length; i++) {
       const id = tiles[i];
       if (id !== BLOCK.CHEST && id !== BLOCK.HEART_CRYSTAL) continue;
-      plain[i] = BLOCK.AIR;
       const x = i % w;
       const y = Math.floor(i / w);
+      if (id === BLOCK.CHEST && y <= surface[x] && inOcean(world, x)) {
+        sunk.push(x + ',' + y);
+        if (!filled(x + ',' + y)) bad.push(`${x},${y} contents`);
+        continue;
+      }
+      plain[i] = BLOCK.AIR;
       const under = BLOCK_META[tiles[i + w]];
       const why = [];
       if (!under.solid || under.gravity || under.walkThrough) why.push('floating');
@@ -96,9 +108,7 @@ await section('Worlds: treasure only fills empty cave cells', () => {
       if ([i - 1, i + 1, i - w].some(j => tiles[j] === BLOCK.WATER || tiles[j] === BLOCK.LAVA)) why.push('wet');
       if (id === BLOCK.CHEST) {
         chests++;
-        const slots = meta.chests[x + ',' + y];
-        if (!meta.treasure[x + ',' + y] || !slots || slots.length !== 16 || !slots.some(Boolean)
-            || !slots.filter(Boolean).every(holds)) why.push('contents');
+        if (!filled(x + ',' + y)) why.push('contents');
       } else crystals++;
       if (why.length) bad.push(`${x},${y} ${why}`);
     }
@@ -109,11 +119,14 @@ await section('Worlds: treasure only fills empty cave cells', () => {
       || (plain[i] === BLOCK.AIR && (t === BLOCK.CHEST || t === BLOCK.HEART_CRYSTAL))),
     `${width} seed ${seed}: only empty cells change`);
     ok(again.tiles.every((t, i) => t === tiles[i])
-      && JSON.stringify(again.meta.chests) === JSON.stringify(meta.chests), 'and it lands in the same places');
+      && JSON.stringify(again.meta.chests)
+        === JSON.stringify(Object.fromEntries(Object.entries(meta.chests).filter(([k]) => !sunk.includes(k)))), 'and it lands in the same places');
     ok(!bad.length, `all on a cave floor, dry, reachable, filled ${bad.slice(0, 3).join('; ')}`);
     ok(chests >= T.chestTarget(w) * 0.9 && chests <= T.chestTarget(w) && crystals >= 6
-      && crystals <= T.crystalTarget(w) && crystals < chests && Object.keys(meta.treasure).length === chests,
+      && crystals <= T.crystalTarget(w) && crystals < chests && Object.keys(meta.treasure).length === chests + sunk.length,
     `${chests} chests (aim ${T.chestTarget(w)}), ${crystals} crystals (aim ${T.crystalTarget(w)})`);
+    const own = world.land.oceans.length * (1 + (w < 2048 ? 1 : 3));
+    ok(sunk.length === own, `${sunk.length} of ${own} chests under the sea`);
   }
   S.applyWorldSize(1024);
   const a = W.generateWorld(9);
