@@ -33,6 +33,9 @@ export const WATER_STEP = 0.18;
 /** Cells to settle per step, so a big pour can't stall a frame. */
 export const MAX_CELLS_PER_STEP = 400;
 
+/** How far down water is followed to see that it is lying still. */
+const MAX_DEPTH = 16;
+
 export function isLiquid(id) {
   return id === BLOCK.WATER || id === BLOCK.LAVA;
 }
@@ -80,12 +83,47 @@ function clearLevel(world, x, y) {
 
 /** Queue a cell and everything that could be affected by it changing. */
 export function scheduleCell(world, x, y) {
+  queueAround(world, x, y);
+  wakeAcross(world, x, y);
+}
+
+/**
+ * A cell and the four beside it. Enough for a cell that is only asking to be
+ * looked at again, with nothing changed.
+ */
+function queueAround(world, x, y) {
   if (!world._liquidQueue) world._liquidQueue = new Set();
   world._liquidQueue.add(key(x, y));
   world._liquidQueue.add(key(x - 1, y));
   world._liquidQueue.add(key(x + 1, y));
   world._liquidQueue.add(key(x, y - 1));
   world._liquidQueue.add(key(x, y + 1));
+}
+
+/**
+ * Whether water spreads over water depends on cells well away from it: back to
+ * the pond and down to the bottom (see lyingStill). So a change also wakes the
+ * sides of every water column within that reach, at its row and up the column.
+ * Sources are left alone: one woken with air beside it would never sleep again.
+ */
+function wakeAcross(world, x, y) {
+  const at = (cx, cy) => world.tiles[wrapCol(cx) + cy * WORLD_W];
+  const levels = world.meta && world.meta.liquid;
+  for (let nx = x - MAX_LEVEL; nx <= x + MAX_LEVEL; nx++) {
+    for (let r = y; r >= 0 && r >= y - MAX_DEPTH; r--) {
+      if (at(nx, r) !== BLOCK.WATER) {
+        // The changed row itself may be a gap; the column above still counts.
+        if (r === y) continue;
+        break;
+      }
+      for (const side of [nx - 1, nx + 1]) {
+        const id = at(side, r);
+        if (id === BLOCK.AIR || (id === BLOCK.WATER && levels && levels[key(side, r)] !== undefined)) {
+          world._liquidQueue.add(key(side, r));
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -127,7 +165,7 @@ function stepCell(world, x, y, api, tick) {
       return true;
     }
     if (feedLava > 0) {
-      if (tick % LAVA_SLOW !== 0) { scheduleCell(world, x, y); return false; }
+      if (tick % LAVA_SLOW !== 0) { queueAround(world, x, y); return false; }
       setTile(world, x, y, BLOCK.LAVA);
       setLevel(world, x, y, feedLava);
       scheduleCell(world, x, y);
@@ -137,7 +175,7 @@ function stepCell(world, x, y, api, tick) {
   }
 
   if (here === BLOCK.LAVA && tick % LAVA_SLOW !== 0) {
-    scheduleCell(world, x, y);
+    queueAround(world, x, y);
     return false;
   }
 
@@ -146,7 +184,7 @@ function stepCell(world, x, y, api, tick) {
     if (canHold(getTile(world, x, y + 1))
       || canHold(getTile(world, x - 1, y))
       || canHold(getTile(world, x + 1, y))) {
-      scheduleCell(world, x, y);
+      queueAround(world, x, y);
     }
     return false;
   }
@@ -201,13 +239,45 @@ function supportFor(world, x, y, api, kind) {
     // itself falling — it does that instead. Testing merely "is the tile below
     // occupied" is not enough: once a shaft fills, every tile in the column has
     // water beneath it, and the top of the column would start spreading
-    // sideways as if it had landed.
+    // sideways as if it had landed. Still water on water is the exception.
     const below = getTile(world, nx, y + 1);
-    if (canHold(below) || isLiquid(below)) continue;
+    if (canHold(below)) continue;
+    if (isLiquid(below)
+      && !(kind === BLOCK.WATER && lyingStill(world, nx, y, x - nx, getTile, MAX_DEPTH))) continue;
     const n = getLevel(world, nx, y, api.getTile);
     if (n - 1 > best) best = n - 1;
   }
   return best;
+}
+
+/**
+ * Is the water at (x, y), which wants to spread towards `dir`, at rest rather
+ * than falling? A falling column also has water under it, so that alone says
+ * nothing. A source on a source is a still pond. Flowing water is still when its
+ * row leads back to a pond and the water under it is still too; asking only for
+ * water behind it would let two falling columns vouch for each other.
+ */
+function lyingStill(world, x, y, dir, getTile, depth) {
+  const below = getTile(world, x, y + 1);
+  if (canHold(below)) return false;
+  if (!isLiquid(below)) return true;
+  if (below !== BLOCK.WATER) return false;
+  if (isSource(world, x, y, getTile)) return isSource(world, x, y + 1, getTile);
+  return depth > 0
+    && leadsToPond(world, x, y, dir, getTile)
+    && lyingStill(world, x, y + 1, dir, getTile, depth - 1);
+}
+
+/** Water all the way back along the row to a source that is not falling. */
+function leadsToPond(world, x, y, dir, getTile) {
+  for (let i = 1; i < MAX_LEVEL; i++) {
+    const bx = x - dir * i;
+    if (getTile(world, bx, y) !== BLOCK.WATER) return false;
+    if (!isSource(world, bx, y, getTile)) continue;
+    const below = getTile(world, bx, y + 1);
+    return !canHold(below) && (!isLiquid(below) || isSource(world, bx, y + 1, getTile));
+  }
+  return false;
 }
 
 /**
