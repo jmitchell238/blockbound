@@ -60,7 +60,7 @@ const where = () => get(() => {
 
 /** Where a finger goes on the picture for the stick and the JUMP pad. */
 const pads = () => get(() => {
-  const { C, hud } = window.__m;
+  const { C } = window.__m;
   return {
     stick: window.__client(70, C.H - 160, false),
     reach: window.__client(70 + 48, C.H - 160, false).x - window.__client(70, C.H - 160, false).x,
