@@ -1,6 +1,6 @@
 # Oceans: design (bb-836)
 
-Approved by James, 2026-12-29. Released in two steps: new worlds, then current worlds.
+Approved by James, 2026-12-29. New worlds only.
 
 **Why:** somewhere big to sail across and dive into. **For:** the kids, on iPads.
 
@@ -17,16 +17,14 @@ Approved by James, 2026-12-29. Released in two steps: new worlds, then current w
 - Solid ground under the bed: no cavern, tunnel or cave mouth under a sea, small caves at least 10 rows down.
 - Water light fades with depth but never under a dim level, so the bed can be seen. (Our call.)
 - No breath limit, no drowning, no sea monsters.
-- Old saves hold every block, so none changes in step one.
+- Old saves hold every block, so none changes.
 
-## Current worlds (step two, its own plan)
-Same shape cut into undiscovered land when the world is opened, once, keeping the margins in
-`js/world/additions.js`, after a copy of the world is kept. Smaller when room is short, down to
-120 across; none when that does not fit. Tried on copies of the kids' own backups first.
+## Current worlds
+Left alone. James decided on 2026-12-29 that seas go in new worlds only.
 
 ## Approaches
-1. **Picked:** one sea shape used two ways: planned with the land in new worlds, cut in to old ones.
-2. Cut it in to both: simpler, but coasts look less natural.
+1. **Picked:** planned with the land, before the hills and lakes.
+2. Cut it in to finished land: simpler, but coasts look less natural.
 3. Make undiscovered land again from the seed: mismatched edges beside what was built.
 
 ## Game rules (GAME_PRINCIPLES.md)
