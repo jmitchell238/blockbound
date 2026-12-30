@@ -3,6 +3,9 @@ import { BLOCK } from '../content/blocks.js';
 import { getTile, wrapDeltaX, wrapX } from '../world/index.js';
 
 export const FISH_CAP = 6;
+/** And more where the water by the player is this deep. */
+export const DEEP_CAP = 14;
+export const DEEP_WATER = 8;
 export const FISH = {
   silver: { len: 0.42, speed: 1.1 },
   orange: { len: 0.46, speed: 0.9 },
@@ -21,6 +24,21 @@ export function fits(world, kind, x, y) {
   const half = FISH[kind].len / 2;
   return deep(world, x, y) && water(world, x - half, y) && water(world, x + half, y)
     && water(world, x, y - 0.2) && water(world, x, y + 0.2);
+}
+
+/** Deep water by the player? A few columns, only as far down as it takes to know. */
+function deepNear(world, player) {
+  const py = Math.floor(player.y);
+  return [0, -6, 6, -12, 12].some((dx) => {
+    const x = Math.floor(player.x) + dx;
+    let y = py - 2;
+    while (y < py + 8 && !water(world, x, y)) y++;
+    if (!water(world, x, y)) return false;
+    let n = 1;
+    for (let d = 1; n < DEEP_WATER && water(world, x, y - d); d++) n++;
+    for (let d = 1; n < DEEP_WATER && water(world, x, y + d); d++) n++;
+    return n >= DEEP_WATER;
+  });
 }
 
 function spawn(ents, world, player, rand) {
@@ -84,7 +102,8 @@ export function updateFish(ents, world, player, dt, rand = Math.random) {
   ents.fishT = (ents.fishT || 0) - dt;
   if (ents.fishT <= 0) {
     ents.fishT = 0.5;
-    if (list.filter(f => !f.egg).length < FISH_CAP) spawn(ents, world, player, rand);
+    const wild = list.filter(f => !f.egg).length;
+    if (wild < FISH_CAP || (wild < DEEP_CAP && deepNear(world, player))) spawn(ents, world, player, rand);
   }
 }
 

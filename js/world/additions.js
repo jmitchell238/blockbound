@@ -27,6 +27,7 @@ import { makeRng } from '../core/rng.js';
 import { CELL, isExplored, unpackExplored } from '../interact/explored.js';
 import { getTile } from './index.js';
 import { isTreeTrunk } from './trees.js';
+import { BEACH, inOcean } from './ocean.js';
 
 const STONE_ART = ['abc', 'def', 'ghi'];
 
@@ -308,6 +309,8 @@ function fits(world, row, x0, y0, keep) {
   for (let dx = -1; dx <= wide; dx++) {
     const x = mod(x0 + dx, w);
     if (onTop && surface[x] !== floorTop) return false;
+    // A new world's seas, beaches and islands stay as they were made.
+    if (inOcean(world, x, BEACH)) return false;
     if (row.biomes && !row.biomes.includes(biome[x])) return false;
     for (let y = y0 - 1; y <= bottom + 1; y++) if (keep[x + y * w]) return false;
   }

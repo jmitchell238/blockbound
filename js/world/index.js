@@ -1,6 +1,6 @@
 import { forgetTrees } from './trees.js';
 import {
-  WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS,
+  WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS, WATER_GLOW,
 } from '../core/constants.js';
 import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
@@ -13,7 +13,7 @@ import { placeTreasure } from './treasure.js';
 import { ADDITIONS, applyAdditions } from './additions.js';
 import { placeVillages } from './villages.js';
 import { planLand, SNOW_LINE, ROCK_LINE } from './land.js';
-import { BEACH, SEA_TOP, inOcean } from './ocean.js';
+import { BEACH, SEA_TOP, furnishOceans, inOcean } from './ocean.js';
 import { carveUnderground } from './underground.js';
 import { plantTrees, plantByStart } from './flora.js';
 
@@ -428,6 +428,7 @@ function* buildWorld(world, additions) {
   placeVillages(world);
   yield 0.87;
   placeTreasure(world);
+  furnishOceans(world);
   if (additions.length) applyAdditions(world, additions, { fresh: true });
   yield 0.9;
   recomputeSkyLight(world);
@@ -550,6 +551,8 @@ export function recomputeSkyLight(world) {
   const clear = new Uint8Array(BLOCK_TABLE_SIZE);
   const dim = new Uint8Array(BLOCK_TABLE_SIZE);
   const emit = new Uint8Array(BLOCK_TABLE_SIZE);
+  const glow = new Uint8Array(BLOCK_TABLE_SIZE);
+  glow[BLOCK.WATER] = WATER_GLOW;
   for (let t = 0; t < BLOCK_TABLE_SIZE; t++) {
     clear[t] = isLightTransparent(t) ? 1 : 0;
     dim[t] = isLeaves(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
@@ -559,7 +562,9 @@ export function recomputeSkyLight(world) {
   for (let y = 0, i = 0; y < WORLD_H; y++) {
     for (let x = 0; x < w; x++, i++) {
       const t = T[i];
-      const s = !clear[t] ? 0 : sky[x] > dim[t] ? sky[x] - dim[t] : 0;
+      let s = !clear[t] ? 0 : sky[x] > dim[t] ? sky[x] - dim[t] : 0;
+      // Water never takes the sky's light under its glow.
+      if (s < glow[t]) s = sky[x] < glow[t] ? sky[x] : glow[t];
       sky[x] = s;
       L[i] = s > emit[t] ? s : emit[t];
     }
@@ -574,7 +579,7 @@ export function fillSkyColumn(world, x) {
     const emit = emitLight(t);
     if (isLightTransparent(t)) {
       if (isLeaves(t)) sky = Math.max(0, sky - 2);
-      else if (t === BLOCK.WATER) sky = Math.max(0, sky - 1);
+      else if (t === BLOCK.WATER) sky = Math.max(sky - 1, Math.min(sky, WATER_GLOW));
       else if (isGlass(t)) sky = Math.max(0, sky - 0);
       L[idx(x, y)] = Math.max(sky, emit);
     } else {

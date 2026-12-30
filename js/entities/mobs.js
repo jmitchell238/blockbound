@@ -377,8 +377,10 @@ export function updateHostiles(ents, world, player, dt, timeOfDay, ui, opts) {
     while (feet < WORLD_H - 1 && !isSolid(world, sx, feet)) feet++;
     // Nothing comes out of thin air in front of a wall someone built.
     const walled = getWall(world, sx, feet - 1) || getWall(world, sx, feet - 2);
+    // Nor out of the water, which a sea or lake bed is under.
+    const wet = getTile(world, sx, feet - 1) === BLOCK.WATER || getTile(world, sx, feet - 2) === BLOCK.WATER;
     // Nor out of the middle of a village.
-    if (!walled && !villageAt(world, sx, 6) && feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
+    if (!walled && !wet && !villageAt(world, sx, 6) && feet < WORLD_H - 2 && Math.abs(feet - player.y) < 10) {
       let kind;
       if (night) {
         const r = Math.random();

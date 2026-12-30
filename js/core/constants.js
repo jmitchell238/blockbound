@@ -45,6 +45,9 @@ export function applyViewport(winW, winH) {
 
 export const WORLD_H = 128;
 
+/** Water under the open sky fades a level a row, but never below this. */
+export const WATER_GLOW = 5;
+
 /** Approximate sea / surface band (from top). */
 export const SURFACE_Y = 36;
 /** Magma starts near the bottom (impassable heat zone). */

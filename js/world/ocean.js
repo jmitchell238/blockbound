@@ -1,8 +1,13 @@
 /**
  * The shape of a sea: where it lies, how its bed falls away and where its
- * islands stand. Pure, so that new land can be planned round it.
+ * islands stand. Pure, so that new land can be planned round it. Once the land
+ * is made, what lies in and on the seas is put in too.
  */
 import { SURFACE_Y } from '../core/constants.js';
+import { BLOCK, isFlora } from '../content/blocks.js';
+import { DEEP, addRare, rollLoot } from '../content/loot.js';
+import { tileKey } from '../content/items.js';
+import { makeRng } from '../core/rng.js';
 
 /** Dry sand on each side, level with the water. */
 export const BEACH = 10;
@@ -127,6 +132,112 @@ export function layOceans(world, oceans, water) {
         if (next === surface[x]) break;
         surface[x] = near = next;
       }
+    }
+  }
+}
+
+/**
+ * The sunken ship from the side, its keel on the bed: the bow broken open on
+ * the left, and the broken mast standing down through the hull.
+ */
+export const WRECK = [
+  '...........L....',
+  '.........==L....',
+  '...........L....',
+  '==.........L..==',
+  '.PPPPPPPPPPLPPPP',
+  '..P........LPPP.',
+  '.........C.LPPP.',
+  '....PPPPPPPLPP..',
+];
+const WRECK_PARTS = { P: BLOCK.PLANKS, L: BLOCK.WOOD, '=': BLOCK.PLATFORM };
+/** Chests lying loose on the bed of each sea (on Tour, one). */
+const LOOSE = { tour: 1, wide: 3 };
+/** A loose chest lies at least this deep, so it has to be dived for. */
+const DIVE = 8;
+
+/** Where the ship fits on the level bed of full depth: its left column, or null. */
+function wreckSpot(world, o, rng) {
+  const { w, surface } = world;
+  const floor = o.top - 1 + o.deep;
+  let best = 0;
+  let end = 0;
+  for (let d = -o.half, run = 0; d <= o.half; d++) {
+    run = surface[wrap(w, o.x + d)] === floor ? run + 1 : 0;
+    if (run > best) { best = run; end = d; }
+  }
+  const spare = best - WRECK[0].length;
+  return spare < 0 ? null : end - best + 1 + Math.floor(rng() * (spare + 1));
+}
+
+/** A small tree in the middle of an island, or flowers where there is no room. */
+function greenIsle(world, x) {
+  const { w, tiles, surface } = world;
+  const base = surface[x];
+  const at = (dx, y) => wrap(w, x + dx) + y * w;
+  const free = (i) => tiles[i] === BLOCK.AIR || isFlora(tiles[i]);
+  const grass = (dx) => tiles[at(dx, surface[wrap(w, x + dx)] + 1)] === BLOCK.GRASS;
+  if (grass(0) && [0, 1, 2, 3, 4].every(up => free(at(0, base - up)))) {
+    for (let up = 0; up < 3; up++) tiles[at(0, base - up)] = BLOCK.WOOD;
+    for (const [up, half] of [[4, 1], [3, 2], [2, 2]]) {
+      for (let dx = -half; dx <= half; dx++) if (tiles[at(dx, base - up)] === BLOCK.AIR) tiles[at(dx, base - up)] = BLOCK.LEAVES;
+    }
+    return;
+  }
+  for (const dx of [-1, 0, 1]) {
+    const i = at(dx, surface[wrap(w, x + dx)]);
+    if (grass(dx) && tiles[i] === BLOCK.AIR) tiles[i] = BLOCK.DAISY;
+  }
+}
+
+/**
+ * Put in each sea's ship and chests, and green its islands. Blocks only take
+ * the place of water, so nothing is left with air in it. Its own random
+ * streams, so the rest of the treasure is unchanged.
+ */
+export function furnishOceans(world) {
+  const { w, tiles, surface, meta } = world;
+  const rng = makeRng((world.seed ^ 0x5ea0c4e5) >>> 0);
+  const rare = makeRng((world.seed ^ 0x44c1a7b3) >>> 0);
+  const chest = (x, y, depth) => {
+    tiles[x + y * w] = BLOCK.CHEST;
+    const key = tileKey(x, y);
+    meta.chests[key] = rollLoot(rng, depth);
+    addRare(rare, meta.chests[key], depth);
+    meta.treasure[key] = 1;
+  };
+  for (const o of (world.land && world.land.oceans) || []) {
+    for (const isle of o.islands) greenIsle(world, isle.x);
+    const left = wreckSpot(world, o, rng);
+    const wide = WRECK[0].length;
+    if (left !== null) {
+      const floor = o.top - 1 + o.deep;
+      const mirror = rng() < 0.5;
+      WRECK.forEach((line, row) => {
+        for (let k = 0; k < wide; k++) {
+          const c = line[mirror ? wide - 1 - k : k];
+          if (c === '.') continue;
+          const x = wrap(w, o.x + left + k);
+          const y = floor - (WRECK.length - 1) + row;
+          if (c === 'C') chest(x, y, DEEP[1]);
+          else tiles[x + y * w] = WRECK_PARTS[c];
+        }
+      });
+      o.wreck = { x: wrap(w, o.x + left), y: floor, wide, high: WRECK.length };
+    }
+    // The open bed, clear of the ship and of the islands.
+    const spots = [];
+    for (let d = -o.half; d <= o.half; d++) {
+      if (surface[wrap(w, o.x + d)] - o.top + 1 < DIVE) continue;
+      if (left !== null && d > left - 10 && d < left + wide + 10) continue;
+      if (o.islands.some(i => Math.abs(d - i.at) <= i.half + 4)) continue;
+      spots.push(wrap(w, o.x + d));
+    }
+    const count = w < 2048 ? LOOSE.tour : LOOSE.wide;
+    for (let n = 0; n < count && spots.length; n++) {
+      // One to each stretch, away from its ends, so that they lie well apart.
+      const x = spots[Math.floor(((n + 0.2 + 0.6 * rng()) * spots.length) / count)];
+      chest(x, surface[x], surface[x] - o.top + 1);
     }
   }
 }

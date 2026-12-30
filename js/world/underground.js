@@ -26,11 +26,12 @@ export function carveUnderground(world) {
   };
 
   // Nothing large is hollowed out under a sea or its beaches.
-  const sea = new Uint8Array(w);
-  for (let x = 0; x < w; x++) if (inOcean(world, x, BEACH)) sea[x] = 1;
+  // Sea columns counted twice round, so that any stretch is asked about at once.
+  const sea = new Int32Array(2 * w + 1);
+  for (let x = 0; x < 2 * w; x++) sea[x + 1] = sea[x] + (inOcean(world, x % w, BEACH) ? 1 : 0);
   const underSea = (x, dir, length) => {
-    for (let k = 0; k <= length; k++) if (sea[wrap(x + dir * k)]) return true;
-    return false;
+    const from = wrap(dir > 0 ? x : x - length);
+    return sea[from + length + 1] > sea[from];
   };
 
   // —— Caverns: a flat floor under a ragged dome ——
