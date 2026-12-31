@@ -1373,6 +1373,10 @@ async function playSelectedWorld() {
     openingWorld = true;
     if (meta.hasData) {
       const ok = loadWorldData(selectedListId);
+      if (save.mustNotOpen) {
+        alert('This world could not be read, so it was left just as it is. Making room on this device may help.');
+        return;
+      }
       if (!ok) {
         // Corrupt / missing payload — regenerate from seed
         const damaged = save.loadError; // selectWorld starts `save` afresh

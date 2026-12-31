@@ -331,6 +331,10 @@ await section('One broken thing does not stop the rest', async () => {
 async function replay() {
   await leaveWorld(async (s) => { await page.tap(s); await step(3); });
   await step(3);
+  await playAgain();
+}
+
+async function playAgain() {
   await go('#btnPlayWorld');
   for (let i = 0; i < 200 && !(await page.evaluate(() => document.body.classList.contains('is-playing') && !!window.__s())); i++) await step(1);
   await step(5);
@@ -434,6 +438,37 @@ await section('The world loads again', async () => {
   await replay();
   ok(await page.evaluate(() => window.__carried()) === carried, 'with everything he carried');
   ok(!logged().length, 'and nothing complains');
+});
+
+await section('A damaged world no copy can be kept of', async () => {
+  await leaveWorld(async (s) => { await page.tap(s); await step(3); });
+  await step(3);
+  const key = await page.evaluate(() => {
+    const k = 'blockbound-w-' + window.__m.save.activeWorldId;
+    window.__good = localStorage.getItem(k);
+    localStorage.setItem(k, '{"world":');
+    const set = Storage.prototype.setItem;
+    window.__room = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function (name, v) {
+      if (name.includes('.corrupt')) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, name, v);
+    };
+    return k;
+  });
+  const said = [];
+  const hear = (d) => { said.push(d.message()); d.dismiss().catch(() => {}); };
+  page.on('dialog', hear);
+  await page.tap('#btnPlayWorld');
+  await page.waitForFunction(() => !document.getElementById('btnPlayWorld').disabled);
+  ok(said.length === 1 && /could not be read/.test(said[0]), 'he is told: ' + said.join('|'));
+  ok(await page.isVisible('#btnPlayWorld'), 'and stays at the list of worlds');
+  await step(30);
+  ok(await page.evaluate((k) => localStorage.getItem(k), key) === '{"world":', 'nothing is written over it');
+  await page.evaluate((k) => { window.__room(); localStorage.setItem(k, window.__good); }, key);
+  page.off('dialog', hear);
+  logged();
+  await playAgain();
+  ok(await page.evaluate(() => window.__carried()) === carried, 'once it can be read again, it opens with everything');
 });
 
 await finish('safetynet');

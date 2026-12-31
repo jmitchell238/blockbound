@@ -202,14 +202,15 @@ function writeWorldPayload(id, payload) {
  * and autosave overwrote the damaged bytes 12 seconds later. The child's build
  * was then gone for good, with nothing said at any point.
  *
- * @returns {{ payload: object|null, corrupt: boolean }}
+ * @returns {{ payload: object|null, corrupt: boolean, kept?: boolean }}
  */
 function readWorldPayload(id) {
   let raw = null;
   try {
     raw = readRawWorld(id);
   } catch (_) {
-    return { payload: null, corrupt: false };
+    // There may well be a world there: nothing may be written over it.
+    return { payload: null, corrupt: true, kept: false };
   }
   if (!raw) return { payload: null, corrupt: false };
   try {
@@ -217,10 +218,11 @@ function readWorldPayload(id) {
   } catch (_) {
     // Copy the bytes aside BEFORE the session can autosave over them. This is
     // the only chance to keep whatever survived.
+    let kept = false;
     try {
-      setAsideWorld(id, raw);
+      kept = setAsideWorld(id, raw);
     } catch (__) {}
-    return { payload: null, corrupt: true };
+    return { payload: null, corrupt: true, kept };
   }
 }
 
@@ -570,6 +572,8 @@ export function loadWorldData(id) {
   // Surfaced by the session so the player hears about it instead of quietly
   // being handed a brand new world where their build used to be.
   save.loadError = read.corrupt;
+  // No copy could be kept, so playing here would write over what is left of it.
+  save.mustNotOpen = read.corrupt && !read.kept;
   if (read.corrupt) meta.loadFailed = true;
   save.blocksMined = meta.blocksMined | 0;
   save.distanceWalked = meta.distanceWalked || 0;

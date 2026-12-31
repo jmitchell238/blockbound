@@ -36,8 +36,15 @@ export function removeWorldText(id) {
   localStorage.removeItem(worldDataKey(id));
 }
 
-/** Keep a copy of unreadable text beside the world. The first copy is the one kept. */
+/**
+ * Keep a copy of unreadable text beside the world, never over an earlier one.
+ * @returns {boolean} whether this very text is now kept
+ */
 export function setAsideWorld(id, raw) {
-  const key = worldDataKey(id) + '.corrupt';
-  if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+  for (const more of ['', '2', '3']) {
+    const key = worldDataKey(id) + '.corrupt' + more;
+    if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+    if (localStorage.getItem(key) === raw) return true;
+  }
+  return false;
 }

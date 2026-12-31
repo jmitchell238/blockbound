@@ -140,7 +140,21 @@ await section('A damaged squeezed world is set aside and harms nothing else', as
   ok(disk[key(meta.id) + '.corrupt'] === bad, 'and the stored text is kept aside');
   disk[key(meta.id)] = bad.slice(0, 100);
   Save.loadWorldData(meta.id);
-  ok(disk[key(meta.id) + '.corrupt'] === bad, 'once only');
+  ok(disk[key(meta.id) + '.corrupt'] === bad && disk[key(meta.id) + '.corrupt2'] === bad.slice(0, 100),
+    'later damage is kept beside it, not over it');
+  ok(Save.save.mustNotOpen === false, 'with a copy kept, a fresh world may start');
+  Save.loadWorldData(meta.id);
+  ok(!(key(meta.id) + '.corrupt3' in disk), 'the same text is kept once only');
+  disk[key(meta.id)] = '{"world":';
+  full.saves = true;
+  ok(!Save.loadWorldData(meta.id) && Save.save.mustNotOpen === true, 'with no room for a copy, it must not be opened');
+  full.saves = false;
+  ok(disk[key(meta.id)] === '{"world":', 'and it is left as it is');
+  disk[key(meta.id) + '.corrupt3'] = 'x';
+  Save.loadWorldData(meta.id);
+  ok(Save.save.mustNotOpen === true, 'nor when every place for a copy is taken');
+  Save.loadWorldData(other.id);
+  ok(Save.save.mustNotOpen === false && !!Save.save.world, 'other worlds open as ever');
 });
 
 await section('Writing', () => {
