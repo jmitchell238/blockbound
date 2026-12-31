@@ -210,13 +210,14 @@ await section('Hearts fit on screen', () => {
 
 await section('Hearts are saved with the player, only when there are extra', async () => {
   const Save = await load('js/save/save.js');
+  const { readWorldText } = await load('js/save/worldStore.js');
   S.applyWorldSize(1024);
   const world = W.generateWorld(2);
   const inv = I.makeInventory();
   const player = { x: 1, y: 2, hp: 100, maxHp: 100, energy: 100, hunger: 100, spawnX: null, spawnY: null };
   const written = () => {
     Save.persistSession(world, player, inv, 0.3, {}, null, 'normal');
-    return Object.values(store).find(v => v.includes('"player"'));
+    return readWorldText(Save.activeWorldId);
   };
   ok(!written().includes('maxHp'), 'nothing new for an ordinary player');
   player.maxHp = player.hp = 130;

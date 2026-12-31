@@ -3,7 +3,7 @@
  * item, one of each creature that is kept and something on every part of him:
  * saved, loaded and saved again, nothing is different.
  */
-import { load, world, arena, run, section, finish, ok, disk, W, Save, GC, Inv, BLOCK, input } from './lib/arena.mjs';
+import { load, world, arena, run, section, finish, ok, W, Save, GC, Inv, BLOCK, input } from './lib/arena.mjs';
 
 const { BLOCK_META, footOf, isBed } = await load('js/content/blocks.js');
 const { creativeCatalog } = await load('js/core/difficulty.js');

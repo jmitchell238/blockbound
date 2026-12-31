@@ -2,7 +2,7 @@
  * Old Bramble: a fair fight a child can win, a creature that harms nothing but
  * the one who fights it, and a Forest Heart that cannot go missing.
  */
-import { load, ok, section, finish, disk, BLOCK, W, Save, GC, input, world, arena } from './lib/arena.mjs';
+import { load, ok, section, finish, BLOCK, W, Save, GC, input, world, arena } from './lib/arena.mjs';
 
 const B = await load('js/entities/bramble.js');
 const F = await load('js/entities/brambleFight.js');

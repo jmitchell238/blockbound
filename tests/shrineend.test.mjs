@@ -1,5 +1,5 @@
 /** The shrine's end: the way home, the record, the best time and playing again. */
-import { load, ok, section, finish, disk, full, BLOCK, Save, GC, input, release } from './lib/arena.mjs';
+import { load, ok, section, finish, full, BLOCK, Save, GC, input, release } from './lib/arena.mjs';
 import { S, SHRINES, SOLUTIONS, DT, frame, until, solve, enter } from './lib/shrine.mjs';
 
 const Size = await load('js/core/worldSize.js');
