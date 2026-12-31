@@ -1,6 +1,7 @@
 import { DAY_LEN } from '../core/constants.js';
 import { flushLight, tickGravity } from '../world/index.js';
-import { persistSession, ownsActiveSlot } from '../save/save.js';
+import { persistSession, persistRegular, ownsActiveSlot } from '../save/save.js';
+import { finishLate } from '../save/lateSave.js';
 import { dropUnsupported } from '../interact/decor.js';
 import { spawnDrop } from '../entities/state.js';
 import { toast } from '../ui/toast.js';
@@ -46,11 +47,15 @@ export function updateWorldServices(s, dt) {
 /** Runs behind open windows too, not only during play. */
 export function tickAutosave(s, dt) {
   s.saveTimer += dt;
-  if (s.saveTimer > 12) saveSession(s);
+  if (s.saveTimer > 12) saveSession(s, true);
 }
 
-/** Save now. Never throws; false means nothing was written. */
-export function saveSession(s) {
+/**
+ * Save now. Never throws; false means nothing was written. Only the regular
+ * timed save may be `regular`: a packed world's is then written a moment later
+ * (true until it is known otherwise).
+ */
+export function saveSession(s, regular = false) {
   s.saveTimer = 0;
   // Being swapped for a spare copy: writing now would undo that.
   if (s.noSave) return false;
@@ -59,11 +64,21 @@ export function saveSession(s) {
   let ok;
   try {
     const { world, player, inv, stats, ents } = s;
-    ok = persistSession(world, player, inv, s.timeOfDay, stats, ents, s.difficultyId);
+    const args = [world, player, inv, s.timeOfDay, stats, ents, s.difficultyId];
+    ok = regular ? persistRegular(...args, {
+      wanted: () => !s.noSave && ownsActiveSlot(s.world),
+      done: (written) => tellSaved(s, written),
+    }) : persistSession(...args);
   } catch (e) {
     if (caught('save failed', e)) toast(s.ui, 'Could not save just now');
     return false;
   }
+  if (ok !== 'later') tellSaved(s, ok !== false);
+  return ok !== false;
+}
+
+/** The player hears when saving fails, and when it works again. */
+function tellSaved(s, ok) {
   // localStorage is ~5 MB for the whole origin and a heavily dug world can be
   // 1.7 MB. When it fills, the write throws and everything built since the
   // last good save is gone. Say so — loudly, and keep saying it, because the
@@ -77,7 +92,6 @@ export function saveSession(s) {
     s._saveFailT = 0;
     toast(s.ui, 'Saved again ✓');
   }
-  return ok !== false;
 }
 
 /**
@@ -89,9 +103,10 @@ export function saveOnLeave(doc, win, current) {
   // Hiding and leaving arrive together, and nothing changes in between.
   let done = false;
   const leave = () => {
-    if (done) return;
-    const s = current();
+    const s = !done && current();
     if (s) done = saveSession(s);
+    // A background save not yet written may never be answered now.
+    finishLate();
   };
   const back = () => { done = false; };
   doc.addEventListener('visibilitychange', () => (doc.visibilityState === 'hidden' ? leave() : back()));

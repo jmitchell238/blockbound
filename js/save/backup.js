@@ -295,6 +295,7 @@ function cleanMeta(raw, world) {
     milestones: Math.floor(safeInt(raw.milestones)),
   };
   if (seatId(raw.lastBy)) out.lastBy = raw.lastBy;
+  if (raw.packed === true) out.packed = true;
   return out;
 }
 
@@ -342,6 +343,7 @@ export function entryFor(meta, saveText, libraryPlayers) {
       circumnavigations: meta.circumnavigations || 0,
       milestones: meta.milestones || 0,
       ...(meta.lastBy ? { lastBy: meta.lastBy } : {}),
+      ...(meta.packed === true ? { packed: true } : {}),
     },
     players: (libraryPlayers || []).filter(p => ids.has(p.id)),
     save: saveText,

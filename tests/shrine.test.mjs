@@ -159,7 +159,8 @@ async function makeWorld(difficultyId, sizeId) {
   return s;
 }
 const setMode = (mode) => { Save.setControlMode(mode); };
-const payload = () => disk['blockbound-w-' + Save.activeWorldId];
+const { readWorldText } = await load('js/save/worldStore.js');
+const payload = () => readWorldText(Save.activeWorldId);
 /** What saving now would write, less the shrine record. */
 const saveText = (s) => {
   const o = JSON.parse(Save.sessionSaveText(s.world, s.player, s.inv, s.timeOfDay, s.ents));
@@ -579,7 +580,8 @@ for (const [shape, name] of SHAPES) {
     });
     const onDisk = () => page.evaluate(async () => {
       const Sv = await import('/js/save/save.js');
-      return JSON.parse(localStorage.getItem('blockbound-w-' + Sv.activeWorldId)).world.w;
+      const { readWorldText } = await import('/js/save/worldStore.js');
+      return JSON.parse(readWorldText(Sv.activeWorldId)).world.w;
     });
     const enter = async () => {
       await page.keyboard.press('F3');

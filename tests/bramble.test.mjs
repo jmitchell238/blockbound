@@ -432,12 +432,13 @@ await section('The Forest Heart', async () => {
   GC.gameUpdate(0.001);
   Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
   const id = Save.activeWorldId;
-  const text = disk['blockbound-w-' + id];
+  const { readWorldText } = await load('js/save/worldStore.js');
+  const text = readWorldText(id);
   ok(!/bramble/i.test(text), 'the save holds nothing of Old Bramble');
   const made = await Back.packBackup([{ id, meta: Save.getWorldMeta(id), save: text }], Save.library.players);
   const read = await Back.readBackup(made.text);
   const inNew = Back.bringIn(read.worlds[0]);
-  const back = JSON.parse(disk['blockbound-w-' + inNew.id]).world.meta;
+  const back = JSON.parse(readWorldText(inNew.id)).world.meta;
   ok(K.forestHeart(deserializeMeta(back)) === 'dim', 'it survives a backup and import');
   ok(K.forestHeart(deserializeMeta(serializeMeta(deserializeMeta(back)))) === 'dim', 'and another save and load');
   ok(back.milestones[K.FOREST_HEART] === 'dim', 'kept where older versions of the game copy everything');

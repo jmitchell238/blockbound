@@ -55,9 +55,10 @@ async function open(options, init) {
 }
 
 const lib = (page) => page.evaluate(() => JSON.parse(localStorage['blockbound-library-v1']));
-const stored = (page, name) => page.evaluate((name) => {
+const stored = (page, name) => page.evaluate(async (name) => {
   const w = JSON.parse(localStorage['blockbound-library-v1']).worlds.find(x => x.name === name);
-  return w && localStorage['blockbound-w-' + w.id];
+  const { readWorldText } = await import('/js/save/worldStore.js');
+  return w && readWorldText(w.id);
 }, name);
 const seed = (text) => JSON.parse(text).world.seed;
 async function makeWorld(page, name) {

@@ -142,6 +142,19 @@ export function squeeze(text) {
   return `Z1.${src.length}.${packed.length}.${checksumBytes(src)}.${toChars(packed)}`;
 }
 
+/**
+ * A quick look at what a worker sent back: was it made from this text, and is it
+ * all there? The worker has already proved it unsqueezes; doing that again on
+ * the page would cost what the worker is there to save.
+ */
+export function headMatches(stored, text) {
+  const head = typeof stored === 'string' && HEAD.exec(stored);
+  if (!head) return false;
+  const src = new TextEncoder().encode(text);
+  return Number(head[1]) === src.length && head[3] === checksumBytes(src)
+    && stored.length - head[0].length === Math.ceil(Number(head[2]) * 8 / BITS);
+}
+
 // ------------------------------------------------------------- unsqueezing
 
 const must = (ok) => { if (!ok) throw new Error('squeezed text is damaged'); };

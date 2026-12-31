@@ -30,6 +30,8 @@ async function play(id) {
 }
 
 const meta = Save.createWorldEntry({ name: 'Old friend', worldSizeId: 'standard', difficultyId: 'normal' });
+// A world from before squeezing: it has no `packed`, so it is written plain.
+delete meta.packed;
 let s = await GC.enterPlay(false, { worldSizeId: 'standard', difficultyId: 'normal', seed: 7, input });
 run(s, 1);
 A.saveSession(s);

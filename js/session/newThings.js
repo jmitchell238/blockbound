@@ -7,8 +7,8 @@ import { serializeWorld, flushLight, markLightDirty } from '../world/index.js';
 import { applyAdditions, missingAdditions } from '../world/additions.js';
 import { additionsFault } from '../world/additionsCheck.js';
 import { putCopy, NEW_SLOT } from '../save/copies.js';
-import { readWorldText, writeWorldText } from '../save/worldStore.js';
-import { activeWorldId, getWorldMeta } from '../save/save.js';
+import { readWorldText } from '../save/worldStore.js';
+import { activeWorldId, getWorldMeta, storeWorldText } from '../save/save.js';
 
 /** A device whose database never answers must not keep the world shut. */
 export const copyWait = { ms: 8000 };
@@ -58,7 +58,7 @@ export async function bringNewThings(world, rows) {
     // Written now: a world that no longer fits in storage is not changed at all.
     if (readWorldText(id) !== text) return world;
     saved.world = serializeWorld(trial);
-    writeWorldText(id, JSON.stringify(saved));
+    storeWorldText(lib, id, JSON.stringify(saved));
     return trial;
   } catch (e) {
     console.warn('[blockbound] new things were left out this time', e);

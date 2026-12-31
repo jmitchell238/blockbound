@@ -238,13 +238,17 @@ await section('A wrong placement is refused', async () => {
 });
 
 const KEY = () => worldDataKey(Save.activeWorldId);
-const stored = () => disk[KEY()];
+const { readWorldText } = await load('js/save/worldStore.js');
+/** The plain save text, however it is stored. */
+const stored = () => readWorldText(Save.activeWorldId);
 const onDisk = (text) => { S.applyWorldSize(JSON.parse(text).world.w); return W.deserializeWorld(JSON.parse(text).world); };
 
 async function oldWorld(seed, { change } = {}) {
   Save.createWorldEntry({ name: 'Old ' + seed, worldSizeId: 'tour', difficultyId: 'normal' });
   const s = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed, input, additions: [] });
   Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
+  // An older version did not squeeze its worlds either.
+  delete Save.getWorldMeta(Save.activeWorldId).packed;
   const data = JSON.parse(stored());
   change?.(data);
   disk[KEY()] = JSON.stringify(data);

@@ -203,13 +203,17 @@ await section('The second opinion refuses what the rules forbid', async () => {
 });
 
 const KEY = () => worldDataKey(Save.activeWorldId);
-const stored = () => disk[KEY()];
+const { readWorldText } = await load('js/save/worldStore.js');
+/** The plain save text, however it is stored. */
+const stored = () => readWorldText(Save.activeWorldId);
 
 /** A saved world made with no additions, as though by an older version. */
 async function oldWorld(seed, { size = 'standard', recorded = false, change } = {}) {
   Save.createWorldEntry({ name: 'Old ' + seed, worldSizeId: size, difficultyId: 'normal' });
   const s = await GC.enterPlay(false, { worldSizeId: size, difficultyId: 'normal', seed, input, additions: [] });
   Save.persistSession(s.world, s.player, s.inv, s.timeOfDay, s.stats, s.ents, s.difficultyId);
+  // An older version did not squeeze its worlds either.
+  delete Save.getWorldMeta(Save.activeWorldId).packed;
   const data = JSON.parse(stored());
   if (!recorded) delete data.world.meta.tracked;
   change?.(data);

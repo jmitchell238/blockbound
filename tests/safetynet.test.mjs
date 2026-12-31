@@ -61,13 +61,20 @@ await page.evaluate(async () => {
     });
   };
   window.__mend = (on, key) => { delete on[key]; on[key] = []; };
-  window.__disk = () => JSON.parse(localStorage.getItem(Object.keys(localStorage)
-    .find(k => k.includes(save.activeWorldId) && localStorage.getItem(k).includes('"inv"'))));
-  /** Save now, and what the save on disk says he carries. */
-  window.__saved = () => {
+  const { readWorldText } = await import('/js/save/worldStore.js');
+  window.__disk = () => JSON.parse(readWorldText(save.activeWorldId));
+  /** The timed save comes due, and what the save on disk then says he carries. */
+  window.__saved = async () => {
     const s = window.__s();
+    const list = () => localStorage.getItem('blockbound-library-v1');
+    const was = list();
     s.saveTimer = 99;
     window.__step(1);
+    // The timed save is written when its worker answers; the list is written with it.
+    for (let i = 0; list() === was; i++) {
+      if (i > 1500) throw new Error('the timed save was never written');
+      await new Promise(r => setTimeout(r, 10));
+    }
     const { inv: kept } = window.__disk();
     return window.__carried([...kept.hotbar, ...kept.bag]);
   };
@@ -306,8 +313,8 @@ await section('One broken thing does not stop the rest', async () => {
   ok(moved > 0.3, `he walks (${moved.toFixed(1)})`);
   ok(got.good > before.good && got.drop > before.drop, `the other sheep walks on and the other apple falls ${JSON.stringify([before, got])}`);
   ok(!got.jobs && !got.queued, 'the broken jobs are given up');
-  const saved = await page.evaluate(() => {
-    const kept = window.__saved();
+  const saved = await page.evaluate(async () => {
+    const kept = await window.__saved();
     const { ents } = window.__disk();
     return { kept, pets: ents.pets.map(p => p.n), drops: ents.drops.length };
   });

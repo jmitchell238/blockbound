@@ -44,6 +44,7 @@ const { makeInput } = await load('js/input/input.js');
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const LIB = 'blockbound-library-v1';
 const keyOf = (id) => 'blockbound-w-' + id;
+const { readWorldText } = await load('js/save/worldStore.js');
 const fresh = () => { store = {}; failWrite = null; Save.loadSave(); };
 
 /** A saved world made the way the game saves one, without playing it. */
@@ -93,7 +94,7 @@ await section('A world comes back exactly, in every size', async () => {
   const id = makeWorld('Plain');
   const plain = await pack([id], { gzip: false });
   const [w] = await open(plain.text);
-  ok(JSON.parse(plain.text).gz === false && w.save === store[keyOf(id)], 'without compression too');
+  ok(JSON.parse(plain.text).gz === false && w.save === readWorldText(id), 'without compression too');
 });
 
 await section('After playing: walls, chests, signs, animals, a second player', async () => {
@@ -345,7 +346,7 @@ await section('Characters', async () => {
     const id = makeWorld('Shared');
     const robin = C.addPlayer(Save.library, 'Robin', { name: 'Red', look });
     Save.saveLibrary();
-    const d = JSON.parse(store[keyOf(id)]);
+    const d = JSON.parse(readWorldText(id));
     d.others = { p1: { player: d.player, inv: d.inv } };
     d.who = robin.id;
     d.player = { ...d.player, x: 40 };
@@ -353,7 +354,7 @@ await section('Characters', async () => {
     C.addPlayer(Save.library, 'Stranger', { name: 'Look 1', look: null });
     Save.library.playerId = 'p1';
     const made = await pack([id]);
-    return { made: made.text, robin: robin.id, id, save: store[keyOf(id)] };
+    return { made: made.text, robin: robin.id, id, save: readWorldText(id) };
   }
   const src = await source();
   const [w] = await open(src.made);
@@ -364,7 +365,7 @@ await section('Characters', async () => {
   Save.saveLibrary();
   let people = JSON.stringify(Save.library.players);
   let r = B.bringIn(w);
-  ok(r.ok && JSON.stringify(Save.library.players) === people && r.added.length === 0 && store[keyOf(r.id)] === src.save,
+  ok(r.ok && JSON.stringify(Save.library.players) === people && r.added.length === 0 && readWorldText(r.id) === src.save,
     'same device: seats match by id and nobody is changed');
 
   // Another device with room.
@@ -373,7 +374,7 @@ await section('Characters', async () => {
   r = B.bringIn(w);
   const names = Save.library.players.map(p => p.name).join();
   ok(r.ok && names === 'Kit,Robin' && r.added.join() === 'Robin' && Save.library.playerId === 'p1'
-    && store[keyOf(r.id)] === src.save, 'another device: unknown people are added, others untouched');
+    && readWorldText(r.id) === src.save, 'another device: unknown people are added, others untouched');
   ok(Save.library.players[1].chars[0].look.hair === 3, 'with their looks');
   Save.loadWorldData(r.id);
   ok(Save.save.inv.bag[3].count === 7 && !Save.save.newHere, 'the person playing has their own bag');
@@ -389,7 +390,7 @@ await section('Characters', async () => {
   Save.loadWorldData(r.id);
   ok(r.ok && r.who === mine && !r.putAway.length && Save.save.player.x === 40 && !Save.save.newHere,
     'no room: the person playing takes the last player’s seat');
-  ok(C.activePlayers(Save.library).length === 6 && JSON.parse(store[keyOf(r.id)]).others.p1, 'the limit holds and the other seat stays');
+  ok(C.activePlayers(Save.library).length === 6 && JSON.parse(readWorldText(r.id)).others.p1, 'the limit holds and the other seat stays');
 
   // No room, but the person playing already has a seat: the other one is kept, put away.
   fresh();

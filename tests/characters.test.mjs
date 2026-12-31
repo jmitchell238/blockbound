@@ -42,7 +42,8 @@ const tally = (inv) => {
   return JSON.stringify(Object.keys(t).sort().map(k => [k, t[k]]));
 };
 const kit = () => { const v = I.makeInventory(); applyStarterKit(v, 'normal'); return tally(v); };
-const disk = (id) => JSON.parse(store[worldDataKey(id)]);
+const { readWorldText } = await load('js/save/worldStore.js');
+const disk = (id) => JSON.parse(readWorldText(id));
 const library = () => JSON.parse(store[LIBRARY_KEY]);
 /** What player `pid` has on disk in world `id`. */
 const record = (id, pid) => {

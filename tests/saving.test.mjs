@@ -46,7 +46,8 @@ function page() {
     screen(name) { screen = name; },
   };
 }
-const saved = () => JSON.parse(store['blockbound-w-' + meta.id] || 'null');
+const { readWorldText } = await load('js/save/worldStore.js');
+const saved = () => JSON.parse(readWorldText(meta.id) || 'null');
 const count = (writes0) => writes - writes0;
 
 console.log('Leaving the page');
@@ -115,7 +116,7 @@ console.log('A world is only ever saved as itself');
   const b = Save.createWorldEntry({ name: 'B', worldSizeId: 'tour', difficultyId: 'normal' });
   const playing = await GC.enterPlay(false, { worldSizeId: 'tour', difficultyId: 'normal', seed: 22, input }) || GC.getSession();
   A.saveSession(playing);
-  const text = (m) => store['blockbound-w-' + m.id];
+  const text = (m) => readWorldText(m.id);
   const was = text(a);
   const list = () => JSON.stringify(Save.listWorlds().find(x => x.id === a.id));
   // B is still open while A is picked in the list.

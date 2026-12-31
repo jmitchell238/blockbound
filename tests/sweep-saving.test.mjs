@@ -19,6 +19,7 @@ const { saveSession } = await load('js/systems/autosave.js');
 const { grantOwned } = await load('js/interact/milestones.js');
 
 /** Blocks a block cannot be left standing as, and why. */
+const { readWorldText } = await load('js/save/worldStore.js');
 const NOT_KEPT = {};
 
 const s = await world('normal', 'Sweep');
@@ -137,7 +138,7 @@ await section('saved, loaded and saved again', async () => {
   const tiles = s.world.tiles.slice();
   const walls = s.world.walls.slice();
   ok(saveSession(s), 'it saves');
-  const first = disk['blockbound-w-' + id];
+  const first = readWorldText(id);
 
   const g = await open();
   ok(g.world !== s.world, 'and loads as a new world');
@@ -152,7 +153,7 @@ await section('saved, loaded and saved again', async () => {
 
   ok(saveSession(g), 'it saves again');
   const a = JSON.parse(first);
-  const b = JSON.parse(disk['blockbound-w-' + id]);
+  const b = JSON.parse(readWorldText(id));
   const off = differs(a, b);
   ok(!off.length, 'the second save is the same as the first' + (off.length ? ': not ' + off.join(', ') : ''));
 });

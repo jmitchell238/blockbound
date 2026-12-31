@@ -26,7 +26,8 @@ async function newWorld() {
   s.player.hunger = 41;
   return s;
 }
-const payload = () => disk['blockbound-w-' + Save.activeWorldId];
+const { readWorldText } = await load('js/save/worldStore.js');
+const payload = () => readWorldText(Save.activeWorldId);
 const onDisk = () => JSON.parse(payload()).world.meta.shrines?.forest;
 /** All of the outside world but the shrine's own record. */
 const state = (s) => {
@@ -245,7 +246,7 @@ await section('Playing again: done and best are never lost', async () => {
   const made = await B.packBackup([{ id: Save.activeWorldId, meta: Save.getWorldMeta(Save.activeWorldId), save: payload() }], Save.library.players);
   const read = await B.readBackup(made.text ?? made);
   const brought = read.worlds && B.bringIn(read.worlds[0]);
-  const copy = brought && JSON.parse(disk['blockbound-w-' + (brought.id ?? brought.meta?.id)] || 'null');
+  const copy = brought && JSON.parse(readWorldText(brought.id ?? brought.meta?.id) || 'null');
   ok(JSON.stringify(copy?.world.meta.shrines?.forest) === '{"room":1,"done":1,"best":250}', 'and in a backup brought in');
 
   again = await newWorld();

@@ -27,12 +27,30 @@ function squeezedOrPlain(text) {
   return text;
 }
 
+/**
+ * How often each world has been written or removed since the page opened. A
+ * background save asked before the latest one is stale and must be dropped.
+ */
+const changes = new Map();
+export const worldChanges = (id) => changes.get(id) || 0;
+// Counted before storage is touched: a write that failed makes older text stale too.
+const changed = (id) => changes.set(id, worldChanges(id) + 1);
+
 /** Throws when storage is full, leaving what was there. */
 export function writeWorldText(id, text, { squeezed = false } = {}) {
-  localStorage.setItem(worldDataKey(id), squeezed ? squeezedOrPlain(text) : text);
+  const stored = squeezed ? squeezedOrPlain(text) : text;
+  changed(id);
+  localStorage.setItem(worldDataKey(id), stored);
+}
+
+/** Text already squeezed, and proved to come back, by the background worker. */
+export function writeSqueezedWorld(id, stored) {
+  changed(id);
+  localStorage.setItem(worldDataKey(id), stored);
 }
 
 export function removeWorldText(id) {
+  changed(id);
   localStorage.removeItem(worldDataKey(id));
 }
 

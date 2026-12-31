@@ -27,7 +27,8 @@ Copies.setCopyStore({
 
 let s = await world('normal', 'Debug');
 const wid = () => Save.activeWorldId;
-const saved = () => disk['blockbound-w-' + wid()];
+const { readWorldText } = await load('js/save/worldStore.js');
+const saved = () => readWorldText(wid());
 const P = () => s.player;
 const used = new Set();
 const dbg = async (id, v) => { used.add(id); return T.runDebug(s, id, v); };

@@ -19,6 +19,7 @@ import { cleanLook } from '../interact/look.js';
 import { ensurePlayers, takeSeat } from './characters.js';
 import { dropWorldCopies } from './copies.js';
 import { readRawWorld, readWorldText, writeWorldText, removeWorldText, setAsideWorld } from './worldStore.js';
+import { saveLater, canSaveLater, finishLate } from './lateSave.js';
 import { cheatDefault, DEFAULT_PINS, MAX_PINS } from '../content/cheats.js';
 
 function defaultLibrary() {
@@ -69,6 +70,8 @@ function defaultLibrary() {
  * @property {number} circumnavigations
  * @property {number} milestones
  * @property {boolean} hasData
+ * @property {boolean} [packed] saved squeezed. Only worlds made since 1.9.191 (or
+ *   brought in from a file of one) have it; older worlds stay plain for ever.
  */
 
 function emptyPayload() {
@@ -185,9 +188,16 @@ function writeLibrary() {
   }
 }
 
+const isPacked = (meta) => !!meta && meta.packed === true;
+
+/** The one place that says how a world is stored. Throws when storage is full. */
+export function storeWorldText(meta, id, text) {
+  writeWorldText(id, text, { squeezed: isPacked(meta) });
+}
+
 function writeWorldPayload(id, payload) {
   try {
-    writeWorldText(id, JSON.stringify(payload));
+    storeWorldText(getWorldMeta(id), id, JSON.stringify(payload));
     return true;
   } catch (e) {
     console.warn('[blockbound] world save failed (quota?)', e);
@@ -518,6 +528,7 @@ export function getWorldMeta(id) {
 }
 
 export function selectWorld(id) {
+  finishLate();
   // Read afresh at the next save: whoever is playing may have changed.
   seats = { worldId: null, who: null, others: {} };
   activeWorldId = id || null;
@@ -536,6 +547,7 @@ export function selectWorld(id) {
 export function loadWorldData(id) {
   const meta = getWorldMeta(id);
   if (!meta) return false;
+  finishLate();
   activeWorldId = id;
   library.selectedWorldId = id;
   const read = readWorldPayload(id);
@@ -593,6 +605,7 @@ export function loadWorldData(id) {
  */
 export function createWorldEntry(opts) {
   opts = opts || {};
+  finishLate();
   const parsed = parseSeed(opts.seedInput);
   const sizeId = opts.worldSizeId || library.defaults.worldSizeId || 'standard';
   const preset = WORLD_SIZE_PRESETS.find(p => p.id === sizeId) || WORLD_SIZE_PRESETS[1];
@@ -614,6 +627,7 @@ export function createWorldEntry(opts) {
     circumnavigations: 0,
     milestones: 0,
     hasData: false,
+    packed: true,
   };
   library.worlds.push(meta);
   library.selectedWorldId = id;
@@ -679,6 +693,8 @@ export function deleteWorld(id) {
 export function worldForBackup(id) {
   const meta = getWorldMeta(id);
   if (!meta) return null;
+  // The file must not be older than the last save the game asked for.
+  finishLate();
   let text = null;
   try {
     text = readWorldText(id);
@@ -713,7 +729,7 @@ export function addImportedWorld({ meta, save: text, players = [] }) {
     let free;
     do free = newWorldId(); while (getWorldMeta(free) || readRawWorld(free) != null);
     id = free;
-    writeWorldText(id, text);
+    storeWorldText(meta, id, text);
     if (readWorldText(id) !== text) throw new Error('read back differs');
     const next = {
       ...library,
@@ -799,7 +815,7 @@ export function writeRestoredSave(id, text, stats) {
   const meta = getWorldMeta(id);
   if (!meta) return false;
   try {
-    writeWorldText(id, text);
+    storeWorldText(meta, id, text);
   } catch (e) {
     console.warn('[blockbound] restore failed (quota?)', e);
     return false;
@@ -808,6 +824,94 @@ export function writeRestoredSave(id, text, stats) {
   seats = { worldId: null, who: null, others: {} };
   writeLibrary();
   return true;
+}
+
+/**
+ * The regular save. A packed world that already has a save is squeezed in the
+ * background: then this answers 'later', and `done(ok)` hears how the write went
+ * unless something newer made it unwanted. Otherwise it saves on the spot, as
+ * persistSession does.
+ * @param {{wanted: () => boolean, done: (ok: boolean) => void}} late
+ */
+export function persistRegular(world, player, inv, timeOfDay, stats, ents, difficultyId, { wanted, done }) {
+  const meta = getWorldMeta(activeWorldId);
+  if (!ownsActiveSlot(world) || !(isPacked(meta) && meta.hasData && canSaveLater())) {
+    return persistSession(world, player, inv, timeOfDay, stats, ents, difficultyId);
+  }
+  // Text now, while the bench is handed back; it is the world as of this moment.
+  const { text, record } = withHeldReturned(inv, ents, () => {
+    const next = prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId);
+    return { text: JSON.stringify(next.payload), record: next.record };
+  });
+  const id = meta.id;
+  saveLater({
+    id,
+    text,
+    wanted: () => activeWorldId === id && !!getWorldMeta(id) && wanted(),
+    write: () => storeWorldText(getWorldMeta(id), id, text),
+    done: (ok) => { record(ok); done(ok); },
+  });
+  return 'later';
+}
+
+/**
+ * A save of the active world, ready to write: its payload, and `record(ok)` to
+ * put in the list and in `save` what writing it came to.
+ */
+function prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId) {
+  const id = activeWorldId;
+  const payload = makePayload(world, player, inv, timeOfDay, ents);
+  // All read now: the game goes on while a background save is away.
+  const at = Date.now();
+  const who = seats.who;
+  const seed = world.seed;
+  const size = world.w || WORLD_W;
+  const counts = stats && {
+    blocksMined: stats.blocksMined | 0,
+    distanceWalked: stats.distanceWalked || 0,
+    circumnavigations: stats.circumnavigations | 0,
+    milestones: stats.milestones | 0,
+  };
+  const record = (ok) => {
+    const meta = getWorldMeta(id);
+    if (!meta) return;
+    // Never downgrade on failure: the previous good payload is still on disk, and
+    // clearing hasData would make the library forget the world has any data.
+    if (ok) meta.hasData = true;
+    meta.saveFailed = !ok;
+    if (ok) meta.lastBy = who;
+    meta.lastPlayed = at;
+    meta.seed = seed;
+    if (!meta.seedString) meta.seedString = String(seed >>> 0);
+    meta.worldSize = size;
+    const preset = WORLD_SIZE_PRESETS.find(p => p.w === meta.worldSize);
+    if (preset) meta.worldSizeId = preset.id;
+    if (difficultyId) meta.difficultyId = difficultyId;
+    if (counts) Object.assign(meta, counts);
+    writeLibrary();
+
+    save._payload = {
+      world: payload.world,
+      player: payload.player,
+      inv: payload.inv,
+      ents: payload.ents,
+      timeOfDay,
+    };
+    save.hasWorld = true;
+    save.world = payload.world;
+    save.player = payload.player;
+    save.inv = payload.inv;
+    save.ents = payload.ents;
+    save.timeOfDay = timeOfDay;
+    save.seed = meta.seed;
+    save.seedString = meta.seedString;
+    save.difficultyId = meta.difficultyId;
+    save.worldSizeId = meta.worldSizeId;
+    save.worldSize = meta.worldSize;
+    save.worldName = meta.name;
+    if (counts) Object.assign(save, counts);
+  };
+  return { payload, record };
 }
 
 function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) {
@@ -820,57 +924,11 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
       worldSizeId: library.defaults.worldSizeId,
     });
   }
-  const meta = getWorldMeta(activeWorldId);
-  if (!meta) return;
+  if (!getWorldMeta(activeWorldId)) return;
 
-  const payload = makePayload(world, player, inv, timeOfDay, ents);
-
+  const { payload, record } = prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId);
   const ok = writeWorldPayload(activeWorldId, payload);
-  // Never downgrade on failure: the previous good payload is still on disk, and
-  // clearing hasData would make the library forget the world has any data.
-  if (ok) meta.hasData = true;
-  meta.saveFailed = !ok;
-  if (ok) meta.lastBy = seats.who;
-  meta.lastPlayed = Date.now();
-  meta.seed = world.seed;
-  if (!meta.seedString) meta.seedString = String(world.seed >>> 0);
-  meta.worldSize = world.w || WORLD_W;
-  const preset = WORLD_SIZE_PRESETS.find(p => p.w === meta.worldSize);
-  if (preset) meta.worldSizeId = preset.id;
-  if (difficultyId) meta.difficultyId = difficultyId;
-  if (stats) {
-    meta.blocksMined = stats.blocksMined | 0;
-    meta.distanceWalked = stats.distanceWalked || 0;
-    meta.circumnavigations = stats.circumnavigations | 0;
-    meta.milestones = stats.milestones | 0;
-  }
-  writeLibrary();
-
-  save._payload = {
-    world: payload.world,
-    player: payload.player,
-    inv: payload.inv,
-    ents: payload.ents,
-    timeOfDay,
-  };
-  save.hasWorld = true;
-  save.world = payload.world;
-  save.player = payload.player;
-  save.inv = payload.inv;
-  save.ents = payload.ents;
-  save.timeOfDay = timeOfDay;
-  save.seed = meta.seed;
-  save.seedString = meta.seedString;
-  save.difficultyId = meta.difficultyId;
-  save.worldSizeId = meta.worldSizeId;
-  save.worldSize = meta.worldSize;
-  save.worldName = meta.name;
-  if (stats) {
-    save.blocksMined = stats.blocksMined | 0;
-    save.distanceWalked = stats.distanceWalked || 0;
-    save.circumnavigations = stats.circumnavigations | 0;
-    save.milestones = stats.milestones | 0;
-  }
+  record(ok);
   // Callers need to know: a failed write is otherwise invisible.
   return ok;
 }
