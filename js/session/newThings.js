@@ -3,11 +3,11 @@
  * save comes first; anything at all going wrong leaves the world as it was, to
  * be tried again next time.
  */
-import { worldDataKey } from '../core/constants.js';
 import { serializeWorld, flushLight, markLightDirty } from '../world/index.js';
 import { applyAdditions, missingAdditions } from '../world/additions.js';
 import { additionsFault } from '../world/additionsCheck.js';
 import { putCopy, NEW_SLOT } from '../save/copies.js';
+import { readWorldText, writeWorldText } from '../save/worldStore.js';
 import { activeWorldId, getWorldMeta } from '../save/save.js';
 
 /** A device whose database never answers must not keep the world shut. */
@@ -24,8 +24,7 @@ export async function bringNewThings(world, rows) {
   try {
     const missing = missingAdditions(world.meta, rows);
     const id = activeWorldId;
-    const key = worldDataKey(id);
-    const text = missing.length && localStorage.getItem(key);
+    const text = missing.length && readWorldText(id);
     if (!text) return world;
     const saved = JSON.parse(text);
     // Worked on a copy, so a half finished change can simply be dropped.
@@ -57,9 +56,9 @@ export async function bringNewThings(world, rows) {
     for (const [x, y] of lit) markLightDirty(trial, x, y);
     if (lit.length) flushLight(trial);
     // Written now: a world that no longer fits in storage is not changed at all.
-    if (localStorage.getItem(key) !== text) return world;
+    if (readWorldText(id) !== text) return world;
     saved.world = serializeWorld(trial);
-    localStorage.setItem(key, JSON.stringify(saved));
+    writeWorldText(id, JSON.stringify(saved));
     return trial;
   } catch (e) {
     console.warn('[blockbound] new things were left out this time', e);

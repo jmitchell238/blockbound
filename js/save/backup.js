@@ -15,6 +15,9 @@ import { deserializeWorld } from '../world/index.js';
 import { deserializeInv } from '../inventory/inventory.js';
 import { deserializeEntities } from '../entities/state.js';
 import { takeSeat, cleanRecord, activePlayers, MAX_PLAYERS, FIRST } from './characters.js';
+import { checksum } from './checksum.js';
+
+export { checksum };
 
 /** Never change these two: every backup ever made is found by them. */
 export const MARK = 'world-backup-k7q2';
@@ -41,17 +44,6 @@ const must = (ok) => { if (!ok) refuse(); };
 
 // ------------------------------------------------------------- small tools
 
-const CRC = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-export function checksum(text) {
-  const bytes = new TextEncoder().encode(text);
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8);
-  return ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
-}
 const sumOf = (e) => checksum(JSON.stringify([e.meta, e.players, e.save]));
 
 function toBase64(bytes) {

@@ -678,8 +678,11 @@ ok(gcSrc.includes("lastPtr !== 'mouse'"), 'showTouch follows the device last use
   const reader = saveSrc2.slice(saveSrc2.indexOf('function readWorldPayload'),
                                 saveSrc2.indexOf('function removeWorldPayload'));
   ok(/corrupt: true/.test(reader), 'reader distinguishes unreadable from absent');
-  ok(/\.corrupt', raw/.test(reader), 'damaged bytes are copied aside before anything overwrites them');
-  ok(/if \(!localStorage\.getItem\(key \+ '\.corrupt'\)\)/.test(reader),
+  // Only worldStore.js touches a world's key, so the copying aside is done there.
+  const store = fs.readFileSync(path.join(root, 'js/save/worldStore.js'), 'utf8');
+  ok(/setAsideWorld\(id, raw\)/.test(reader) && /\+ '\.corrupt'/.test(store),
+    'damaged bytes are copied aside before anything overwrites them');
+  ok(/if \(!localStorage\.getItem\(key\)\) localStorage\.setItem\(key, raw\)/.test(store),
     'an existing backup is never clobbered by a second failed load');
 
   const loader = saveSrc2.slice(saveSrc2.indexOf('export function loadWorldData'),

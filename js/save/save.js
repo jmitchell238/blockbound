@@ -7,7 +7,7 @@
  * `save` is a live façade for the active world + global prefs (session code uses it).
  */
 import { withHeldReturned } from '../interact/craftQueue.js';
-import { SAVE_KEY, LIBRARY_KEY, worldDataKey } from '../core/constants.js';
+import { SAVE_KEY, LIBRARY_KEY } from '../core/constants.js';
 import { WORLD_W, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { serializeWorld } from '../world/index.js';
 import { serializeInv } from '../inventory/inventory.js';
@@ -18,6 +18,7 @@ import { keyMap, changedKeys } from '../input/keys.js';
 import { cleanLook } from '../interact/look.js';
 import { ensurePlayers, takeSeat } from './characters.js';
 import { dropWorldCopies } from './copies.js';
+import { readRawWorld, readWorldText, writeWorldText, removeWorldText, setAsideWorld } from './worldStore.js';
 import { cheatDefault, DEFAULT_PINS, MAX_PINS } from '../content/cheats.js';
 
 function defaultLibrary() {
@@ -186,7 +187,7 @@ function writeLibrary() {
 
 function writeWorldPayload(id, payload) {
   try {
-    localStorage.setItem(worldDataKey(id), JSON.stringify(payload));
+    writeWorldText(id, JSON.stringify(payload));
     return true;
   } catch (e) {
     console.warn('[blockbound] world save failed (quota?)', e);
@@ -204,21 +205,20 @@ function writeWorldPayload(id, payload) {
  * @returns {{ payload: object|null, corrupt: boolean }}
  */
 function readWorldPayload(id) {
-  const key = worldDataKey(id);
   let raw = null;
   try {
-    raw = localStorage.getItem(key);
+    raw = readRawWorld(id);
   } catch (_) {
     return { payload: null, corrupt: false };
   }
   if (!raw) return { payload: null, corrupt: false };
   try {
-    return { payload: JSON.parse(raw), corrupt: false };
+    return { payload: JSON.parse(readWorldText(id)), corrupt: false };
   } catch (_) {
     // Copy the bytes aside BEFORE the session can autosave over them. This is
     // the only chance to keep whatever survived.
     try {
-      if (!localStorage.getItem(key + '.corrupt')) localStorage.setItem(key + '.corrupt', raw);
+      setAsideWorld(id, raw);
     } catch (__) {}
     return { payload: null, corrupt: true };
   }
@@ -226,7 +226,7 @@ function readWorldPayload(id) {
 
 function removeWorldPayload(id) {
   try {
-    localStorage.removeItem(worldDataKey(id));
+    removeWorldText(id);
   } catch (_) {}
 }
 
@@ -676,7 +676,14 @@ export function worldForBackup(id) {
   const meta = getWorldMeta(id);
   if (!meta) return null;
   let text = null;
-  try { text = localStorage.getItem(worldDataKey(id)); } catch (_) {}
+  try {
+    text = readWorldText(id);
+  } catch (e) {
+    console.warn('[blockbound] world unreadable', e);
+    // Handed on as stored, so that the backup leaves it out and names it
+    // rather than calling it a world never played.
+    try { text = readRawWorld(id); } catch (_) {}
+  }
   return { meta, save: text };
 }
 
@@ -700,11 +707,10 @@ export function addImportedWorld({ meta, save: text, players = [] }) {
       try { JSON.parse(stored); } catch (_) { return { ok: false, why: 'unsure' }; }
     }
     let free;
-    do free = newWorldId(); while (getWorldMeta(free) || localStorage.getItem(worldDataKey(free)) != null);
+    do free = newWorldId(); while (getWorldMeta(free) || readRawWorld(free) != null);
     id = free;
-    const key = worldDataKey(id);
-    localStorage.setItem(key, text);
-    if (localStorage.getItem(key) !== text) throw new Error('read back differs');
+    writeWorldText(id, text);
+    if (readWorldText(id) !== text) throw new Error('read back differs');
     const next = {
       ...library,
       worlds: [...library.worlds, { ...meta, id, hasData: true }],
@@ -789,7 +795,7 @@ export function writeRestoredSave(id, text, stats) {
   const meta = getWorldMeta(id);
   if (!meta) return false;
   try {
-    localStorage.setItem(worldDataKey(id), text);
+    writeWorldText(id, text);
   } catch (e) {
     console.warn('[blockbound] restore failed (quota?)', e);
     return false;
