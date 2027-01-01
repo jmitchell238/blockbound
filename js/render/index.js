@@ -23,7 +23,7 @@ import { isTool, isWeapon, isArmour } from '../content/tools.js';
 import { tileKey } from '../content/items.js';
 import {
   hudLayout, hudTextSpots, padObstacles, chromeObstacles, chromeLayout, STICK, attackPad, JUMP, DOWN_PAD, NAME_H, PROMPT_H, hotbarNameSpot,
-  CHROME, bossBarRect,
+  CHROME, bossBarRect, toastTop,
 } from './hudLayout.js';
 import { guideLayout } from './guideLayout.js';
 import { rarityOf } from '../content/rarity.js';
@@ -2657,7 +2657,8 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     // A notch can push the guide card down to where the toast goes.
     const boss = ui.boss?.fighting ? bossBarRect(W, H, { cheats: CHROME.row }) : null;
     const under = boss || (wide && ui.guideCard ? guideLayout(W, H).card : null);
-    drawPill(ctx, ui.toast, W / 2, Math.max(wide ? 56 : 104, under ? under.y + under.h + 2 : 0), 34, wide ? W - 232 : W - 16, 'rgba(6,14,10,0.72)');
+    const most = (wide ? W - 232 : W - 16) - CHROME.left - CHROME.right;
+    drawPill(ctx, ui.toast, W / 2, Math.max(toastTop(W, H), under ? under.y + under.h + 2 : 0), 34, most, 'rgba(6,14,10,0.72)');
     ctx.globalAlpha = 1;
   }
 }

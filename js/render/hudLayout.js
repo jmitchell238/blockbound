@@ -33,7 +33,7 @@ export function hudLayout(W, H, hotbarSize) {
   const gap = HOTBAR_GAP;
   const total = hotbarSize * slot + (hotbarSize - 1) * gap;
   const hx = (W - total) / 2;
-  const hy = H - 60;
+  const hy = H - 60 - CHROME.bottom;
 
   const tray = { x: hx - 8, y: hy - 8, w: total + 16, h: slot + 16 };
 
@@ -79,22 +79,39 @@ export function hotbarSlotAt(W, H, hotbarSize, x, y) {
 }
 
 /** Thumbstick: centre `x`, `up` from the bottom edge, ring radius `r`. Drawn and hit-tested from here. */
-export const STICK = { x: 70, up: 160, r: 52 };
+export const STICK = { get x() { return 70 + CHROME.left; }, get up() { return 160 + CHROME.bottom; }, r: 52 };
 
 /** The HIT button: `right` and `up` from the lower-right corner. Moves above the DOWN pad when that shows. */
 export function attackPad(flyPads) {
-  return { right: 162, up: flyPads ? 250 : 124, r: 36 };
+  return { right: 162 + CHROME.right, up: (flyPads ? 250 : 124) + CHROME.bottom, r: 36 };
 }
 
 /** The JUMP pad: `right` and `up` from the lower-right corner; DOWN sits beside it when flying. */
-export const JUMP = { right: 70, up: 160 };
-export const DOWN_PAD = { right: 168, up: 160, r: 36 };
+export const JUMP = { get right() { return 70 + CHROME.right; }, get up() { return 160 + CHROME.bottom; } };
+export const DOWN_PAD = { get right() { return 168 + CHROME.right; }, get up() { return 160 + CHROME.bottom; }, r: 36 };
 
 /**
  * How the screen buttons are sized: stage scale (screen pixels per unit) and the
  * device's safe-area insets in stage units. Set by ui/playChrome.js.
  */
-export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0, row: 0 };
+export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0, row: 0, undo: false };
+
+/** The minimap: `w` from the right edge to its left side, `y` from the top. */
+export const MINIMAP = { w: 104, y: 32, h: 64 };
+
+/** Where the cheat row ends on a tall screen, or 0 when nothing shows in it. */
+function rowEnd(W, H) {
+  if (W > H || !(CHROME.row || CHROME.undo)) return 0;
+  const { undo } = chromeLayout(W, H, { cheats: CHROME.row });
+  return undo.y + undo.h;
+}
+
+/** The top of the toast: under the cheat row on a tall screen. */
+export function toastTop(W, H) {
+  if (W > H) return 56 + CHROME.top;
+  const end = rowEnd(W, H);
+  return Math.max(104 + CHROME.top, end && end + 6);
+}
 
 /**
  * Where each DOM screen button goes, in stage units. `cheats` is how many cheat
@@ -128,9 +145,9 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
   // The action button sits over JUMP.
   const a = s + 18;
   const act = box(W - a - 12 - right, H - JUMP.up - 50 - g - a, a);
-  // A row beside the minimap, or under the toast on a tall screen.
+  // A row beside the minimap, or directly under it on a tall screen.
   const edge = W - right - (landscape ? 112 : g);
-  const rowY = (landscape ? 4 : 146) + top;
+  const rowY = (landscape ? 4 : MINIMAP.y + MINIMAP.h + 6) + top;
   const row = [];
   for (let i = 0; i <= cheats; i++) row.push(box(edge - (i + 1) * s - i * g, rowY));
   // Turn sits by the action button: beside it, or above it on a tall screen.
@@ -205,7 +222,7 @@ export function hotbarNameSpot(W, H, hotbarSize, i, w) {
   const lo = Math.max(4, tray.x) + w / 2;
   const hi = Math.min(W - 4, tray.x + tray.w) - w / 2;
   const cx = lo > hi ? W / 2 : Math.max(lo, Math.min(hi, s.x + s.w / 2));
-  return { cx, y: H - NAME_H - 1 };
+  return { cx, y: H - NAME_H - 1 - CHROME.bottom };
 }
 
 /** Highest-needed `y` at or above `y` where a w x h box centred on `cx` misses every circle and rect. */
@@ -243,7 +260,7 @@ export function hudTextSpots(W, H, hotbarSize, { creative, obstacles = [], promp
   const L = hudLayout(W, H, hotbarSize);
   const floor = creative ? L.tray.y : hearts > PIPS ? L.bars.hp2.y : L.bars.hp.y;
   // Never up into the toast: a narrower prompt (the text shrinks) is better.
-  const minY = W > H ? 94 : 142;
+  const minY = (W > H ? 94 : 142) + CHROME.top;
   let width = promptW;
   const base = floor - PROMPT_H - 6;
   let promptY = liftClear(W / 2, base, width, PROMPT_H, obstacles);

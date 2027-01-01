@@ -56,6 +56,17 @@ export function placeChrome(canvas) {
 
   const cheats = [...document.querySelectorAll('#cheatsChrome .cheat-icon')];
   CHROME.row = cheats.length;
+  CHROME.undo = document.getElementById('btnUndoLastBuild')?.classList.contains('hidden') === false;
+  // The menus pad themselves with these (css/style.css).
+  for (const side of ['left', 'top', 'right', 'bottom']) {
+    document.documentElement.style.setProperty('--safe-' + side, (CHROME[side] * scale).toFixed(1) + 'px');
+  }
+  // The version number keeps under the status bar and clear of the notch.
+  const tag = document.getElementById('versionTag');
+  if (tag) {
+    tag.style.top = CHROME.top ? (CHROME.top * scale + 8).toFixed(1) + 'px' : '';
+    tag.style.right = CHROME.right ? (CHROME.right * scale + 10).toFixed(1) + 'px' : '';
+  }
   const L = chromeLayout(W, H, { cheats: cheats.length });
   const layer = document.getElementById('playChrome');
   if (layer) layer.style.setProperty('--btn', (L.size * scale).toFixed(1) + 'px');

@@ -91,7 +91,7 @@ input, textarea {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  padding: 16px 14px;
+  padding: max(16px, var(--safe-top, 0px)) max(14px, var(--safe-right, 0px)) max(16px, var(--safe-bottom, 0px)) max(14px, var(--safe-left, 0px));
   background: linear-gradient(180deg, rgba(10, 30, 40, 0.55), rgba(10, 20, 16, 0.72));
   box-sizing: border-box;
 }
@@ -688,6 +688,8 @@ label.backup-world { cursor: pointer; }
   z-index: 3;
   display: grid;
   place-items: center;
+  box-sizing: border-box;
+  padding: max(0px, var(--safe-top, 0px)) max(0px, var(--safe-right, 0px)) max(0px, var(--safe-bottom, 0px)) max(0px, var(--safe-left, 0px));
   line-height: normal;
   pointer-events: none;
 }
@@ -766,7 +768,7 @@ label.backup-world { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: max(20px, var(--safe-top, 0px)) max(20px, var(--safe-right, 0px)) max(20px, var(--safe-bottom, 0px)) max(20px, var(--safe-left, 0px));
   background: rgba(0, 0, 0, 0.55);
   border-radius: 18px;
   pointer-events: auto;
@@ -1034,7 +1036,7 @@ body.has-keys .play-chrome .key:not(:empty) { display: block; }
 
 /* ——— Landscape / wide stage ——— */
 body.landscape .menu-screen {
-  padding: 12px 20px;
+  padding: max(12px, var(--safe-top, 0px)) max(20px, var(--safe-right, 0px)) max(12px, var(--safe-bottom, 0px)) max(20px, var(--safe-left, 0px));
 }
 /* Options: wide panel that still fits the short landscape stage (H≈400) */
 body.landscape .options-card {
@@ -1125,6 +1127,7 @@ body.landscape .mode-row-4 {
   inset: 0;
   z-index: 2000;
   display: flex;
+  padding: max(0px, var(--safe-top, 0px)) max(0px, var(--safe-right, 0px)) max(0px, var(--safe-bottom, 0px)) max(0px, var(--safe-left, 0px));
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
@@ -1234,7 +1237,7 @@ body.landscape .mode-row-4 {
   grid-template-rows: auto 1fr;
   align-content: stretch;
   justify-items: center;
-  padding: calc(var(--u) * 24) calc(var(--u) * 20) calc(var(--u) * 26);
+  padding: max(calc(var(--u) * 24), var(--safe-top, 0px)) max(calc(var(--u) * 20), var(--safe-right, 0px)) max(calc(var(--u) * 26), var(--safe-bottom, 0px)) max(calc(var(--u) * 20), var(--safe-left, 0px));
   background: linear-gradient(180deg, rgba(20, 14, 44, 0.3), rgba(20, 14, 44, 0) 34%, rgba(10, 8, 24, 0) 60%, rgba(10, 8, 24, 0.6));
 }
 .title-head { text-align: center; }
@@ -1292,7 +1295,7 @@ body.landscape .title-screen .how .menu-head button.menu-exit {
 .title-screen .how {
   position: absolute;
   z-index: 3;
-  inset: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 206);
+  inset: max(calc(var(--u) * 18), var(--safe-top, 0px)) max(calc(var(--u) * 16), var(--safe-right, 0px)) calc(var(--u) * 206) max(calc(var(--u) * 16), var(--safe-left, 0px));
   margin: 0;
   background: rgba(16, 24, 36, 0.97);
   font-size: max(14px, calc(var(--u) * 12));
@@ -1302,7 +1305,7 @@ body.landscape .title-screen .how .menu-head button.menu-exit {
 
 body.landscape .title-screen {
   justify-items: start;
-  padding: calc(var(--u) * 30) calc(var(--u) * 34) calc(var(--u) * 20);
+  padding: max(calc(var(--u) * 30 - var(--safe-bottom, 0px) / 4), var(--safe-top, 0px)) max(calc(var(--u) * 34), var(--safe-right, 0px)) max(calc(var(--u) * 20), var(--safe-bottom, 0px)) max(calc(var(--u) * 34), var(--safe-left, 0px));
   background: linear-gradient(90deg, rgba(16, 12, 40, 0.62), rgba(16, 12, 40, 0.28) 34%, rgba(16, 12, 40, 0) 52%);
 }
 body.landscape .title-menu { width: calc(var(--u) * 232); gap: calc(var(--u) * 10); }
@@ -1311,7 +1314,7 @@ body.landscape .title-menu .primary { min-height: calc(var(--u) * 48); font-size
 body.landscape .title-menu .ghost { min-height: calc(var(--u) * 24); }
 body.landscape .splash-line { width: calc(var(--u) * 232); font-size: calc(var(--u) * 12.5); }
 body.landscape .title-screen .how {
-  inset: calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 24) calc(var(--u) * 286);
+  inset: max(calc(var(--u) * 16), var(--safe-top, 0px)) max(calc(var(--u) * 16), var(--safe-right, 0px)) max(calc(var(--u) * 24), var(--safe-bottom, 0px)) calc(var(--u) * 286);
 }
 
 /* ——— Options > Controls ——— */
@@ -1384,7 +1387,7 @@ button.key-btn.waiting { background: #ffd873; color: #2a1a00; }
 .mc-worlds-header .who-btn { margin: 8px auto 0; min-height: 48px; width: auto; max-width: 100%; }
 
 /* Over the play buttons too, when it is opened from the Backpack. */
-.ward-screen { z-index: 215; padding: 8px; }
+.ward-screen { z-index: 215; padding: max(8px, var(--safe-top, 0px)) max(8px, var(--safe-right, 0px)) max(8px, var(--safe-bottom, 0px)) max(8px, var(--safe-left, 0px)); }
 .ward-screen.in-play { background: rgba(6, 18, 12, 0.82); }
 .ward-card {
   width: min(760px, 100%);
@@ -1520,7 +1523,7 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   place-items: start center;
-  padding: 4% 14px 8px;
+  padding: max(4%, var(--safe-top, 0px)) max(14px, var(--safe-right, 0px)) max(8px, var(--safe-bottom, 0px)) max(14px, var(--safe-left, 0px));
   background: rgba(3, 10, 6, 0.72);
 }
 .ward-ask .menu-body > * + * { margin-top: 10px; }

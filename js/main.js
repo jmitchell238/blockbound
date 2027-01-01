@@ -492,6 +492,8 @@ function syncUndoBuildButton(session) {
   if (!btn) return;
   const show = screenName === 'play' && !!(session && session.ui && session.ui.lastPrefabUndo);
   btn.classList.toggle('hidden', !show);
+  // The toast makes room for it.
+  if (show !== CHROME.undo) placeChrome(cv);
 }
 
 function pickSplash() {

@@ -2,29 +2,29 @@
  * Where the guide card, the achievement banner, and the
  * Achievements window sit. Pure, so drawing, taps and tests read one set.
  */
-import { CHROME, chromeLayout } from './hudLayout.js';
+import { CHROME, MINIMAP, chromeLayout, toastTop } from './hudLayout.js';
 import { windowRect } from './menuLayout.js';
 
-const rect = (x, y, w, h) => ({ x, y, w, h });
+export { MINIMAP };
 
-/** The minimap and its frame take this much of the top right. */
-export const MINIMAP = { w: 104, y: 32, h: 64 };
+const rect = (x, y, w, h) => ({ x, y, w, h });
 
 export function guideLayout(W, H, ask) {
   const landscape = W > H;
   const { menu, cheats } = chromeLayout(W, H, { cheats: CHROME.row });
+  const { left: inL, right: inR } = CHROME;
   // Under the row of cheat buttons, when there is one.
   const under = cheats.length ? cheats[0].y + cheats[0].h + 6 : 0;
   let card;
   if (landscape) {
     // Between the Menu button and the minimap, above the toast.
     const left = menu.x + menu.w + 8;
-    const right = W - MINIMAP.w - 8;
+    const right = W - MINIMAP.w - 8 - inR;
     const w = Math.min(460, right - left);
     card = rect(Math.max(left, Math.min(right - w, (W - w) / 2)), Math.max(4 + CHROME.top, under), w, 50);
   } else {
     // Under the toast; the top row is too narrow.
-    card = rect(8, Math.max(142, menu.y + menu.h + 30, under), W - 16, 58);
+    card = rect(8 + inL, Math.max(toastTop(W, H) + 38, menu.y + menu.h + 30), W - 16 - inL - inR, 58);
   }
   const bh = 38;
   const by = card.y + (card.h - bh) / 2;
@@ -39,8 +39,11 @@ export function guideLayout(W, H, ask) {
 }
 
 export function bannerRect(W, H) {
-  const w = Math.min(310, W - 16);
-  return rect((W - w) / 2, W > H ? 58 : 90, w, 48);
+  const { left, top, right } = CHROME;
+  const w = Math.min(310, W - 16 - left - right);
+  // On a tall screen the cheat buttons come first.
+  const y = W > H ? 58 + top : CHROME.row || CHROME.undo ? toastTop(W, H) : 90 + top;
+  return rect(left + (W - left - right - w) / 2, y, w, 48);
 }
 
 export function awardsLayout(W, H, count) {

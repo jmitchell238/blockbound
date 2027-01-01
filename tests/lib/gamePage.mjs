@@ -36,7 +36,7 @@ export const SHOTS = process.env.SHOTS;
 
 export const touchDevice = (width, height) => ({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-export async function open(options, { creative = false, before } = {}) {
+export async function open(options, { creative = false, debug = false, before } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   const page = await context.newPage();
   // The game runs slower than real time on a slow machine, so leave plenty of room.
@@ -49,6 +49,7 @@ export async function open(options, { creative = false, before } = {}) {
   if (creative) {
     await page.evaluate(async () => (await import('/js/save/save.js')).setCheatsEnabled(true));
   }
+  if (debug) await page.evaluate(async () => (await import('/js/save/save.js')).setDebugEnabled(true));
   await hook(page);
   const go = options.hasTouch ? (s) => page.tap(s) : (s) => page.click(s);
   await go('#btnSingleplayer');

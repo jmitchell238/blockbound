@@ -4,6 +4,7 @@
  * every clickable one is pushed to a ui.*Hit list for the controller.
  */
 import { W, H } from '../core/constants.js';
+import { CHROME } from './hudLayout.js';
 import { BLOCK, TIMBER } from '../content/blocks.js';
 import { familyOf } from '../interact/unlocks.js';
 import { TOOLS, isTool, ARMOUR_PIECES } from '../content/tools.js';
@@ -736,7 +737,7 @@ export function drawHoverTip(ctx, ui) {
   let by = at.y + at.h + 3;
   if (bx + bw > W - 6) bx = W - bw - 6;
   if (bx < 6) bx = 6;
-  if (by + bh > H - 4) by = at.y - bh - 3;
+  if (by + bh > H - 4 - CHROME.bottom) by = at.y - bh - 3;
   box(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#060e0a');
   outline(ctx, { x: bx, y: by, w: bw, h: bh }, 8, '#5d9a74', 1.5);
   words(ctx, tip.text, bx + 10, by + 15, bw - 20, 12, rarityOf(tip.id).color);
@@ -756,7 +757,7 @@ export function drawMenuToast(ctx, ui) {
     const right = r.x + r.w - (ui.chestOpen ? 138 : ui.keep ? 94 : 54); // the chest's Half button, the keepsake
     drawPill(ctx, ui.toast, (left + right) / 2, r.y + 10, 30, right - left, '#1f5a2c');
   } else {
-    drawPill(ctx, ui.toast, r.x + r.w / 2, r.y >= 40 ? r.y - 36 : r.y + 10, 30, r.w - 24, '#1f5a2c');
+    drawPill(ctx, ui.toast, r.x + r.w / 2, r.y - CHROME.top >= 40 ? r.y - 36 : r.y + 10, 30, r.w - 24, '#1f5a2c');
   }
   ctx.globalAlpha = 1;
 }

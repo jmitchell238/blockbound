@@ -17,7 +17,7 @@ const GOLD = '#ffd873';
 function frame(ctx, ui, height, title, hits) {
   const full = windowRect(W, H);
   const h = Math.min(full.h, height);
-  const win = { x: full.x, y: (H - h) / 2, w: full.w, h };
+  const win = { x: full.x, y: full.y + (full.h - h) / 2, w: full.w, h };
   shade(ctx);
   windowBox(ctx, win);
   ui.panelRect = win;

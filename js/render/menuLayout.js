@@ -3,13 +3,19 @@
  * unit tests all read the same rects.
  */
 
+import { CHROME } from './hudLayout.js';
+
 const rect = (x, y, w, h) => ({ x, y, w, h });
 
 export function windowRect(W, H) {
   const landscape = W > H;
-  const w = landscape ? Math.min(620, W - 16) : Math.min(374, W - 12);
-  const h = landscape ? Math.min(388, H - 12) : Math.min(640, H - 12);
-  return rect((W - w) / 2, (H - h) / 2, w, h);
+  // Inside the device's safe area.
+  const { left, top, right, bottom } = CHROME;
+  const sw = W - left - right;
+  const sh = H - top - bottom;
+  const w = landscape ? Math.min(620, sw - 16) : Math.min(374, sw - 12);
+  const h = landscape ? Math.min(388, sh - 12) : Math.min(640, sh - 12);
+  return rect(left + (sw - w) / 2, top + (sh - h) / 2, w, h);
 }
 
 /** Window, tab buttons, close button and the area below them. `keep` leaves room for the keepsake. */
@@ -95,7 +101,8 @@ export function craftLayout(W, H, jobs = 0) {
     ingredientsY: d.y + 64,
     // Under the words on a wide screen; beside the ingredients on a tall one, which has no rows to spare.
     woods: f.landscape ? rect(d.x + 8, d.y + 160, d.w - 16, 44) : rect(d.x + 166, d.y + 70, d.w - 174, 44),
-    woodsTall: f.landscape ? rect(d.x + 8, d.y + 154, d.w - 16, 80) : rect(d.x + 166, d.y + 58, d.w - 174, 80),
+    // Never down onto the count buttons, in a window a home bar has shortened.
+    woodsTall: f.landscape ? rect(d.x + 8, d.y + 154, d.w - 16, Math.min(80, qtyY - 3 - (d.y + 154))) : rect(d.x + 166, d.y + 58, d.w - 174, 80),
     stationY: d.y + 134,
     chestNoteY: d.y + 148,
     minus: rect(d.x + 8, qtyY, 40, 36),

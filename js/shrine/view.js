@@ -3,7 +3,7 @@
  * or the thumbs on it. Zoomed closer, the view follows him inside the room.
  */
 import { W, H, TILE } from '../core/constants.js';
-import { shrineButtons, STICK, JUMP } from '../render/hudLayout.js';
+import { shrineButtons, STICK, JUMP, CHROME } from '../render/hudLayout.js';
 
 /** Room for the two suns above the room. */
 const SUNS = 34;
@@ -14,12 +14,12 @@ export function roomArea(room, showTouch) {
   const gap = debug.x - menu.x - menu.w;
   const wide = W > H;
   // Under the thumbs on a tall screen.
-  const bottom = showTouch && !wide ? H - STICK.up - STICK.r - 4 : H - 8;
+  const bottom = showTouch && !wide ? H - STICK.up - STICK.r - 4 : H - 8 - CHROME.bottom;
   const fit = (x, y) => ({ x, y, w: W - 2 * x, h: bottom - y });
   const zoom = (a) => Math.min(a.w / (room.w * TILE), a.h / (room.h * TILE), 1.5);
   let side = Math.max(debug.x + debug.w, W - reset.x) + 4;
   if (showTouch && wide) side = Math.max(side, STICK.x + STICK.r + 2, JUMP.right + 52);
-  const ways = [fit(side, SUNS)];
+  const ways = [fit(side, SUNS + CHROME.top)];
   // Under the row of buttons and using the whole width, where no thumb is there.
   if (!(showTouch && wide)) ways.push(fit(4, Math.max(menu.y + menu.h, leave.y + leave.h) + gap / 2));
   const best = ways.sort((a, b) => zoom(b) - zoom(a))[0];

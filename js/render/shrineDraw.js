@@ -13,7 +13,7 @@ import { SX } from './scale.js';
 import { drawHUD, drawMoveMarker, drawKidsQueue, drawPill, fitText } from './index.js';
 import { drawHero } from './hero/draw.js';
 import { heroGear } from './hero/gear.js';
-import { shrineButtons } from './hudLayout.js';
+import { shrineButtons, CHROME } from './hudLayout.js';
 import { drawParticles } from '../particles/particles.js';
 import {
   clearLine, plantCells, sproutPoint, pressed, isOn, crystalDir, riding, LIGHTS,
@@ -1358,7 +1358,7 @@ export function helpBubble(ctx, text, low) {
   ctx.font = '800 17px system-ui';
   const lines = wrap(ctx, text, w - 28);
   const h = lines.length * 22 + 18;
-  const y = !wide ? H - h - 16 : low ? H - h - 10 : shrineButtons(W, H).help.y + shrineButtons(W, H).help.h + 8;
+  const y = !wide ? H - h - 16 - CHROME.bottom : low ? H - h - 10 - CHROME.bottom : shrineButtons(W, H).help.y + shrineButtons(W, H).help.h + 8;
   return { x: (W - w) / 2, y, w, h, lines };
 }
 
@@ -1558,7 +1558,7 @@ function drawEnding(ctx, s, still) {
     ctx.font = '700 14px system-ui';
     ctx.fillStyle = 'rgba(232,255,240,0.85)';
     ctx.textAlign = 'center';
-    fitText(ctx, (s.ui.showTouch ? 'Tap' : 'Click') + ' to go home', cx, H - 18, W - 40);
+    fitText(ctx, (s.ui.showTouch ? 'Tap' : 'Click') + ' to go home', cx, H - 18 - CHROME.bottom, W - 40);
   }
   ctx.restore();
 }

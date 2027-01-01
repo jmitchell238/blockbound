@@ -1,6 +1,6 @@
 import { W, H, TILE } from '../core/constants.js';
 import { HOTBAR_SIZE } from '../inventory/inventory.js';
-import { hudLayout, hotbarSlotAt, STICK, attackPad } from '../render/hudLayout.js';
+import { hudLayout, hotbarSlotAt, STICK, attackPad, CHROME } from '../render/hudLayout.js';
 import { keyMap, keysFor, actionFor, eventKey } from './keys.js';
 
 /**
@@ -392,16 +392,19 @@ export function padAt(input, p) {
   // circle; Classic keeps the whole corner.
   const inStick = padsOn && (input.controlMode === 'kids' || input._tapsOnly
     ? Math.hypot(p.x - STICK.x, p.y - (H - STICK.up)) < STICK.r + 14
-    : p.x < 145 && p.y > H - 245);
+    : p.x < 145 + CHROME.left && p.y > H - 245 - CHROME.bottom);
+  // The pads stand in from the safe area, and so do their zones.
+  const w = W - CHROME.right;
+  const h = H - CHROME.bottom;
   // Slightly larger hit zone matching the bright JUMP pad
-  const inJump = padsOn && p.x > W - 130 && p.y > H - 235 && p.y < H - 85;
+  const inJump = padsOn && p.x > w - 130 && p.y > h - 235 && p.y < h - 85;
   // Creative fly: DOWN pad to the LEFT of JUMP (keeps clear of hotbar)
   const inFlyDown = !!input._flyPads && padsOn
-    && p.x > W - 220 && p.x < W - 130
-    && p.y > H - 220 && p.y < H - 100;
+    && p.x > w - 220 && p.x < w - 130
+    && p.y > h - 220 && p.y < h - 100;
   const hit = attackPad(input._flyPads);
   const inAttack = padsOn && !input._noBar && Math.hypot(p.x - (W - hit.right), p.y - (H - hit.up)) < hit.r + 4;
-  const inHotbar = !input._hudHidden && !input._noBar && p.y > H - 70;
+  const inHotbar = !input._hudHidden && !input._noBar && p.y > h - 70;
   // Stick + jump only — HTML chrome buttons are separate DOM and don't need a canvas dead-zone.
   // (A wide dead-zone here blocked mining/placing on the lower world.)
   return inHotbar ? 'hotbar' : inAttack ? 'attack' : inJump ? 'jump' : inFlyDown ? 'down' : inStick ? 'stick' : null;

@@ -3,7 +3,7 @@
  * and where the names go. Pure, so drawing, taps and tests read one set.
  */
 import { WORLD_H } from '../core/constants.js';
-import { CHROME } from './hudLayout.js';
+import { CHROME, MINIMAP } from './hudLayout.js';
 import { villagerOf } from '../content/villagers.js';
 import { isWholePortal } from '../interact/portals.js';
 import { stoneFound } from '../interact/keepsakes.js';
@@ -14,7 +14,7 @@ const mod = (n, m) => ((n % m) + m) % m;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Where the small map sits; see drawMinimap. */
-export const minimapRect = (W) => rect(W - 104, 32, 96, 64);
+export const minimapRect = (W) => rect(W - MINIMAP.w - CHROME.right, MINIMAP.y + CHROME.top, MINIMAP.w - 8, MINIMAP.h);
 
 /** The part of the screen a tap on the small map counts in: 44 screen px or more. */
 export function minimapTapRect(W, scale = CHROME.scale) {
@@ -28,7 +28,8 @@ export function minimapTapRect(W, scale = CHROME.scale) {
 export function mapLayout(W, H, scale = CHROME.scale) {
   const landscape = W > H;
   const mx = landscape ? 16 : 10;
-  const win = rect(mx, 10, W - mx * 2, H - 20);
+  const { left, top: inTop, right, bottom } = CHROME;
+  const win = rect(mx + left, 10 + inTop, W - mx * 2 - left - right, H - 20 - inTop - bottom);
   const b = Math.ceil(Math.max(44, 44 / scale));
   const at = (n) => rect(win.x + win.w - 8 - b * n - 6 * (n - 1), win.y + 8, b, b);
   const close = at(1);
