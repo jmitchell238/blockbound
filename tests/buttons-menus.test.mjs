@@ -301,7 +301,14 @@ await section('making a world', async () => {
   ok(await shown('#screenCreate'), 'Create New World opens');
   await tap('#btnCreateCancel');
   ok(await shown('#screenWorlds') && (await worlds()).length === 1, 'Cancel makes none');
+  // The tall-world test switch shows only with the debug menu on.
+  await get(() => window.__save.setDebugEnabled(true));
   await tap('.create-card-tile');
+  await tap('#btnTallWorld');
+  ok((await text('#btnTallWorld')).endsWith('On'), 'the tall world switch turns on');
+  await tap('#btnTallWorld');
+  ok((await text('#btnTallWorld')).endsWith('Off'), 'and off');
+  await get(() => window.__save.setDebugEnabled(false));
   const seed = await page.inputValue('#inputSeed');
   await tap('#btnRandomSeed');
   ok(await page.inputValue('#inputSeed') !== seed && /Seed/.test(await text('#seedHint')), 'the die picks a seed');
