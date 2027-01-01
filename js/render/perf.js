@@ -27,12 +27,15 @@ export function makeRegionWatch(isSoft) {
       last = new Uint16Array(w * rows); // wide enough for block ids
       same = false;
     }
-    let col = ((x0 % worldW) + worldW) % worldW;
+    const col = ((x0 % worldW) + worldW) % worldW;
     let soft = same && !!isSoft;
     let i0 = w, j0 = Infinity, i1 = -1, j1 = -1;
-    for (let i = 0; i < w; i++) {
-      for (let j = 0, p = top * worldW + col, q = i; j < rows; j++, p += worldW, q += w) {
-        const v = data[p];
+    // Row by row, as the array lies in memory. Down the columns, each step
+    // jumps a whole world width, which cost milliseconds in a tall world.
+    for (let j = 0, q = 0; j < rows; j++) {
+      const row = (top + j) * worldW;
+      for (let i = 0, x = col; i < w; i++, q++, x = x + 1 === worldW ? 0 : x + 1) {
+        const v = data[row + x];
         if (last[q] !== v) {
           if (soft && !isSoft(last[q], v)) soft = false;
           if (i < i0) i0 = i;
@@ -43,7 +46,6 @@ export function makeRegionWatch(isSoft) {
           same = false;
         }
       }
-      if (++col === worldW) col = 0;
     }
     src = data;
     key = k;

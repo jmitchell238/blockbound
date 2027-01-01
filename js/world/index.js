@@ -546,22 +546,36 @@ export function emitLight(t) {
   return 0;
 }
 
-/** Full-column sky light for whole world (gen / load). O(W×H), one pass. */
-export function recomputeSkyLight(world) {
-  const L = world.light;
-  const T = world.tiles;
-  const w = WORLD_W;
-  // What fillSkyColumn asks of a tile, looked up once per kind.
+let _kinds = null;
+/**
+ * What light asks of a block, looked up once per kind: asking it afresh for
+ * every cell was most of the hitch after digging. An id past the tables is
+ * neither clear nor in the way, as when asked outright.
+ */
+function lightKinds() {
+  if (_kinds) return _kinds;
   const clear = new Uint8Array(BLOCK_TABLE_SIZE);
   const dim = new Uint8Array(BLOCK_TABLE_SIZE);
   const emit = new Uint8Array(BLOCK_TABLE_SIZE);
   const glow = new Uint8Array(BLOCK_TABLE_SIZE);
+  /** Takes light in but hands none on. */
+  const stop = new Uint8Array(BLOCK_TABLE_SIZE);
   glow[BLOCK.WATER] = WATER_GLOW;
   for (let t = 0; t < BLOCK_TABLE_SIZE; t++) {
     clear[t] = isLightTransparent(t) ? 1 : 0;
     dim[t] = isLeaves(t) ? 2 : t === BLOCK.WATER ? 1 : 0;
     emit[t] = emitLight(t);
+    stop[t] = lightBlocksPropagation(t) && !emit[t] ? 1 : 0;
   }
+  return (_kinds = { clear, dim, emit, glow, stop });
+}
+
+/** Full-column sky light for whole world (gen / load). O(W×H), one pass. */
+export function recomputeSkyLight(world) {
+  const L = world.light;
+  const T = world.tiles;
+  const w = WORLD_W;
+  const { clear, dim, emit, glow } = lightKinds();
   const sky = new Uint8Array(w).fill(15);
   for (let y = 0, i = 0; y < WORLD_H; y++) {
     for (let x = 0; x < w; x++, i++) {
@@ -575,21 +589,20 @@ export function recomputeSkyLight(world) {
   }
 }
 
+/** recomputeSkyLight for the one column. */
 export function fillSkyColumn(world, x) {
   const L = world.light;
+  const T = world.tiles;
+  const w = WORLD_W;
+  const { clear, dim, emit, glow } = lightKinds();
   let sky = 15;
-  for (let y = 0; y < WORLD_H; y++) {
-    const t = world.tiles[idx(x, y)];
-    const emit = emitLight(t);
-    if (isLightTransparent(t)) {
-      if (isLeaves(t)) sky = Math.max(0, sky - 2);
-      else if (t === BLOCK.WATER) sky = Math.max(sky - 1, Math.min(sky, WATER_GLOW));
-      else if (isGlass(t)) sky = Math.max(0, sky - 0);
-      L[idx(x, y)] = Math.max(sky, emit);
-    } else {
-      sky = 0;
-      L[idx(x, y)] = emit;
-    }
+  for (let y = 0, i = wrapX(x); y < WORLD_H; y++, i += w) {
+    const t = T[i];
+    let s = !clear[t] ? 0 : sky > dim[t] ? sky - dim[t] : 0;
+    if (s < glow[t]) s = sky < glow[t] ? sky : glow[t];
+    sky = s;
+    const own = emit[t] | 0;
+    L[i] = s > own ? s : own;
   }
 }
 
@@ -654,58 +667,50 @@ export function flushLight(world) {
 /**
  * Flood light through air; solid walls can *receive* light (so faces brighten)
  * but do not re-transmit it (except emitters / transparent).
+ *
+ * Column by column in the list's order, top down, each cell taking its
+ * brightest neighbour less one. With only `passes` rounds the order shows in
+ * the result, so the order is not to be changed.
  */
 export function floodLightColumns(world, list, passes) {
   const L = world.light;
+  const T = world.tiles;
+  const w = WORLD_W;
+  const { emit, stop } = lightKinds();
   passes = passes || LIGHT_RADIUS;
+  // A column can only change again after it, or one beside it, has: count the
+  // columns as they are gone through and note when each was last brightened.
+  const brightened = new Int32Array(w);
+  const looked = new Int32Array(list.length);
+  let turn = 0;
   for (let pass = 0; pass < passes; pass++) {
     let changed = false;
     for (let i = 0; i < list.length; i++) {
-      const x = list[i];
-      for (let y = 1; y < WORLD_H - 1; y++) {
-        const i0 = idx(x, y);
-        const t = world.tiles[i0];
-        const blocks = lightBlocksPropagation(t);
-        // Max light from neighbors that can transmit
+      const x = wrapX(list[i]);
+      const left = x ? x - 1 : w - 1;
+      const right = x < w - 1 ? x + 1 : 0;
+      const since = looked[i];
+      if (pass && brightened[left] < since && brightened[x] < since && brightened[right] < since) continue;
+      looked[i] = ++turn;
+      for (let y = 1, p = w + x; y < WORLD_H - 1; y++, p += w) {
+        const cur = L[p];
+        const own = emit[T[p]] | 0;
+        // Open sky and the like: no neighbour can add to it.
+        if (cur >= 14 && own <= cur) continue;
         let n = 0;
-        // left
-        {
-          const tn = world.tiles[idx(x - 1, y)];
-          if (!lightBlocksPropagation(tn) || emitLight(tn) > 0) {
-            n = Math.max(n, L[idx(x - 1, y)]);
-          }
-        }
-        {
-          const tn = world.tiles[idx(x + 1, y)];
-          if (!lightBlocksPropagation(tn) || emitLight(tn) > 0) {
-            n = Math.max(n, L[idx(x + 1, y)]);
-          }
-        }
-        {
-          const tn = world.tiles[idx(x, y - 1)];
-          if (!lightBlocksPropagation(tn) || emitLight(tn) > 0) {
-            n = Math.max(n, L[idx(x, y - 1)]);
-          }
-        }
-        {
-          const tn = world.tiles[idx(x, y + 1)];
-          if (!lightBlocksPropagation(tn) || emitLight(tn) > 0) {
-            n = Math.max(n, L[idx(x, y + 1)]);
-          }
-        }
-        const cur = L[i0];
-        // Emitters keep their own level; everyone can pick up neighbor-1
-        const next = Math.max(cur, n - 1, emitLight(t));
-        // Solid non-emitters: only receive (for face lighting), already handled
-        // Transparent: receive and will transmit next pass via neighbor check
+        let q = p - x + left;
+        if (L[q] > n && !stop[T[q]]) n = L[q];
+        q = p - x + right;
+        if (L[q] > n && !stop[T[q]]) n = L[q];
+        q = p - w;
+        if (L[q] > n && !stop[T[q]]) n = L[q];
+        q = p + w;
+        if (L[q] > n && !stop[T[q]]) n = L[q];
+        const next = Math.max(cur, n - 1, own);
         if (next > cur) {
-          L[i0] = next;
+          L[p] = next;
+          brightened[x] = turn;
           changed = true;
-        }
-        // If this cell blocks propagation, clamp so it doesn't become a fake light source
-        // (it still stores light for rendering faces)
-        if (blocks && emitLight(t) === 0 && next > 0) {
-          // keep the value for rendering — transmission is gated in neighbor checks
         }
       }
     }
@@ -723,8 +728,7 @@ export function floodLightAll(world) {
   const T = world.tiles;
   const w = WORLD_W;
   const end = w * WORLD_H;
-  const pass = new Uint8Array(BLOCK_TABLE_SIZE);
-  for (let t = 0; t < BLOCK_TABLE_SIZE; t++) pass[t] = !lightBlocksPropagation(t) || emitLight(t) > 0 ? 1 : 0;
+  const { stop } = lightKinds();
   const queue = [];
   for (let v = 0; v < 16; v++) queue.push([]);
 
@@ -732,7 +736,7 @@ export function floodLightAll(world) {
   for (let y = 0, i = 0; y < WORLD_H; y++) {
     for (let x = 0; x < w; x++, i++) {
       const v = L[i];
-      if (v < 2 || !pass[T[i]]) continue;
+      if (v < 2 || stop[T[i]]) continue;
       const low = v - 1;
       if (L[x ? i - 1 : i + w - 1] < low || L[x < w - 1 ? i + 1 : i - x] < low
           || (y > 0 && L[i - w] < low) || (y < WORLD_H - 1 && L[i + w] < low)) {
@@ -746,7 +750,7 @@ export function floodLightAll(world) {
     // The top and bottom rows keep what the sky fill gave them.
     if (n < w || n >= end - w || L[n] >= v - 1) return;
     L[n] = v - 1;
-    if (pass[T[n]]) queue[v - 1].push(n);
+    if (!stop[T[n]]) queue[v - 1].push(n);
   };
   for (v = 15; v > 1; v--) {
     for (const i of queue[v]) {
@@ -855,6 +859,12 @@ function packRuns(data) {
   return rle;
 }
 
+/** A plain loop: asking each cell through a callback took tens of ms at every save. */
+function anyWall(walls) {
+  for (let i = 0; i < walls.length; i++) if (walls[i]) return true;
+  return false;
+}
+
 export function serializeWorld(world) {
   return {
     seed: world.seed,
@@ -862,7 +872,7 @@ export function serializeWorld(world) {
     h: world.h || WORLD_H,
     rle: packRuns(world.tiles),
     // Left out until a wall is built, so other saves do not grow.
-    walls: world.walls && world.walls.some(v => v) ? packRuns(world.walls) : undefined,
+    walls: world.walls && anyWall(world.walls) ? packRuns(world.walls) : undefined,
     surface: Array.from(world.surface),
     biome: Array.from(world.biome),
     meta: world.meta ? serializeMeta(world.meta) : null,

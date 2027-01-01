@@ -3,8 +3,9 @@
  * Used by the renderer and by tests.
  */
 import { isShaped } from './shapes.js';
-import { isBed, BLOCK, BLOCK_META, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, isGate, isTrapDoor, oakOf } from '../content/blocks.js';
-import { SKY_LIMIT, SURFACE_Y } from '../core/constants.js';
+import { isBed, BLOCK, BLOCK_META, BLOCK_TABLE_SIZE, isPortal, isCrop, isThin, isBench, isGlass, isLeaves, isLog, isGate, isTrapDoor, oakOf } from '../content/blocks.js';
+import { SKY_LIMIT, SURFACE_Y, WORLD_H } from '../core/constants.js';
+import { WORLD_W } from '../core/worldSize.js';
 import { getTile, getWall, wrapX } from './index.js';
 import { roomWall } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
@@ -38,10 +39,24 @@ export function isCaveOpenTile(id) {
  */
 export const MAX_ESCAPE = 12;
 
+let _roofs = null;
+/** isRoofSolidId for every kind, asked once: the look up to the sky is long. */
+function roofKinds() {
+  if (_roofs) return _roofs;
+  _roofs = new Uint8Array(BLOCK_TABLE_SIZE);
+  for (let t = 0; t < BLOCK_TABLE_SIZE; t++) _roofs[t] = isRoofSolidId(t) ? 1 : 0;
+  return _roofs;
+}
+
 /** Any terrain roof between this cell and the sky. */
 export function hasRoofAbove(world, wx, fromY) {
-  for (let y = fromY - 1; y >= SKY_LIMIT; y--) {
-    if (isRoofSolidId(getTile(world, wx, y))) return true;
+  // Below the world is bedrock, which is a roof to all under it.
+  if (fromY > WORLD_H) return true;
+  const roof = roofKinds();
+  const tiles = world.tiles;
+  const w = WORLD_W;
+  for (let y = fromY - 1, i = wrapX(wx) + y * w; y >= SKY_LIMIT; y--, i -= w) {
+    if (roof[tiles[i]]) return true;
   }
   return false;
 }

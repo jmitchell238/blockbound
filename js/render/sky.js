@@ -8,7 +8,7 @@ import { SX, SY } from './scale.js';
 import { W, H, TILE, WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
-import { getTile } from '../world/index.js';
+import { getTile, wrapX } from '../world/index.js';
 import { seededRng, makeCanvas, mod } from './tiles.js';
 
 function rgb(h) {
@@ -586,6 +586,8 @@ export function rainStops(world, cam, ts, x0, cols) {
   const bottom = Math.min(WORLD_H, Math.ceil(cam.y + H / (2 * ts)) + 1);
   for (let i = 0; i < cols; i++) {
     let y = 0;
+    // Straight down through the open sky, which is most of the way.
+    for (let p = wrapX(x0 + i); y < bottom && world.tiles[p] === BLOCK.AIR; p += WORLD_W) y++;
     while (y < bottom) {
       const id = getTile(world, x0 + i, y);
       const m = BLOCK_META[id];

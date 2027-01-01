@@ -800,15 +800,18 @@ function staticLayer(world, cam, ts, DW, DH, get) {
   const moved = !full && (firstX < c.ox || lastX >= c.ox + c.cols || firstY < c.oy || lastY >= c.oy + c.rows);
 
   // Shelter looks up to the sky and 12 tiles sideways, light a little further.
+  // Only tiles matter from far above (a roof up there still shelters): walls and
+  // light count near the cache alone, which saves much of the look in a tall world.
   const watch = () => {
     const x0 = c.ox - 16;
     const w = c.cols + 32;
-    const h = c.oy + c.rows + 12;
+    const end = c.oy + c.rows + 12;
+    const near = Math.max(0, c.oy - 16);
     return {
       x0,
-      tiles: c.tiles(world.tiles, WORLD_W, x0, 0, w, h),
-      walls: !!world.walls && c.walls(world.walls, WORLD_W, x0, 0, w, h),
-      lit: c.lit(world.light, WORLD_W, x0, 0, w, h),
+      tiles: c.tiles(world.tiles, WORLD_W, x0, 0, w, end),
+      walls: !!world.walls && c.walls(world.walls, WORLD_W, x0, near, w, end - near),
+      lit: c.lit(world.light, WORLD_W, x0, near, w, end - near),
     };
   };
   const place = () => {
