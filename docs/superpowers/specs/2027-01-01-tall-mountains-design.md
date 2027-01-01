@@ -5,16 +5,20 @@ Approved by James 2027-01-01. **New worlds only**; worlds that exist keep their 
 **Why.** Somewhere huge to climb, seen from far off. **For** the kids, on iPads.
 
 ## What is there
-- A mountain about 200 rows above normal ground, about 300 columns wide. One side can be walked all the way (one row a column at the most, no sudden drops, flat resting places). The other is cliffs, with ledges that break a fall and give the Grappling Hook and ladders a hold.
+- Mountains about 200 rows above normal ground, of two kinds (James, 2027-01-01: "actually mix a and b"; our reading of it, to be confirmed before part 3):
+  - **Walk up both sides:** about 400 columns wide or more.
+  - **Walk up one side, cliffs on the other:** about 300 wide. The cliffs have ledges that break a fall and give the Grappling Hook and ladders a hold.
+  - A side that can be walked can be walked all the way: one row a column at the most, no sudden drops, flat resting places.
 - Forest at the foot, then bare rock, then snow.
 - About halfway up the walking side: a small cave with a chest. On top: a better chest, and a flag that can be seen from below.
-- Count: Standard 1, Vast 2, Epic 4, a good walk from the start. Tour 1, about 90 rows high.
+- Count: Standard 2 (one of each kind), Vast 2, Epic 4, half of each kind, a good walk from the start. Tour 1, about 90 rows high, either kind by seed.
 - Today's smaller mountains stay, and as much ground below as now.
 - Nothing new that hurts.
 
 ## Approaches
 - A: walk up both sides. Simple, but 400 wide and even.
-- **B, picked: walk up one side, cliffs on the other.**
+- B: walk up one side, cliffs on the other.
+- **Picked: a mix of A and B.**
 - C: steep both sides. Small children could not get up.
 
 ## Height
