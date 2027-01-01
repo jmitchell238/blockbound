@@ -7,7 +7,7 @@
  */
 import { GAME_NAME, GAME_VERSION, WORLD_H } from '../core/constants.js';
 import { library, addImportedWorld } from './save.js';
-import { WORLD_SIZE_PRESETS, WORLD_W, applyWorldSize } from '../core/worldSize.js';
+import { WORLD_SIZE_PRESETS, WORLD_HEIGHTS, WORLD_W, applyWorldSize } from '../core/worldSize.js';
 import { DIFFICULTY_IDS, getDifficulty } from '../core/difficulty.js';
 import { BLOCK_META } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
@@ -173,7 +173,7 @@ function checkRuns(rle, cells, known) {
 }
 
 function checkWorld(w) {
-  must(isObj(w) && Number.isFinite(w.seed) && w.h === WORLD_H);
+  must(isObj(w) && Number.isFinite(w.seed) && WORLD_HEIGHTS.includes(w.h));
   must(WORLD_SIZE_PRESETS.some(p => p.w === w.w));
   const cells = w.w * w.h;
   checkRuns(w.rle, cells, id => Number.isInteger(id) && has(BLOCK_META, id));
@@ -254,6 +254,7 @@ export function checkSave(saveText) {
  */
 export function proveOpens(data) {
   const width = WORLD_W;
+  const height = WORLD_H;
   try {
     const copy = JSON.parse(JSON.stringify(data));
     const seat = takeSeat(copy, FIRST, null);
@@ -266,7 +267,7 @@ export function proveOpens(data) {
     console.warn('[blockbound] backup would not open', e);
     refuse();
   } finally {
-    applyWorldSize(width);
+    applyWorldSize(width, { height });
   }
 }
 
@@ -287,6 +288,8 @@ function cleanMeta(raw, world) {
     difficultyId: raw.difficultyId,
     worldSizeId: preset.id,
     worldSize: preset.w,
+    // The save's own height, whatever the file's list entry says.
+    ...(world.h !== 128 ? { worldHeight: world.h } : {}),
     createdAt: safeInt(raw.createdAt, 8.64e15),
     lastPlayed: safeInt(raw.lastPlayed, 8.64e15),
     blocksMined: Math.floor(safeInt(raw.blocksMined)),
@@ -336,6 +339,7 @@ export function entryFor(meta, saveText, libraryPlayers) {
       difficultyId: getDifficulty(meta.difficultyId).id,
       worldSizeId: preset.id,
       worldSize: preset.w,
+      ...(w.h !== 128 && WORLD_HEIGHTS.includes(w.h) ? { worldHeight: w.h } : {}),
       createdAt: meta.createdAt || 0,
       lastPlayed: meta.lastPlayed || 0,
       blocksMined: meta.blocksMined || 0,

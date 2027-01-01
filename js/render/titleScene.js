@@ -2,10 +2,10 @@
  * The picture behind the menus: a small hand-made place drawn by the game's own
  * renderer, so it always looks like the game does.
  *
- * Built at whatever WORLD_W currently is and rebuilt if that changes. It never
+ * Built at whatever size the world in force is and rebuilt if that changes. It never
  * calls applyWorldSize, which would pull the rug from under a real world.
  */
-import { W, H, TILE, ORIENTATION } from '../core/constants.js';
+import { W, H, TILE, ORIENTATION, WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { BLOCK } from '../content/blocks.js';
 import { makeWorld, setTile, fillSkyColumn, floodLightColumns, wrapX } from '../world/index.js';
@@ -147,7 +147,7 @@ function stroll(s, t) {
 
 /** Draw the scene. `now` is in milliseconds. */
 export function drawTitleScene(ctx, now, look = null) {
-  if (!scene || scene.w !== WORLD_W) scene = build();
+  if (!scene || scene.w !== WORLD_W || scene.world.h !== WORLD_H) scene = build();
   scene.player.look = look;
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Start him resting by the fire rather than mid-stride.

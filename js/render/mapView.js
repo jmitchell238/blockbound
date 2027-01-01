@@ -52,7 +52,7 @@ const ZOOMS = [1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2, 3, 5, 8];
 export const START_ZOOM = 3;
 
 /**
- * Units per tile down the screen. The world is only 128 tall, so far out it is
+ * Units per tile down the screen. A world is far wider than tall, so far out it is
  * stretched upwards to stay readable.
  */
 export const tall = (p) => Math.max(p, 1, Math.min(1.75, p * 6));
@@ -69,26 +69,35 @@ export function shownY(view, area) {
 
 /** The middle of the rows explored. */
 function exploredMid(exp) {
-  let bits = 0;
-  for (const c of exp.cols) bits |= c;
-  if (!bits) return WORLD_H / 2;
-  let first = 0;
-  while (!(bits >> first & 1)) first++;
-  return (first + 32 - Math.clz32(bits)) * 4;
+  const bits = new Array(exp.words).fill(0);
+  exp.cols.forEach((c, i) => { bits[i % exp.words] |= c; });
+  let first = -1;
+  let last = -1;
+  for (let row = 0; row < exp.words * 16; row++) {
+    if (!(bits[row >> 4] >> (row & 15) & 1)) continue;
+    if (first < 0) first = row;
+    last = row;
+  }
+  return first < 0 ? WORLD_H / 2 : (first + last + 1) * 4;
 }
 
 /** The shortest way round the world that holds everything explored: { from, len } in tiles. */
 export function exploredArc(exp) {
-  const n = exp.cols.length;
+  const { words } = exp;
+  const n = exp.cols.length / words;
+  const seen = (i) => {
+    for (let word = 0; word < words; word++) if (exp.cols[i * words + word]) return true;
+    return false;
+  };
   let start = -1;
-  for (let i = 0; i < n; i++) if (exp.cols[i]) { start = i; break; }
+  for (let i = 0; i < n; i++) if (seen(i)) { start = i; break; }
   if (start < 0) return { from: 0, len: 0 };
   let gap = 0;
   let gapEnd = start;
   let run = 0;
   for (let k = 1; k <= n; k++) {
     const i = (start + k) % n;
-    if (!exp.cols[i]) { run++; continue; }
+    if (!seen(i)) { run++; continue; }
     if (run > gap) { gap = run; gapEnd = i; }
     run = 0;
   }

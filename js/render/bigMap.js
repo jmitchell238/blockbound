@@ -28,7 +28,7 @@ export function releaseBigMap() {
 }
 
 function picture(open, step) {
-  if (!pic) {
+  if (!pic || pic.canvas.height !== WORLD_H) {
     const canvas = document.createElement('canvas');
     canvas.width = SLOTS;
     canvas.height = WORLD_H;

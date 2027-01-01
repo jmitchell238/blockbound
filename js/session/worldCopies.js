@@ -4,7 +4,7 @@
  */
 import { applyWorldSize } from '../core/worldSize.js';
 import {
-  activeWorldId, sessionSaveText, writeRestoredSave, loadWorldData, getWorldMeta,
+  save, activeWorldId, sessionSaveText, writeRestoredSave, loadWorldData, getWorldMeta,
 } from '../save/save.js';
 import { putCopy, getCopy, listCopies, dropCopy, NEW_SLOT } from '../save/copies.js';
 import { declineAdditions } from './newThings.js';
@@ -82,7 +82,7 @@ export async function restoreCopy(s, slot) {
   const dbg = s.dbg;
   loadWorldData(id);
   const meta = getWorldMeta(id);
-  applyWorldSize(meta.worldSize);
+  applyWorldSize(meta.worldSize, { height: save.worldHeight });
   await enterPlay(true, { worldSizeId: meta.worldSizeId, difficultyId: meta.difficultyId, input: s.input, additions: s.additions });
   const now = getSession();
   // The pictures shown over the game stay as they were set.

@@ -3,7 +3,7 @@
  * islands stand. Pure, so that new land can be planned round it. Once the land
  * is made, what lies in and on the seas is put in too.
  */
-import { SURFACE_Y } from '../core/constants.js';
+import { SEA_TOP } from '../core/worldSize.js';
 import { BLOCK, isFlora } from '../content/blocks.js';
 import { DEEP, addRare, rollLoot } from '../content/loot.js';
 import { tileKey } from '../content/items.js';
@@ -11,8 +11,7 @@ import { makeRng } from '../core/rng.js';
 
 /** Dry sand on each side, level with the water. */
 export const BEACH = 10;
-/** The sea's top row: two rows under ordinary ground. */
-export const SEA_TOP = SURFACE_Y + 3;
+export { SEA_TOP };
 /** Columns a beach falls one row in two before it falls one in one. */
 const SHALLOWS = 12;
 /** Room beyond a beach for the land to come down to it. */

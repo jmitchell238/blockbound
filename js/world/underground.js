@@ -3,17 +3,17 @@
  * tunnels that join them, and pools. Carved after the small caves.
  */
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
-import { MAGMA_Y } from '../core/constants.js';
+import { MAGMA_Y, ROW_DROP, SURFACE_Y } from '../core/worldSize.js';
 import { makeRng, valueNoise2D } from '../core/rng.js';
 import { BEACH, inOcean } from './ocean.js';
 
-/** No tunnel or cavern goes lower, so none of them opens on the lava. */
-const FLOOR_MAX = MAGMA_Y - 14;
 /** No mouth this close to where the player starts. */
 const MOUTH_CLEAR = 35;
 
 export function carveUnderground(world) {
   const { w, tiles, surface, land, seed } = world;
+  /** No tunnel or cavern goes lower, so none of them opens on the lava. */
+  const FLOOR_MAX = MAGMA_Y - 14;
   const rng = makeRng((world.seed ^ 0x4c1f7a35) >>> 0);
   const wrap = (x) => ((x % w) + w) % w;
   const gap = (a, b) => Math.min(wrap(a - b), wrap(b - a));
@@ -43,7 +43,7 @@ export function carveUnderground(world) {
       let carved = false;
       for (let y = Math.max(surface[x] + 8, cy - ry - 3); y < floor; y++) {
         const r = (dx * dx) / (rx * rx) + ((y - cy) * (y - cy)) / (ry * ry);
-        if (r > 1 + (valueNoise2D(cx + dx, y, seed + 410, 4) - 0.5) * 0.9) continue;
+        if (r > 1 + (valueNoise2D(cx + dx, y - ROW_DROP, seed + 410, 4) - 0.5) * 0.9) continue;
         air(x, y);
         carved = true;
       }
@@ -122,7 +122,7 @@ export function carveUnderground(world) {
   const fits = (c, dir) => {
     const s = surface[c];
     // Most ground is not level enough, which is quickest to see.
-    if (surface[wrap(c + dir)] > s || surface[wrap(c + 4 * dir)] > s || s > 46 || wet[c]) return false;
+    if (surface[wrap(c + dir)] > s || surface[wrap(c + 4 * dir)] > s || s > SURFACE_Y + 10 || wet[c]) return false;
     if (gap(c, w >> 1) < MOUTH_CLEAR) return false;
     // As far as its own tunnel and cave would reach.
     if (underSea(c, dir, 72)) return false;

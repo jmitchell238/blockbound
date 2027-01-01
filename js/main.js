@@ -5,7 +5,7 @@
 import {
   W, H, SURFACE_Y, GAME_VERSION, GAME_VERSION_LABEL, GAME_NAME, applyViewport, ORIENTATION,
 } from './core/constants.js';
-import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset } from './core/worldSize.js';
+import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset, heightOf } from './core/worldSize.js';
 import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.js';
 import { randomSeed, parseSeed } from './core/seed.js';
 import {
@@ -1322,7 +1322,7 @@ async function startNewWorldFromCreate() {
     worldSizeId: draftSize,
   });
 
-  applyWorldSize(meta.worldSize);
+  applyWorldSize(meta.worldSize, { height: meta.worldHeight });
   const needsProgress = meta.worldSize >= 2048;
   if (needsProgress) setGenProgress(0);
 
@@ -1335,6 +1335,7 @@ async function startNewWorldFromCreate() {
     openingWorld = true;
     await enterPlay(false, {
       worldSizeId: meta.worldSizeId,
+      worldHeight: heightOf(meta.worldHeight),
       difficultyId: meta.difficultyId,
       seed: meta.seed,
       onProgress: needsProgress ? setGenProgress : null,
@@ -1374,7 +1375,9 @@ async function playSelectedWorld() {
     if (meta.hasData) {
       const ok = loadWorldData(selectedListId);
       if (save.mustNotOpen) {
-        alert('This world could not be read, so it was left just as it is. Making room on this device may help.');
+        alert(save.tooNew
+          ? 'This world is from a newer version, so it was left just as it is. Update the game first.'
+          : 'This world could not be read, so it was left just as it is. Making room on this device may help.');
         return;
       }
       if (!ok) {
@@ -1387,18 +1390,19 @@ async function playSelectedWorld() {
         save.difficultyId = meta.difficultyId;
         save.worldSizeId = meta.worldSizeId;
         save.hasWorld = false;
-        applyWorldSize(meta.worldSize);
+        applyWorldSize(meta.worldSize, { height: meta.worldHeight });
         const needsProgress = meta.worldSize >= 2048;
         if (needsProgress) setGenProgress(0);
         await enterPlay(false, {
           worldSizeId: meta.worldSizeId,
+          worldHeight: heightOf(meta.worldHeight),
           difficultyId: meta.difficultyId,
           seed: meta.seed,
           onProgress: needsProgress ? setGenProgress : null,
           input: appInput,
         });
       } else {
-        applyWorldSize(meta.worldSize);
+        applyWorldSize(meta.worldSize, { height: save.worldHeight });
         await enterPlay(true, {
           worldSizeId: meta.worldSizeId,
           difficultyId: meta.difficultyId,
@@ -1412,11 +1416,12 @@ async function playSelectedWorld() {
       save.seedString = meta.seedString;
       save.difficultyId = meta.difficultyId;
       save.worldSizeId = meta.worldSizeId;
-      applyWorldSize(meta.worldSize);
+      applyWorldSize(meta.worldSize, { height: meta.worldHeight });
       const needsProgress = meta.worldSize >= 2048;
       if (needsProgress) setGenProgress(0);
       await enterPlay(false, {
         worldSizeId: meta.worldSizeId,
+        worldHeight: heightOf(meta.worldHeight),
         difficultyId: meta.difficultyId,
         seed: meta.seed,
         onProgress: needsProgress ? setGenProgress : null,

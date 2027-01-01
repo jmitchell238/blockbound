@@ -1,4 +1,4 @@
-import { W, H, TILE, WORLD_H } from '../core/constants.js';
+import { W, H, TILE, WORLD_H, SURFACE_Y } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { wrapDeltaX } from '../world/index.js';
 import { HOTBAR_SLOT, BAR_H, BAR_LIFT } from '../render/hudLayout.js';
@@ -82,7 +82,7 @@ export function updateCamera(s, dt) {
     if (Number.isFinite(player.x)) cam.x = player.x;
     if (Number.isFinite(player.y)) cam.y = player.y - 1.2;
     if (!Number.isFinite(cam.x)) cam.x = 0;
-    if (!Number.isFinite(cam.y)) cam.y = 40;
+    if (!Number.isFinite(cam.y)) cam.y = SURFACE_Y + 4;
   }
 
   const ts = TILE * cam.zoom;

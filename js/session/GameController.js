@@ -13,7 +13,7 @@ import {
 import {
   DAY_LEN, SURFACE_Y, WORLD_H, W, H, SKY_LIMIT, TILE, REACH,
 } from '../core/constants.js';
-import { WORLD_W, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
+import { WORLD_W, WORLD_HEIGHTS, applyWorldSize, worldSizePreset } from '../core/worldSize.js';
 import { getDifficulty, applyStarterKit, creativeGiveCount } from '../core/difficulty.js';
 import { isBed, isBedFoot, headOf, BLOCK, BLOCK_META, isCrop, isBench, isLampPost, isLeaves, isLog, isSapling, isGate, isPlatform, isTrapDoor, oakOf, inWood, woodOf, isForestStone } from '../content/blocks.js';
 import { recipeKin } from '../content/recipes.js';
@@ -242,7 +242,10 @@ export async function createSession(opts) {
   if (opts.continueSave && save.hasWorld && save.world) {
     world = deserializeWorld(save.world);
     if (!world) {
-      applyWorldSize((save.worldSize | 0) || worldSizePreset(save.worldSizeId || 'standard').w);
+      // A readable world of a height this game does not have is never replaced.
+      const { h } = save.world;
+      if (h !== undefined && !WORLD_HEIGHTS.includes(h)) throw new Error('This world is from a newer version. Update the game first.');
+      applyWorldSize((save.worldSize | 0) || worldSizePreset(save.worldSizeId || 'standard').w, { height: save.worldHeight });
       world = await generateWorldAsync(save.seed || seed, opts.onProgress, additions);
     } else {
       seed = world.seed;
@@ -275,7 +278,7 @@ export async function createSession(opts) {
     seed = opts.seed != null ? opts.seed : (save.seed != null ? save.seed : seed);
     seed = (seed >>> 0) || 1;
     const size = worldSizePreset(opts.worldSizeId || save.worldSizeId || 'standard');
-    applyWorldSize(size.w);
+    applyWorldSize(size.w, { height: opts.worldHeight ?? save.worldHeight });
     world = await generateWorldAsync(seed, opts.onProgress, additions);
     const sp = findSpawn(world);
     player = makePlayer(sp.x, sp.y);
@@ -381,6 +384,7 @@ export async function enterPlay(continueSave, extra) {
   session = await createSession({
     continueSave: !!continueSave,
     worldSizeId: extra.worldSizeId,
+    worldHeight: extra.worldHeight,
     difficultyId: extra.difficultyId,
     seed: extra.seed,
     onProgress: extra.onProgress,

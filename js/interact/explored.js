@@ -1,38 +1,45 @@
 /**
  * Where he has been, for the big map: one bit for each 8x8 block of tiles.
- * A column of bits is one 16-bit number (the world is 128 tall). Pure: no DOM.
+ * A column of bits is `words` 16-bit numbers side by side in `cols`: one in a
+ * 128-row world, three in a 320-row one. Pure: no DOM.
  *
- * meta.explored holds { w, cols } in play, or the packed string just after
+ * meta.explored holds { w, cols, words } in play, or the packed string just after
  * loading, until exploredOf() is given the world's width.
  */
 import { WORLD_H } from '../core/constants.js';
 
 export const CELL = 8;
-const ROWS = Math.ceil(WORLD_H / CELL);
 /** Longest packed string: keeps the widest world near 2 KB however it was dug. */
 export const PACK_LIMIT = 1900;
 
 export function makeExplored(worldW) {
-  return { w: worldW, cols: new Uint16Array(Math.ceil(worldW / CELL)) };
+  const words = Math.ceil(WORLD_H / CELL / 16);
+  return { w: worldW, words, cols: new Uint16Array(Math.ceil(worldW / CELL) * words) };
 }
 
 const mod = (n, m) => ((n % m) + m) % m;
 
 export function isExplored(exp, tx, ty) {
   if (ty < 0 || ty >= WORLD_H) return false;
-  return (exp.cols[mod(Math.floor(tx), exp.w) >> 3] >> (ty >> 3) & 1) === 1;
+  const row = ty >> 3;
+  return (exp.cols[(mod(Math.floor(tx), exp.w) >> 3) * exp.words + (row >> 4)] >> (row & 15) & 1) === 1;
 }
 
 /** Mark every block the tile rect touches. x goes round the world, y does not. */
 export function markRect(exp, x0, y0, x1, y1) {
   const top = Math.max(0, Math.floor(y0 / CELL));
-  const bottom = Math.min(ROWS - 1, Math.floor(y1 / CELL));
+  const bottom = Math.min(Math.ceil(WORLD_H / CELL) - 1, Math.floor(y1 / CELL));
   if (bottom < top) return;
-  const bits = ((1 << (bottom - top + 1)) - 1) << top;
-  const n = exp.cols.length;
+  const { words } = exp;
+  const n = exp.cols.length / words;
   const first = Math.floor(x0 / CELL);
   const last = Math.min(Math.floor(x1 / CELL), first + n - 1);
-  for (let c = first; c <= last; c++) exp.cols[mod(c, n)] |= bits;
+  for (let word = top >> 4; word <= bottom >> 4; word++) {
+    const from = Math.max(0, top - word * 16);
+    const to = Math.min(15, bottom - word * 16);
+    const bits = ((1 << (to - from + 1)) - 1) << from;
+    for (let c = first; c <= last; c++) exp.cols[mod(c, n) * words + word] |= bits;
+  }
 }
 
 /**
@@ -96,26 +103,33 @@ export function exploredOf(world, player) {
 // ------------------------------------------------------------------ save
 
 /**
- * "shift.base64": runs of equal columns as [count, low byte, high byte]. A map
+ * "shift.base64": runs of equal columns as [count, then low and high byte of each
+ * of its words]. A map
  * too ragged to fit is saved with columns joined in pairs (then fours...), which
  * shows a little more when loaded and never less.
  */
 export function packExplored(exp) {
   if (!exp) return undefined;
   if (typeof exp === 'string') return exp;
+  const { words } = exp;
   for (let shift = 0; ; shift++) {
     const bytes = [];
-    const n = exp.cols.length >> shift;
+    const n = (exp.cols.length / words) >> shift;
     let run = 0;
-    let prev = -1;
+    let prev = null;
     for (let i = 0; i <= n; i++) {
-      let v = -1;
+      let v = null;
       if (i < n) {
-        v = 0;
-        for (let k = 0; k < (1 << shift); k++) v |= exp.cols[(i << shift) + k];
+        v = new Array(words).fill(0);
+        for (let k = 0; k < (1 << shift); k++) {
+          for (let word = 0; word < words; word++) v[word] |= exp.cols[((i << shift) + k) * words + word];
+        }
       }
-      if (v === prev && run < 255) { run++; continue; }
-      if (run) bytes.push(run, prev & 255, prev >> 8);
+      if (v && prev && run < 255 && v.every((bits, word) => bits === prev[word])) { run++; continue; }
+      if (run) {
+        bytes.push(run);
+        for (const bits of prev) bytes.push(bits & 255, bits >> 8);
+      }
       prev = v;
       run = 1;
     }
@@ -131,12 +145,14 @@ export function unpackExplored(text, worldW) {
     const shift = Number(text.slice(0, dot));
     const raw = atob(text.slice(dot + 1));
     const exp = makeExplored(worldW);
-    let col = 0;
-    for (let o = 0; o + 2 < raw.length; o += 3) {
-      const v = raw.charCodeAt(o + 1) | (raw.charCodeAt(o + 2) << 8);
-      for (let k = raw.charCodeAt(o) << shift; k > 0; k--) exp.cols[col++] = v;
+    let at = 0;
+    const step = 1 + 2 * exp.words;
+    for (let o = 0; o + step - 1 < raw.length; o += step) {
+      for (let k = raw.charCodeAt(o) << shift; k > 0; k--) {
+        for (let b = o + 1; b < o + step; b += 2) exp.cols[at++] = raw.charCodeAt(b) | (raw.charCodeAt(b + 1) << 8);
+      }
     }
-    return dot > 0 && col === exp.cols.length ? exp : null;
+    return dot > 0 && at === exp.cols.length ? exp : null;
   } catch (_) {
     return null;
   }

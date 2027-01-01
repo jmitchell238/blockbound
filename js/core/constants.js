@@ -1,6 +1,6 @@
 /** Engine constants — version, viewport, physics. Content catalogs live in content/. */
 
-export const GAME_VERSION = '1.9.191';
+export const GAME_VERSION = '1.9.192';
 export const GAME_VERSION_LABEL = 'v' + GAME_VERSION;
 export const GAME_NAME = 'BlockDen';
 
@@ -43,15 +43,12 @@ export function applyViewport(winW, winH) {
   return { W, H, ORIENTATION };
 }
 
-export const WORLD_H = 128;
+/** These belong to the world in force and change with it: see worldSize.js. */
+export { WORLD_H, SURFACE_Y, MAGMA_Y } from './worldSize.js';
 
 /** Water under the open sky fades a level a row, but never below this. */
 export const WATER_GLOW = 5;
 
-/** Approximate sea / surface band (from top). */
-export const SURFACE_Y = 36;
-/** Magma starts near the bottom (impassable heat zone). */
-export const MAGMA_Y = WORLD_H - 8;
 /** Hard sky ceiling — cannot place/fly above this (y = 0 is space edge). */
 export const SKY_LIMIT = 2;
 

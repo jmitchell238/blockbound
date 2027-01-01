@@ -3,6 +3,7 @@
  * zoomed far out, per few tiles. Unexplored is left clear. Pure: no DOM.
  */
 import { WORLD_H } from '../core/constants.js';
+import { ROW_DROP } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META, PORTAL_CELLS, STONE_CELLS, WOODS, TIMBER, LOG_OF } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
 import { ORES } from '../content/materials.js';
@@ -102,7 +103,7 @@ export function paintColumns(world, exp, first, n, step, data) {
         const wall = WALLS[roomWall(getWall(world, tx, y))];
         [r, g, b] = wall || rgb(CAVE);
       } else {
-        const k = Math.min(1, y / 48);
+        const k = Math.max(0, Math.min(1, (y - ROW_DROP) / 48));
         r = SKY_TOP[0] + (SKY_LOW[0] - SKY_TOP[0]) * k;
         g = SKY_TOP[1] + (SKY_LOW[1] - SKY_TOP[1]) * k;
         b = SKY_TOP[2] + (SKY_LOW[2] - SKY_TOP[2]) * k;

@@ -170,7 +170,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   if (!cam || !Number.isFinite(cam.x) || !Number.isFinite(cam.y)) {
     cam = cam || {};
     cam.x = (player && Number.isFinite(player.x)) ? player.x : 0;
-    cam.y = (player && Number.isFinite(player.y)) ? player.y - 1 : 40;
+    cam.y = (player && Number.isFinite(player.y)) ? player.y - 1 : SURFACE_Y + 4;
   }
   let zoom = (cam && cam.zoom) || (ui && ui.zoom) || 1;
   if (!Number.isFinite(zoom) || zoom < 0.3) zoom = 1;

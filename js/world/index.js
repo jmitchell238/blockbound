@@ -2,7 +2,7 @@ import { forgetTrees } from './trees.js';
 import {
   WORLD_H, SURFACE_Y, MAGMA_Y, SKY_LIMIT, LIGHT_RADIUS, WATER_GLOW,
 } from '../core/constants.js';
-import { WORLD_W, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
+import { WORLD_W, ROW_DROP, WORLD_HEIGHTS, applyWorldSize, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
 import { makeRng, noiseField2D } from '../core/rng.js';
 import { BLOCK, BLOCK_META, BIOME_NAMES, isPlatform, isGravityBlock, isPortal, isCrop, isThin, isGlass, isLeaves, BAMBOO_BIOME, isLog, oakOf, isFence, isGate, isTrapDoor, BLOCK_TABLE_SIZE, isBed, isBedFoot, footOf, headOf, isForestStone, STONE_CELLS } from '../content/blocks.js';
 import { WALL_TYPES } from '../content/walls.js';
@@ -318,13 +318,15 @@ export function isHatchLadder(world, x, y) {
 function columnFiller(world, rng, seed) {
   const w = WORLD_W;
   const { tiles, surface: ground, land } = world;
-  const ore = noiseField2D(seed + 50, 6, w, WORLD_H);
+  // Noise is taken by rows of a 128 world, so ore and caves lie the same way
+  // under the ground of a taller one.
+  const ore = noiseField2D(seed + 50, 6, w, WORLD_H - ROW_DROP);
   // A lake and its banks are floored with sand, or here and there with clay.
   const shore = (x) => {
     for (let d = -2; d <= 2; d++) if (land.water[wrapX(x + d)]) return true;
     return false;
   };
-  const bare = noiseField2D(seed + 60, 7, w, WORLD_H);
+  const bare = noiseField2D(seed + 60, 7, w, WORLD_H - ROW_DROP);
   return (x) => {
     const surface = ground[x];
     const bio = world.biome[x];
@@ -351,14 +353,14 @@ function columnFiller(world, rng, seed) {
           id = bare(x, 0) > 0.66 ? BLOCK.CLAY : BLOCK.SAND;
         } else if (depth === 1) {
           id = sandy ? BLOCK.SAND : snowy ? BLOCK.SNOW
-            : surface <= ROCK_LINE && bare(x, y) > 0.6 ? BLOCK.STONE : bio === BAMBOO_BIOME ? BLOCK.MOSS : BLOCK.GRASS;
+            : surface <= ROCK_LINE && bare(x, y - ROW_DROP) > 0.6 ? BLOCK.STONE : bio === BAMBOO_BIOME ? BLOCK.MOSS : BLOCK.GRASS;
         } else if (depth < 5 + (sandy ? 3 : 0)) {
           id = sandy ? BLOCK.SAND : BLOCK.DIRT;
           if (!sandy && depth > 2 && rng() < 0.08) id = BLOCK.CLAY;
         } else {
           id = BLOCK.STONE;
           if (depth > 10) {
-            const oreN = ore(x, y);
+            const oreN = ore(x, y - ROW_DROP);
             if (oreN > 0.78 && rng() < ORE.coal) id = BLOCK.COAL;
             else if (depth > 18 && oreN > 0.82 && rng() < ORE.copper) id = BLOCK.COPPER;
             else if (depth > 28 && oreN > 0.86 && rng() < ORE.iron) id = BLOCK.IRON;
@@ -379,8 +381,8 @@ const ORE = { coal: 0.365, copper: 0.234, iron: 0.172, gold: 0.105 };
 function caveCarver(world, seed) {
   const w = WORLD_W;
   const { tiles } = world;
-  const big = noiseField2D(seed + 200, 10, w, WORLD_H);
-  const small = noiseField2D(seed + 300, 5, w, WORLD_H);
+  const big = noiseField2D(seed + 200, 10, w, WORLD_H - ROW_DROP);
+  const small = noiseField2D(seed + 300, 5, w, WORLD_H - ROW_DROP);
   return (x) => {
     // Nothing within 6 rows of the ground is carved, or 10 of a sea's bed.
     const roof = inOcean(world, x, BEACH + 1) ? 11 : 7;
@@ -388,7 +390,7 @@ function caveCarver(world, seed) {
       const i = x + y * w;
       const t = tiles[i];
       if (t === BLOCK.BEDROCK || t === BLOCK.LAVA || t === BLOCK.MAGMA || t === BLOCK.AIR || t === BLOCK.WATER) continue;
-      if (big(x, y) > 0.58 && small(x, y) > 0.42) tiles[i] = BLOCK.AIR;
+      if (big(x, y - ROW_DROP) > 0.58 && small(x, y - ROW_DROP) > 0.42) tiles[i] = BLOCK.AIR;
     }
   };
 }
@@ -869,9 +871,9 @@ export function serializeWorld(world) {
 
 export function deserializeWorld(data) {
   if (!data || !data.rle || !data.w || !data.h) return null;
-  if (data.h !== WORLD_H) return null;
+  if (!WORLD_HEIGHTS.includes(data.h)) return null;
   if (!WORLD_SIZE_PRESETS.some(p => p.w === data.w)) return null;
-  applyWorldSize(data.w);
+  applyWorldSize(data.w, { height: data.h });
   const world = makeWorld(data.seed);
   let i = 0;
   const need = WORLD_W * WORLD_H;

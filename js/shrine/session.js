@@ -222,7 +222,7 @@ function write(s, change) {
   const inside = s.world.w;
   let ok = false;
   try {
-    applyWorldSize(outside.world.w);
+    applyWorldSize(outside.world.w, { height: outside.world.h });
     ok = saveSession(outside);
   } catch (e) {
     console.warn('[blockbound] shrine progress', e);
@@ -334,7 +334,7 @@ export function enterShrine(id, asked, { again = false } = {}) {
     });
   } catch (e) {
     console.warn('[blockbound] shrine', e);
-    applyWorldSize(outside.world.w);
+    applyWorldSize(outside.world.w, { height: outside.world.h });
     return { ok: false, why: 'The door will not open' };
   }
   putAway(outside);
@@ -352,7 +352,7 @@ export function leaveShrine() {
   if (!s?.shrine) return false;
   const { outside, ending } = s.shrine;
   // Before anything of the outside runs: everything wraps by this.
-  applyWorldSize(outside.world.w);
+  applyWorldSize(outside.world.w, { height: outside.world.h });
   letGo(s.input);
   swapSession(outside);
   if (ending) {

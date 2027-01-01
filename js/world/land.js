@@ -6,17 +6,12 @@
  * Everything can be walked: the ground never changes by more than one row from
  * one column to the next.
  */
-import { SURFACE_Y } from '../core/constants.js';
+import { ROW_DROP, SURFACE_Y, SNOW_LINE, ROCK_LINE, HIGHEST, LOWEST } from '../core/worldSize.js';
 import { BAMBOO_BIOME } from '../content/blocks.js';
 import { hash2, makeRng } from '../core/rng.js';
 import { BEACH, layOceans, planOceans } from './ocean.js';
 
-/** Ground at this row or higher up wears snow (not in the desert). */
-export const SNOW_LINE = 22;
-/** Ground at this row or higher up shows patches of bare rock. */
-export const ROCK_LINE = 27;
-const HIGHEST = 13;
-const LOWEST = 58;
+export { SNOW_LINE, ROCK_LINE };
 /** Columns round the start that are never lake, mountain or desert. */
 const DRY = 90;
 
@@ -139,10 +134,13 @@ function shapeGround(world, list, regions) {
   const bumps = loopNoise(w, 13, seed + 13);
   const crag = loopNoise(w, 8, seed + 17);
   const height = new Float64Array(w);
+  // Worked out on the rows of a 128 world and dropped at the end, so that a
+  // taller world rounds to the very same shape.
+  const level = SURFACE_Y - ROW_DROP;
   for (let x = 0; x < w; x++) {
     const calm = ease((gap(w, x, spawn) - 50) / 160);
     const rough = ease((wild(x) - 0.38) / 0.34) * (0.3 + 0.7 * calm);
-    height[x] = SURFACE_Y
+    height[x] = level
       + (lie(x) - 0.5) * 8 * calm
       + (roll(x) - 0.5) * 2 * (1.5 + 9 * rough)
       + (bumps(x) - 0.5) * (1 + 3 * rough);
@@ -162,10 +160,10 @@ function shapeGround(world, list, regions) {
     for (let d = -r.half; d <= r.half; d++) {
       const x = (r.x + d + w) % w;
       const in_ = ease((r.half - Math.abs(d)) / 30);
-      height[x] += (SURFACE_Y - 1 + (steep(x) - 0.5) * 26 - height[x]) * in_;
+      height[x] += (level - 1 + (steep(x) - 0.5) * 26 - height[x]) * in_;
     }
   }
-  for (let x = 0; x < w; x++) surface[x] = Math.max(HIGHEST, Math.min(LOWEST, Math.round(height[x])));
+  for (let x = 0; x < w; x++) surface[x] = Math.max(HIGHEST, Math.min(LOWEST, Math.round(height[x]) + ROW_DROP));
   // One row a column at the most, all the way round.
   // Held level: where he starts, and each forest's clearing.
   const held = [{ x: spawn, half: 3, level: surface[spawn] }, ...regions.map(r => ({ x: r.flat, half: r.room, level: r.level }))];

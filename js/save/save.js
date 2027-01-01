@@ -8,7 +8,7 @@
  */
 import { withHeldReturned } from '../interact/craftQueue.js';
 import { SAVE_KEY, LIBRARY_KEY } from '../core/constants.js';
-import { WORLD_W, WORLD_SIZE_PRESETS } from '../core/worldSize.js';
+import { WORLD_W, WORLD_SIZE_PRESETS, WORLD_HEIGHTS, heightOf } from '../core/worldSize.js';
 import { serializeWorld } from '../world/index.js';
 import { serializeInv } from '../inventory/inventory.js';
 import { serializeEntities } from '../entities/state.js';
@@ -63,6 +63,7 @@ function defaultLibrary() {
  * @property {string} difficultyId
  * @property {string} worldSizeId
  * @property {number} worldSize
+ * @property {number} [worldHeight] only when it is not 128
  * @property {number} createdAt
  * @property {number} lastPlayed
  * @property {number} blocksMined
@@ -117,6 +118,7 @@ export let save = {
   difficultyId: 'normal',
   worldSizeId: 'standard',
   worldSize: 4096,
+  worldHeight: 128,
   seed: 0,
   seedString: '',
   worldName: '',
@@ -152,6 +154,7 @@ function buildSaveFacade(payload) {
     difficultyId: (meta && meta.difficultyId) || library.defaults.difficultyId || 'normal',
     worldSizeId: (meta && meta.worldSizeId) || library.defaults.worldSizeId || 'standard',
     worldSize: (meta && meta.worldSize) || 4096,
+    worldHeight: heightOf(meta && meta.worldHeight),
     seed: meta ? meta.seed : 0,
     seedString: meta ? meta.seedString : '',
     worldName: meta ? meta.name : '',
@@ -320,6 +323,7 @@ export function loadSave() {
     save.difficultyId = meta.difficultyId;
     save.worldSizeId = meta.worldSizeId;
     save.worldSize = meta.worldSize;
+    save.worldHeight = heightOf(meta.worldHeight);
     save.seed = meta.seed;
     save.seedString = meta.seedString;
     save.worldName = meta.name;
@@ -579,13 +583,18 @@ export function loadWorldData(id) {
   save.difficultyId = meta.difficultyId;
   save.worldSizeId = meta.worldSizeId;
   save.worldSize = meta.worldSize;
+  // The save's own height counts, whatever the list says.
+  const height = save.world ? save.world.h : undefined;
+  save.worldHeight = heightOf(height ?? meta.worldHeight);
   save.worldName = meta.name;
   save.worldId = id;
   // Surfaced by the session so the player hears about it instead of quietly
   // being handed a brand new world where their build used to be.
   save.loadError = read.corrupt;
+  // A height this game does not have: made by a newer one, most likely.
+  save.tooNew = height !== undefined && !WORLD_HEIGHTS.includes(height);
   // No copy could be kept, so playing here would write over what is left of it.
-  save.mustNotOpen = read.corrupt && !read.kept;
+  save.mustNotOpen = save.tooNew || (read.corrupt && !read.kept);
   if (read.corrupt) meta.loadFailed = true;
   save.blocksMined = meta.blocksMined | 0;
   save.distanceWalked = meta.distanceWalked || 0;
@@ -602,6 +611,7 @@ export function loadWorldData(id) {
  * @param {string|number} [opts.seedInput]
  * @param {string} [opts.difficultyId]
  * @param {string} [opts.worldSizeId]
+ * @param {number} [opts.worldHeight] 128 unless asked
  */
 export function createWorldEntry(opts) {
   opts = opts || {};
@@ -620,6 +630,7 @@ export function createWorldEntry(opts) {
     difficultyId: getDifficulty(diffId).id,
     worldSizeId: preset.id,
     worldSize: preset.w,
+    ...(heightOf(opts.worldHeight) !== 128 ? { worldHeight: heightOf(opts.worldHeight) } : {}),
     createdAt: Date.now(),
     lastPlayed: Date.now(),
     blocksMined: 0,
@@ -650,6 +661,7 @@ export function createWorldEntry(opts) {
   save.difficultyId = meta.difficultyId;
   save.worldSizeId = meta.worldSizeId;
   save.worldSize = meta.worldSize;
+  save.worldHeight = heightOf(meta.worldHeight);
   save.worldName = meta.name;
   save.worldId = id;
   return meta;
@@ -866,6 +878,7 @@ function prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId) {
   const who = seats.who;
   const seed = world.seed;
   const size = world.w || WORLD_W;
+  const height = payload.world.h;
   const counts = stats && {
     blocksMined: stats.blocksMined | 0,
     distanceWalked: stats.distanceWalked || 0,
@@ -886,6 +899,8 @@ function prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId) {
     meta.worldSize = size;
     const preset = WORLD_SIZE_PRESETS.find(p => p.w === meta.worldSize);
     if (preset) meta.worldSizeId = preset.id;
+    if (height !== 128) meta.worldHeight = height;
+    else delete meta.worldHeight;
     if (difficultyId) meta.difficultyId = difficultyId;
     if (counts) Object.assign(meta, counts);
     writeLibrary();
@@ -908,6 +923,7 @@ function prepareSave(world, player, inv, timeOfDay, stats, ents, difficultyId) {
     save.difficultyId = meta.difficultyId;
     save.worldSizeId = meta.worldSizeId;
     save.worldSize = meta.worldSize;
+    save.worldHeight = heightOf(meta.worldHeight);
     save.worldName = meta.name;
     if (counts) Object.assign(save, counts);
   };
@@ -922,6 +938,7 @@ function writeSession(world, player, inv, timeOfDay, stats, ents, difficultyId) 
       seedInput: world && world.seed,
       difficultyId: difficultyId || 'normal',
       worldSizeId: library.defaults.worldSizeId,
+      worldHeight: world && world.h,
     });
   }
   if (!getWorldMeta(activeWorldId)) return;

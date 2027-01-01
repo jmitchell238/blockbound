@@ -5,6 +5,7 @@
  */
 import { BLOCK } from '../content/blocks.js';
 import { makeWorld, recomputeSkyLight } from '../world/index.js';
+import { WORLD_H } from '../core/constants.js';
 import { WORLD_W } from '../core/worldSize.js';
 import { placePrefab, undoPrefab } from '../world/prefab.js';
 import { paintStill } from './index.js';
@@ -16,7 +17,7 @@ const cache = new Map();
 let scratch = null;
 
 function flatWorld() {
-  if (scratch && scratch.w === WORLD_W) return scratch;
+  if (scratch && scratch.w === WORLD_W && scratch.h === WORLD_H) return scratch;
   const world = makeWorld(1);
   world.surface.fill(GROUND - 1);
   world.tiles.fill(BLOCK.GRASS, GROUND * world.w, (GROUND + 1) * world.w);
