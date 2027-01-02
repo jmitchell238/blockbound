@@ -6,7 +6,8 @@ import { BLOCK, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { rollLoot, addRare } from '../content/loot.js';
 import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
-import { WORLD_H, MAGMA_Y } from '../core/constants.js';
+import { WORLD_H, MAGMA_Y, SURFACE_Y } from '../core/constants.js';
+import { onMountain } from './mountains.js';
 
 /** Nothing this close (in columns) to where the player starts. */
 export const SPAWN_CLEAR = 40;
@@ -35,7 +36,8 @@ export function placeTreasure(world) {
   for (let x = 0; x < w; x++) {
     let low = 0;
     for (let dx = -3; dx <= 3; dx++) low = Math.max(low, surface[wrap(x + dx)]);
-    tops[x] = low + MIN_DEPTH;
+    // A mountain has its own chests; caves are searched under the ground it stands on.
+    tops[x] = (onMountain(world, x, 3) ? SURFACE_Y : low) + MIN_DEPTH;
   }
 
   // A floor cell of a cave two or more tiles high.

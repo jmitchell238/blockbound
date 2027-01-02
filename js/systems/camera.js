@@ -1,5 +1,5 @@
 import { W, H, TILE, WORLD_H, SURFACE_Y } from '../core/constants.js';
-import { WORLD_W } from '../core/worldSize.js';
+import { WORLD_W, ROW_DROP } from '../core/worldSize.js';
 import { wrapDeltaX } from '../world/index.js';
 import { HOTBAR_SLOT, BAR_H, BAR_LIFT } from '../render/hudLayout.js';
 
@@ -187,6 +187,13 @@ function updateKidsCamera(s, dt, { v, dy: moved, medium }) {
       cam.y = v.aim;
       v.follow = false;
     }
+  }
+
+  // Walking up or down a mountain: come to him, so that the next ledge above
+  // and the drop below are both on screen. A jump on the spot moves nothing.
+  const onHigh = !!ROW_DROP && player.y < SURFACE_Y - 12;
+  if (onHigh && player.onGround && Math.abs(player.vx || 0) > 0.6 && !(input && input.camUserPanned)) {
+    keepNear(cam, player, halfH * 0.25, dt);
   }
 
   let pullX = 0;

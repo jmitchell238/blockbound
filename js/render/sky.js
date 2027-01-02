@@ -6,7 +6,7 @@
  */
 import { SX, SY } from './scale.js';
 import { W, H, TILE, WORLD_H } from '../core/constants.js';
-import { WORLD_W } from '../core/worldSize.js';
+import { WORLD_W, ROW_DROP, SURFACE_Y } from '../core/worldSize.js';
 import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { getTile, wrapX } from '../world/index.js';
 import { seededRng, makeCanvas, mod } from './tiles.js';
@@ -536,6 +536,21 @@ function drawScenery(ctx, bi, depth, camX, baseY, color, dark) {
  * Parallax mountains, hills and tree line.
  * @param {{world?:object, sky?:object, lift?:number}} [opts]
  */
+/** Rows above ordinary ground, over any hill, before the scenery starts to fall away. */
+const SINK_FROM = 32;
+/** And the rows of climbing after that over which it falls all the way. */
+const SINK_OVER = 130;
+
+/**
+ * How far up a tall world's mountain the view is, 0 to 1. Up there the hills
+ * behind sink down and fade, or they would seem as close as ever. 0 in a 128
+ * world.
+ */
+export function scenerySink(camY) {
+  if (!ROW_DROP) return 0;
+  return Math.max(0, Math.min(1, (SURFACE_Y - SINK_FROM - camY) / SINK_OVER));
+}
+
 export function drawParallax(ctx, camX, day, opts) {
   opts = opts || {};
   const sky = opts.sky;
@@ -544,10 +559,12 @@ export function drawParallax(ctx, camX, day, opts) {
   const night = rgb('#0e1630');
   const dark = Math.max(0, Math.min(1, 1 - day));
   const lift = opts.lift || 0;
+  const sink = opts.sink || 0;
   ctx.save();
   for (let depth = 0; depth < 3; depth++) {
     const d = DEPTH[depth];
-    const baseY = H * d.y + lift * (0.3 + depth * 0.35);
+    // The nearest layer falls farthest.
+    const baseY = H * d.y + lift * (0.3 + depth * 0.35) + sink * H * (0.4 + depth * 0.22);
     // Strongest biome first at full strength, others faded in over it.
     const order = [...weights.keys()].filter(i => weights[i] > 0.015).sort((a, b) => weights[b] - weights[a]);
     let acc = 0;
@@ -555,7 +572,7 @@ export function drawParallax(ctx, camX, day, opts) {
       acc += weights[bi];
       const layer = BIOME_LAYERS[bi][depth];
       let col = mix(rgb(layer.c), night, dark * (0.66 + depth * 0.08));
-      col = mix(col, haze, d.haze);
+      col = mix(col, haze, d.haze + (1 - d.haze) * sink * 0.55);
       if (sky && sky.warm > 0) col = mix(col, rgb('#e8806a'), sky.warm * 0.22);
       ctx.globalAlpha = weights[bi] / acc;
       drawScenery(ctx, bi, depth, camX, baseY, col, dark);

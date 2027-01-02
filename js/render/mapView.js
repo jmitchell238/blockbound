@@ -58,13 +58,24 @@ export const START_ZOOM = 3;
  */
 export const tall = (p) => Math.max(p, 1, Math.min(1.75, p * 6));
 
+/**
+ * Units per tile down this map. Zoomed out on a tall world it is squeezed as
+ * far as it takes to show a whole mountain, sky to bedrock.
+ */
+export function tallOn(view, area) {
+  const p = view.zoom;
+  const t = tall(p);
+  if (WORLD_H <= 128 || p >= 1) return t;
+  return Math.min(t, Math.max(p, area.h / WORLD_H));
+}
+
 /** Whether the whole height of the world is on screen. */
-const fitsTall = (view, area) => area.h / tall(view.zoom) >= WORLD_H;
+const fitsTall = (view, area) => area.h / tallOn(view, area) >= WORLD_H - 0.01;
 
 /** The row at the middle of the screen. When the world fits, what was explored is centred. */
 export function shownY(view, area) {
   if (fitsTall(view, area)) return view.mid;
-  const half = area.h / tall(view.zoom) / 2;
+  const half = area.h / tallOn(view, area) / 2;
   return clamp(view.cy, half, WORLD_H - half);
 }
 
@@ -113,7 +124,9 @@ export function zoomSteps(worldW, areaW, arcLen) {
   const ok = ZOOMS.filter(p => worldW * p >= areaW / 2);
   let low = 0;
   while (low < ok.length - 1 && ok[low + 1] * (arcLen + 16) <= areaW) low++;
-  return ok.slice(Math.min(low, ok.indexOf(START_ZOOM)));
+  // A tall world can always be zoomed out far enough to see a mountain whole.
+  const most = WORLD_H > 128 ? ok.indexOf(0.5) : -1;
+  return ok.slice(Math.min(low, ok.indexOf(START_ZOOM), most < 0 ? low : most));
 }
 
 /** Keep the centre where the world is: x goes round, y stops at sky and bedrock. */
@@ -126,7 +139,7 @@ export function fixView(view, worldW, area) {
 export function panView(view, dx, dy, worldW, area) {
   view.cx -= dx / view.zoom;
   // With the whole height showing there is nowhere to go up or down.
-  if (!fitsTall(view, area)) view.cy -= dy / tall(view.zoom);
+  if (!fitsTall(view, area)) view.cy -= dy / tallOn(view, area);
   return fixView(view, worldW, area);
 }
 
@@ -139,7 +152,7 @@ export function zoomView(view, dir, worldW, area, px = area.x + area.w / 2, py =
   const dy = py - area.y - area.h / 2;
   view.cx += dx / view.zoom - dx / next;
   // The buttons keep his row, even after a step that showed the whole height.
-  if (dy) view.cy = shownY(view, area) + dy / tall(view.zoom) - dy / tall(next);
+  if (dy) view.cy = shownY(view, area) + dy / tallOn(view, area) - dy / tallOn({ zoom: next }, area);
   view.zoom = next;
   fixView(view, worldW, area);
   return true;
@@ -163,7 +176,7 @@ export function centreOn(view, player, worldW, area) {
 /** Every place on screen a tile point shows: the shortest way round, plus repeats. */
 export function screenSpots(view, worldW, area, x, y) {
   let dx = mod(x - view.cx + worldW / 2, worldW) - worldW / 2;
-  const sy = area.y + area.h / 2 + (y - shownY(view, area)) * tall(view.zoom);
+  const sy = area.y + area.h / 2 + (y - shownY(view, area)) * tallOn(view, area);
   const out = [];
   const span = worldW * view.zoom;
   const first = area.x + area.w / 2 + dx * view.zoom;

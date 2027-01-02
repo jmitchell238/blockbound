@@ -10,6 +10,7 @@ import { ROW_DROP, SURFACE_Y, SNOW_LINE, ROCK_LINE, HIGHEST, LOWEST } from '../c
 import { BAMBOO_BIOME } from '../content/blocks.js';
 import { hash2, makeRng } from '../core/rng.js';
 import { BEACH, layOceans, planOceans } from './ocean.js';
+import { planMountains } from './mountains.js';
 
 export { SNOW_LINE, ROCK_LINE };
 /** Columns round the start that are never lake, mountain or desert. */
@@ -91,14 +92,15 @@ function paintBiomes(world, regions, sea) {
 }
 
 /** Mountains and deep valleys: a few places, well away from the start. */
-function features(world, rng, regions, oceans) {
+function features(world, rng, regions, oceans, mountains) {
   const { w } = world;
   const spawn = w >> 1;
   const out = [];
   const fits = (f) => gap(w, f.x, spawn) >= 190 + f.half
     && !out.some(o => gap(w, o.x, f.x) < o.half + f.half + 20)
     && !regions.some(r => gap(w, r.x, f.x) < r.half + f.half)
-    && !oceans.some(o => gap(w, o.x, f.x) < o.half + BEACH + f.half);
+    && !oceans.some(o => gap(w, o.x, f.x) < o.half + BEACH + f.half)
+    && !mountains.some(m => gap(w, m.x, f.x) < m.half + f.half);
   const add = (count, make) => {
     const had = out.length;
     for (let n = 0; n < count; n++) {
@@ -125,7 +127,7 @@ function features(world, rng, regions, oceans) {
   return out;
 }
 
-function shapeGround(world, list, regions) {
+function shapeGround(world, list, regions, mountains) {
   const { w, surface, seed } = world;
   const spawn = w >> 1;
   const wild = loopNoise(w, 190, seed + 5);
@@ -184,6 +186,20 @@ function shapeGround(world, list, regions) {
       surface[x] = Math.max(a - 1, Math.min(a + 1, surface[x]));
     }
   }
+  // A mountain stands on flat ground, and the land round it comes to meet it.
+  for (const m of mountains) {
+    const reach = m.half + 2;
+    for (let d = -reach; d <= reach; d++) surface[(m.x + d + w) % w] = SURFACE_Y;
+    for (const side of [-1, 1]) {
+      let near = SURFACE_Y;
+      for (let k = reach + 1; k < w >> 1; k++) {
+        const x = (m.x + side * k + w) % w;
+        const next = Math.max(near - 1, Math.min(near + 1, surface[x]));
+        if (next === surface[x]) break;
+        surface[x] = near = next;
+      }
+    }
+  }
 }
 
 /**
@@ -227,7 +243,7 @@ function lake(world, water, taken, c, half, deep) {
   return { x: c, half, top, deep };
 }
 
-function placeLakes(world, list, rng, regions, sea) {
+function placeLakes(world, list, rng, regions, sea, mountains) {
   const { w, surface, biome } = world;
   const water = new Int16Array(w);
   const taken = new Uint8Array(w);
@@ -239,6 +255,8 @@ function placeLakes(world, list, rng, regions, sea) {
   };
   // Lakes keep off the seas and their beaches.
   for (let x = 0; x < w; x++) if (sea[x]) taken[x] = 1;
+  // Nor under a mountain.
+  for (const m of mountains) for (let d = -m.half - 4; d <= m.half + 4; d++) taken[(m.x + d + w) % w] = 1;
   // No water on a clearing; a few small ponds in the hills round it.
   for (const r of regions) for (let d = -r.room; d <= r.room; d++) taken[(r.flat + d + w) % w] = 1;
   for (const r of regions) {
@@ -285,9 +303,12 @@ export function planLand(world) {
     (x) => regions.some(r => gap(world.w, r.x, x) <= r.half));
   const sea = seaColumns(world, oceans);
   paintBiomes(world, regions, sea);
-  const list = features(world, rng, regions, oceans);
-  shapeGround(world, list, regions);
-  const { water, lakes } = placeLakes(world, list, rng, regions, sea);
+  const mountains = planMountains(world, regions, oceans);
+  // Forest country under and on them: no desert sand or snow field.
+  for (const m of mountains) for (let d = -m.half; d <= m.half; d++) world.biome[(m.x + d + world.w) % world.w] = 0;
+  const list = features(world, rng, regions, oceans, mountains);
+  shapeGround(world, list, regions, mountains);
+  const { water, lakes } = placeLakes(world, list, rng, regions, sea, mountains);
   layOceans(world, oceans, water);
-  return { water, lakes, oceans, features: list, regions, mouths: [], caverns: [], pools: [] };
+  return { water, lakes, oceans, features: list, regions, mountains, mouths: [], caverns: [], pools: [] };
 }

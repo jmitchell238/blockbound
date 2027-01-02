@@ -15,6 +15,7 @@ import { placeVillages } from './villages.js';
 import { planLand, SNOW_LINE, ROCK_LINE } from './land.js';
 import { BEACH, SEA_TOP, furnishOceans, inOcean } from './ocean.js';
 import { carveUnderground } from './underground.js';
+import { buildMountains } from './mountains.js';
 import { plantTrees, plantByStart } from './flora.js';
 
 /**
@@ -424,6 +425,8 @@ function* buildWorld(world, additions) {
     if (x % RUN === RUN - 1) yield 0.55 + 0.17 * ((x + 1) / WORLD_W);
   }
   carveUnderground(world);
+  // After the caves, so that none is ever dug out of one.
+  buildMountains(world);
   yield 0.76;
   plantTrees(world);
   yield 0.82;

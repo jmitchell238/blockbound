@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.195" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.196" />
   <script>
     (function () {
-      var BUILD = '1.9.195';
+      var BUILD = '1.9.196';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -332,6 +332,7 @@
   <link rel="modulepreload" href="js/world/index.js" />
   <link rel="modulepreload" href="js/world/land.js" />
   <link rel="modulepreload" href="js/world/liquid.js" />
+  <link rel="modulepreload" href="js/world/mountains.js" />
   <link rel="modulepreload" href="js/world/ocean.js" />
   <link rel="modulepreload" href="js/world/prefab.js" />
   <link rel="modulepreload" href="js/world/shapes.js" />
@@ -514,7 +515,6 @@
         <p class="mode-label">World size (circumference)</p>
         <div class="mode-row" id="sizeRow" role="group" aria-label="World size"></div>
         <p class="size-hint" id="sizeHint">Standard · ~12 min to walk around</p>
-        <button id="btnTallWorld" class="mode-chip hidden" type="button" aria-pressed="false">Tall world (test): Off</button>
         </div>
 
         <div id="genOverlay" class="gen-overlay hidden">
@@ -757,6 +757,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.195"></script>
+  <script type="module" src="js/main.js?v=1.9.196"></script>
 </body>
 </html>

@@ -11,6 +11,8 @@ import { WORLD_H } from '../core/constants.js';
 export const CELL = 8;
 /** Longest packed string: keeps the widest world near 2 KB however it was dug. */
 export const PACK_LIMIT = 1900;
+/** A tall world's columns hold three times as much, so its map may be as fine. */
+export const packLimit = (words) => PACK_LIMIT * words;
 
 export function makeExplored(worldW) {
   const words = Math.ceil(WORLD_H / CELL / 16);
@@ -134,7 +136,7 @@ export function packExplored(exp) {
       run = 1;
     }
     const out = shift + '.' + btoa(String.fromCharCode(...bytes));
-    if (out.length <= PACK_LIMIT) return out;
+    if (out.length <= packLimit(words)) return out;
   }
 }
 

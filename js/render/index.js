@@ -86,8 +86,9 @@ import {
   getShadowPiece, getFeatherPiece, getGlassPiece, drawGlint, getBuiltWall, releaseIdlePatches,
   N, E, S, WEST,
 } from './tiles.js';
+import { HIGHEST } from '../core/worldSize.js';
 import { WALL, WALL_TYPES, isFenceWall, roomWall } from '../content/walls.js';
-import { drawCelestial, drawClouds, drawParallax, drawRain, drawVignette } from './sky.js';
+import { drawCelestial, drawClouds, drawParallax, scenerySink, drawRain, drawVignette } from './sky.js';
 // The sky lives in sky.js; re-exported so callers and tests keep one import.
 export {
   celestialPos, celestialAlpha, drawCelestial, drawClouds, drawParallax, drawRain, biomeWeights,
@@ -205,8 +206,10 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
       // Over water the horizon stays with the water, not with a bed far below.
       const sea = waterTop(world, col, surf);
       if (sea != null) surf = sea - 1;
+      // Ground only a mountain reaches does not carry the scenery up with it.
+      if (world.h > 128) surf = Math.max(surf, HIGHEST);
       const lift = Math.max(-26, Math.min(40, (surf - cam.y) * ts * 0.12));
-      drawParallax(ctx, cam.x, sky.day, { world, sky: dome, lift });
+      drawParallax(ctx, cam.x, sky.day, { world, sky: dome, lift, sink: scenerySink(cam.y) });
     }
   } catch (_) {
     ctx.fillStyle = '#1a2830';

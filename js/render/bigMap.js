@@ -5,7 +5,7 @@
  */
 import { W, H, WORLD_H } from '../core/constants.js';
 import { words, box, outline, button, shade, windowBox, closeButton } from './menus.js';
-import { mapLayout, mapMarks, placeMarks, tall, shownY, fixView, MARK } from './mapView.js';
+import { mapLayout, mapMarks, placeMarks, tallOn, shownY, fixView, MARK } from './mapView.js';
 import { paintColumns } from './mapPaint.js';
 
 const SOFT = '#c4e6d2';
@@ -80,7 +80,7 @@ function drawPicture(ctx, world, open, area) {
     }
   }
 
-  const ty = tall(p);
+  const ty = tallOn(view, area);
   const top = area.y + area.h / 2 - shownY(view, area) * ty;
   ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < n;) {
@@ -100,7 +100,7 @@ function drawFog(ctx, view, area) {
   ctx.fillStyle = 'rgba(196,230,210,0.10)';
   const gap = 22;
   const ox = ((-view.cx * view.zoom) % gap + gap) % gap;
-  const oy = ((-shownY(view, area) * tall(view.zoom)) % gap + gap) % gap;
+  const oy = ((-shownY(view, area) * tallOn(view, area)) % gap + gap) % gap;
   for (let y = area.y + oy, row = 0; y < area.y + area.h - 2; y += gap, row++) {
     for (let x = area.x + (ox + (row & 1) * gap / 2) % gap; x < area.x + area.w - 2; x += gap) ctx.fillRect(x, y, 2, 2);
   }

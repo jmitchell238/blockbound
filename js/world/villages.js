@@ -11,6 +11,7 @@ import { tileKey } from '../content/items.js';
 import { makeRng } from '../core/rng.js';
 import { SURFACE_Y, SKY_LIMIT } from '../core/constants.js';
 import { BEACH, inOcean } from './ocean.js';
+import { onMountain } from './mountains.js';
 import {
   EAST_END, EAST_GAP, eastPlots, eastHouse, eastGate, eastWell, eastStall, eastGarden, eastBetween, eastRoofs, eastGroves, faceLeft, wideBed,
 } from './eastVillage.js';
@@ -97,7 +98,7 @@ function survey(world) {
     const g = surface[x] + 1;
     top[x] = g;
     if (surface[x] > low - 1 || tiles[x + surface[x] * w] === BLOCK.WATER) bad[x] = 1; // water stands here
-    if (inOcean(world, x, BEACH)) bad[x] = 1;
+    if (inOcean(world, x, BEACH) || onMountain(world, x, 2)) bad[x] = 1;
     // A cave mouth or a hollow just under the ground.
     for (let y = g; y <= g + 5; y++) {
       const t = tiles[x + y * w];

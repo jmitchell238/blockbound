@@ -71,27 +71,27 @@ async function lookAround(height) {
   await until(page, () => !window.__s().ui.mapOpen);
 }
 
-await section('The test switch for a tall world shows only with the debug menu', async () => {
-  const seen = await page.evaluate(async () => {
+/** Put a world of that height in the list and open it by tapping. */
+async function openNew(name, worldHeight) {
+  await page.evaluate(async (o) => {
     const Save = await import('/js/save/save.js');
-    return Save.getDebugEnabled();
-  });
-  ok(!seen && !(await page.isVisible('#btnTallWorld')), 'hidden, with the debug menu off');
-});
-
-await section('A 128 world', () => lookAround(128));
-
-await section('A 320 world, opened by tapping', async () => {
-  await page.evaluate(async () => {
-    const Save = await import('/js/save/save.js');
-    Save.createWorldEntry({ name: 'Tall one', worldSizeId: 'tour', seedInput: 'bluebell', worldHeight: 320 });
-  });
+    Save.createWorldEntry({ ...o, worldSizeId: 'tour', seedInput: 'bluebell' });
+  }, { name, worldHeight });
   await page.reload();
   await hook(page);
   await go('#btnSingleplayer');
-  await go('.world-card-name:text-is("Tall one")');
+  await go(`.world-card-name:text-is("${name}")`);
   await go('#btnPlayWorld');
   await until(page, () => window.__s() && window.__s().player.onGround);
+}
+
+await section('A 128 world', async () => {
+  await openNew('Short one', 128);
+  await lookAround(128);
+});
+
+await section('A 320 world, opened by tapping', async () => {
+  await openNew('Tall one', 320);
   await lookAround(320);
 });
 
@@ -106,25 +106,17 @@ await section('Opened again from its save', async () => {
   ok(s.h === 320 && s.y > 200, `still 320, and he is on the ground (y ${s.y.toFixed(1)})`);
 });
 
-await section('The test switch makes a tall world, once', async () => {
-  await page.evaluate(async () => (await import('/js/save/save.js')).setDebugEnabled(true));
+await section('A world made by tapping is tall, with no switch to say so', async () => {
   await page.reload();
   await hook(page);
   await go('#btnSingleplayer');
   await go('.create-card-tile');
+  ok(!(await page.$('#btnTallWorld')), 'the test switch is gone');
   await page.fill('#inputSeed', 'bluebell');
   await go('#sizeRow [data-size="tour"]');
-  await go('#btnTallWorld');
-  ok((await page.textContent('#btnTallWorld')).endsWith('On'), 'switched on');
   await go('#btnCreatePlay');
   await until(page, () => window.__s() && window.__s().player.onGround);
   ok((await state()).h === 320, 'the world is tall');
-  await page.reload();
-  await hook(page);
-  await go('#btnSingleplayer');
-  await go('.create-card-tile');
-  ok((await page.textContent('#btnTallWorld')).endsWith('Off'), 'and it is off again next time');
-  await page.evaluate(async () => (await import('/js/save/save.js')).setDebugEnabled(false));
 });
 
 ok(!errors.length, 'no errors: ' + errors.join(' | '));

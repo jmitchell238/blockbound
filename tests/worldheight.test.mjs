@@ -18,6 +18,7 @@ const WC = await load('js/session/worldCopies.js');
 const T = await load('js/session/debugTools.js');
 const L = await load('js/world/land.js');
 const O = await load('js/world/ocean.js');
+const M = await load('js/world/mountains.js');
 const { tryPlace } = await load('js/player/index.js');
 const { readWorldText } = await load('js/save/worldStore.js');
 const { worldDataKey, SKY_LIMIT } = await load('js/core/constants.js');
@@ -85,6 +86,8 @@ await section('Width and height are set together', () => {
 });
 
 await section('A 320 world is the same land, 192 rows lower', () => {
+  // But for its mountain (mountains.test.mjs), which stands on land of its own.
+  M.mountainSwitch.on = false;
   for (const [width, seed] of [[1024, 1], [1024, 42], [1024, 2026], [4096, 7]]) {
     S.applyWorldSize(width);
     const low = W.generateWorld(seed);
@@ -102,6 +105,8 @@ await section('A 320 world is the same land, 192 rows lower', () => {
     ok((low.meta.villages || []).map(v => v.g + DROP).join() === (tall.meta.villages || []).map(v => v.g).join(), `${name}: villages`);
   }
 });
+
+M.mountainSwitch.on = true;
 
 await section('The list of worlds', () => {
   const low = Save.createWorldEntry({ name: 'Low', worldSizeId: 'tour' });
@@ -127,7 +132,7 @@ await section('Playing a tall world', async () => {
   run(s, 1.5);
   release();
   ok(player.x > from + 3 && player.y > 200 && player.y < 260, 'he walks');
-  ok(s.ents.critters.length > 0 && s.ents.critters.every(c => c.y > 200), 'rabbits are on the ground');
+  ok(s.ents.critters.length > 0 && s.ents.critters.every(c => Math.abs(c.y - world.surface[Math.floor(c.x)] - 1) < 3), 'rabbits are on the ground');
   ok(s.cam.y > 200, 'and the view is on him');
 
   // By day the open ground is lit, deep rock is dark, by night it is the same.
@@ -215,6 +220,30 @@ await section('Playing a tall world', async () => {
   ok(same(back.world.tiles, before.tiles) && same(back.world.walls, before.walls) && same(back.world.surface, before.surface), 'block for block');
   ok(Math.abs(back.player.y - before.y) < 0.6, 'and he is where he was');
   Save.deleteWorld(id);
+});
+
+await section('Into the shrine in the middle of a frame', async () => {
+  const { s } = await open(320, { difficultyId: 'creative' });
+  const { world, player, cam, ents } = s;
+  run(s, 1);
+  const { stoneHooks } = await load('js/interact/forestStone.js');
+  const F = await load('js/interact/forestStone.js');
+  const was = stoneHooks.touch;
+  stoneHooks.touch = () => Shrine.enterShrine('forest');
+  const at = F.stoneSpot(world);
+  Object.assign(player, { x: at.x + 1.5, y: at.y + 3, vx: 0, vy: 0 });
+  GC.snapCameraToPlayer(s);
+  run(s, 0.5);
+  const before = [player.y, cam.y, ents.animals.map(a => a.y), ents.critters.map(c => c.y)].flat();
+  input.usePressed = true;
+  GC.gameUpdate(0.05);
+  ok(GC.getSession() !== s && !!GC.getSession().shrine, 'he is inside');
+  const after = [player.y, cam.y, ents.animals.map(a => a.y), ents.critters.map(c => c.y)].flat();
+  ok(after.length === before.length && after.every((v, i) => Math.abs(v - before[i]) < 1.5),
+    `nothing outside was moved by the shrine's own rows (${after.filter(v => v < 150).length} thrown up)`);
+  Shrine.leaveShrine();
+  stoneHooks.touch = was;
+  ok(C.WORLD_H === 320 && GC.getSession() === s, 'and out again');
 });
 
 await section('From one world to another', async () => {

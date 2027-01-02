@@ -645,6 +645,8 @@ export function gameUpdate(dt) {
     input.attackPressed = false;
     part('attack', () => doPlayerAttack(s));
   }
+  // Gone into a shrine: its rows are in force now, so nothing more runs out here.
+  if (session !== s) return;
 
   // Sync control mode (Options → Kids / Classic)
   ui.controlMode = (save && save.controlMode) || ui.controlMode || 'classic';
@@ -814,6 +816,7 @@ export function gameUpdate(dt) {
   }
 
   part('tapping and digging', () => actStep(s, kidsNavResult, result, auto, digTool, dt));
+  if (session !== s) return;
 
   // Entities
   part('dropped items', () => { if (updateDrops(ents, world, player, inv, dt).length) sfxPickup(); });

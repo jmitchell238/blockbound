@@ -6,6 +6,7 @@ import { BLOCK, BLOCK_META } from '../content/blocks.js';
 import { MAGMA_Y, ROW_DROP, SURFACE_Y } from '../core/worldSize.js';
 import { makeRng, valueNoise2D } from '../core/rng.js';
 import { BEACH, inOcean } from './ocean.js';
+import { onMountain } from './mountains.js';
 
 /** No mouth this close to where the player starts. */
 const MOUTH_CLEAR = 35;
@@ -126,6 +127,8 @@ export function carveUnderground(world) {
     if (gap(c, w >> 1) < MOUTH_CLEAR) return false;
     // As far as its own tunnel and cave would reach.
     if (underSea(c, dir, 72)) return false;
+    // Nor into the foot of a mountain.
+    if (onMountain(world, c, 12)) return false;
     // Nothing opens under a clearing where a village is to stand.
     if (land.regions.some(r => gap(c, r.flat) < r.room + 40)) return false;
     for (let k = -2; k <= 0; k++) if (Math.abs(surface[wrap(c + dir * k)] - s) > 1) return false;

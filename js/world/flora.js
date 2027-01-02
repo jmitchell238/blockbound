@@ -4,6 +4,7 @@ import { SKY_LIMIT, WORLD_H } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { loopNoise, ROCK_LINE } from './land.js';
 import { BEACH, inOcean } from './ocean.js';
+import { bareColumns, onMountain } from './mountains.js';
 
 /**
  * Canopies as [row from the tile above the trunk, half width], and how tall the
@@ -97,6 +98,7 @@ export function plantTrees(world) {
   const rng = makeRng((seed ^ 0x2f9d81c7) >>> 0);
   const grove = loopNoise(w, 34, seed + 500);
   const mouth = mouthGround(world);
+  const bare = bareColumns(world);
   // Smaller clumps than the woods, so a forest has many.
   const canes = loopNoise(w, 15, seed + 503);
   const beach = (x) => {
@@ -106,7 +108,7 @@ export function plantTrees(world) {
   const edge = (x) => biome[(x + 14) % w] !== biome[x] || biome[(x - 14 + w) % w] !== biome[x];
   for (let x = 0; x < w; x++) {
     // Beaches and islands are open sand.
-    if (land.water[x] || mouth[x] || inOcean(world, x, BEACH)) continue;
+    if (land.water[x] || mouth[x] || bare[x] || inOcean(world, x, BEACH)) continue;
     const s = surface[x];
     const b = biome[x];
     const thick = grove(x);
@@ -123,6 +125,9 @@ export function plantTrees(world) {
     } else if (b === 2) {
       // Snow land is spruce country.
       if (r < 0.04 + thick * 0.2) kind = pick < 0.5 ? 'snowspruce' : 'spruce';
+    } else if (onMountain(world, x)) {
+      // Thick pine forest round the foot.
+      if (r < 0.14 + thick * 0.2) kind = 'pine';
     } else if (s <= ROCK_LINE) {
       if (r < 0.06 + thick * 0.16) kind = 'pine';
     } else if ((s <= ROCK_LINE + 5 && pick < 0.6) || (b === 0 && edge(x))) {
@@ -155,7 +160,7 @@ export function plantTrees(world) {
     last = x;
     for (let y = s; y > s - high && y > SKY_LIMIT && world.tiles[x + y * w] === BLOCK.AIR; y--) world.tiles[x + y * w] = BLOCK.CACTUS;
   }
-  plantFlowers(world, mouth);
+  plantFlowers(world, mouth.map((v, x) => v || bare[x]));
 }
 
 function plantFlowers(world, mouth) {

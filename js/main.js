@@ -5,7 +5,7 @@
 import {
   W, H, SURFACE_Y, GAME_VERSION, GAME_VERSION_LABEL, GAME_NAME, applyViewport, ORIENTATION,
 } from './core/constants.js';
-import { WORLD_W, WORLD_SIZE_PRESETS, applyWorldSize, worldSizePreset, heightOf } from './core/worldSize.js';
+import { WORLD_W, WORLD_SIZE_PRESETS, NEW_WORLD_H, applyWorldSize, worldSizePreset, heightOf } from './core/worldSize.js';
 import { DIFFICULTIES, DIFFICULTY_IDS, getDifficulty } from './core/difficulty.js';
 import { randomSeed, parseSeed } from './core/seed.js';
 import {
@@ -159,7 +159,6 @@ let editingWorldId = null;
 let draftDiff = 'normal';
 let draftSize = 'standard';
 /** A 320-row world, to try on a device before there are mountains. Debug menu only. */
-let draftTall = false;
 /** Prefill seed on create (from Edit → New World From This Seed) */
 let prefillSeed = null;
 
@@ -613,16 +612,6 @@ function renderDiffChips() {
   if (hint && d) hint.textContent = d.name + ' · ' + d.blurb;
 }
 
-/** Off each time the screen is opened, so no world is made tall by accident. */
-function renderTallChip() {
-  const btn = document.getElementById('btnTallWorld');
-  if (!btn) return;
-  btn.classList.toggle('hidden', !getDebugEnabled());
-  btn.classList.toggle('active', draftTall);
-  btn.setAttribute('aria-pressed', String(draftTall));
-  btn.textContent = 'Tall world (test): ' + (draftTall ? 'On' : 'Off');
-}
-
 function renderSizeChips() {
   const row = document.getElementById('sizeRow');
   if (!row) return;
@@ -1004,8 +993,6 @@ function showCreate() {
     draftDiff = save.difficultyId || 'normal';
     draftSize = save.worldSizeId || 'standard';
   }
-  draftTall = false;
-  renderTallChip();
   const nameIn = document.getElementById('inputWorldName');
   const seedIn = document.getElementById('inputSeed');
   if (nameIn) nameIn.value = cloning ? 'World Copy' : '';
@@ -1336,7 +1323,7 @@ async function startNewWorldFromCreate() {
     seedInput,
     difficultyId: draftDiff,
     worldSizeId: draftSize,
-    worldHeight: draftTall && getDebugEnabled() ? 320 : undefined,
+    worldHeight: NEW_WORLD_H,
   });
 
   applyWorldSize(meta.worldSize, { height: meta.worldHeight });
@@ -1616,10 +1603,6 @@ function wireUI() {
   document.getElementById('btnWho').addEventListener('click', () => showWardrobe(showTitle));
   document.getElementById('btnWhoWorlds').addEventListener('click', () => showWardrobe(showWorlds));
   document.getElementById('btnCreateCancel').addEventListener('click', showWorlds);
-  document.getElementById('btnTallWorld').addEventListener('click', () => {
-    draftTall = !draftTall;
-    renderTallChip();
-  });
   document.getElementById('btnCreatePlay').addEventListener('click', () => {
     startNewWorldFromCreate();
   });

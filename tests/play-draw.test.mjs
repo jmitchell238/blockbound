@@ -196,7 +196,8 @@ await section('every skyline, with petals and mist over the bamboo', async () =>
       const s = window.__s();
       const at = { ...s.cam };
       window.__now += 20000;
-      s.cam.x = 0;
+      // Above the ground there, so that scenery is drawn (a mountain may stand on it).
+      Object.assign(s.cam, { x: 0, y: s.world.surface[0] - 6 });
       window.__picture(area);
       window.__now -= 20000;
       Object.assign(s.cam, at);

@@ -13,6 +13,9 @@ export const WORLD_SIZE_PRESETS = [
 /** The heights a world may have. Every world had the first until tall ones. */
 export const WORLD_HEIGHTS = [128, 320];
 
+/** The height of a world made now. Worlds there already keep their own. */
+export const NEW_WORLD_H = 320;
+
 /** A stored height, fit to use. Absent or not allowed reads as 128. */
 export const heightOf = (h) => (WORLD_HEIGHTS.includes(h) ? h : 128);
 

@@ -22,12 +22,13 @@
  */
 import { BLOCK, BLOCK_META, isLeaves, isFlora, isLog, isGravityBlock, BLOCK_TABLE_SIZE } from '../content/blocks.js';
 import { ORES } from '../content/materials.js';
-import { WORLD_H, MAGMA_Y } from '../core/constants.js';
+import { WORLD_H, MAGMA_Y, SURFACE_Y } from '../core/constants.js';
 import { makeRng } from '../core/rng.js';
 import { CELL, isExplored, unpackExplored } from '../interact/explored.js';
 import { getTile } from './index.js';
 import { isTreeTrunk } from './trees.js';
 import { BEACH, inOcean } from './ocean.js';
+import { onMountain } from './mountains.js';
 
 const STONE_ART = ['abc', 'def', 'ghi'];
 
@@ -183,6 +184,8 @@ function keepOut(world, saved, fresh) {
     at(v.cx + v.half, v.g);
   }
   at(w >> 1, surface[w >> 1]);
+  // Nothing new is set into a mountain just raised.
+  if (fresh) for (let x = 0; x < w; x++) if (onMountain(world, x)) for (let y = 0; y <= SURFACE_Y; y++) at(x, y);
   for (const who of [saved?.player, ...Object.values(saved?.others || {}).map(o => o?.player)]) {
     if (!who) continue;
     at(who.x, who.y);
