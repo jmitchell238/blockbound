@@ -48,6 +48,7 @@ The Controls button in the menu switches touch controls between Stick and Kids. 
 - Portals: a Home portal in every new world, craft more and jump between them
 - Combat with fists or a sword, a backpack inventory, chests, and tabbed crafting
 - Put away into nearby chests, starred (favourite) slots, split stacks, and an auto tool for digging
+- Calm music that comes and goes with the place and time of day, a quiet bed of wind, birds, crickets, drips and rain, and recorded sounds for each material. Music and Sounds have their own switches in Options; see [CREDITS.md](CREDITS.md)
 
 ### World sizes
 
