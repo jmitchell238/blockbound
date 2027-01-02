@@ -109,7 +109,7 @@ await section('everything the game asks for is in the saved list', async () => {
   const asked = [...new Set(phone.requests.map(u => new URL(u)))].filter(u => u.protocol.startsWith('http'));
   const foreign = asked.filter(u => u.origin !== server.origin).map(String);
   ok(foreign.length === 0, `nothing comes from another site (${foreign.join(', ') || 'none'})`);
-  const extra = asked.map(u => u.pathname.replace('/blockbound/', '') || 'index.html').filter(f => !listed.has(f) && f !== 'sw-bb.js');
+  const extra = asked.map(u => u.pathname.replace('/blockbound/', '') || 'index.html').filter(f => !listed.has(f) && f !== 'sw-bb.js' && !f.startsWith('assets/music/'));  // songs are kept by the page, not the worker
   ok(extra.length === 0, `every file asked for is saved (${[...new Set(extra)].join(', ') || 'all'})`);
   // Files a long play asks for late (the debug menu, a shrine, pictures) may not have
   // been asked for above, so ask offline for everything the game ships.

@@ -28,7 +28,8 @@ const later = build('9.0.009');
 const server = await site(old);
 
 const OTHERS = ['arcade-hub-1.1.064', 'bamboo-village-2.0.0'];
-const names = (page) => page.evaluate(async () => (await caches.keys()).sort());
+// The songs' cache is the page's own and outlives every release, so it is not one of the copies counted here.
+const names = (page) => page.evaluate(async () => (await caches.keys()).filter(n => n !== 'bd-blockden-music-v1').sort());
 const exactly = async (page, want, what) => {
   const got = await names(page);
   ok(JSON.stringify(got) === JSON.stringify([...want].sort()), `${what} (${got.join(', ')})`);
@@ -102,6 +103,7 @@ await section('updating from 1.9.178: the old worker leaves the new copy alone u
   await running(page, NEW);
   await poll(page, v => caches.keys().then(k => !k.includes(v)), cacheOf(old));
   await exactly(page, [...OTHERS, cacheOf(next)], 'at the title one copy is left, under the new name');
+  ok(await page.evaluate(() => caches.has('bd-blockden-music-v1')), 'and the songs saved so far are still there');
   ok(await count(page, cacheOf(next)) === files, 'with every file');
   await page.close();
   await opensOffline(phone, NEW, worlds);

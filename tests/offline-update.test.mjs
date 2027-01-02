@@ -13,7 +13,8 @@ const a = build(A);
 const b = build(B);
 const server = await site(a);
 
-const names = (page) => page.evaluate(async () => (await caches.keys()).sort());
+// The songs' cache is the page's own and outlives every release, so it is not one of the copies counted here.
+const names = (page) => page.evaluate(async () => (await caches.keys()).filter(n => n !== 'bd-blockden-music-v1').sort());
 /** What Arcade Hub leaves on the device: saved files and a worker of its own. */
 async function hub(phone) {
   const page = await phone.newPage();

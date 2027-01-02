@@ -136,6 +136,9 @@ async function run(width, height, options) {
     await click('#btnOfflineOptions');
     await check('play offline', 'screenOffline');
     await click('#btnOfflineBack');
+    await click('#btnCredits');
+    await check('credits', 'screenCredits');
+    await click('#btnCreditsBack');
     await click('#btnKeys');
     await check('keyboard controls', 'screenKeys');
     await click('#btnKeysBack');

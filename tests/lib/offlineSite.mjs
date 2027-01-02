@@ -22,7 +22,7 @@ try {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
-const SHIPPED = ['index.html', 'update.html', 'sw-bb.js', 'sw.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'css', 'js', 'art', 'icons'];
+const SHIPPED = ['index.html', 'update.html', 'sw-bb.js', 'sw.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'css', 'js', 'art', 'icons', 'assets'];
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-offline-'));
 
@@ -35,7 +35,12 @@ const LIST = /const ASSETS = \[[\s\S]*?\];/;
  */
 export function build(version, { oldWorker = false, spoil } = {}) {
   const dir = path.join(temp, version);
-  for (const name of SHIPPED) fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
+  const music = path.join(root, 'assets', 'music');
+  for (const name of SHIPPED) {
+    fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true, filter: (f) => path.dirname(f) !== music });
+  }
+  // The songs are large and no release saves them: a few bytes stand for each.
+  for (const song of fs.readdirSync(music)) fs.writeFileSync(path.join(dir, 'assets', 'music', song), 'a song');
   if (oldWorker) {
     const file = path.join(dir, 'sw-bb.js');
     const now = fs.readFileSync(file, 'utf8').match(LIST)[0];
