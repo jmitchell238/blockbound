@@ -98,7 +98,8 @@ const OPTIONS = [
     .map(k => ['creatures', 'spawn_' + k, null, () => / x |No room for/.test(document.getElementById('debugSay').textContent)]),
   ['creatures', 'tame', null, () => /friend|No wild/.test(window.__s().ui.toast)],
   ...['sit', 'munch', 'nap', 'rear', 'walk'].map(p => ['creatures', 'panda_' + p, null, () => /does it|No red panda/.test(window.__s().ui.toast)]),
-  ['creatures', 'hostile', null, () => /is here|No room/.test(window.__s().ui.toast)],
+  // The monster itself: armour breaking at the same moment takes the toast.
+  ['creatures', 'hostile', () => { window.__s().ents.hostiles.length = 0; }, () => window.__s().ents.hostiles.length > 0 || /No room/.test(window.__s().ui.toast)],
   ['creatures', 'removeAll', null, () => !window.__s().ents.animals.length && !window.__s().ents.hostiles.length],
   ['creatures', 'freeze', null, () => window.__s().dbg.freeze === true],
   ['build', 'grow', null, () => /grown|Nothing is planted/.test(window.__s().ui.toast)],
