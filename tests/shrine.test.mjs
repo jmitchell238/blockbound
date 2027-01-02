@@ -1,7 +1,6 @@
 /** The shrine groundwork: rooms become a world, and going in and out leaves no trace. */
 import { load, ok, section, failures, disk, full, BLOCK, W, Save, GC, Inv, input, run, release } from './lib/arena.mjs';
 import { leaveWorld } from './lib/leave.mjs';
-import { openExtras } from './lib/extras.mjs';
 
 const Size = await load('js/core/worldSize.js');
 const { BLOCK_META } = await load('js/content/blocks.js');
