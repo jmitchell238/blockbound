@@ -25,6 +25,7 @@ import { cheatDefault, DEFAULT_PINS, MAX_PINS } from '../content/cheats.js';
 function defaultLibrary() {
   return {
     muted: false,
+    /** musicOn and soundsOn appear once read or saved; before that `muted` speaks for both. */
     reducedMotion: false,
     /** 'classic' stick | 'kids' tap-to-walk + free camera — kids default on touch */
     controlMode: 'kids',
@@ -110,6 +111,8 @@ function lookFromWorlds() {
 /** Façade used by session code (mirrors active world + prefs) */
 export let save = {
   muted: false,
+  musicOn: true,
+  soundsOn: true,
   reducedMotion: false,
   controlMode: 'kids',
   showCoords: true,
@@ -143,6 +146,9 @@ function buildSaveFacade(payload) {
   const p = payload || emptyPayload();
   return {
     muted: library.muted,
+    // Saved before there were two switches: a mute turns both off.
+    musicOn: library.musicOn ?? !library.muted,
+    soundsOn: library.soundsOn ?? !library.muted,
     reducedMotion: library.reducedMotion,
     controlMode: library.controlMode === 'classic' ? 'classic' : 'kids',
     // Absent in libraries saved before v1.9.056 — treat missing as on.
@@ -335,7 +341,11 @@ export function loadSave() {
 
 export function writeSave() {
   // Persist library prefs (muted, selection, defaults) + current meta list
-  library.muted = !!save.muted;
+  library.musicOn = save.musicOn !== false;
+  library.soundsOn = save.soundsOn !== false;
+  // What an older release reads: quiet only when both are off.
+  library.muted = !library.musicOn && !library.soundsOn;
+  save.muted = library.muted;
   library.reducedMotion = !!save.reducedMotion;
   library.controlMode = save.controlMode === 'classic' ? 'classic' : 'kids';
   library.showCoords = save.showCoords !== false;

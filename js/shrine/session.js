@@ -18,12 +18,13 @@ import { applyKidsNav, clearKidsQueue, setMoveTarget, kidsQueueMarkers } from '.
 import { pollInput } from '../input/input.js';
 import { spawnBurst, updateParticles } from '../particles/particles.js';
 import { save } from '../save/save.js';
-import { sfxJump, sfxPickup, sfxPlace, sfxMine, sfxDoor, sfxHatch } from '../audio/audio.js';
+import { sfxJump, sfxPickup, sfxPlace, sfxDig, sfxDoor, sfxHatch } from '../audio/audio.js';
+import { footsteps } from '../audio/steps.js';
 import { toast } from '../ui/toast.js';
 import { getSession, swapSession, _finishSession, clearLatchedInput, pressPause } from '../session/GameController.js';
 import { SHRINES } from './shrines.js';
 import { BLOCK } from '../content/blocks.js';
-import { setTile } from '../world/index.js';
+import { setTile, wrapDeltaX } from '../world/index.js';
 import { buildShrine } from './rooms.js';
 import {
   makeEngine, resetRoom, stepEngine, tapSprout, tapCrystal, targetAt, sproutPoint, plantCells, beam, clearLine,
@@ -187,7 +188,7 @@ function cast(s, p) {
   if (did === 'lit' || did === 'turned') sfxPickup();
   else if (did === 'woke') sfxHatch();
   else if (did === 'dark') sfxPlace();
-  else sfxMine();
+  else sfxDig(BLOCK.STONE);
 }
 
 /**
@@ -456,7 +457,9 @@ export function updateShrine(s, dt) {
     player.autoJump = false;
     input.jump = input.jumpByHand;
   }
+  const wasX = player.x;
   updatePlayer(player, world, input, dt);
+  footsteps(s, wrapDeltaX(wasX, player.x));
 
   const did = stepEngine(sh.engine, dt, player, ix);
   if (did.took) {

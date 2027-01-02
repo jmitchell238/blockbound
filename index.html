@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.197" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.198" />
   <script>
     (function () {
-      var BUILD = '1.9.197';
+      var BUILD = '1.9.198';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -146,7 +146,16 @@
     })();
   </script>
   <!-- modulepreload: written by scripts/preload-modules.mjs -->
+  <link rel="modulepreload" href="js/audio/ambience.js" />
   <link rel="modulepreload" href="js/audio/audio.js" />
+  <link rel="modulepreload" href="js/audio/blockSounds.js" />
+  <link rel="modulepreload" href="js/audio/clips.js" />
+  <link rel="modulepreload" href="js/audio/director.js" />
+  <link rel="modulepreload" href="js/audio/music.js" />
+  <link rel="modulepreload" href="js/audio/sfx.js" />
+  <link rel="modulepreload" href="js/audio/soundtrack.js" />
+  <link rel="modulepreload" href="js/audio/steps.js" />
+  <link rel="modulepreload" href="js/audio/tracks.js" />
   <link rel="modulepreload" href="js/content/blocks.js" />
   <link rel="modulepreload" href="js/content/builds/bamboo.js" />
   <link rel="modulepreload" href="js/content/builds/bridges.js" />
@@ -541,7 +550,8 @@
         <div class="menu-body">
         <div class="menu-stack">
           <button id="btnOfflineOptions" class="primary" type="button">⬇ Download · Play offline</button>
-          <button id="muteBtn" class="secondary" type="button">🔊 Sound on</button>
+          <button id="btnMusic" class="secondary" type="button">🎵 Music: On</button>
+          <button id="btnSounds" class="secondary" type="button">🔊 Sounds: On</button>
           <button id="btnControlMode" class="secondary" type="button">Controls: Stick</button>
           <p class="size-hint" id="controlModeHint">Classic: stick + JUMP only. Switch to Kids to also tap to walk, dig and build.</p>
           <button id="btnCoords" class="secondary" type="button">Coordinates: On</button>
@@ -552,11 +562,25 @@
           <button id="btnKeys" class="secondary" type="button">Keyboard Controls</button>
           <button id="btnCheats" class="secondary" type="button">🎮 Cheats</button>
           <button id="btnDebug" class="secondary" type="button">🔧 Debug</button>
+          <button id="btnCredits" class="secondary" type="button">Credits</button>
           <button id="btnForceUpdate" class="secondary" type="button">↻ Fix / update game</button>
           <p class="size-hint">Stuck on an old version, or menus not working? Tap Fix / update game.</p>
           <p class="size-hint">Rotate your phone or resize the window for landscape / portrait.</p>
         </div>
         <p id="versionOptions" class="ver"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREDITS (filled from js/audio/tracks.js, so it is there offline) -->
+    <div class="screen menu-screen hidden" data-screen="credits" id="screenCredits">
+      <div class="menu-card options-card credits-card">
+        <header class="menu-head">
+          <button id="btnCreditsBack" class="secondary menu-exit" type="button">← Back</button>
+          <h2 class="menu-title">Credits</h2>
+        </header>
+        <div class="menu-body">
+          <div id="creditsList" class="credits-list"></div>
         </div>
       </div>
     </div>
@@ -758,6 +782,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.197"></script>
+  <script type="module" src="js/main.js?v=1.9.198"></script>
 </body>
 </html>
