@@ -43,6 +43,9 @@ import {
   getGraphics, setGraphics, GRAPHICS_MODES, getKeys, getAutoTool, setAutoTool, library,
 } from './save/save.js';
 import { audioSetMuted, ensureAudio } from './audio/audio.js';
+import { makeDirector } from './audio/director.js';
+import { creditsHtml } from './audio/music.js';
+import { MUSIC_TRACKS } from './audio/tracks.js';
 import {
   enterPlay, enterMenu, getSession, gameUpdate, gameRender, gameUiPointer, gameMenuWheel, hasNewRecipes, openAwards, pressPause, guideTap, mapTap,
   debugDt, beginPrefabPlacement, cancelPrefabPlacement, undoLastPrefab,
@@ -541,11 +544,21 @@ function updatePlayToggleUi() {
   }
 }
 
-function updateMuteButtons() {
-  const label = save.muted ? '🔇 Sound off' : '🔊 Sound on';
-  const muteBtn = document.getElementById('muteBtn');
-  if (muteBtn) muteBtn.textContent = label;
-  audioSetMuted(!!save.muted);
+const sound = makeDirector({ musicOn: () => save.musicOn !== false });
+
+/** The Music and Sounds switches, and what follows from them. */
+function updateSoundButtons() {
+  const music = document.getElementById('btnMusic');
+  if (music) music.textContent = save.musicOn !== false ? '🎵 Music: On' : '🎵 Music: Off';
+  const sounds = document.getElementById('btnSounds');
+  if (sounds) sounds.textContent = save.soundsOn !== false ? '🔊 Sounds: On' : '🔇 Sounds: Off';
+  audioSetMuted(save.soundsOn === false);
+}
+
+function showCredits() {
+  document.getElementById('creditsList').innerHTML = creditsHtml(MUSIC_TRACKS)
+    + '<p>The wind, birds, crickets, cave drips and rain are made by the game itself as you play.</p>';
+  setScreen('credits');
 }
 
 function updateCheatsMasterUi() {
@@ -973,7 +986,7 @@ function openWardrobeInPlay(s) {
 function showTitle() {
   enterMenu();
   pickSplash();
-  updateMuteButtons();
+  updateSoundButtons();
   setScreen('title');
   paintWho();
   syncCreativeChrome(null);
@@ -1011,7 +1024,7 @@ function showCreate() {
 }
 
 function showOptions() {
-  updateMuteButtons();
+  updateSoundButtons();
   updateControlModeUi();
   updatePlayToggleUi();
   updateGraphicsUi();
@@ -1507,6 +1520,7 @@ function frameBody(now) {
   const dt = Math.min(0.05, frameMs / 1000);
   last = now;
   if (screenName !== 'play') judgeFrom = now + JUDGE_DELAY_MS;
+  safely('sound', () => sound.tick(getSession(), Date.now()));
 
   if (screenName === 'play') {
     const s = getSession();
@@ -1806,11 +1820,17 @@ function wireUI() {
     syncUndoBuildButton(getSession());
   });
 
-  document.getElementById('muteBtn').addEventListener('click', () => {
-    save.muted = !save.muted;
-    writeSave();
-    updateMuteButtons();
-  });
+  for (const [id, key] of [['btnMusic', 'musicOn'], ['btnSounds', 'soundsOn']]) {
+    document.getElementById(id).addEventListener('click', () => {
+      save[key] = save[key] === false;
+      writeSave();
+      updateSoundButtons();
+      // Only from a tap: a browser refuses music asked for any other way.
+      sound.track.music.refresh();
+    });
+  }
+  document.getElementById('btnCredits').addEventListener('click', showCredits);
+  document.getElementById('btnCreditsBack').addEventListener('click', showOptions);
   for (const [btnId, key] of PLAY_TOGGLE_BUTTONS) {
     const btn = document.getElementById(btnId);
     if (!btn) continue;
@@ -2173,12 +2193,15 @@ resizeCanvas();
 wireUI();
 watchScrollHints(document.getElementById('stage'));
 pickSplash();
-updateMuteButtons();
+updateSoundButtons();
+sound.listen();
 updateControlModeUi();
 updatePlayToggleUi();
 setScreen('title');
 paintWho();
 // Closing, reloading or leaving Safari must not cost any work.
+// For the browser tests.
+window.__bbSound = sound;
 saveOnLeave(document, window, () => (screenName === 'play' ? getSession() : null));
 registerSW();
 keepStorage();

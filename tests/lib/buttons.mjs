@@ -123,7 +123,10 @@ export function watchButtons() {
 }
 
 /** Never pressed, and why. */
-export const EXCUSED = {};
+export const EXCUSED = {
+  '#creditsList a["Source"]': 'a link to another site, opened in a new tab',
+  '#creditsList a["CC BY N.N"]': 'a link to another site, opened in a new tab',
+};
 
 /** What has been seen and pressed; one can serve several games in a file. */
 export const tally = () => ({ seen: new Set(), pressed: new Set(), trouble: [] });

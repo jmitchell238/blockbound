@@ -48,7 +48,8 @@ await section('the title and How to Play', async () => {
 });
 
 const TOGGLES = [
-  ['#muteBtn', () => window.__save.save.muted],
+  ['#btnMusic', () => window.__save.save.musicOn],
+  ['#btnSounds', () => window.__save.save.soundsOn],
   ['#btnControlMode', () => window.__save.getControlMode()],
   ['#btnCoords', () => window.__save.getPlayToggle('showCoords')],
   ['#btnMinimap', () => window.__save.getPlayToggle('showMinimap')],
@@ -77,6 +78,13 @@ await section('every setting changes what it says, and is kept', async () => {
   // Back as they were: there are two of each, and three of Graphics.
   for (const [sel] of TOGGLES) await tap(sel);
   await tap('#btnGraphics');
+});
+
+await section('the credits', async () => {
+  await tap('#btnCredits');
+  ok(await shown('#screenCredits') && /Kevin MacLeod/.test(await text('#creditsList')), 'Credits names who wrote the music');
+  await tap('#btnCreditsBack');
+  ok(await shown('#screenOptions'), 'Back is Options');
 });
 
 await section('keyboard controls', async () => {

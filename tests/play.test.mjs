@@ -32,7 +32,13 @@ const tapPet = async (name, n) => {
 };
 /** The animal's eating is over, and so is the message. */
 const settle = () => step(70);
-const notes = () => get(() => window.__notes.splice(0));
+const notes = () => get(async () => {
+  if (!window.__sounds) {
+    window.__sounds = [];
+    (await import('/js/audio/audio.js')).watchSounds((name) => window.__sounds.push(name));
+  }
+  return window.__sounds.splice(0);
+});
 
 await arena(page);
 
@@ -166,8 +172,8 @@ await section('a firework', async () => {
   await button('#btnTouchAct', 3);
   ok(await count('firework') === 2 && await get(() => window.__s().ui.fireworks.length === 1), 'Launch sends one up and uses it');
   let heard = await notes();
-  ok(heard.includes(700) && heard.includes(1100), 'with a whistle');
-  ok(await run(() => window.__notes.includes(640), 200), 'and a bang when it bursts');
+  ok(heard.includes('whistle'), 'with a whistle');
+  ok(await run(() => window.__sounds.includes('bang'), 200), 'and a bang when it bursts');
   await notes();
   ok(await run(() => !window.__s().ui.fireworks.length, 300), 'then the sky is clear again');
   await tapTile(0, 1, 3);
@@ -288,7 +294,7 @@ await section('a trampoline', async () => {
   await notes();
   ok(await run(() => window.__s().player.vy < -3, 200), 'landing on it throws him up');
   const heard = await notes();
-  ok(heard.includes(220) && heard.includes(440), 'with a boing');
+  ok(heard.includes('bounce'), 'with a boing');
   await clean('trampoline');
 });
 

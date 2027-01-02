@@ -42,6 +42,20 @@ New JavaScript files must also be added to the `ASSETS` list in `sw-bb.js`, or t
 
 `sw-bb.js` is the service worker for new installs. `sw.js` only exists to move older installs that are stuck on it over to `update.html`.
 
+## Sound
+
+`js/audio/`: `audio.js` plays the effects (`clips.js` lists the takes in `assets/sfx/`), `blockSounds.js` maps every block to a material (the tests fail if one is missing), `soundtrack.js` and `director.js` choose the music, `ambience.js` makes the wind, birds, crickets, drips and rain.
+
+`music.js`, `sfx.js`, `tracks.js` and `clips.js` are written by the tools in `games-refresh` (beside this folder), so change them there:
+
+```bash
+python -I tools/get_music.py blockbound --catalog pieces.json --js-dir js/audio --fades
+python -I tools/copy_shared.py blockbound --js-dir js/audio
+node tools/make_sfx.mjs blockbound --js-dir js/audio
+```
+
+Add `--dir <folder>` to write into a worktree. Songs are not in the service worker's list: the page fetches them after the first tap into `bd-blockden-music-v1`, which releases leave alone. New effect files go in `ASSETS` in `sw-bb.js`.
+
 ## Other docs
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, world model, frame order, rendering, save format

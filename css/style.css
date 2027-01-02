@@ -1760,3 +1760,10 @@ button.ward-any { display: flex; align-items: center; justify-content: center; g
 
 .shrine-door button { margin-top: 10px; min-height: 56px; font-size: 1.1rem; }
 .shrine-words { margin: 4px 0 2px; white-space: pre-line; line-height: 1.5; color: #f2fff7; }
+
+/* Credits */
+.credits-list { text-align: left; font-size: 0.85rem; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+.credits-list p { margin: 8px 0; }
+.credits-list ul { margin: 0; padding-left: 1.2em; }
+.credits-list li { margin: 6px 0; overflow-wrap: anywhere; }
+.credits-list a { color: #8be05c; }

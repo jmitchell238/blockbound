@@ -72,8 +72,10 @@ import { makeInput, pollInput, tileAt } from '../input/input.js';
 import { isTurnable, isSlopeKind, autoLeft, turnPlaced } from '../interact/turn.js';
 import { renderWorld } from '../render/index.js';
 import {
-  sfxJump, sfxMine, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
+  sfxJump, sfxPlace, sfxHurt, sfxPickup, sfxDoor, sfxSleep, sfxCraft, sfxPortal, sfxSplash, sfxBounce, sfxWhistle, sfxBang, sfxHammer, sfxHatch,
+  sfxDig, sfxBreak, sfxPlaceWall, sfxSwing, sfxChest, sfxEat, sfxToolBreak, sfxCreature,
 } from '../audio/audio.js';
+import { footsteps } from '../audio/steps.js';
 import { save, library, activeWorldId, claimSlot, persistSession, setPlayToggle, getAutoTool, getMapHintSeen, setMapHintSeen, isCheatActive } from '../save/save.js';
 import { explore, exploredOf, seenReach, isUnderground } from '../interact/explored.js';
 import { caught, safely, checkFlags, checkStuck, openWindow, windowFailed, setWindowCloser } from '../core/safety.js';
@@ -487,6 +489,9 @@ export function pressPause() {
   if (s.paused && !s.shrine) saveSession(s);
 }
 
+/** Seconds between the knocks of a dig. */
+const DIG_SECONDS = 0.28;
+
 /** Zoom — wheel (delta) or iPad pinch (absolute). */
 export function applyZoom({ input, ui, cam }) {
   if (input.zoomAbsolute != null && Number.isFinite(input.zoomAbsolute)) {
@@ -815,6 +820,7 @@ export function gameUpdate(dt) {
     unlockMilestone(world.meta, stats, ui, 'loop');
   }
 
+  part('footsteps', () => footsteps(s, dx));
   part('tapping and digging', () => actStep(s, kidsNavResult, result, auto, digTool, dt));
   if (session !== s) return;
 
@@ -845,6 +851,7 @@ export function gameUpdate(dt) {
     player.hp -= cutDamage(inv.worn, hh.dmg);
     player.invuln = 0.7;
     sfxHurt();
+    sfxCreature(hh.kind);
     const label = hh.kind === 'zombie' ? 'Zombie hit!'
       : hh.kind === 'skeleton' ? 'Skeleton hit!'
       : hh.kind === 'wolf' ? 'Wolf bite!'
@@ -940,8 +947,15 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       weak ? WEAK_SPARK : (meta && meta.color) || '#888', weak ? 1 : 2);
   }
 
+  // A knock for each swing of the tool, until the block gives way.
+  if (!player.mining) s.digWait = 0;
+  else if (!((s.digWait -= dt) > 0)) {
+    s.digWait = DIG_SECONDS;
+    sfxDig(getTile(world, player.mining.tx, player.mining.ty));
+  }
+
   if (result.mined) {
-    sfxMine();
+    sfxBreak(result.mined.id);
     stats.blocksMined++;
     unlockMilestone(world.meta, stats, ui, 'first_mine');
     if (result.mined.ty > SURFACE_Y + 30) unlockMilestone(world.meta, stats, ui, 'deep_dig');
@@ -1058,14 +1072,20 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
         spillVines(s, t.tx, t.ty);
         gone.push({ x: t.tx, y: t.ty });
       }
-      if (felled.length) stats.blocksMined += felled.length;
+      if (felled.length) {
+        stats.blocksMined += felled.length;
+        if (felled.some(t => isLeaves(t.id))) sfxBreak(BLOCK.LEAVES);
+      }
     }
     spillDecor(s, gone);
 
     if (!player.godMode) {
       const worn = player.noWear ? null : auto ? wearTool(inv, auto) : digTool !== 'hand' ? wearSelectedTool(inv) : null;
       if (auto) syncEquippedTool(inv);
-      if (worn) toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
+      if (worn) {
+        sfxToolBreak();
+        toast(ui, worn === 'replaced' ? 'Tool broke! Took a spare' : 'Tool broke!');
+      }
     }
   }
 
@@ -1196,7 +1216,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
         const r = tryBucket(inv, world, player, ptx, pty);
         if (r) {
-          if (r.ok) { sfxPlace(); toast(ui, r.msg); }
+          if (r.ok) { sfxSplash(); toast(ui, r.msg); }
           else toast(ui, r.reason);
         } else {
           setMoveTarget(input, ptx, pty);
@@ -1255,7 +1275,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
       } else if (slot && isFood(slot.id) && tapDist < 1.5) {
         const ate = tryEat(inv, player);
         if (ate && ate.ok) {
-          sfxPickup();
+          sfxEat();
           toast(ui, ateWords(ate.food));
         }
       } else if (isHostileNearPlayer(ents, player, 2.2) && tapDist < 2.5) {
@@ -1281,7 +1301,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     } else if (slot && (slot.id === 'bucket' || slot.id === 'bucket_water')) {
       const r = tryBucket(inv, world, player, ptx, pty);
       if (r) {
-        if (r.ok) { sfxPlace(); toast(ui, r.msg); }
+        if (r.ok) { sfxSplash(); toast(ui, r.msg); }
         else toast(ui, r.reason);
       }
     } else if (slot && isBlockItem(slot.id)) {
@@ -1304,7 +1324,7 @@ function actStep(s, kidsNavResult, result, auto, digTool, dt) {
     } else if (slot && isFood(slot.id)) {
       const ate = tryEat(inv, player);
       if (ate && ate.ok) {
-        sfxPickup();
+        sfxEat();
         toast(ui, ateWords(ate.food));
         unlockMilestone(world.meta, stats, ui, 'fed');
       }
@@ -1508,7 +1528,7 @@ function potTap(s, tx, ty, slot) {
   } else {
     setPot(world, tx, ty, give);
     if (!freeBlocks(player)) consumePlaced(inv, give);
-    sfxPlace();
+    sfxPlace(BLOCK.PLANT_POT);
   }
   return true;
 }
@@ -1572,7 +1592,7 @@ function plantSeed(s, tx, ty, seed) {
     return;
   }
   if (!freeBlocks(player)) consumePlaced(inv, seed);
-  sfxPlace();
+  sfxPlace(BLOCK.DIRT);
   spawnBurst(s.particles, spot.x + 0.5, spot.y + 0.9, '#8b5a2b', 5);
   syncEquippedTool(inv);
 }
@@ -1664,7 +1684,10 @@ function pullLine(s) {
     : got.type === 'treasure' ? 'Treasure! ' + itemName(got.id) + '!'
     : 'You fished up: ' + itemName(got.id) + (got.shy ? '. The fish are shy, wait a bit.' : '.');
   if (rest > 0) msg += ' Bag full, it is at your feet.';
-  if (worn) msg += worn === 'replaced' ? ' Took a spare rod.' : ' Your rod wore out.';
+  if (worn) {
+    sfxToolBreak();
+    msg += worn === 'replaced' ? ' Took a spare rod.' : ' Your rod wore out.';
+  }
   // Said here, or the new-recipe line would cover the catch.
   const found = learnFromInventory(world.meta, inv);
   if (found.length && !ui.creative) msg += ' ' + unlockMessage(found);
@@ -1737,7 +1760,7 @@ export function handleUse(s, tapped, want) {
   }
   if (hit && hit.kind === 'door') {
     const open = toggleDoor(world.meta, hit.x, hit.y);
-    sfxDoor();
+    sfxDoor(open);
     toast(ui, (isGate(hit.id) ? 'Gate ' : 'Door ') + (open ? 'opened' : 'closed'));
     return;
   }
@@ -1757,6 +1780,7 @@ export function handleUse(s, tapped, want) {
     delete world.meta.treasure[tileKey(hit.x, hit.y)];
     closeWindows(ui);
     ui.chestOpen = { x: hit.x, y: hit.y, slots: getChest(world.meta, hit.x, hit.y) };
+    sfxChest();
     toast(ui, 'Chest open — move items with taps');
     return;
   }
@@ -1880,7 +1904,7 @@ function eatSelected(s) {
 function announceMeal(s, ate) {
   const { world, ui, stats } = s;
   if (ate.ok) {
-    sfxPickup();
+    sfxEat();
     toast(ui, ateWords(ate.food));
     unlockMilestone(world.meta, stats, ui, 'fed');
   } else toast(ui, ate.reason);
@@ -1893,7 +1917,7 @@ function doAnimal(s, a) {
   const r = useAnimal(s.ents, s.world, a, s.inv, s.player);
   if (!r) return false;
   if (r.ride) return rideDonkey(s, a);
-  if (r.ok) sfxPickup();
+  if (r.ok) { sfxPickup(); sfxCreature(a.kind); }
   if (r.msg) toast(s.ui, r.msg);
   return true;
 }
@@ -1949,7 +1973,7 @@ function rideDonkey(s, a) {
     clearKidsQueue(input);
     player.mining = null;
     player.grapple = null;
-    sfxPickup();
+    sfxCreature('donkey');
     toast(ui, ui.showTouch ? 'Tap Get off to climb down' : 'F to get off');
   }
   return true;
@@ -2259,7 +2283,7 @@ function afterPlaced(s, id, placed) {
   const { world, ui, stats } = s;
   const { tx, ty } = placed;
   const first = (name) => unlockMilestone(world.meta, stats, ui, name);
-  sfxPlace();
+  sfxPlace(id);
   spawnBurst(s.particles, tx + 0.5, ty + 0.5, BLOCK_META[id]?.color || '#fff', 5);
   if (id === BLOCK.TORCH) {
     setTorchFacing(world.meta, tx, ty, placed.attach || 'floor');
@@ -2320,7 +2344,7 @@ function workHatch(s, x, y) {
     const room = Math.max(0, 0.5 - (box.right - box.left) / 2 - 0.01);
     player.x = wrapX(x + 0.5 + Math.max(-room, Math.min(room, off)));
   }
-  sfxDoor();
+  sfxDoor(open);
   toast(ui, 'Trap door ' + (open ? 'opened' : 'closed'));
 }
 
@@ -2507,7 +2531,7 @@ function putWall(s, tx, ty, itemId) {
   }
   if (r.action === 'take') sfxPickup();
   else {
-    sfxPlace();
+    sfxPlaceWall(wallKind(itemId));
     unlockMilestone(world.meta, s.stats, ui, 'back_wall');
   }
   spawnBurst(s.particles, Math.floor(tx) + 0.5, Math.floor(ty) + 0.5, WALL_TYPES[wallKind(itemId)].color, 4);
@@ -4545,8 +4569,11 @@ export function doPlayerAttack(s) {
   const { player, inv, ents, world, ui, stats } = s;
   if (player.attackCd > 0) return;
   const diff = getDifficulty(s.difficultyId);
+  const held = selectedSlot(inv);
   const result = tryMeleeAttack(player, inv, ents, world, diff.playerDamageMul);
-  sfxMine();
+  sfxSwing();
+  if (result.hits > 0) sfxDig(BLOCK.WHITE_WOOL);
+  if (held && isTool(held.id) && selectedSlot(inv) !== held) sfxToolBreak();
   s.bramble?.struck();
   if (result.hits > 0) {
     const col = result.fist ? '#ffcc88' : '#fff';
