@@ -7,7 +7,7 @@ export const WORLD_SIZE_PRESETS = [
   { id: 'tour',     name: 'Tour',     w: 1024,  blurb: '~3 min lap',   default: false },
   { id: 'standard', name: 'Standard', w: 4096,  blurb: '~12 min lap',  default: true },
   { id: 'vast',     name: 'Vast',     w: 8192,  blurb: '~25 min lap',  default: false },
-  { id: 'epic',     name: 'Epic',     w: 16384, blurb: 'Blockheads 1×', default: false },
+  { id: 'epic',     name: 'Epic',     w: 16384, blurb: '~50 min lap', default: false },
 ];
 
 /** The heights a world may have. Every world had the first until tall ones. */
