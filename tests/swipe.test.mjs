@@ -1,5 +1,6 @@
 /** A finger drags every drawn list up and down, and a drag is never a tap. In a real Chrome with touch. */
 import { open, touchDevice, until, frames, ok, section, finish } from './lib/gamePage.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const { page, errors } = await open(touchDevice(640, 400), { creative: true });
 const cdp = await page.context().newCDPSession(page);
@@ -225,6 +226,7 @@ await section('Portals', async () => {
 await section('Lists made of HTML scroll by themselves', async () => {
   await page.evaluate(() => { window.__s().ui.portalOpen = null; });
   await page.setViewportSize({ width: 390, height: 600 });
+  await openExtras(page, (s) => page.tap(s));
   await page.tap('#cheatBtnmenu');
   await page.tap('#cheatList [data-cheat="build"]');
   await page.waitForSelector('#prefabsPanel:not(.hidden)');

@@ -3,6 +3,7 @@
  * top and stays there, and whatever scrolls says so exactly when there is more.
  */
 import { SHOTS, open, hook, until, frames, ok, section, finish } from './lib/gamePage.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const SIZES = [[390, 600], [640, 400], [1024, 768]];
 const shown = (id) => `#${id}:not(.hidden)`;
@@ -34,9 +35,10 @@ async function play(page) {
   await page.click('#btnPlayWorld');
   await until(page, () => window.__s() && window.__s().player.onGround);
 }
-const cheats = async (page) => { await play(page); await page.click('#cheatBtnmenu'); };
+const cheats = async (page) => { await play(page); await openExtras(page, (s) => page.click(s)); await page.click('#cheatBtnmenu'); };
 async function debugItems(page) {
   await play(page);
+  await openExtras(page, (s) => page.click(s));
   await page.click('#btnDebugMenu');
   await page.waitForSelector('#debugTabs button');
   for (const tab of await page.locator('#debugTabs button').all()) {
@@ -73,7 +75,7 @@ const MENUS = [
   ['cheat-panel', cheats, '#cheatPanel .menu-card', '#btnCheatPanelBack', '#cheatPanel.hidden', []],
   ['cheat-hatch', async (p) => { await cheats(p); await p.click('#cheatList [data-cheat="hatch"]'); },
     '#cheatPanel .menu-card', '#btnCheatPanelBack', '#cheatTitle:text-is("Cheats")', []],
-  ['debug', async (p) => { await play(p); await p.click('#btnDebugMenu'); },
+  ['debug', async (p) => { await play(p); await openExtras(p, (s) => p.click(s)); await p.click('#btnDebugMenu'); },
     '#debugPanel .menu-card', '#btnDebugClose', '#debugPanel.hidden', []],
   ['debug-items', debugItems, '#debugPanel .menu-card', '#btnDebugClose', '#debugBody [data-opt="items"]', []],
   ['builds', async (p) => { await cheats(p); await p.click('#cheatList [data-cheat="build"]'); },

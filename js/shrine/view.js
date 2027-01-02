@@ -10,14 +10,14 @@ const SUNS = 34;
 
 /** The part of the screen a room may fill, the best of two ways round the buttons. */
 export function roomArea(room, showTouch) {
-  const { menu, debug, leave, reset } = shrineButtons(W, H);
-  const gap = debug.x - menu.x - menu.w;
+  const { menu, more, leave, reset } = shrineButtons(W, H);
+  const gap = more.x - menu.x - menu.w;
   const wide = W > H;
   // Under the thumbs on a tall screen.
   const bottom = showTouch && !wide ? H - STICK.up - STICK.r - 4 : H - 8 - CHROME.bottom;
   const fit = (x, y) => ({ x, y, w: W - 2 * x, h: bottom - y });
   const zoom = (a) => Math.min(a.w / (room.w * TILE), a.h / (room.h * TILE), 1.5);
-  let side = Math.max(debug.x + debug.w, W - reset.x) + 4;
+  let side = Math.max(more.x + more.w, W - reset.x) + 4;
   if (showTouch && wide) side = Math.max(side, STICK.x + STICK.r + 2, JUMP.right + 52);
   const ways = [fit(side, SUNS + CHROME.top)];
   // Under the row of buttons and using the whole width, where no thumb is there.

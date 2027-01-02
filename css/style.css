@@ -802,13 +802,17 @@ label.backup-world { cursor: pointer; }
   pointer-events: none;
   line-height: normal;
 }
-/* Reset and Leave are only for inside a shrine; there, only they, Menu and Debug show. */
+/* Reset and Leave are only for inside a shrine; there, only they, Menu, Extras and Debug show. */
 .play-chrome-layer:not(.in-shrine) #btnLeaveShrine,
 .play-chrome-layer:not(.in-shrine) #btnResetRoom,
 .play-chrome-layer:not(.in-shrine) #btnShrineHelp,
 .play-chrome-layer.panel-open #btnShrineHelp,
-.play-chrome-layer.in-shrine .chrome-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom):not(#btnDebugMenu),
+.play-chrome-layer.in-shrine .chrome-btn:not(#btnMenu):not(#btnLeaveShrine):not(#btnResetRoom):not(#btnDebugMenu):not(#btnExtras),
+.play-chrome-layer.in-shrine:not(.has-debug) #btnExtras,
 .play-chrome-layer.in-shrine .touch-act-btn { display: none !important; }
+
+#cheatsChrome.shut { display: none; }
+#btnExtras[aria-expanded="true"] { filter: brightness(0.72); }
 
 .play-chrome-layer.paused .icon-btn:not(#btnMenu),
 .play-chrome-layer.paused .touch-act-btn,

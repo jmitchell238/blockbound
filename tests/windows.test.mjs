@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { open, touchDevice, handFrames, ok, section, finish } from './lib/gamePage.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(new URL('../' + rel, import.meta.url));
@@ -440,6 +441,7 @@ async function run(width, height, options) {
   });
 
   await section(`${size} cheats and builds`, async () => {
+    await openExtras(page, click, step);
     await click('#cheatBtnmenu');
     await check('cheats', 'cheatPanel');
     for (const page_ of ['hatch', 'goplace']) {
@@ -459,6 +461,7 @@ async function run(width, height, options) {
   });
 
   await section(`${size} debug menu and shrine`, async () => {
+    await openExtras(page, go, step);
     await go('#btnDebugMenu');
     await wait(() => !!document.querySelector('#debugTabs button'));
     await check('debug', 'debugPanel');
@@ -482,6 +485,7 @@ async function run(width, height, options) {
     }
     await click('#btnDebugClose');
     await check('debug pictures over the game', null);
+    await openExtras(page, go, step);
     await go('#btnDebugMenu');
     await click('#debugTabs [data-tab="shrines"]');
     await go('[data-opt="enterShrine"]');
@@ -494,6 +498,7 @@ async function run(width, height, options) {
     await check('out of the shrine', null);
     // A finished shrine left part way through: the door asks.
     await page.evaluate(() => { window.__s().world.meta.shrines = { forest: { room: 3, done: 1 } }; });
+    await openExtras(page, go, step);
     await go('#btnDebugMenu');
     await click('#debugTabs [data-tab="shrines"]');
     await click('[data-opt="enterShrine"]');

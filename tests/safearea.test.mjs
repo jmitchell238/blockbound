@@ -1,7 +1,7 @@
 /**
  * Nothing drawn on the canvas goes under a status bar, notch or home bar
- * (bb-rm2), and the cheat row stands directly under the small map on a tall
- * screen with the toast out of its way.
+ * (bb-rm2), and the buttons Extras opens stand under the top-left buttons with
+ * the toast out of their way (bb-92g8).
  */
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -19,7 +19,7 @@ const Guide = await load('js/render/guideLayout.js');
 const Map = await load('js/render/mapView.js');
 const Queue = await load('js/render/queueDraw.js');
 
-const ZERO = { left: 0, top: 0, right: 0, bottom: 0, scale: 1, row: 0, undo: false };
+const ZERO = { left: 0, top: 0, right: 0, bottom: 0, scale: 1, more: false, row: 0, undo: false };
 const set = (o) => Object.assign(H.CHROME, ZERO, o);
 
 const SCREENS = [
@@ -47,14 +47,14 @@ function playScreen(W, Hh, cheats, creative) {
   const pads = H.padObstacles(W, Hh, { flying: creative, creative }).filter(o => o.r).map(round);
   const out = {
     minimap: Map.minimapRect(W),
-    menu: c.menu, bag: c.bag, craft: c.craft, act: c.act, turn: c.turn,
+    menu: c.menu, more: c.more, bag: c.bag, craft: c.craft, act: c.act, turn: c.turn,
     tray: hud.tray, hp: hud.bars.hp, hp2: hud.bars.hp2, hunger: hud.bars.hunger,
     coords: { x: c.menu.x, y: c.menu.y + c.menu.h + 2, w: 130, h: 20 },
   };
   if (creative) Object.assign(out, { blocks: c.blocks, fly: c.fly });
   pads.forEach((p, i) => { out['pad' + i] = p; });
   c.cheats.forEach((r, i) => { out['cheat' + i] = r; });
-  if (cheats || H.CHROME.undo) out.undo = c.undo;
+  if (H.CHROME.undo) out.undo = c.undo;
   return out;
 }
 
@@ -67,7 +67,7 @@ for (const [name, W, Hh, inset] of SCREENS) {
   console.log('\n' + name);
   const tall = Hh > W;
   for (const cheats of [0, 1, 3, 5]) {
-    set({ ...inset, row: cheats, undo: cheats > 0 });
+    set({ ...inset, more: cheats > 0, row: cheats, undo: cheats > 0 });
     const safe = safeOf(W, Hh);
     const s = playScreen(W, Hh, cheats, cheats > 0);
     const out = Object.entries(s).filter(([, r]) => !within(r, safe)).map(([k]) => k);
@@ -76,24 +76,27 @@ for (const [name, W, Hh, inset] of SCREENS) {
     const row = Object.keys(s).filter(k => /^cheat|^undo/.test(k));
     const over = [];
     for (const k of row) {
-      for (const other of ['menu', 'minimap', 'coords']) if (hit(s[k], s[other])) over.push(k + '/' + other);
+      for (const other of Object.keys(s)) if (other !== k && hit(s[k], s[other])) over.push(k + '/' + other);
       if (s[k].w * H.CHROME.scale < 43.99) over.push(k + ' small');
     }
     const toast = { x: 8 + (inset.left || 0), y: H.toastTop(W, Hh), w: W - 16 - 2 * (inset.left || 0), h: 34 };
-    if (tall) {
-      for (const k of row) if (hit(s[k], toast)) over.push(k + '/toast');
-      if (row.length && s.undo.y !== s.minimap.y + s.minimap.h + 6) over.push('row not under the minimap');
-    }
+    for (const k of row) if (hit(s[k], toast)) over.push(k + '/toast');
+    for (const other of ['minimap', 'coords', 'menu']) if (hit(s.more, s[other])) over.push('more/' + other);
+    if (s.more.w * H.CHROME.scale < 43.99) over.push('more small');
+    // One row, right under the top: never down in the middle of the view.
+    const top = H.CHROME.top + (tall ? 102 : Math.max(s.menu.h + 30, 96));
+    if (row.some(k => k.startsWith('cheat') && s[k].y > top + 0.01)) over.push('row low');
     ok(!over.length, `${cheats} cheats: row clear and full size ${over}`);
 
     const card = Guide.guideLayout(W, Hh).card;
     const banner = Guide.bannerRect(W, Hh);
-    const boss = H.bossBarRect(W, Hh, { cheats });
+    const boss = H.bossBarRect(W, Hh);
     const queue = Queue.queueStripLayout(W, Hh, 8);
     const words = [['card', card], ['banner', banner], ['boss', boss], ['toast', toast], ...queue.map((r, i) => ['queue' + i, r])];
     const bad = words.filter(([, r]) => !within(r, safe)).map(([k]) => k);
-    for (const k of row) {
+    for (const k of [...row, ...(cheats ? ['more'] : [])]) {
       for (const [w, r] of [['card', card], ['banner', banner], ['boss', boss]]) if (hit(s[k], r)) bad.push(k + '/' + w);
+      queue.forEach((r, i) => { if (hit(s[k], r)) bad.push(k + '/queue' + i); });
     }
     if (hit(boss, s.minimap) || hit(boss, s.menu)) bad.push('boss over menu or minimap');
     if (tall && hit(card, toast)) bad.push('card/toast');
@@ -125,9 +128,14 @@ ok(Map.minimapRect(390).x === 286 && Map.minimapRect(390).y === 32, 'small map')
 ok(Map.mapLayout(390, 844, 1).win.y === 10, 'map window');
 ok(H.toastTop(390, 844) === 104 && Guide.guideLayout(390, 844).card.y === 142 && Guide.bannerRect(390, 844).y === 90, 'toast, card, banner');
 ok(H.toastTop(844, 400) === 56, 'wide toast');
-set({ row: 2 });
-ok(H.chromeLayout(844, 400, { cheats: 2 }).cheats[0].y === 4, 'wide cheat row stays at the top');
-ok(H.chromeLayout(390, 844, { cheats: 2 }).cheats[0].y === 102 && H.toastTop(390, 844) === 158, 'tall cheat row under the map, toast under the row');
+ok(H.chromeLayout(390, 844).more.x === 66 && H.chromeLayout(390, 844).more.y === 4, 'Extras stands beside Menu');
+set({ row: 5, more: true });
+const wideRow = H.chromeLayout(844, 400, { cheats: 5 }).cheats;
+ok(wideRow.every(r => r.y === 96) && wideRow[0].x === 8, 'wide: the opened row is under the coordinates');
+ok(H.chromeLayout(390, 844, { cheats: 5 }).cheats.every(r => r.y === 102) && H.toastTop(390, 844) === 158, 'tall: under the map height, toast under the row');
+ok(H.toastTop(844, 400) === 56, 'wide: toast stays above the opened row');
+set({ row: 0, more: true });
+ok(H.toastTop(390, 844) === 104 && H.toastTop(844, 400) === 56, 'put away, the toast is where it was');
 set({});
 
 if (failed) { console.error(`\n${failed} failed`); process.exit(1); }

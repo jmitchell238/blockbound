@@ -783,8 +783,8 @@ export function drawAcorns(ctx, b, cam, ts, now) {
 }
 
 /** Its name and how much is left of it, at the top of the screen. */
-export function drawBrambleBar(ctx, b, cheats) {
-  const r = bossBarRect(W, H, { cheats });
+export function drawBrambleBar(ctx, b) {
+  const r = bossBarRect(W, H);
   const frac = clamp(b.hp / b.maxHp);
   ctx.save();
   roundRect(ctx, r.x, r.y, r.w, r.h, 9);

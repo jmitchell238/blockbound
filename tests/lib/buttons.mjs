@@ -244,7 +244,7 @@ export function presser(t, { seen, pressed, trouble } = tally()) {
   const theirs = (owner, k) => {
     const named = (list) => list.some(x => k === x || k.startsWith(x + ' '));
     if (named(['menus', 'play', 'tools'].filter(o => o !== owner).flatMap(written))) return true;
-    if (owner !== 'play' && (k.startsWith('canvas:') || /^#cheat/.test(k))) return true;
+    if (owner !== 'play' && (k.startsWith('canvas:') || k === '#btnExtras' || /^#cheat/.test(k))) return true;
     if (owner !== 'menus' && k.startsWith('#worldGrid ')) return true;
     return owner !== 'tools' && /^#(debug|btnDebugMenu)/.test(k) && !(owner === 'play' && k === '#btnDebugMenu');
   };

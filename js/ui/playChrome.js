@@ -55,7 +55,9 @@ export function placeChrome(canvas) {
   });
 
   const cheats = [...document.querySelectorAll('#cheatsChrome .cheat-icon')];
-  CHROME.row = cheats.length;
+  const shut = document.getElementById('cheatsChrome')?.classList.contains('shut');
+  CHROME.row = shut ? 0 : cheats.length;
+  CHROME.more = document.getElementById('btnExtras')?.classList.contains('hidden') === false;
   CHROME.undo = document.getElementById('btnUndoLastBuild')?.classList.contains('hidden') === false;
   // The menus pad themselves with these (css/style.css).
   for (const side of ['left', 'top', 'right', 'bottom']) {
@@ -79,6 +81,7 @@ export function placeChrome(canvas) {
   };
   const byId = (id, r) => put(document.getElementById(id), r);
   byId('btnMenu', L.menu);
+  byId('btnExtras', L.more);
   byId('btnBag', L.bag);
   byId('btnCraft', L.craft);
   byId('btnCreative', L.blocks);
@@ -92,7 +95,10 @@ export function placeChrome(canvas) {
   byId('btnResetRoom', inside.reset);
   byId('btnLeaveShrine', inside.leave);
   byId('btnShrineHelp', inside.help);
-  if (layer?.classList.contains('in-shrine')) byId('btnDebugMenu', inside.debug);
+  if (layer?.classList.contains('in-shrine')) {
+    byId('btnExtras', inside.more);
+    byId('btnDebugMenu', inside.debug);
+  }
 }
 
 /** Which key each button answers to. */

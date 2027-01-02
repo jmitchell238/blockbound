@@ -2,7 +2,7 @@
  * Where the guide card, the achievement banner, and the
  * Achievements window sit. Pure, so drawing, taps and tests read one set.
  */
-import { CHROME, MINIMAP, chromeLayout, toastTop } from './hudLayout.js';
+import { CHROME, MINIMAP, chromeLayout, toastTop, trayEnd } from './hudLayout.js';
 import { windowRect } from './menuLayout.js';
 
 export { MINIMAP };
@@ -11,17 +11,16 @@ const rect = (x, y, w, h) => ({ x, y, w, h });
 
 export function guideLayout(W, H, ask) {
   const landscape = W > H;
-  const { menu, cheats } = chromeLayout(W, H, { cheats: CHROME.row });
+  const { menu, more, undo } = chromeLayout(W, H);
   const { left: inL, right: inR } = CHROME;
-  // Under the row of cheat buttons, when there is one.
-  const under = cheats.length ? cheats[0].y + cheats[0].h + 6 : 0;
   let card;
   if (landscape) {
-    // Between the Menu button and the minimap, above the toast.
-    const left = menu.x + menu.w + 8;
-    const right = W - MINIMAP.w - 8 - inR;
+    // Between the top-left buttons and the minimap (or Undo), above the toast.
+    const first = CHROME.more ? more : menu;
+    const left = first.x + first.w + 8;
+    const right = CHROME.undo ? undo.x - 8 : W - MINIMAP.w - 8 - inR;
     const w = Math.min(460, right - left);
-    card = rect(Math.max(left, Math.min(right - w, (W - w) / 2)), Math.max(4 + CHROME.top, under), w, 50);
+    card = rect(Math.max(left, Math.min(right - w, (W - w) / 2)), 4 + CHROME.top, w, 50);
   } else {
     // Under the toast; the top row is too narrow.
     card = rect(8 + inL, Math.max(toastTop(W, H) + 38, menu.y + menu.h + 30), W - 16 - inL - inR, 58);
@@ -41,8 +40,9 @@ export function guideLayout(W, H, ask) {
 export function bannerRect(W, H) {
   const { left, top, right } = CHROME;
   const w = Math.min(310, W - 16 - left - right);
-  // On a tall screen the cheat buttons come first.
-  const y = W > H ? 58 + top : CHROME.row || CHROME.undo ? toastTop(W, H) : 90 + top;
+  // The opened buttons, and on a tall screen Undo, come first.
+  const opened = trayEnd(W, H);
+  const y = W > H ? (opened ? opened + 6 : 58 + top) : CHROME.row || CHROME.undo ? toastTop(W, H) : 90 + top;
   return rect(left + (W - left - right - w) / 2, y, w, 48);
 }
 

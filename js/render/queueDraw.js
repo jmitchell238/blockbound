@@ -3,7 +3,7 @@
  * Craft window, and the ring over the bench. The layout is pure.
  */
 import { ITEM_SECS } from '../interact/craftQueue.js';
-import { chromeLayout, STICK } from './hudLayout.js';
+import { chromeLayout, trayEnd, STICK } from './hudLayout.js';
 import { guideLayout } from './guideLayout.js';
 
 export const QUEUE_CELL = 34;
@@ -18,8 +18,9 @@ export function queueStripLayout(W, H, n) {
   let y;
   let cols = n;
   if (W > H) {
-    // Under the coordinates, above the thumbstick.
-    y = menu.y + menu.h + 24;
+    // Under the coordinates (and any opened buttons), above the thumbstick.
+    const opened = trayEnd(W, H);
+    y = Math.max(menu.y + menu.h + 24, opened && opened + 6);
     const rows = Math.max(1, Math.floor((H - STICK.up - STICK.r - 1 - y + GAP) / step));
     cols = Math.ceil(n / rows);
   } else {

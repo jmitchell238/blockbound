@@ -6,6 +6,7 @@
 import { SHOTS, open, touchDevice, frames, until, ok, section, finish } from './lib/gamePage.mjs';
 import { start, arena } from './lib/play.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const t = await start();
 const { page, step, tapTile, clean } = t;
@@ -192,6 +193,7 @@ await section('other windows and panels', async () => {
     ['builds', '#prefabsPanel', ['#cheatBtnmenu', '#cheatList [data-cheat="build"]']],
     ['debug', '#debugPanel', ['#btnDebugMenu']],
   ]) {
+    await openExtras(page, click, step);
     for (const s of opens) { await page.waitForSelector(s, { state: 'attached' }); await click(s); await step(4); }
     await page.waitForSelector(id, { state: 'visible' });
     await step(4);

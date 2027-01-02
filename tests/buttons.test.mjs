@@ -1,6 +1,7 @@
 /** Screen buttons: where they are at every size, and what taps on them do, in Chrome. */
 import { SHOTS, touchDevice, open, until, frames, ok, section, finish } from './lib/gamePage.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 /** Every screen button shown at once, against each other and everything drawn. */
 function placement(page) {
@@ -31,6 +32,9 @@ function placement(page) {
       hotbar: hud.tray,
       hearts: hud.bars.hp,
       hunger: hud.bars.hunger,
+      coordinates: { x: H.chromeLayout(W, Hh).menu.x, y: H.chromeLayout(W, Hh).menu.y + H.chromeLayout(W, Hh).menu.h + 2, w: 130, h: 20 },
+      // At its widest, as js/render/index.js draws it.
+      toast: { x: W > Hh ? 116 : 8, y: H.toastTop(W, Hh), w: W - (W > Hh ? 232 : 16), h: 34 },
       minimap: { x: W - 104, y: 32, w: 96, h: 64 },
     };
     const circles = [];
@@ -80,10 +84,13 @@ function placement(page) {
 
 await section('Buttons at every size (creative, with cheats)', async () => {
   for (const [w, h] of [[640, 400], [844, 390], [1180, 820], [1280, 800], [1920, 1080], [390, 600], [390, 844], [820, 1180]]) {
-    const { context, page, errors } = await open(touchDevice(w, h), { creative: true });
+    const { context, page, errors, go } = await open(touchDevice(w, h), { creative: true });
+    await openExtras(page, go);
+    // The button just pressed settles back up.
+    await page.waitForTimeout(400);
     await frames(page);
     const r = await placement(page);
-    ok(r.count === 12 && r.bad.length === 0 && !errors.length,
+    ok(r.count === 13 && r.bad.length === 0 && !errors.length,
       `${w}x${h}: ${r.count} buttons, ${r.size.toFixed(0)}px, clear (${r.bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/creative-${w}x${h}.png` });
     await context.close();
@@ -103,13 +110,15 @@ await section('Buttons in a shrine at every size', async () => {
     let got;
     for (let i = 0; i < 8; i++) {
       await page.evaluate((i) => window.__s().shrine.goto(i), i);
+      await openExtras(page, go);
+      await page.waitForTimeout(150);
       await frames(page);
       await frames(page);
       got = await placement(page);
       bad.push(...got.bad.map(b => `room ${i + 1}: ${b}`));
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/shrine${i + 1}-${w}x${h}.png` });
     }
-    ok(got.ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom btnShrineHelp' && !bad.length && got.size >= 43.5 && !errors.length,
+    ok(got.ids === 'btnDebugMenu btnExtras btnLeaveShrine btnMenu btnResetRoom btnShrineHelp' && !bad.length && got.size >= 43.5 && !errors.length,
       `${w}x${h}: ${got.count} buttons, ${got.size.toFixed(0)}px, clear (${bad.slice(0, 5).join(', ') || 'none'}${errors.join('|')})`);
     await context.close();
   }
@@ -148,6 +157,58 @@ await section('Reset and Leave in a shrine', async () => {
   await context.close();
 });
 
+await section('Extras puts the cheat and debug buttons away', async () => {
+  for (const [w, h] of [[390, 844], [1180, 820], [844, 390]]) {
+    const { context, page, errors, go } = await open(touchDevice(w, h), { creative: true, debug: true });
+    const out = () => page.locator('#cheatsChrome button:visible').count();
+    const shot = (what) => (SHOTS ? page.screenshot({ path: `${SHOTS}/extras-${what}-${w}x${h}.png` }) : null);
+    const press = async () => { await page.waitForTimeout(400); await go('#btnExtras'); await frames(page); };
+    await frames(page);
+    ok(await out() === 0 && await page.isVisible('#btnExtras'), `${w}x${h}: Extras shows and the five do not`);
+    await shot('shut');
+    // What is under a finger where each button shows when out.
+    await press();
+    const spots = await page.$$eval('#cheatsChrome button', all => all.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+    ok(await out() === 5, `${w}x${h}: a press brings out five`);
+    await shot('open');
+    await press();
+    ok(await out() === 0, `${w}x${h}: a second press puts them away`);
+    const under = await page.evaluate((spots) => spots.map(([x, y]) => document.elementFromPoint(x, y)?.id), spots);
+    ok(under.every(id => id === 'cv'), `${w}x${h}: where they were, a tap reaches the world (${under})`);
+
+    // Nothing a finger does on the buttons reaches the world.
+    await page.evaluate(() => {
+      window.__reached = 0;
+      for (const type of ['pointerdown', 'pointerup']) document.getElementById('cv').addEventListener(type, () => window.__reached++);
+    });
+    await press();
+    await go('#cheatBtnheal');
+    await frames(page);
+    ok(await out() === 5, `${w}x${h}: they stay out after Heal`);
+    await page.waitForTimeout(400);
+    await go('#cheatBtndaytime');
+    await frames(page);
+    ok(await out() === 5 && await page.evaluate(() => window.__reached === 0 && !window.__s().input.kidsQueue?.length),
+      `${w}x${h}: and after the clock, with nothing reaching the world`);
+    for (const [button, close] of [['#cheatBtnmenu', '#btnCheatPanelBack'], ['#btnDebugMenu', '#btnDebugClose'], ['#btnBag', null]]) {
+      await openExtras(page, go);
+      await page.waitForTimeout(400);
+      await go(button);
+      await frames(page);
+      if (close) await go(close);
+      else await page.evaluate(() => { window.__s().ui.bagOpen = false; });
+      await frames(page);
+      ok(await out() === 0 && await page.isVisible('#btnExtras'), `${w}x${h}: ${button} opens a window, which puts them away`);
+    }
+    ok(!errors.length, `${w}x${h}: no errors ${errors.join(' | ')}`);
+    await context.close();
+  }
+  const { context, page } = await open(touchDevice(390, 844));
+  await frames(page);
+  ok(await page.isHidden('#btnExtras'), 'with cheats and debug off there is no Extras');
+  await context.close();
+});
+
 await section('Taps on the buttons', async () => {
   const { context, page, errors, go } = await open(touchDevice(390, 844), { creative: true });
   await go('#btnBag');
@@ -175,6 +236,7 @@ await section('Taps on the buttons', async () => {
     'Fly flies and keeps its picture');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/flying-390x844.png` });
   const time = await page.evaluate(() => window.__s().timeOfDay);
+  await openExtras(page, go);
   await go('#cheatBtndaytime');
   await until(page, (t) => Math.abs(window.__s().timeOfDay - t) > 0.05, time);
   ok(await page.locator('#cheatBtndaytime .pic').count() === 1, 'the time button works and keeps a picture');

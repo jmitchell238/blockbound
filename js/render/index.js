@@ -414,7 +414,7 @@ export function renderWorld(ctx, world, player, inv, cam, timeOfDay, ui, particl
   } catch (err) {
     console.warn('[blockbound] HUD', err);
   }
-  safely('the health bar', () => { if (ui.boss && !ui.hideHud) ui.boss.bar(ctx, CHROME.row); });
+  safely('the health bar', () => { if (ui.boss && !ui.hideHud) ui.boss.bar(ctx); });
   drawWindows(ctx, world, player, inv, ui);
 }
 
@@ -2658,7 +2658,7 @@ export function drawHUD(ctx, player, inv, world, cam, ui, sky) {
     // Beside the minimap when there is room, under it on a tall screen.
     const wide = W > H;
     // A notch can push the guide card down to where the toast goes.
-    const boss = ui.boss?.fighting ? bossBarRect(W, H, { cheats: CHROME.row }) : null;
+    const boss = ui.boss?.fighting ? bossBarRect(W, H) : null;
     const under = boss || (wide && ui.guideCard ? guideLayout(W, H).card : null);
     const most = (wide ? W - 232 : W - 16) - CHROME.left - CHROME.right;
     drawPill(ctx, ui.toast, W / 2, Math.max(toastTop(W, H), under ? under.y + under.h + 2 : 0), 34, most, 'rgba(6,14,10,0.72)');

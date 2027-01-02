@@ -1,6 +1,7 @@
 /** The shrine groundwork: rooms become a world, and going in and out leaves no trace. */
 import { load, ok, section, failures, disk, full, BLOCK, W, Save, GC, Inv, input, run, release } from './lib/arena.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const Size = await load('js/core/worldSize.js');
 const { BLOCK_META } = await load('js/content/blocks.js');
@@ -600,7 +601,7 @@ for (const [shape, name] of SHAPES) {
     await shot('inside');
     let buttons = await shown();
     const ids = buttons.map(b => b.id).sort().join(' ');
-    P.ok(ids === 'btnDebugMenu btnLeaveShrine btnMenu btnResetRoom', `buttons inside: ${ids}`);
+    P.ok(ids === 'btnExtras btnLeaveShrine btnMenu btnResetRoom', `buttons inside, Debug put away: ${ids}`);
     P.ok(buttons.every(b => b.w >= 44 && b.h >= 44), 'all at least 44 px');
     P.ok(buttons.every(a => buttons.every(b => a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), 'none on another');
     await go('#btnLeaveShrine');
@@ -608,7 +609,7 @@ for (const [shape, name] of SHAPES) {
     await P.frames(page);
     await shot('outside');
     buttons = await shown();
-    P.ok(!buttons.some(b => b.id === 'btnLeaveShrine') && buttons.some(b => b.id === 'btnBag') && buttons.some(b => b.id === 'cheatBtnmenu'),
+    P.ok(!buttons.some(b => b.id === 'btnLeaveShrine') && buttons.some(b => b.id === 'btnBag') && buttons.some(b => b.id === 'btnExtras') && !buttons.some(b => b.id === 'cheatBtnmenu'),
       'Leave: outside, with the usual buttons');
 
     await enter();

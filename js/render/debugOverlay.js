@@ -1,6 +1,6 @@
 /** Pictures and facts the debug menu draws over the game. Only drawn when asked for. */
 import { W, H, TILE, WORLD_H } from '../core/constants.js';
-import { CHROME } from './hudLayout.js';
+import { CHROME, trayEnd } from './hudLayout.js';
 import { wrapX, wrapDeltaX, getLight } from '../world/index.js';
 import { infoLines } from '../session/debugTools.js';
 import { fitText } from './index.js';
@@ -155,8 +155,9 @@ export function drawOverlay(ctx, s) {
 function panel(ctx, lines) {
   const narrow = W < H;
   const x = 6 + CHROME.left;
-  // Below the cheat buttons and the tour card.
-  const y = (narrow ? 214 : 120) + CHROME.top;
+  // Below the tour card and any opened buttons.
+  const opened = trayEnd(W, H);
+  const y = Math.max((narrow ? 214 : 120) + CHROME.top, opened && opened + 6);
   const wide = Math.min(narrow ? W - 12 : 360, W - 12) - CHROME.left - CHROME.right;
   ctx.fillStyle = 'rgba(0,0,0,0.68)';
   ctx.fillRect(x, y, wide, lines.length * 14 + 8);

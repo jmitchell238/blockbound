@@ -1396,10 +1396,10 @@ function drawShrineHud(ctx, s, X, Y) {
   const sh = s.shrine;
   const { engine } = sh;
   const room = sh.rooms[sh.room];
-  const { menu, debug, help } = shrineButtons(W, H);
+  const { menu, more, debug, help } = shrineButtons(W, H);
   // Between the buttons, level with them on a tall screen, clear of the light.
   const cy = W > H ? menu.y + 15 : menu.y + menu.h / 2;
-  const cx = W > H ? W / 2 : (debug.x + debug.w + help.x) / 2;
+  const cx = W > H ? W / 2 : (more.x + more.w + help.x) / 2;
   if (engine.staff) {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -1410,7 +1410,8 @@ function drawShrineHud(ctx, s, X, Y) {
     }
     ctx.restore();
   }
-  let y = (W > H ? cy + 20 : menu.y + menu.h + 6);
+  // On a tall screen the words go under Debug while it is out.
+  let y = (W > H ? cy + 20 : (CHROME.row ? debug.y + debug.h : menu.y + menu.h) + 6);
   // Level with the light on a wide screen, the words stop short of it.
   const widest = W > H && sh.help.ready ? 2 * (help.x - W / 2) - 8 : W - 40;
   const line = (text, size, alpha) => {

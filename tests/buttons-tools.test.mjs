@@ -7,6 +7,7 @@ import { section, finish } from './lib/gamePage.mjs';
 import { start, arena, ok } from './lib/play.mjs';
 import { presser, tally, watchButtons } from './lib/buttons.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const t = await start({ watch: watchButtons });
 const count = tally();
@@ -40,7 +41,10 @@ await step(10);
 
 const openDebug = async (tab) => {
   await step(3);
-  if (await panelShut('debugPanel')) await tap('#btnDebugMenu');
+  if (await panelShut('debugPanel')) {
+    await openExtras(page, tap, step);
+    await tap('#btnDebugMenu');
+  }
   await page.waitForSelector('#debugTabs button');
   if (tab) await tap(`#debugTabs [data-tab="${tab}"]`, 1);
 };

@@ -5,6 +5,7 @@
  */
 import { open, touchDevice, handFrames, ok, section, finish, SHOTS } from './lib/gamePage.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const { context, page, errors, go } = await open(touchDevice(640, 400), {
   before: (p) => p.addInitScript(handFrames),
@@ -379,15 +380,18 @@ await section('Page panels', async () => {
 
   await closed('cheats', 'cheatPanel', async () => {
     await page.evaluate(() => { document.getElementById('cheatList').replaceChildren = () => { throw new Error('broken list'); }; });
+    await openExtras(page, click, step);
     await click('#cheatBtnmenu');
     await page.evaluate(() => { delete document.getElementById('cheatList').replaceChildren; });
   });
   await closed('debug', 'debugPanel', async () => {
+    await openExtras(page, click, step);
     await click('#btnDebugMenu');
     await page.waitForFunction(() => !!document.querySelector('#debugTabs button'), null, { polling: 30 });
     await boom();
   });
   await closed('builds', 'prefabsPanel', async () => {
+    await openExtras(page, click, step);
     await click('#cheatBtnmenu');
     await click('#cheatList [data-cheat="build"]');
     await boom();

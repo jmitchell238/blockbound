@@ -8,6 +8,7 @@ import { section, finish } from './lib/gamePage.mjs';
 import { start, arena, ok } from './lib/play.mjs';
 import { presser, tally, watchButtons } from './lib/buttons.mjs';
 import { leaveWorld } from './lib/leave.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const count = tally();
 
@@ -510,7 +511,8 @@ await section('the big map', async () => {
 
 const panelShut = (id) => get((id) => document.getElementById(id).classList.contains('hidden'), id);
 const cheat = (id) => `#cheatList [data-cheat="${id}"]`;
-const openCheats = async () => { if (await panelShut('cheatPanel')) await tap('#cheatBtnmenu'); };
+const extras = () => openExtras(page, tap, step);
+const openCheats = async () => { if (await panelShut('cheatPanel')) { await extras(); await tap('#cheatBtnmenu'); } };
 const say = () => page.textContent('#cheatSay');
 const animals = () => get(() => window.__s().ents.animals.length);
 
@@ -594,6 +596,7 @@ await section('the cheats window: the buttons, and keeping them out', async () =
     await tap('#btnCheatPanelBack');
     await fresh();
     if (CHEATS[id]) await get(CHEATS[id].before);
+    await extras();
     await tap('#cheatBtn' + id);
     if (CHEATS[id]) ok(await comes(CHEATS[id].done), `its own button does ${id}`);
     else if (id === 'give') ok(await comes(() => window.__s().ui.creativeOpen), 'its button opens every item');
@@ -757,11 +760,13 @@ await section('the main windows on a phone', async () => {
   await p.b.tap('#btnPlayWorld');
   await p.page.waitForFunction(() => !!window.__s(), null, { polling: 30 });
   await p.t.step(10);
+  await openExtras(p.page, p.b.tap, p.t.step);
   await p.b.tap('#cheatBtnmenu');
   await p.b.tap('#cheatList [data-cheat="build"]');
   await p.page.waitForSelector('#prefabsPanel .build-card');
   await p.b.check('phone builds');
   await p.b.tap('#btnClosePrefabs');
+  await openExtras(p.page, p.b.tap, p.t.step);
   await p.b.tap('#btnDebugMenu');
   await p.page.waitForSelector('#debugTabs button');
   await p.b.check('phone debug');

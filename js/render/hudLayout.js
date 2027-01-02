@@ -94,28 +94,32 @@ export const DOWN_PAD = { get right() { return 168 + CHROME.right; }, get up() {
  * How the screen buttons are sized: stage scale (screen pixels per unit) and the
  * device's safe-area insets in stage units. Set by ui/playChrome.js.
  */
-export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0, row: 0, undo: false };
+export const CHROME = { scale: 1, left: 0, top: 0, right: 0, bottom: 0, more: false, row: 0, undo: false };
 
 /** The minimap: `w` from the right edge to its left side, `y` from the top. */
 export const MINIMAP = { w: 104, y: 32, h: 64 };
 
-/** Where the cheat row ends on a tall screen, or 0 when nothing shows in it. */
-function rowEnd(W, H) {
-  if (W > H || !(CHROME.row || CHROME.undo)) return 0;
-  const { undo } = chromeLayout(W, H, { cheats: CHROME.row });
-  return undo.y + undo.h;
+/** Where the opened Extras buttons end, or 0 while they are put away. */
+export function trayEnd(W, H) {
+  if (!CHROME.row) return 0;
+  const last = chromeLayout(W, H, { cheats: CHROME.row }).cheats.at(-1);
+  return last.y + last.h;
 }
 
-/** The top of the toast: under the cheat row on a tall screen. */
+/**
+ * The top of the toast. A wide screen keeps it in the top strip, above the
+ * opened buttons; on a tall one it goes under them and under Undo.
+ */
 export function toastTop(W, H) {
   if (W > H) return 56 + CHROME.top;
-  const end = rowEnd(W, H);
+  const { undo } = chromeLayout(W, H);
+  const end = Math.max(trayEnd(W, H), CHROME.undo ? undo.y + undo.h : 0);
   return Math.max(104 + CHROME.top, end && end + 6);
 }
 
 /**
- * Where each DOM screen button goes, in stage units. `cheats` is how many cheat
- * buttons show; Undo takes the place after the last of them.
+ * Where each DOM screen button goes, in stage units. `more` is the Extras button
+ * beside Menu; `cheats` is how many buttons it opens, in a row under the top one.
  */
 export function chromeLayout(W, H, { cheats = 0 } = {}) {
   const { scale, left, top, right, bottom } = CHROME;
@@ -145,35 +149,45 @@ export function chromeLayout(W, H, { cheats = 0 } = {}) {
   // The action button sits over JUMP.
   const a = s + 18;
   const act = box(W - a - 12 - right, H - JUMP.up - 50 - g - a, a);
-  // A row beside the minimap, or directly under it on a tall screen.
-  const edge = W - right - (landscape ? 112 : g);
-  const rowY = (landscape ? 4 : MINIMAP.y + MINIMAP.h + 6) + top;
+  const more = box(menu.x + s + g, menu.y);
+  // Undo: beside the minimap, or directly under it on a tall screen.
+  const under = MINIMAP.y + MINIMAP.h + 6 + top;
+  const undo = box(W - right - (landscape ? 112 : g) - s, landscape ? 4 + top : under);
+  // The opened buttons go under the coordinates. On a wide screen the toast's
+  // strip is there too; on a tall one the minimap, which they would reach. They
+  // leave Undo's place free.
+  const rowY = landscape ? Math.max(menu.y + s + 26, 96 + top) : under;
+  const end = landscape ? W - right - 112 : undo.x - g;
+  const across = Math.max(1, Math.floor((end - menu.x + g) / (s + g)));
   const row = [];
-  for (let i = 0; i <= cheats; i++) row.push(box(edge - (i + 1) * s - i * g, rowY));
+  for (let i = 0; i < cheats; i++) row.push(box(menu.x + (i % across) * (s + g), rowY + Math.floor(i / across) * (s + g)));
   // Turn sits by the action button: beside it, or above it on a tall screen.
   // Flying adds a HIT pad there, so then it goes the other side of that pad.
   const turn = !landscape ? box(act.x + (a - s) / 2, act.y - g - s)
     : box((CHROME.flying ? W - attackPad(true).right - attackPad(true).r : act.x) - g - s, act.y + (a - s) / 2);
-  return { size: s, gap: g, menu, bag, craft, blocks, fly, act, turn, cheats: row.slice(0, cheats), undo: row[cheats] };
+  return { size: s, gap: g, menu, more, bag, craft, blocks, fly, act, turn, cheats: row, undo };
 }
 
 /**
- * A guardian's name and health, at the top: between Menu and the minimap (and
- * any cheat buttons), or under them when there is no room between.
+ * A guardian's name and health, at the top: between the top-left buttons and the
+ * minimap, or under them when there is no room between.
  */
-export function bossBarRect(W, H, { cheats = 0 } = {}) {
+export function bossBarRect(W, H) {
   const { top, right } = CHROME;
-  const { menu, undo, gap } = chromeLayout(W, H, { cheats });
+  const { menu, more, undo, gap } = chromeLayout(W, H);
   const h = 36;
-  const left = menu.x + menu.w + gap;
-  // The minimap takes 112 units of the top right; the cheat row stands beside it.
+  const first = CHROME.more ? more : menu;
+  const left = first.x + first.w + gap;
+  // The minimap takes 112 units of the top right.
   let end = W - 112 - gap - right;
-  // Undo stands after the cheat buttons, shown or not.
+  // Undo's place is kept, shown or not.
   if (undo.y < 4 + top + h) end = Math.min(end, undo.x - gap);
   let y = 4 + top;
   let from = left;
-  if (end - left < 150) {
-    y = Math.max(menu.y + menu.h + 26, undo.y < menu.y + menu.h ? undo.y + undo.h + 6 : 0);
+  // A phone held upright has about 130 units left beside the Extras button.
+  if (end - left < 128) {
+    const opened = trayEnd(W, H);
+    y = Math.max(menu.y + menu.h + 26, undo.y < menu.y + menu.h ? undo.y + undo.h + 6 : 0, opened && opened + 6);
     from = gap;
     end = W - gap;
   }
@@ -182,8 +196,8 @@ export function bossBarRect(W, H, { cheats = 0 } = {}) {
 }
 
 /**
- * Inside a shrine: Menu and Debug top left, Reset and Leave top right, where no
- * thumb rests. `help` is the help light's own place in the same row, over
+ * Inside a shrine: Menu and Extras top left (Debug opens under Menu), Reset and
+ * Leave top right, where no thumb rests. `help` is the help light's own place in the same row, over
  * nothing but rock.
  */
 export function shrineButtons(W, H) {
@@ -194,7 +208,9 @@ export function shrineButtons(W, H) {
   const menu = box(g + left);
   const leave = box(W - g - s - right);
   const reset = box(leave.x - s - g);
-  return { menu, debug: box(menu.x + s + g), reset, leave, help: box(reset.x - s - g) };
+  const more = box(menu.x + s + g);
+  const debug = { ...menu, y: menu.y + s + g };
+  return { menu, more, debug, reset, leave, help: box(reset.x - s - g) };
 }
 
 /** What HUD text must stay out of among the screen buttons at the bottom. */

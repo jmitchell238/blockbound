@@ -1235,9 +1235,15 @@ function syncChromeForPanels(session) {
     if (layer.classList.contains('in-shrine') !== inside) {
       layer.classList.toggle('in-shrine', inside);
       // The buttons stand elsewhere in a shrine.
+      showExtras(false);
       placeChrome(document.getElementById('cv'));
     }
     layer.classList.toggle('hud-hidden', !!(ui && ui.hideHud));
+    // A window over the game puts the Extras buttons away.
+    if (extrasOpen && (open || paused || (ui && ui.hideHud))) {
+      showExtras(false);
+      placeChrome(document.getElementById('cv'));
+    }
   }
   syncBlockSearch(ui);
   document.body.classList.toggle('has-keys', !!(ui && ui.keyHints));
@@ -1262,13 +1268,27 @@ function syncCreativeChrome(session) {
   }
 }
 
+/** Whether Extras has its buttons out. Never saved. */
+let extrasOpen = false;
+
+function showExtras(open) {
+  extrasOpen = open;
+  document.getElementById('cheatsChrome').classList.toggle('shut', !open);
+  document.getElementById('btnExtras').setAttribute('aria-expanded', String(open));
+}
+
 function syncCheatChrome(session) {
   const container = document.getElementById('cheatsChrome');
   if (!container) return;
   container.innerHTML = '';
+  const extras = document.getElementById('btnExtras');
 
   // Only render if we're in play mode
-  if (screenName !== 'play') return;
+  if (screenName !== 'play') {
+    extras.classList.add('hidden');
+    showExtras(false);
+    return;
+  }
 
   if (getCheatsEnabled()) {
     for (const id of getPins()) if (isCheatActive(id)) container.appendChild(pinButton(id, pressPin));
@@ -1293,6 +1313,10 @@ function syncCheatChrome(session) {
     btn.addEventListener('click', toggleDebugMenu);
     container.appendChild(btn);
   }
+  // Extras is there only when it has something to open.
+  extras.classList.toggle('hidden', !container.childElementCount);
+  document.getElementById('playChrome').classList.toggle('has-debug', getDebugEnabled());
+  showExtras(extrasOpen && container.childElementCount > 0);
   placeChrome(cv);
 }
 
@@ -1860,6 +1884,11 @@ function wireUI() {
     // No game to pause: still the way out.
     if (!s) return leaveWorld();
     if (!closeOverlay() && !backups.isOpen && !wardrobe.isOpen) pressPause();
+  });
+  bindPlayChrome('btnExtras', () => {
+    showExtras(!extrasOpen);
+    // Made afresh, so the clock button shows the time of day it now is.
+    syncCheatChrome(getSession());
   });
   bindPlayChrome('btnResetRoom', () => {
     const s = getSession();

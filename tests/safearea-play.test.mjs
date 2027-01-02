@@ -4,6 +4,7 @@
  * SHOTS=<folder> also saves pictures.
  */
 import { open, touchDevice, section, finish, ok, until, SHOTS, frames } from './lib/gamePage.mjs';
+import { openExtras } from './lib/extras.mjs';
 
 const CASES = [
   ['portrait', 390, 844, { top: 59, right: 0, bottom: 34, left: 0 }],
@@ -52,6 +53,12 @@ for (const [name, width, height, inset] of CASES) {
     const { context, page, errors } = await open(touchDevice(width, height), { creative: true, debug: true });
     await notch(page, inset);
     await shot(page, `${name}-play`);
+    ok(!await page.locator('#cheatsChrome .cheat-icon:visible').count(), 'the five are put away to begin with');
+    await openExtras(page, (s) => page.tap(s));
+    // The button just pressed settles back up.
+    await page.waitForTimeout(400);
+    await frames(page);
+    await shot(page, `${name}-extras`);
 
     let bad = await unsafe(page, '#playChrome button, #versionTag', inset);
     ok(!bad.length, `screen buttons and version tag clear of the edges ${bad}`);
@@ -66,13 +73,14 @@ for (const [name, width, height, inset] of CASES) {
         map: { x: cv.left + m.x * k, y: cv.top + m.y * k, w: m.w * k, h: m.h * k },
         row: [...document.querySelectorAll('#cheatsChrome .cheat-icon')].map(e => e.getBoundingClientRect().toJSON()),
         menu: box('btnMenu').toJSON(),
+        extras: box('btnExtras').toJSON(),
       };
     });
     ok(seen.row.length === 5 && seen.row.every(r => r.width >= 43.9), `five cheat buttons, thumb sized (${seen.row.length})`);
-    if (height > width) {
-      ok(seen.row.every(r => Math.abs(r.top - (seen.map.y + seen.map.h) - 6) < 3), 'the row is directly under the small map');
-      ok(seen.row.every(r => r.left > seen.menu.right || r.top > seen.menu.bottom + 22), 'and clear of Menu and the coordinates');
-    }
+    ok(seen.extras.left >= seen.menu.right + 7.5 && Math.abs(seen.extras.top - seen.menu.top) < 1 && seen.extras.width >= 43.9, 'Extras stands beside Menu');
+    ok(seen.row.every(r => r.top > seen.menu.bottom + 22 && r.top < seen.menu.bottom + 60
+      && (r.left >= seen.map.x + seen.map.w || r.right <= seen.map.x || r.top >= seen.map.y + seen.map.h)),
+    'the row is under the top, clear of the coordinates and the small map');
 
     // The small map is tapped where it is drawn, and the big one closes by its own X.
     await page.touchscreen.tap(seen.map.x + seen.map.w / 2, seen.map.y + seen.map.h / 2);
@@ -108,6 +116,7 @@ for (const [name, width, height, inset] of CASES) {
     }
     for (const [id, press] of [['cheats', '#cheatBtnmenu'], ['debug', '#btnDebugMenu']]) {
       await page.waitForTimeout(500);
+      await openExtras(page, (s) => page.tap(s));
       await page.tap(press);
       await page.waitForTimeout(400);
       await shot(page, `${name}-${id}`);

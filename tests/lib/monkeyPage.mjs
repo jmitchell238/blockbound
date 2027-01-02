@@ -341,7 +341,7 @@ export function playInPage(set) {
     }],
     [6, async function panel() {
       if (!playing()) return;
-      const id = one(['btnBag', 'btnCraft', 'btnCreative', 'btnFly', 'btnTurn', 'btnTouchAct', 'btnUndoLastBuild', 'cheatBtnmenu', 'btnDebugMenu', 'btnPauseKeep', 'btnPauseAwards', 'btnPauseBackup', 'btnPauseShrine', 'btnPauseLeave', 'btnLeaveShrine', 'btnResetRoom']);
+      const id = one(['btnBag', 'btnCraft', 'btnCreative', 'btnFly', 'btnTurn', 'btnTouchAct', 'btnUndoLastBuild', 'btnExtras', 'cheatBtnmenu', 'btnDebugMenu', 'btnPauseKeep', 'btnPauseAwards', 'btnPauseBackup', 'btnPauseShrine', 'btnPauseLeave', 'btnLeaveShrine', 'btnResetRoom']);
       const el = document.getElementById(id);
       if (!window.__buttons.hittable(el)) return;
       step(12); note_(`button ${id}`);

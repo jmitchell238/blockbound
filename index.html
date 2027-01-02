@@ -13,10 +13,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=1.9.196" />
+  <link rel="stylesheet" href="css/style.css?v=1.9.197" />
   <script>
     (function () {
-      var BUILD = '1.9.196';
+      var BUILD = '1.9.197';
       window.__BB_BUILD = BUILD;
       // If still on a known-bad shell marker, bounce to the unstick page
       try {
@@ -744,7 +744,8 @@
     <button id="btnBag" class="icon-btn chrome-btn play-chrome bag-btn hidden" type="button" title="Backpack"><i class="pic pic-bag" aria-hidden="true"></i><span class="lbl">Bag</span><kbd class="key"></kbd></button>
     <button id="btnCreative" class="icon-btn chrome-btn play-chrome creative-btn hidden" type="button" title="Creative blocks"><i class="pic pic-blocks" aria-hidden="true"></i><span class="lbl">Blocks</span><kbd class="key"></kbd></button>
     <button id="btnFly" class="icon-btn chrome-btn play-chrome fly-btn hidden" type="button" title="Toggle fly"><i class="pic pic-fly" aria-hidden="true"></i><span class="lbl">Fly</span><kbd class="key"></kbd></button>
-    <div id="cheatsChrome"></div>
+    <button id="btnExtras" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Cheats and debug buttons" aria-expanded="false" aria-controls="cheatsChrome"><i class="pic pic-glyph" aria-hidden="true">🧰</i><span class="lbl">Extras</span><kbd class="key"></kbd></button>
+    <div id="cheatsChrome" class="shut"></div>
     <button id="btnResetRoom" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Start this room again"><i class="pic pic-glyph" aria-hidden="true">🔄</i><span class="lbl">Reset</span><kbd class="key"></kbd></button>
     <button id="btnLeaveShrine" class="icon-btn chrome-btn play-chrome hidden" type="button" title="Leave the shrine"><i class="pic pic-glyph" aria-hidden="true">🚪</i><span class="lbl">Leave</span><kbd class="key"></kbd></button>
     <button id="btnShrineHelp" class="shrine-light play-chrome hidden" type="button" title="Help"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="halo" cx="24" cy="29" r="17"/><g class="bug"><ellipse class="wing" cx="14" cy="16" rx="10" ry="6" transform="rotate(32 14 16)"/><ellipse class="wing" cx="34" cy="16" rx="10" ry="6" transform="rotate(-32 34 16)"/><ellipse class="tail" cx="24" cy="31" rx="9" ry="10"/><ellipse class="back" cx="24" cy="20" rx="8" ry="7"/><circle class="eye" cx="21" cy="18" r="2"/><circle class="eye" cx="27" cy="18" r="2"/><path class="feeler" d="M21 13q-2-6-7-6M27 13q2-6 7-6"/></g></svg><kbd class="key"></kbd></button>
@@ -757,6 +758,6 @@
   <input id="blockSearch" class="block-search hidden" type="text" maxlength="24" placeholder="Search"
          aria-label="Search blocks" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
 
-  <script type="module" src="js/main.js?v=1.9.196"></script>
+  <script type="module" src="js/main.js?v=1.9.197"></script>
 </body>
 </html>
